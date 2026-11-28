@@ -17,6 +17,8 @@ public class SoulfellowRenderer
         super(context, new HumanoidModel<>(context.bakeLayer(ModelLayers.PLAYER)), 0.5F);
 
         // Lớp vẽ giáp, làm giống AbstractZombieRenderer của game.
+        // Vòng tay vẽ trước giáp, nên giáp ngực có tay áo sẽ che vòng.
+        this.addLayer(new BondBraceletLayer(this));
         ArmorModelSet<HumanoidModel<SoulfellowRenderState>> armor =
                 ArmorModelSet.bake(ModelLayers.PLAYER_ARMOR, context.getModelSet(), HumanoidModel::new);
         this.addLayer(new HumanoidArmorLayer<>(this, armor, armor, context.getEquipmentRenderer()));
@@ -31,6 +33,8 @@ public class SoulfellowRenderer
     public void extractRenderState(final SoulfellowEntity entity, final SoulfellowRenderState state, final float partialTicks) {
         super.extractRenderState(entity, state, partialTicks);
         state.skin = entity.getSkin().texture();
+        state.bondTier = entity.getBondTier();
+        state.showBracelet = entity.isShowBracelet();
     }
 
     @Override

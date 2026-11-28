@@ -20,7 +20,8 @@ public class CompanionRecord {
             Level.RESOURCE_KEY_CODEC.fieldOf("dimension").forGetter(r -> r.dimension),
             BlockPos.CODEC.fieldOf("pos").forGetter(r -> r.lastPos),
             Codec.STRING.fieldOf("state").forGetter(r -> r.state.name()),
-            Codec.INT.optionalFieldOf("data_version", 1).forGetter(r -> r.dataVersion)
+            Codec.INT.optionalFieldOf("data_version", 1).forGetter(r -> r.dataVersion),
+            Codec.INT.optionalFieldOf("bond_tier", 0).forGetter(r -> r.bondTier)
     ).apply(instance, CompanionRecord::new));
 
     private final UUID companionId;
@@ -30,9 +31,10 @@ public class CompanionRecord {
     private BlockPos lastPos;
     private RecordState state;
     private int dataVersion;
+    private int bondTier;
 
     private CompanionRecord(UUID companionId, Optional<UUID> owner, int generation,
-                            ResourceKey<Level> dimension, BlockPos lastPos, String state, int dataVersion) {
+                            ResourceKey<Level> dimension, BlockPos lastPos, String state, int dataVersion, int bondTier) {
         this.companionId = companionId;
         this.owner = owner.orElse(null);
         this.generation = generation;
@@ -40,12 +42,13 @@ public class CompanionRecord {
         this.lastPos = lastPos;
         this.state = RecordState.fromName(state);
         this.dataVersion = dataVersion;
+        this.bondTier = bondTier;
     }
 
     public static CompanionRecord createFrom(SoulfellowEntity entity, RecordState state) {
         return new CompanionRecord(entity.getCompanionId(), Optional.ofNullable(entity.getOwnerUuid()),
                 entity.getGeneration(), entity.level().dimension(), entity.blockPosition(),
-                state.name(), entity.getLoadedDataVersion());
+                state.name(), entity.getLoadedDataVersion(), entity.getBondTier());
     }
 
     public void updateFrom(SoulfellowEntity entity, RecordState newState) {
@@ -55,6 +58,7 @@ public class CompanionRecord {
         this.lastPos = entity.blockPosition();
         this.state = newState;
         this.dataVersion = entity.getLoadedDataVersion();
+        this.bondTier = entity.getBondTier();
     }
 
     public UUID companionId() { return companionId; }
@@ -63,6 +67,7 @@ public class CompanionRecord {
     public ResourceKey<Level> dimension() { return dimension; }
     public BlockPos lastPos() { return lastPos; }
     public RecordState state() { return state; }
+    public int bondTier() { return bondTier; }
 
     public void setState(RecordState state) { this.state = state; }
 }

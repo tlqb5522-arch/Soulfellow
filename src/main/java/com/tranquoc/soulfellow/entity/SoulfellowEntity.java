@@ -48,6 +48,11 @@ public class SoulfellowEntity extends PathfinderMob {
     // Skin được đồng bộ xuống client để renderer vẽ đúng nhân vật.
     private static final EntityDataAccessor<Integer> DATA_SKIN =
             SynchedEntityData.defineId(SoulfellowEntity.class, EntityDataSerializers.INT);
+    // Bậc vòng tay (0 = chưa gắn kết) và tuỳ chọn hiện vòng, đồng bộ xuống client để vẽ.
+    private static final EntityDataAccessor<Integer> DATA_BOND_TIER =
+            SynchedEntityData.defineId(SoulfellowEntity.class, EntityDataSerializers.INT);
+    private static final EntityDataAccessor<Boolean> DATA_SHOW_BRACELET =
+            SynchedEntityData.defineId(SoulfellowEntity.class, EntityDataSerializers.BOOLEAN);
 
     private UUID companionId = UUID.randomUUID();
     private UUID ownerUuid;
@@ -86,6 +91,8 @@ public class SoulfellowEntity extends PathfinderMob {
     protected void defineSynchedData(final SynchedEntityData.Builder entityData) {
         super.defineSynchedData(entityData);
         entityData.define(DATA_SKIN, DefaultSkin.STEVE.ordinal());
+        entityData.define(DATA_BOND_TIER, 0);
+        entityData.define(DATA_SHOW_BRACELET, true);
     }
 
     @Override
@@ -161,6 +168,22 @@ public class SoulfellowEntity extends PathfinderMob {
         this.entityData.set(DATA_SKIN, skin.ordinal());
     }
 
+    public int getBondTier() {
+        return this.entityData.get(DATA_BOND_TIER);
+    }
+
+    public void setBondTier(int tier) {
+        this.entityData.set(DATA_BOND_TIER, Math.max(0, Math.min(7, tier)));
+    }
+
+    public boolean isShowBracelet() {
+        return this.entityData.get(DATA_SHOW_BRACELET);
+    }
+
+    public void setShowBracelet(boolean show) {
+        this.entityData.set(DATA_SHOW_BRACELET, show);
+    }
+
     public CoreTrait getCoreTrait() {
         return CoreTrait.of(traits);
     }
@@ -218,10 +241,14 @@ public class SoulfellowEntity extends PathfinderMob {
     }
 
     // Gắn Companion với chủ mới. Vòng tay gọi hàm này khi triệu hồi hoặc kết bạn.
+    // Đã có chủ thì luôn đeo vòng, ít nhất bậc 1.
     public void bindTo(Player player) {
         this.ownerUuid = player.getUUID();
         this.command = Command.FOLLOW;
         this.getNavigation().stop();
+        if (getBondTier() < 1) {
+            setBondTier(1);
+        }
     }
 
     // ---------- Lưu / đọc dữ liệu ----------
@@ -245,6 +272,8 @@ public class SoulfellowEntity extends PathfinderMob {
         output.putString("Skin", getSkin().name());
         output.putString("Traits", traits.stream().map(Trait::name).collect(Collectors.joining(",")));
         output.putInt("Affinity", affinity);
+        output.putInt("BondTier", getBondTier());
+        output.putBoolean("ShowBracelet", isShowBracelet());
     }
 
     @Override
@@ -276,6 +305,10 @@ public class SoulfellowEntity extends PathfinderMob {
             }
         }
         affinity = Math.max(0, Math.min(MAX_AFFINITY, input.getIntOr("Affinity", 0)));
+        int savedTier = input.getIntOr("BondTier", 0);
+        // Có chủ thì ít nhất bậc 1 (sửa cả Companion cũ hoặc đã lỡ lưu bậc 0).
+        setBondTier(ownerUuid != null ? Math.max(1, savedTier) : 0);
+        setShowBracelet(input.getBooleanOr("ShowBracelet", true));
 
         this.setPersistenceRequired();
     }

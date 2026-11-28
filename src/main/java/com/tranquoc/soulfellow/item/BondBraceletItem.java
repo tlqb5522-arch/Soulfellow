@@ -153,6 +153,7 @@ public class BondBraceletItem extends Item {
 
         companion.setupIdentity(gender, pronouns, name, skin);
         companion.bindTo(player);
+        companion.setBondTier(getTier(stack));
         level.addFreshEntity(companion);
         registry.onEntityLoaded(companion); // ghi sổ ngay để luật giới hạn tính đúng
         stack.set(ModComponents.BOND_COMPANION, companion.getCompanionId());
@@ -198,7 +199,13 @@ public class BondBraceletItem extends Item {
         if (!companion.isOwnedBy(player)) {
             player.sendOverlayMessage(Component.literal("This Soulfellow already has an owner."));
         } else if (companion.getCompanionId().equals(bound)) {
-            player.sendSystemMessage(Component.literal("Bond tier " + getTier(stack) + " | " + companion.describeIdentity()));
+            if (player.isShiftKeyDown()) {
+                // Tạm thời: tab Ngoại hình sẽ thay cho thao tác này.
+                companion.setShowBracelet(!companion.isShowBracelet());
+                player.sendOverlayMessage(Component.literal(companion.isShowBracelet() ? "Bracelet shown." : "Bracelet hidden."));
+            } else {
+                player.sendSystemMessage(Component.literal("Bond tier " + companion.getBondTier() + " | " + companion.describeIdentity()));
+            }
         } else {
             player.sendOverlayMessage(Component.literal("This bracelet is not bound to this companion."));
         }
