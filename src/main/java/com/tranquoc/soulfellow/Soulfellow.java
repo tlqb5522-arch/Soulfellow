@@ -8,6 +8,7 @@ import com.tranquoc.soulfellow.registry.ModItems;
 import com.tranquoc.soulfellow.registry.ModMenus;
 import com.tranquoc.soulfellow.network.ModNetworking;
 import com.tranquoc.soulfellow.command.CompanionCommands;
+import com.tranquoc.soulfellow.ai.HostileTargeting;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents;
@@ -35,6 +36,7 @@ public class Soulfellow implements ModInitializer {
 				CompanionRegistry.get(level.getServer()).onEntityUnloaded(companion);
 			}
 		});
+		ServerEntityEvents.ENTITY_LOAD.register((entity, level) -> HostileTargeting.onEntityLoad(entity));
 
 		LOGGER.info("Soulfellow da khoi dong");
 	}

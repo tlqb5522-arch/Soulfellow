@@ -14,6 +14,9 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.monster.zombie.Zombie;
+import net.minecraft.world.entity.monster.zombie.ZombifiedPiglin;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -213,5 +216,27 @@ public class SoulfellowGameTest {
         SoulfellowEntity companion = ownedCompanion(helper, owner);
         helper.succeedWhen(() -> helper.assertValueEqual(
                 registry(helper).countActiveCompanions(owner.getUUID()), 1, "active companions of owner"));
+    }
+
+    // ---------- A1c: mob thù địch nhắm Companion ----------
+
+    @GameTest(maxTicks = 100)
+    public void zombieTargetsCompanion(GameTestHelper helper) {
+        floor(helper);
+        SoulfellowEntity companion = helper.spawnWithNoFreeWill(ModEntities.SOULFELLOW, 0, 1, 0);
+        Zombie zombie = helper.spawn(EntityTypes.ZOMBIE, 3, 1, 3);
+        helper.succeedWhen(() -> helper.assertTrue(zombie.getTarget() == companion,
+                "Zombie should target the companion"));
+    }
+
+    @GameTest(maxTicks = 100)
+    public void neutralMobIgnoresCompanion(GameTestHelper helper) {
+        floor(helper);
+        helper.spawnWithNoFreeWill(ModEntities.SOULFELLOW, 0, 1, 0);
+        ZombifiedPiglin piglin = helper.spawn(EntityTypes.ZOMBIFIED_PIGLIN, 3, 1, 3);
+        helper.runAfterDelay(60, () -> {
+            helper.assertTrue(piglin.getTarget() == null, "Neutral mob must not target an unprovoking companion");
+            helper.succeed();
+        });
     }
 }
