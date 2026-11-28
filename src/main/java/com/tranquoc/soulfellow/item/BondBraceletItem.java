@@ -206,6 +206,11 @@ public class BondBraceletItem extends Item {
             } else {
                 player.sendSystemMessage(Component.literal("Bond tier " + companion.getBondTier() + " | " + companion.describeIdentity()));
             }
+        } else if (bound == null) {
+            // Vòng tay chưa gắn (mất vòng cũ hoặc vừa được chuyển chủ): gắn với Companion của mình.
+            stack.set(ModComponents.BOND_COMPANION, companion.getCompanionId());
+            stack.set(ModComponents.BOND_TIER, Math.max(1, companion.getBondTier()));
+            player.sendOverlayMessage(Component.literal("Bracelet linked to " + companion.getDisplayName().getString() + "."));
         } else {
             player.sendOverlayMessage(Component.literal("This bracelet is not bound to this companion."));
         }

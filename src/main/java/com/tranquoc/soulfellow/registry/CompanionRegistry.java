@@ -10,6 +10,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.datafix.DataFixTypes;
 import net.minecraft.world.level.saveddata.SavedData;
 import net.minecraft.world.level.saveddata.SavedDataType;
@@ -117,6 +118,31 @@ public class CompanionRegistry extends SavedData {
             }
         }
         return count;
+    }
+
+    // Tìm Companion đang có mặt trong thế giới (ở bất kỳ dimension nào). Không có thì trả về null.
+    public SoulfellowEntity findLoaded(MinecraftServer server, UUID companionId) {
+        UUID entityUuid = liveEntities.get(companionId);
+        if (entityUuid == null) {
+            return null;
+        }
+        for (ServerLevel level : server.getAllLevels()) {
+            if (level.getEntity(entityUuid) instanceof SoulfellowEntity companion) {
+                return companion;
+            }
+        }
+        return null;
+    }
+
+    // Xóa mọi bản ghi DEAD. Trả về số bản ghi đã xóa.
+    public int removeDead() {
+        int before = records.size();
+        records.values().removeIf(record -> record.state() == RecordState.DEAD);
+        int removed = before - records.size();
+        if (removed > 0) {
+            this.setDirty();
+        }
+        return removed;
     }
 
     public CompanionRecord getRecord(UUID companionId) {

@@ -3,6 +3,7 @@ package com.tranquoc.soulfellow.entity;
 import com.tranquoc.soulfellow.Soulfellow;
 import com.tranquoc.soulfellow.ai.CompanionFollowGoal;
 import com.tranquoc.soulfellow.ai.StayGoal;
+import com.tranquoc.soulfellow.command.CompanionCommands;
 import com.tranquoc.soulfellow.control.Command;
 import com.tranquoc.soulfellow.control.CompanionController;
 import com.tranquoc.soulfellow.menu.SoulfellowMenu;
@@ -129,7 +130,21 @@ public class SoulfellowEntity extends PathfinderMob {
 
         if (!this.level().isClientSide() && !quarantined) {
             controller.tick();
+            // /companion debug: mỗi giây gửi trạng thái lên thanh action bar của chủ.
+            if (this.tickCount % 20 == 0 && ownerUuid != null && CompanionCommands.isDebugging(ownerUuid)) {
+                Player owner = getOwnerPlayer();
+                if (owner != null) {
+                    owner.sendOverlayMessage(Component.literal(debugLine(owner)));
+                }
+            }
         }
+    }
+
+    private String debugLine(Player owner) {
+        return String.format("[%s] %s | %s | gen %d | tier %d | HP %.0f/%.0f | %.1f m",
+                CompanionCommands.shortId(companionId), command,
+                this.getNavigation().isInProgress() ? "moving" : "idle",
+                generation, getBondTier(), this.getHealth(), this.getMaxHealth(), this.distanceTo(owner));
     }
 
     @Override
