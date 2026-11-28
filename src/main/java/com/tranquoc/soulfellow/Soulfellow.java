@@ -6,6 +6,7 @@ import com.tranquoc.soulfellow.registry.ModComponents;
 import com.tranquoc.soulfellow.registry.ModEntities;
 import com.tranquoc.soulfellow.registry.ModItems;
 import com.tranquoc.soulfellow.registry.ModMenus;
+import com.tranquoc.soulfellow.network.ModNetworking;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents;
 import net.minecraft.resources.Identifier;
@@ -22,6 +23,7 @@ public class Soulfellow implements ModInitializer {
 		ModItems.init();
 		ModEntities.init();
 		ModMenus.init();
+		ModNetworking.init();
 
 		ServerEntityEvents.ENTITY_UNLOAD.register((entity, level) -> {
 			if (entity instanceof SoulfellowEntity companion) {

@@ -1,15 +1,23 @@
 package com.tranquoc.soulfellow.item;
 
+import com.tranquoc.soulfellow.entity.DefaultSkin;
+import com.tranquoc.soulfellow.entity.Gender;
+import com.tranquoc.soulfellow.entity.PronounPair;
 import com.tranquoc.soulfellow.entity.SoulfellowEntity;
+import com.tranquoc.soulfellow.network.OpenSummonScreenPayload;
+import com.tranquoc.soulfellow.network.SummonRequestPayload;
 import com.tranquoc.soulfellow.registry.CompanionRecord;
 import com.tranquoc.soulfellow.registry.CompanionRegistry;
 import com.tranquoc.soulfellow.registry.ModComponents;
 import com.tranquoc.soulfellow.registry.ModEntities;
 import com.tranquoc.soulfellow.registry.RecordState;
 import java.util.UUID;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.StringUtil;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.EntitySpawnReason;
@@ -24,6 +32,9 @@ public class BondBraceletItem extends Item {
 
     // Prototype: mỗi người chơi 1 Companion. Mở thêm ở bậc Kim cương sẽ làm khi có nâng bậc.
     private static final int MAX_COMPANIONS_BEFORE_DIAMOND = 1;
+    public static final int MAX_NAME_LENGTH = 32;
+    private static final Component LIMIT_MESSAGE =
+            Component.literal("You already have a companion. Another can join once a bond reaches Diamond tier.");
 
     public BondBraceletItem(final Item.Properties properties) {
         super(properties);
@@ -49,7 +60,12 @@ public class BondBraceletItem extends Item {
         UUID bound = getBoundCompanion(stack);
 
         if (bound == null) {
-            summon(serverLevel, player, stack, registry);
+            // Kiểm tra giới hạn trước khi mở màn hình, để không bắt người chơi chọn xong mới báo không được.
+            if (registry.countActiveCompanions(player.getUUID()) >= MAX_COMPANIONS_BEFORE_DIAMOND) {
+                player.sendOverlayMessage(LIMIT_MESSAGE);
+            } else if (player instanceof ServerPlayer serverPlayer) {
+                ServerPlayNetworking.send(serverPlayer, new OpenSummonScreenPayload(hand == InteractionHand.MAIN_HAND));
+            }
             return InteractionResult.SUCCESS;
         }
 
@@ -77,10 +93,43 @@ public class BondBraceletItem extends Item {
         return InteractionResult.SUCCESS;
     }
 
+    // ---------- Nhận lựa chọn từ màn hình Gọi Companion ----------
+
+    // Chạy trên luồng server. Không tin dữ liệu client gửi: kiểm tra lại mọi thứ.
+    public static void handleSummonRequest(final ServerPlayer player, final SummonRequestPayload payload) {
+        if (!(player.level() instanceof ServerLevel level)) {
+            return;
+        }
+        InteractionHand hand = payload.mainHand() ? InteractionHand.MAIN_HAND : InteractionHand.OFF_HAND;
+        ItemStack stack = player.getItemInHand(hand);
+        if (!(stack.getItem() instanceof BondBraceletItem) || getBoundCompanion(stack) != null) {
+            return; // vòng tay đã bị cất đi hoặc đã gắn trong lúc mở màn hình
+        }
+
+        Gender gender;
+        if ("MALE".equals(payload.gender())) {
+            gender = Gender.MALE;
+        } else if ("FEMALE".equals(payload.gender())) {
+            gender = Gender.FEMALE;
+        } else {
+            return; // giới tính là bắt buộc
+        }
+
+        String name = StringUtil.filterText(payload.name()).strip();
+        if (name.length() > MAX_NAME_LENGTH) {
+            name = name.substring(0, MAX_NAME_LENGTH);
+        }
+
+        CompanionRegistry registry = CompanionRegistry.get(level.getServer());
+        summon(level, player, stack, registry, gender,
+                PronounPair.fromName(payload.pronouns()), name, DefaultSkin.fromName(payload.skin()));
+    }
+
     private static void summon(final ServerLevel level, final Player player, final ItemStack stack,
-                               final CompanionRegistry registry) {
+                               final CompanionRegistry registry, final Gender gender,
+                               final PronounPair pronouns, final String name, final DefaultSkin skin) {
         if (registry.countActiveCompanions(player.getUUID()) >= MAX_COMPANIONS_BEFORE_DIAMOND) {
-            player.sendOverlayMessage(Component.literal("You already have a companion. Another can join once a bond reaches Diamond tier."));
+            player.sendOverlayMessage(LIMIT_MESSAGE);
             return;
         }
 
@@ -102,12 +151,12 @@ public class BondBraceletItem extends Item {
         companion.setYHeadRot(yaw);
         companion.setYBodyRot(yaw);
 
-        companion.rollRandomIdentity(); // 6b-2 sẽ thay bằng lựa chọn từ màn hình gọi
+        companion.setupIdentity(gender, pronouns, name, skin);
         companion.bindTo(player);
         level.addFreshEntity(companion);
         registry.onEntityLoaded(companion); // ghi sổ ngay để luật giới hạn tính đúng
         stack.set(ModComponents.BOND_COMPANION, companion.getCompanionId());
-        player.sendOverlayMessage(Component.literal("Your companion has arrived."));
+        player.sendOverlayMessage(Component.literal(companion.getDisplayName().getString() + " has arrived."));
     }
 
     // ---------- Right-click lên Companion ----------
@@ -136,7 +185,7 @@ public class BondBraceletItem extends Item {
             }
             CompanionRegistry registry = CompanionRegistry.get(serverLevel.getServer());
             if (registry.countActiveCompanions(player.getUUID()) >= MAX_COMPANIONS_BEFORE_DIAMOND) {
-                player.sendOverlayMessage(Component.literal("You already have a companion. Another can join once a bond reaches Diamond tier."));
+                player.sendOverlayMessage(LIMIT_MESSAGE);
                 return InteractionResult.SUCCESS;
             }
             companion.bindTo(player);
