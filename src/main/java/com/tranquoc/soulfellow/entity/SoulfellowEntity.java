@@ -6,10 +6,19 @@ import com.tranquoc.soulfellow.ai.StayGoal;
 import com.tranquoc.soulfellow.control.Command;
 import com.tranquoc.soulfellow.control.CompanionController;
 import com.tranquoc.soulfellow.menu.SoulfellowMenu;
+import com.tranquoc.soulfellow.personality.CoreTrait;
+import com.tranquoc.soulfellow.personality.Trait;
+import com.tranquoc.soulfellow.personality.TraitRoller;
 import com.tranquoc.soulfellow.registry.CompanionRegistry;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.syncher.EntityDataAccessor;
+import net.minecraft.network.syncher.EntityDataSerializers;
+import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.ContainerHelper;
 import net.minecraft.world.InteractionHand;
@@ -33,13 +42,25 @@ public class SoulfellowEntity extends PathfinderMob {
 
     public static final int DATA_VERSION = 1;
     public static final int BAG_SIZE = 27;
+    public static final int MAX_AFFINITY = 1000;
     private static final int REGISTRY_TOUCH_INTERVAL = 200; // 10 giây
+
+    // Skin được đồng bộ xuống client để renderer vẽ đúng nhân vật.
+    private static final EntityDataAccessor<Integer> DATA_SKIN =
+            SynchedEntityData.defineId(SoulfellowEntity.class, EntityDataSerializers.INT);
 
     private UUID companionId = UUID.randomUUID();
     private UUID ownerUuid;
     private int generation = 1;
     private Command command = Command.STAY;
     private final SimpleContainer bag = new SimpleContainer(BAG_SIZE);
+
+    // Danh tính
+    private boolean identityRolled = false;
+    private Gender gender = Gender.MALE;
+    private PronounPair pronouns = PronounPair.MINH_BAN;
+    private final List<Trait> traits = new ArrayList<>();
+    private int affinity = 0;
 
     private int loadedDataVersion = DATA_VERSION;
     private boolean quarantined = false;
@@ -59,6 +80,12 @@ public class SoulfellowEntity extends PathfinderMob {
                 .add(Attributes.MOVEMENT_SPEED, 0.3)
                 .add(Attributes.ATTACK_DAMAGE, 1.0)
                 .add(Attributes.FOLLOW_RANGE, 32.0);
+    }
+
+    @Override
+    protected void defineSynchedData(final SynchedEntityData.Builder entityData) {
+        super.defineSynchedData(entityData);
+        entityData.define(DATA_SKIN, DefaultSkin.STEVE.ordinal());
     }
 
     @Override
@@ -82,6 +109,10 @@ public class SoulfellowEntity extends PathfinderMob {
                     this.discard(); // xóa mà không rơi đồ
                     return;
                 }
+                // Companion cũ hoặc tạo bằng /summon chưa có danh tính thì bốc ngẫu nhiên.
+                if (!identityRolled && !quarantined) {
+                    rollRandomIdentity();
+                }
             } else if (this.tickCount % REGISTRY_TOUCH_INTERVAL == 0) {
                 registry.touch(this);
             }
@@ -97,6 +128,48 @@ public class SoulfellowEntity extends PathfinderMob {
     @Override
     public boolean removeWhenFarAway(double distanceToClosestPlayer) {
         return false;
+    }
+
+    // ---------- Danh tính ----------
+
+    // Đặt danh tính theo lựa chọn của người chơi; tính cách và hảo cảm luôn do server bốc.
+    public void setupIdentity(Gender gender, PronounPair pronouns, String name, DefaultSkin skin) {
+        this.gender = gender;
+        this.pronouns = pronouns;
+        this.setSkin(skin);
+        if (name != null && !name.isBlank()) {
+            this.setCustomName(Component.literal(name.strip()));
+            this.setCustomNameVisible(true);
+        }
+        this.traits.clear();
+        this.traits.addAll(TraitRoller.roll(this.random));
+        this.affinity = this.random.nextInt(11); // 0–10
+        this.identityRolled = true;
+    }
+
+    // Prototype: chưa có màn hình chọn thì bốc ngẫu nhiên hết.
+    public void rollRandomIdentity() {
+        Gender g = this.random.nextBoolean() ? Gender.MALE : Gender.FEMALE;
+        setupIdentity(g, PronounPair.MINH_BAN, null, DefaultSkin.random(this.random));
+    }
+
+    public DefaultSkin getSkin() {
+        return DefaultSkin.byId(this.entityData.get(DATA_SKIN));
+    }
+
+    public void setSkin(DefaultSkin skin) {
+        this.entityData.set(DATA_SKIN, skin.ordinal());
+    }
+
+    public CoreTrait getCoreTrait() {
+        return CoreTrait.of(traits);
+    }
+
+    public String describeIdentity() {
+        String traitText = traits.stream().map(Trait::displayName).collect(Collectors.joining(", "));
+        return String.format("%s (%s, skin %s) | Affinity %d | Traits: %s | Core: %s",
+                this.getDisplayName().getString(), gender.displayName(), getSkin().displayName(),
+                affinity, traitText, getCoreTrait().displayName());
     }
 
     // ---------- Tương tác ----------
@@ -165,6 +238,13 @@ public class SoulfellowEntity extends PathfinderMob {
         output.putInt("Generation", generation);
         output.putString("Command", command.name());
         ContainerHelper.saveAllItems(output, bag.getItems());
+
+        output.putBoolean("IdentityRolled", identityRolled);
+        output.putString("Gender", gender.name());
+        output.putString("Pronouns", pronouns.name());
+        output.putString("Skin", getSkin().name());
+        output.putString("Traits", traits.stream().map(Trait::name).collect(Collectors.joining(",")));
+        output.putInt("Affinity", affinity);
     }
 
     @Override
@@ -183,6 +263,20 @@ public class SoulfellowEntity extends PathfinderMob {
         command = Command.fromName(input.getStringOr("Command", "STAY"));
         bag.clearContent();
         ContainerHelper.loadAllItems(input, bag.getItems());
+
+        identityRolled = input.getBooleanOr("IdentityRolled", false);
+        gender = Gender.fromName(input.getStringOr("Gender", "MALE"));
+        pronouns = PronounPair.fromName(input.getStringOr("Pronouns", "MINH_BAN"));
+        setSkin(DefaultSkin.fromName(input.getStringOr("Skin", "STEVE")));
+        traits.clear();
+        for (String name : input.getStringOr("Traits", "").split(",")) {
+            Trait t = Trait.fromName(name);
+            if (t != null) {
+                traits.add(t);
+            }
+        }
+        affinity = Math.max(0, Math.min(MAX_AFFINITY, input.getIntOr("Affinity", 0)));
+
         this.setPersistenceRequired();
     }
 
@@ -195,6 +289,10 @@ public class SoulfellowEntity extends PathfinderMob {
     public int getLoadedDataVersion() { return loadedDataVersion; }
     public boolean isQuarantined() { return quarantined; }
     public SimpleContainer getBag() { return bag; }
+    public Gender getGender() { return gender; }
+    public PronounPair getPronouns() { return pronouns; }
+    public List<Trait> getTraits() { return List.copyOf(traits); }
+    public int getAffinity() { return affinity; }
 
     public Player getOwnerPlayer() {
         return ownerUuid == null ? null : this.level().getPlayerByUUID(ownerUuid);

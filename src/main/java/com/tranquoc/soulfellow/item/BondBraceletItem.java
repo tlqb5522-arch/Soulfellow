@@ -102,6 +102,7 @@ public class BondBraceletItem extends Item {
         companion.setYHeadRot(yaw);
         companion.setYBodyRot(yaw);
 
+        companion.rollRandomIdentity(); // 6b-2 sẽ thay bằng lựa chọn từ màn hình gọi
         companion.bindTo(player);
         level.addFreshEntity(companion);
         registry.onEntityLoaded(companion); // ghi sổ ngay để luật giới hạn tính đúng
@@ -148,7 +149,7 @@ public class BondBraceletItem extends Item {
         if (!companion.isOwnedBy(player)) {
             player.sendOverlayMessage(Component.literal("This Soulfellow already has an owner."));
         } else if (companion.getCompanionId().equals(bound)) {
-            player.sendOverlayMessage(Component.literal("Your bond is at tier " + getTier(stack) + "."));
+            player.sendSystemMessage(Component.literal("Bond tier " + getTier(stack) + " | " + companion.describeIdentity()));
         } else {
             player.sendOverlayMessage(Component.literal("This bracelet is not bound to this companion."));
         }
