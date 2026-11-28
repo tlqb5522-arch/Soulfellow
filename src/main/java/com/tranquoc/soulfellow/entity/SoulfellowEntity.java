@@ -115,12 +115,8 @@ public class SoulfellowEntity extends PathfinderMob {
             return InteractionResult.SUCCESS;
         }
 
-        // Tạm thời: chưa có chủ thì người right-click đầu tiên thành chủ (Bell sẽ thay ở Bước 6).
         if (ownerUuid == null) {
-            ownerUuid = player.getUUID();
-            command = Command.FOLLOW;
-            touchRegistry();
-            player.sendOverlayMessage(Component.literal("Soulfellow is now yours. Following you."));
+            player.sendOverlayMessage(Component.literal("This Soulfellow has no owner. Use a Bond Bracelet to befriend it."));
             return InteractionResult.SUCCESS;
         }
 
@@ -146,6 +142,13 @@ public class SoulfellowEntity extends PathfinderMob {
         if (this.level() instanceof ServerLevel serverLevel) {
             CompanionRegistry.get(serverLevel.getServer()).touch(this);
         }
+    }
+
+    // Gắn Companion với chủ mới. Vòng tay gọi hàm này khi triệu hồi hoặc kết bạn.
+    public void bindTo(Player player) {
+        this.ownerUuid = player.getUUID();
+        this.command = Command.FOLLOW;
+        this.getNavigation().stop();
     }
 
     // ---------- Lưu / đọc dữ liệu ----------

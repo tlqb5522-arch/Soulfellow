@@ -1,0 +1,26 @@
+{
+  "textures": {
+    "wood": "minecraft:block/oak_planks",
+    "stone": "minecraft:block/cobblestone",
+    "knot": "minecraft:block/white_wool",
+    "particle": "minecraft:block/oak_planks"
+  },
+  "elements": [
+    { "from": [6, 11, 7], "to": [10, 13, 9], "faces": { "north": {"texture": "#wood"}, "south": {"texture": "#wood"}, "east": {"texture": "#wood"}, "west": {"texture": "#wood"}, "up": {"texture": "#wood"}, "down": {"texture": "#wood"} } },
+    { "from": [6, 3, 7], "to": [10, 5, 9], "faces": { "north": {"texture": "#wood"}, "south": {"texture": "#wood"}, "east": {"texture": "#wood"}, "west": {"texture": "#wood"}, "up": {"texture": "#wood"}, "down": {"texture": "#wood"} } },
+    { "from": [3, 6, 7], "to": [5, 10, 9], "faces": { "north": {"texture": "#wood"}, "south": {"texture": "#wood"}, "east": {"texture": "#wood"}, "west": {"texture": "#wood"}, "up": {"texture": "#wood"}, "down": {"texture": "#wood"} } },
+    { "from": [11, 6, 7], "to": [13, 10, 9], "faces": { "north": {"texture": "#wood"}, "south": {"texture": "#wood"}, "east": {"texture": "#wood"}, "west": {"texture": "#wood"}, "up": {"texture": "#wood"}, "down": {"texture": "#wood"} } },
+    { "from": [4, 10, 7], "to": [6, 12, 9], "faces": { "north": {"texture": "#stone"}, "south": {"texture": "#stone"}, "east": {"texture": "#stone"}, "west": {"texture": "#stone"}, "up": {"texture": "#stone"}, "down": {"texture": "#stone"} } },
+    { "from": [10, 10, 7], "to": [12, 12, 9], "faces": { "north": {"texture": "#stone"}, "south": {"texture": "#stone"}, "east": {"texture": "#stone"}, "west": {"texture": "#stone"}, "up": {"texture": "#stone"}, "down": {"texture": "#stone"} } },
+    { "from": [4, 4, 7], "to": [6, 6, 9], "faces": { "north": {"texture": "#stone"}, "south": {"texture": "#stone"}, "east": {"texture": "#stone"}, "west": {"texture": "#stone"}, "up": {"texture": "#stone"}, "down": {"texture": "#stone"} } },
+    { "from": [10, 4, 7], "to": [12, 6, 9], "faces": { "north": {"texture": "#stone"}, "south": {"texture": "#stone"}, "east": {"texture": "#stone"}, "west": {"texture": "#stone"}, "up": {"texture": "#stone"}, "down": {"texture": "#stone"} } },
+    { "from": [7, 13, 7], "to": [9, 15, 9], "faces": { "north": {"texture": "#knot"}, "south": {"texture": "#knot"}, "east": {"texture": "#knot"}, "west": {"texture": "#knot"}, "up": {"texture": "#knot"}, "down": {"texture": "#knot"} } }
+  ],
+  "display": {
+    "thirdperson_righthand": { "rotation": [0, 0, 0], "translation": [0, 3, 1], "scale": [0.55, 0.55, 0.55] },
+    "thirdperson_lefthand": { "rotation": [0, 0, 0], "translation": [0, 3, 1], "scale": [0.55, 0.55, 0.55] },
+    "firstperson_righthand": { "rotation": [0, -90, 25], "translation": [1.13, 3.2, 1.13], "scale": [0.68, 0.68, 0.68] },
+    "firstperson_lefthand": { "rotation": [0, -90, 25], "translation": [1.13, 3.2, 1.13], "scale": [0.68, 0.68, 0.68] },
+    "head": { "rotation": [0, 180, 0], "translation": [0, 13, 7], "scale": [1, 1, 1] }
+  }
+}

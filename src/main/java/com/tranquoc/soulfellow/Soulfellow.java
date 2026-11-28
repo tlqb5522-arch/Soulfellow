@@ -2,7 +2,9 @@ package com.tranquoc.soulfellow;
 
 import com.tranquoc.soulfellow.entity.SoulfellowEntity;
 import com.tranquoc.soulfellow.registry.CompanionRegistry;
+import com.tranquoc.soulfellow.registry.ModComponents;
 import com.tranquoc.soulfellow.registry.ModEntities;
+import com.tranquoc.soulfellow.registry.ModItems;
 import com.tranquoc.soulfellow.registry.ModMenus;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents;
@@ -16,6 +18,8 @@ public class Soulfellow implements ModInitializer {
 
 	@Override
 	public void onInitialize() {
+		ModComponents.init();
+		ModItems.init();
 		ModEntities.init();
 		ModMenus.init();
 

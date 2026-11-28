@@ -108,6 +108,17 @@ public class CompanionRegistry extends SavedData {
         }
     }
 
+    // Số Companion còn sống (chưa DEAD) của một người chơi.
+    public int countActiveCompanions(UUID owner) {
+        int count = 0;
+        for (CompanionRecord record : records.values()) {
+            if (owner.equals(record.owner()) && record.state() != RecordState.DEAD) {
+                count++;
+            }
+        }
+        return count;
+    }
+
     public CompanionRecord getRecord(UUID companionId) {
         return records.get(companionId);
     }
