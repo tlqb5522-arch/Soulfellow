@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "id": "soulfellow-test",
+  "version": "1.0.0",
+  "name": "Soulfellow tests",
+  "environment": "*",
+  "entrypoints": {
+    "fabric-gametest": [
+      "com.tranquoc.soulfellow.test.SoulfellowGameTest"
+    ]
+  }
+}

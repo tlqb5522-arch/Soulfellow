@@ -7,6 +7,7 @@ import com.mojang.brigadier.suggestion.SuggestionProvider;
 import com.tranquoc.soulfellow.entity.SoulfellowEntity;
 import com.tranquoc.soulfellow.registry.CompanionRecord;
 import com.tranquoc.soulfellow.registry.CompanionRegistry;
+import com.tranquoc.soulfellow.registry.RecordState;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
@@ -40,7 +41,7 @@ public final class CompanionCommands {
         List<String> ids = new ArrayList<>();
         if (player != null) {
             for (CompanionRecord r : CompanionRegistry.get(ctx.getSource().getServer()).allRecords()) {
-                if (player.getUUID().equals(r.owner())) {
+                if (player.getUUID().equals(r.owner()) && r.state() != RecordState.DEAD) {
                     ids.add(shortId(r.companionId()));
                 }
             }
@@ -91,7 +92,7 @@ public final class CompanionCommands {
         CompanionRegistry registry = CompanionRegistry.get(server);
         int count = 0;
         for (CompanionRecord r : registry.allRecords()) {
-            if (player.getUUID().equals(r.owner())) {
+            if (player.getUUID().equals(r.owner()) && r.state() != RecordState.DEAD) {
                 String line = describeRecord(server, registry, r);
                 source.sendSuccess(() -> Component.literal(line), false);
                 count++;

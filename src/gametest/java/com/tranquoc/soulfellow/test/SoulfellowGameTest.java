@@ -1,0 +1,217 @@
+package com.tranquoc.soulfellow.test;
+
+import com.tranquoc.soulfellow.control.Command;
+import com.tranquoc.soulfellow.entity.SoulfellowEntity;
+import com.tranquoc.soulfellow.menu.SoulfellowMenu;
+import com.tranquoc.soulfellow.registry.CompanionRecord;
+import com.tranquoc.soulfellow.registry.CompanionRegistry;
+import com.tranquoc.soulfellow.registry.ModEntities;
+import com.tranquoc.soulfellow.registry.RecordState;
+import java.util.UUID;
+import net.fabricmc.fabric.api.gametest.v1.GameTest;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.util.ProblemReporter;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.storage.TagValueInput;
+import net.minecraft.world.level.storage.TagValueOutput;
+import net.minecraft.world.phys.Vec3;
+
+// Các bài test cổng Prototype: lưu dữ liệu, chống nhân bản, người lạ không điều khiển được.
+public class SoulfellowGameTest {
+
+    // ---------- Tiện ích ----------
+
+    private static CompanionRegistry registry(GameTestHelper helper) {
+        return CompanionRegistry.get(helper.getLevel().getServer());
+    }
+
+    // Đặt sàn đá dưới khu test để Companion không rơi.
+    private static void floor(GameTestHelper helper) {
+        for (int x = 0; x < 4; x++) {
+            for (int z = 0; z < 4; z++) {
+                helper.setBlock(x, 0, z, Blocks.STONE);
+            }
+        }
+    }
+
+    // Companion đứng yên (không có AI) đã có chủ, để test không bị hành vi di chuyển làm nhiễu.
+    private static SoulfellowEntity ownedCompanion(GameTestHelper helper, Player owner) {
+        floor(helper);
+        SoulfellowEntity companion = helper.spawnWithNoFreeWill(ModEntities.SOULFELLOW, 1, 1, 1);
+        companion.bindTo(owner);
+        Vec3 at = companion.position();
+        owner.setPos(at.x + 1.0, at.y, at.z);
+        return companion;
+    }
+
+    private static CompoundTag save(GameTestHelper helper, SoulfellowEntity entity) {
+        TagValueOutput output = TagValueOutput.createWithContext(ProblemReporter.DISCARDING, helper.getLevel().registryAccess());
+        entity.saveWithoutId(output);
+        return output.buildResult();
+    }
+
+    private static SoulfellowEntity loadCopy(GameTestHelper helper, CompoundTag tag) {
+        SoulfellowEntity copy = ModEntities.SOULFELLOW.create(helper.getLevel(), EntitySpawnReason.LOAD);
+        copy.load(TagValueInput.create(ProblemReporter.DISCARDING, helper.getLevel().registryAccess(), tag));
+        return copy;
+    }
+
+    // ---------- Khung ----------
+
+    @GameTest
+    public void frameworkWorks(GameTestHelper helper) {
+        helper.setBlock(0, 1, 0, Blocks.STONE);
+        helper.assertBlockPresent(Blocks.STONE, 0, 1, 0);
+        helper.succeed();
+    }
+
+    // ---------- Sổ đăng ký ----------
+
+    @GameTest
+    public void registersOnFirstTick(GameTestHelper helper) {
+        Player owner = helper.makeMockPlayer(GameType.SURVIVAL);
+        SoulfellowEntity companion = ownedCompanion(helper, owner);
+        helper.succeedWhen(() -> {
+            CompanionRecord record = registry(helper).getRecord(companion.getCompanionId());
+            helper.assertTrue(record != null, "Companion was not registered");
+            helper.assertTrue(record.state() == RecordState.LOADED, "Record state should be LOADED");
+            helper.assertTrue(registry(helper).findLoaded(helper.getLevel().getServer(), companion.getCompanionId()) == companion,
+                    "findLoaded should return the companion");
+        });
+    }
+
+    // ---------- Lưu / đọc ----------
+
+    @GameTest
+    public void saveLoadKeepsEverything(GameTestHelper helper) {
+        Player owner = helper.makeMockPlayer(GameType.SURVIVAL);
+        SoulfellowEntity original = ownedCompanion(helper, owner);
+        original.setBondTier(4);
+        original.setShowBracelet(false);
+        original.getBag().setItem(5, new ItemStack(Items.DIAMOND, 7));
+
+        SoulfellowEntity copy = loadCopy(helper, save(helper, original));
+
+        helper.assertValueEqual(copy.getCompanionId(), original.getCompanionId(), "companionId");
+        helper.assertValueEqual(copy.getOwnerUuid(), owner.getUUID(), "owner");
+        helper.assertValueEqual(copy.getBondTier(), 4, "bond tier");
+        helper.assertValueEqual(copy.isShowBracelet(), false, "show bracelet");
+        helper.assertValueEqual(copy.getSkin(), original.getSkin(), "skin");
+        helper.assertValueEqual(copy.getGender(), original.getGender(), "gender");
+        helper.assertValueEqual(copy.getTraits(), original.getTraits(), "traits");
+        helper.assertValueEqual(copy.getAffinity(), original.getAffinity(), "affinity");
+        helper.assertTrue(copy.getBag().getItem(5).is(Items.DIAMOND) && copy.getBag().getItem(5).getCount() == 7,
+                "Bag slot 5 should hold 7 diamonds");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void newerDataVersionIsQuarantined(GameTestHelper helper) {
+        Player owner = helper.makeMockPlayer(GameType.SURVIVAL);
+        SoulfellowEntity original = ownedCompanion(helper, owner);
+        CompoundTag tag = save(helper, original);
+        tag.putInt("DataVersion", 99);
+
+        SoulfellowEntity copy = loadCopy(helper, tag);
+        helper.assertTrue(copy.isQuarantined(), "Data version 99 should be quarantined");
+        helper.succeed();
+    }
+
+    // ---------- Chống nhân bản ----------
+
+    @GameTest
+    public void duplicateCopyIsRemoved(GameTestHelper helper) {
+        Player owner = helper.makeMockPlayer(GameType.SURVIVAL);
+        SoulfellowEntity original = ownedCompanion(helper, owner);
+
+        // Chờ bản gốc trình diện với sổ đăng ký, rồi thả một bản sao cùng CompanionId vào thế giới.
+        helper.runAfterDelay(5, () -> {
+            SoulfellowEntity copy = loadCopy(helper, save(helper, original));
+            copy.setUUID(UUID.randomUUID());
+            Vec3 at = original.position();
+            copy.setPos(at.x + 1.0, at.y, at.z);
+            helper.getLevel().addFreshEntity(copy);
+
+            helper.runAfterDelay(5, () -> {
+                helper.assertTrue(original.isAlive(), "Original should stay");
+                helper.assertTrue(copy.isRemoved(), "Duplicate copy should be removed");
+                helper.succeed();
+            });
+        });
+    }
+
+    @GameTest
+    public void staleGenerationIsRemoved(GameTestHelper helper) {
+        Player owner = helper.makeMockPlayer(GameType.SURVIVAL);
+        SoulfellowEntity original = ownedCompanion(helper, owner);
+
+        helper.runAfterDelay(5, () -> {
+            CompoundTag tag = save(helper, original);
+            tag.putInt("Generation", 0); // cũ hơn bản ghi (generation 1)
+            original.discard();
+
+            SoulfellowEntity stale = loadCopy(helper, tag);
+            stale.setUUID(UUID.randomUUID());
+            Vec3 at = original.position();
+            stale.setPos(at.x, at.y, at.z);
+            helper.getLevel().addFreshEntity(stale);
+
+            helper.runAfterDelay(5, () -> {
+                helper.assertTrue(stale.isRemoved(), "Stale copy (generation 0) should be removed");
+                helper.succeed();
+            });
+        });
+    }
+
+    // ---------- Quyền điều khiển ----------
+
+    @GameTest
+    public void strangerCannotControl(GameTestHelper helper) {
+        Player owner = helper.makeMockPlayer(GameType.SURVIVAL);
+        Player stranger = helper.makeMockPlayer(GameType.SURVIVAL);
+        SoulfellowEntity companion = ownedCompanion(helper, owner);
+        Vec3 at = companion.position();
+        stranger.setPos(at.x - 1.0, at.y, at.z);
+
+        Command before = companion.getCommand();
+        stranger.setShiftKeyDown(true);
+        companion.interact(stranger, InteractionHand.MAIN_HAND, companion.position());
+        helper.assertValueEqual(companion.getCommand(), before, "command after stranger shift-click");
+
+        SoulfellowMenu menu = new SoulfellowMenu(1, stranger.getInventory(), companion);
+        helper.assertFalse(menu.stillValid(stranger), "Stranger must not keep the bag open");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void bagClosesWhenOwnerTooFar(GameTestHelper helper) {
+        Player owner = helper.makeMockPlayer(GameType.SURVIVAL);
+        SoulfellowEntity companion = ownedCompanion(helper, owner);
+
+        SoulfellowMenu menu = new SoulfellowMenu(1, owner.getInventory(), companion);
+        helper.assertTrue(menu.stillValid(owner), "Owner next to companion should keep the bag open");
+
+        // Bị đẩy ra xa 10 block (nổ, nước, mob...) thì túi phải đóng.
+        Vec3 at = companion.position();
+        owner.setPos(at.x + 10.0, at.y, at.z);
+        helper.assertFalse(menu.stillValid(owner), "Bag must close when owner is 10 blocks away");
+        helper.succeed();
+    }
+
+    // ---------- Giới hạn số Companion ----------
+
+    @GameTest
+    public void ownerCountIncludesCompanion(GameTestHelper helper) {
+        Player owner = helper.makeMockPlayer(GameType.SURVIVAL);
+        SoulfellowEntity companion = ownedCompanion(helper, owner);
+        helper.succeedWhen(() -> helper.assertValueEqual(
+                registry(helper).countActiveCompanions(owner.getUUID()), 1, "active companions of owner"));
+    }
+}
