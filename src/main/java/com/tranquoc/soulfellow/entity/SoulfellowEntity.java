@@ -2,6 +2,10 @@ package com.tranquoc.soulfellow.entity;
 
 import com.tranquoc.soulfellow.Soulfellow;
 import com.tranquoc.soulfellow.ai.CompanionFollowGoal;
+import com.tranquoc.soulfellow.ai.CompanionHurtByTargetGoal;
+import com.tranquoc.soulfellow.ai.CompanionMeleeGoal;
+import com.tranquoc.soulfellow.ai.CompanionOwnerHurtByTargetGoal;
+import com.tranquoc.soulfellow.ai.CompanionOwnerHurtTargetGoal;
 import com.tranquoc.soulfellow.ai.StayGoal;
 import com.tranquoc.soulfellow.command.CompanionCommands;
 import com.tranquoc.soulfellow.control.Command;
@@ -85,6 +89,8 @@ public class SoulfellowEntity extends PathfinderMob {
                 .add(Attributes.MAX_HEALTH, 20.0)
                 .add(Attributes.MOVEMENT_SPEED, 0.3)
                 .add(Attributes.ATTACK_DAMAGE, 1.0)
+                // Tốc độ đánh gốc như người chơi; vũ khí cầm tay sẽ cộng/trừ vào.
+                .add(Attributes.ATTACK_SPEED, 4.0)
                 .add(Attributes.FOLLOW_RANGE, 32.0);
     }
 
@@ -99,10 +105,16 @@ public class SoulfellowEntity extends PathfinderMob {
     @Override
     protected void registerGoals() {
         this.goalSelector.addGoal(0, new FloatGoal(this));
-        this.goalSelector.addGoal(1, new StayGoal(this));
-        this.goalSelector.addGoal(2, new CompanionFollowGoal(this, 1.0, 6.0F, 3.0F));
-        this.goalSelector.addGoal(3, new LookAtPlayerGoal(this, Player.class, 8.0F));
-        this.goalSelector.addGoal(4, new RandomLookAroundGoal(this));
+        this.goalSelector.addGoal(1, new CompanionMeleeGoal(this, 1.2));
+        this.goalSelector.addGoal(2, new StayGoal(this));
+        this.goalSelector.addGoal(3, new CompanionFollowGoal(this, 1.0, 6.0F, 3.0F));
+        this.goalSelector.addGoal(4, new LookAtPlayerGoal(this, Player.class, 8.0F));
+        this.goalSelector.addGoal(5, new RandomLookAroundGoal(this));
+
+        // Chọn mục tiêu theo thứ tự ưu tiên trong thiết kế (mục 6).
+        this.targetSelector.addGoal(1, new CompanionOwnerHurtByTargetGoal(this));
+        this.targetSelector.addGoal(2, new CompanionHurtByTargetGoal(this));
+        this.targetSelector.addGoal(3, new CompanionOwnerHurtTargetGoal(this));
     }
 
     @Override
@@ -141,10 +153,11 @@ public class SoulfellowEntity extends PathfinderMob {
     }
 
     private String debugLine(Player owner) {
-        return String.format("[%s] %s | %s | gen %d | tier %d | HP %.0f/%.0f | %.1f m",
+        String target = this.getTarget() != null ? this.getTarget().getName().getString() : "-";
+        return String.format("[%s] %s | %s | target %s | tier %d | HP %.0f/%.0f | %.1f m",
                 CompanionCommands.shortId(companionId), command,
                 this.getNavigation().isInProgress() ? "moving" : "idle",
-                generation, getBondTier(), this.getHealth(), this.getMaxHealth(), this.distanceTo(owner));
+                target, getBondTier(), this.getHealth(), this.getMaxHealth(), this.distanceTo(owner));
     }
 
     @Override
