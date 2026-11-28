@@ -6,9 +6,11 @@ import com.tranquoc.soulfellow.ai.StayGoal;
 import com.tranquoc.soulfellow.control.Command;
 import com.tranquoc.soulfellow.control.CompanionController;
 import com.tranquoc.soulfellow.menu.SoulfellowMenu;
+import com.tranquoc.soulfellow.registry.CompanionRegistry;
 import java.util.UUID;
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.ContainerHelper;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
@@ -31,12 +33,17 @@ public class SoulfellowEntity extends PathfinderMob {
 
     public static final int DATA_VERSION = 1;
     public static final int BAG_SIZE = 27;
+    private static final int REGISTRY_TOUCH_INTERVAL = 200; // 10 giây
 
     private UUID companionId = UUID.randomUUID();
     private UUID ownerUuid;
     private int generation = 1;
     private Command command = Command.STAY;
     private final SimpleContainer bag = new SimpleContainer(BAG_SIZE);
+
+    private int loadedDataVersion = DATA_VERSION;
+    private boolean quarantined = false;
+    private boolean registryChecked = false;
 
     private final CompanionController controller;
 
@@ -65,8 +72,24 @@ public class SoulfellowEntity extends PathfinderMob {
 
     @Override
     public void tick() {
+        if (this.level() instanceof ServerLevel serverLevel) {
+            CompanionRegistry registry = CompanionRegistry.get(serverLevel.getServer());
+
+            // Trình diện với sổ đăng ký ở tick đầu tiên.
+            if (!registryChecked) {
+                registryChecked = true;
+                if (!registry.onEntityLoaded(this)) {
+                    this.discard(); // xóa mà không rơi đồ
+                    return;
+                }
+            } else if (this.tickCount % REGISTRY_TOUCH_INTERVAL == 0) {
+                registry.touch(this);
+            }
+        }
+
         super.tick();
-        if (!this.level().isClientSide()) {
+
+        if (!this.level().isClientSide() && !quarantined) {
             controller.tick();
         }
     }
@@ -87,10 +110,16 @@ public class SoulfellowEntity extends PathfinderMob {
             return InteractionResult.SUCCESS;
         }
 
+        if (quarantined) {
+            player.sendOverlayMessage(Component.literal("This Soulfellow was saved by a newer mod version and is frozen."));
+            return InteractionResult.SUCCESS;
+        }
+
         // Tạm thời: chưa có chủ thì người right-click đầu tiên thành chủ (Bell sẽ thay ở Bước 6).
         if (ownerUuid == null) {
             ownerUuid = player.getUUID();
             command = Command.FOLLOW;
+            touchRegistry();
             player.sendOverlayMessage(Component.literal("Soulfellow is now yours. Following you."));
             return InteractionResult.SUCCESS;
         }
@@ -113,12 +142,19 @@ public class SoulfellowEntity extends PathfinderMob {
         return InteractionResult.SUCCESS;
     }
 
+    private void touchRegistry() {
+        if (this.level() instanceof ServerLevel serverLevel) {
+            CompanionRegistry.get(serverLevel.getServer()).touch(this);
+        }
+    }
+
     // ---------- Lưu / đọc dữ liệu ----------
 
     @Override
     protected void addAdditionalSaveData(final ValueOutput output) {
         super.addAdditionalSaveData(output);
-        output.putInt("DataVersion", DATA_VERSION);
+        // Bản bị đóng băng giữ nguyên số phiên bản cũ để không "hạ cấp" dữ liệu.
+        output.putInt("DataVersion", Math.max(loadedDataVersion, DATA_VERSION));
         output.store("CompanionId", UUIDUtil.CODEC, companionId);
         if (ownerUuid != null) {
             output.store("Owner", UUIDUtil.CODEC, ownerUuid);
@@ -131,9 +167,12 @@ public class SoulfellowEntity extends PathfinderMob {
     @Override
     protected void readAdditionalSaveData(final ValueInput input) {
         super.readAdditionalSaveData(input);
-        int version = input.getIntOr("DataVersion", 0);
-        if (version > DATA_VERSION) {
-            Soulfellow.LOGGER.warn("Soulfellow data version {} is newer than mod version {}", version, DATA_VERSION);
+        loadedDataVersion = input.getIntOr("DataVersion", DATA_VERSION);
+        if (loadedDataVersion > DATA_VERSION) {
+            quarantined = true;
+            this.setNoAi(true);
+            Soulfellow.LOGGER.warn("Soulfellow data version {} is newer than mod version {}; frozen",
+                    loadedDataVersion, DATA_VERSION);
         }
         companionId = input.read("CompanionId", UUIDUtil.CODEC).orElse(companionId);
         ownerUuid = input.read("Owner", UUIDUtil.CODEC).orElse(null);
@@ -146,13 +185,13 @@ public class SoulfellowEntity extends PathfinderMob {
 
     // ---------- Truy cập ----------
 
-    public Command getCommand() {
-        return command;
-    }
-
-    public UUID getOwnerUuid() {
-        return ownerUuid;
-    }
+    public Command getCommand() { return command; }
+    public UUID getOwnerUuid() { return ownerUuid; }
+    public UUID getCompanionId() { return companionId; }
+    public int getGeneration() { return generation; }
+    public int getLoadedDataVersion() { return loadedDataVersion; }
+    public boolean isQuarantined() { return quarantined; }
+    public SimpleContainer getBag() { return bag; }
 
     public Player getOwnerPlayer() {
         return ownerUuid == null ? null : this.level().getPlayerByUUID(ownerUuid);
@@ -160,9 +199,5 @@ public class SoulfellowEntity extends PathfinderMob {
 
     public boolean isOwnedBy(Player player) {
         return ownerUuid != null && ownerUuid.equals(player.getUUID());
-    }
-
-    public SimpleContainer getBag() {
-        return bag;
     }
 }

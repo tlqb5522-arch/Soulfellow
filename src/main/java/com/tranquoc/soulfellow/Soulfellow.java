@@ -1,8 +1,11 @@
 package com.tranquoc.soulfellow;
 
+import com.tranquoc.soulfellow.entity.SoulfellowEntity;
+import com.tranquoc.soulfellow.registry.CompanionRegistry;
 import com.tranquoc.soulfellow.registry.ModEntities;
 import com.tranquoc.soulfellow.registry.ModMenus;
 import net.fabricmc.api.ModInitializer;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents;
 import net.minecraft.resources.Identifier;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -15,6 +18,13 @@ public class Soulfellow implements ModInitializer {
 	public void onInitialize() {
 		ModEntities.init();
 		ModMenus.init();
+
+		ServerEntityEvents.ENTITY_UNLOAD.register((entity, level) -> {
+			if (entity instanceof SoulfellowEntity companion) {
+				CompanionRegistry.get(level.getServer()).onEntityUnloaded(companion);
+			}
+		});
+
 		LOGGER.info("Soulfellow da khoi dong");
 	}
 
