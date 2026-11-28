@@ -5,11 +5,15 @@ import com.tranquoc.soulfellow.ai.CompanionFollowGoal;
 import com.tranquoc.soulfellow.ai.StayGoal;
 import com.tranquoc.soulfellow.control.Command;
 import com.tranquoc.soulfellow.control.CompanionController;
+import com.tranquoc.soulfellow.menu.SoulfellowMenu;
 import java.util.UUID;
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.network.chat.Component;
+import net.minecraft.world.ContainerHelper;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.SimpleContainer;
+import net.minecraft.world.SimpleMenuProvider;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.PathfinderMob;
@@ -25,13 +29,14 @@ import net.minecraft.world.level.storage.ValueOutput;
 
 public class SoulfellowEntity extends PathfinderMob {
 
-    // Tăng số này mỗi khi đổi format dữ liệu.
     public static final int DATA_VERSION = 1;
+    public static final int BAG_SIZE = 27;
 
     private UUID companionId = UUID.randomUUID();
-    private UUID ownerUuid;            // null = chưa có chủ
+    private UUID ownerUuid;
     private int generation = 1;
     private Command command = Command.STAY;
+    private final SimpleContainer bag = new SimpleContainer(BAG_SIZE);
 
     private final CompanionController controller;
 
@@ -71,7 +76,7 @@ public class SoulfellowEntity extends PathfinderMob {
         return false;
     }
 
-    // ---------- Tương tác tạm thời (Bell sẽ thay ở Bước 6) ----------
+    // ---------- Tương tác ----------
 
     @Override
     protected InteractionResult mobInteract(Player player, InteractionHand hand) {
@@ -82,6 +87,7 @@ public class SoulfellowEntity extends PathfinderMob {
             return InteractionResult.SUCCESS;
         }
 
+        // Tạm thời: chưa có chủ thì người right-click đầu tiên thành chủ (Bell sẽ thay ở Bước 6).
         if (ownerUuid == null) {
             ownerUuid = player.getUUID();
             command = Command.FOLLOW;
@@ -89,7 +95,7 @@ public class SoulfellowEntity extends PathfinderMob {
             return InteractionResult.SUCCESS;
         }
 
-        if (!ownerUuid.equals(player.getUUID())) {
+        if (!isOwnedBy(player)) {
             player.sendOverlayMessage(Component.literal("This Soulfellow already has an owner."));
             return InteractionResult.SUCCESS;
         }
@@ -100,7 +106,9 @@ public class SoulfellowEntity extends PathfinderMob {
             String text = (command == Command.FOLLOW) ? "Following you." : "Staying here.";
             player.sendOverlayMessage(Component.literal(text));
         } else {
-            player.sendOverlayMessage(Component.literal("Command: " + command));
+            player.openMenu(new SimpleMenuProvider(
+                    (containerId, inventory, p) -> new SoulfellowMenu(containerId, inventory, this),
+                    this.getDisplayName()));
         }
         return InteractionResult.SUCCESS;
     }
@@ -117,6 +125,7 @@ public class SoulfellowEntity extends PathfinderMob {
         }
         output.putInt("Generation", generation);
         output.putString("Command", command.name());
+        ContainerHelper.saveAllItems(output, bag.getItems());
     }
 
     @Override
@@ -130,6 +139,8 @@ public class SoulfellowEntity extends PathfinderMob {
         ownerUuid = input.read("Owner", UUIDUtil.CODEC).orElse(null);
         generation = input.getIntOr("Generation", 1);
         command = Command.fromName(input.getStringOr("Command", "STAY"));
+        bag.clearContent();
+        ContainerHelper.loadAllItems(input, bag.getItems());
         this.setPersistenceRequired();
     }
 
@@ -145,5 +156,13 @@ public class SoulfellowEntity extends PathfinderMob {
 
     public Player getOwnerPlayer() {
         return ownerUuid == null ? null : this.level().getPlayerByUUID(ownerUuid);
+    }
+
+    public boolean isOwnedBy(Player player) {
+        return ownerUuid != null && ownerUuid.equals(player.getUUID());
+    }
+
+    public SimpleContainer getBag() {
+        return bag;
     }
 }

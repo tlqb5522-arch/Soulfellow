@@ -1,6 +1,7 @@
 package com.tranquoc.soulfellow;
 
 import com.tranquoc.soulfellow.registry.ModEntities;
+import com.tranquoc.soulfellow.registry.ModMenus;
 import net.fabricmc.api.ModInitializer;
 import net.minecraft.resources.Identifier;
 import org.slf4j.Logger;
@@ -13,6 +14,7 @@ public class Soulfellow implements ModInitializer {
 	@Override
 	public void onInitialize() {
 		ModEntities.init();
+		ModMenus.init();
 		LOGGER.info("Soulfellow da khoi dong");
 	}
 

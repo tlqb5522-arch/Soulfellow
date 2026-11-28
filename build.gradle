@@ -20,6 +20,12 @@ loom {
 			sourceSet sourceSets.client
 		}
 	}
+
+	runs {
+		client {
+			programArgs "--username", "TranQuoc"
+		}
+	}
 }
 
 dependencies {
