@@ -8,7 +8,8 @@ import com.tranquoc.soulfellow.ai.CompanionMeleeGoal;
 import com.tranquoc.soulfellow.ai.CompanionOwnerHurtByTargetGoal;
 import com.tranquoc.soulfellow.ai.CompanionOwnerHurtTargetGoal;
 import com.tranquoc.soulfellow.ai.ShieldControl;
-import com.tranquoc.soulfellow.ai.CompanionBowGoal;
+import com.tranquoc.soulfellow.ai.CompanionRangedGoal;
+import com.tranquoc.soulfellow.ai.RangedCombat;
 import com.tranquoc.soulfellow.ai.WeaponSwitcher;
 import com.tranquoc.soulfellow.ai.StayGoal;
 import com.tranquoc.soulfellow.command.CompanionCommands;
@@ -136,7 +137,7 @@ public class SoulfellowEntity extends PathfinderMob {
     protected void registerGoals() {
         this.goalSelector.addGoal(0, new FloatGoal(this));
         this.goalSelector.addGoal(1, new CompanionMeleeGoal(this, 1.2));
-        this.goalSelector.addGoal(1, new CompanionBowGoal(this, 1.0));
+        this.goalSelector.addGoal(1, new CompanionRangedGoal(this, 1.0));
         this.goalSelector.addGoal(2, new StayGoal(this));
         this.goalSelector.addGoal(3, new CompanionFollowGoal(this, 1.0, 6.0F, 3.0F));
         this.goalSelector.addGoal(4, new LookAtPlayerGoal(this, Player.class, 8.0F));
@@ -293,6 +294,12 @@ public class SoulfellowEntity extends PathfinderMob {
         } else if (!slow && applied) {
             speed.removeModifier(USING_ITEM_SLOW_ID);
         }
+    }
+
+    // A2: nỏ của game hỏi "người bắn" lấy đạn ở đâu khi nạp; Companion lấy từ tay phụ rồi túi.
+    @Override
+    public ItemStack getProjectile(ItemStack heldWeapon) {
+        return RangedCombat.findAmmo(this, heldWeapon);
     }
 
     public ShieldControl getShieldControl() { return shieldControl; }

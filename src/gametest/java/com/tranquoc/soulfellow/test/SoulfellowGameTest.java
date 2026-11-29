@@ -21,6 +21,7 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.item.CrossbowItem;
 import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.ai.attributes.Attributes;
@@ -411,5 +412,26 @@ public class SoulfellowGameTest {
         companion.getWeaponSwitcher().chooseWeapon(2.0);
         helper.assertTrue(companion.getMainHandItem().is(Items.IRON_SWORD), "Close target: should hold the sword");
         helper.succeed();
+    }
+
+    // ---------- A2: nỏ ----------
+
+    @GameTest(maxTicks = 80)
+    public void crossbowLoadsAndShoots(GameTestHelper helper) {
+        floor(helper);
+        SoulfellowEntity companion = helper.spawnWithNoFreeWill(ModEntities.SOULFELLOW, 0, 1, 0);
+        companion.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.CROSSBOW));
+        companion.getBag().setItem(2, new ItemStack(Items.ARROW, 5));
+        Zombie zombie = helper.spawnWithNoFreeWill(EntityTypes.ZOMBIE, 3, 1, 3);
+        companion.startUsingItem(net.minecraft.world.InteractionHand.MAIN_HAND);
+        helper.runAfterDelay(30, () -> {
+            helper.assertTrue(CrossbowItem.isCharged(companion.getMainHandItem()), "Crossbow should be loaded after 1.25s");
+            helper.assertValueEqual(companion.getBag().getItem(2).getCount(), 4, "arrows left after loading");
+            companion.releaseUsingItem();
+            helper.assertTrue(RangedCombat.shootCrossbow(companion, zombie), "Loaded crossbow should fire");
+            helper.assertFalse(CrossbowItem.isCharged(companion.getMainHandItem()), "Crossbow is empty after firing");
+            helper.assertValueEqual(companion.getMainHandItem().getDamageValue(), 1, "crossbow damage after one shot");
+            helper.succeed();
+        });
     }
 }

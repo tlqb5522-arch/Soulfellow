@@ -7,13 +7,16 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.goal.Goal;
 import net.minecraft.world.item.BowItem;
+import net.minecraft.world.item.CrossbowItem;
+import net.minecraft.world.item.ItemStack;
 
-// A2: bắn cung như người chơi. Dựa trên RangedBowAttackGoal của game, thêm:
-// - kéo căng 20 tick rồi mới thả (lực đầy, tên chí mạng),
+// A2: bắn cung và nỏ như người chơi. Dựa trên RangedBowAttackGoal / RangedCrossbowAttackGoal của game, thêm:
+// - cung: kéo căng 20 tick rồi mới thả (lực đầy, tên chí mạng),
+// - nỏ: nạp (Quick Charge nạp nhanh hơn), giữ nỏ đã nạp, bắn khi có đường; hết trận vẫn giữ nỏ đã nạp,
 // - giữ khoảng cách theo tính cách, lùi khi địch áp sát, né ngang khi đứng bắn,
 // - không thả tên khi đường bắn vướng chủ/người chơi/Companion/thú nuôi/dân làng; né sang để tìm góc,
 // - lệnh STAY: đứng tại chỗ bắn.
-public class CompanionBowGoal extends Goal {
+public class CompanionRangedGoal extends Goal {
     private static final int FULL_DRAW_TICKS = 20;
 
     private final SoulfellowEntity companion;
@@ -24,7 +27,7 @@ public class CompanionBowGoal extends Goal {
     private float strafeSide = 0.5F;
     private boolean strafing;
 
-    public CompanionBowGoal(SoulfellowEntity companion, double speedModifier) {
+    public CompanionRangedGoal(SoulfellowEntity companion, double speedModifier) {
         this.companion = companion;
         this.speedModifier = speedModifier;
         this.setFlags(EnumSet.of(Goal.Flag.MOVE, Goal.Flag.LOOK));
@@ -97,6 +100,11 @@ public class CompanionBowGoal extends Goal {
             shotCooldown--;
         }
 
+        if (RangedCombat.isCrossbow(companion.getMainHandItem())) {
+            tickCrossbow(target, canSee, clear);
+            return;
+        }
+
         if (companion.isUsingItem() && companion.getUsedItemHand() == InteractionHand.MAIN_HAND) {
             if (!canSee && seeTime < -60) {
                 companion.stopUsingItem();
@@ -109,6 +117,24 @@ public class CompanionBowGoal extends Goal {
                 shotCooldown = CombatStyle.bowShotCooldown(companion.getTraits());
             }
         } else if (!companion.isUsingItem() && shotCooldown <= 0 && seeTime > -60) {
+            companion.startUsingItem(InteractionHand.MAIN_HAND);
+        }
+    }
+
+    private void tickCrossbow(LivingEntity target, boolean canSee, boolean clear) {
+        ItemStack crossbow = companion.getMainHandItem();
+        boolean loading = companion.isUsingItem() && companion.getUsedItemHand() == InteractionHand.MAIN_HAND;
+        if (CrossbowItem.isCharged(crossbow)) {
+            if (loading) {
+                companion.releaseUsingItem(); // nạp xong: thả tay, nỏ giữ trạng thái đã nạp
+                return;
+            }
+            if (shotCooldown <= 0 && canSee && clear) {
+                RangedCombat.shootCrossbow(companion, target);
+                shotCooldown = CombatStyle.bowShotCooldown(companion.getTraits());
+            }
+        } else if (!loading && !companion.isUsingItem() && RangedCombat.hasAmmo(companion, crossbow)) {
+            // Game tự nạp tên khi giữ đủ thời gian (onUseTick của nỏ).
             companion.startUsingItem(InteractionHand.MAIN_HAND);
         }
     }

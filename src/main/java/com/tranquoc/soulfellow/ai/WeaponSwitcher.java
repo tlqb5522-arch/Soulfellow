@@ -7,10 +7,11 @@ import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.item.CrossbowItem;
 import net.minecraft.world.item.ItemStack;
 
 // A2: tự đổi vũ khí giữa trận, lấy từ túi.
-// - Mục tiêu từ 5 block trở ra và có cung + tên: cầm cung.
+// - Mục tiêu từ 5 block trở ra và có cung/nỏ bắn được: cầm lên (ưu tiên nỏ đã nạp).
 // - Mục tiêu gần (< 3 block): cầm vũ khí cận chiến tốt nhất trong túi (hoặc cất cung, tay không).
 // Có thời gian chờ giữa hai lần đổi để không đổi qua đổi lại liên tục.
 public class WeaponSwitcher {
@@ -27,13 +28,12 @@ public class WeaponSwitcher {
 
     // Đang cầm cung và còn tên.
     public boolean rangedReady() {
-        ItemStack main = companion.getMainHandItem();
-        return RangedCombat.isBow(main) && RangedCombat.hasAmmo(companion, main);
+        return RangedCombat.canFire(companion, companion.getMainHandItem());
     }
 
-    // Có cung + tên trong tay hoặc trong túi.
+    // Có cung/nỏ bắn được trong tay hoặc trong túi.
     public boolean hasRangedOption() {
-        return rangedReady() || findBowWithAmmo() >= 0;
+        return rangedReady() || findRangedReady() >= 0;
     }
 
     public void tick() {
@@ -58,35 +58,40 @@ public class WeaponSwitcher {
     public void chooseWeapon(double distanceToTarget) {
         ItemStack main = companion.getMainHandItem();
         if (distanceToTarget >= SWITCH_TO_BOW_DIST) {
-            if (RangedCombat.isBow(main)) {
+            if (RangedCombat.canFire(companion, main)) {
                 return;
             }
-            int bowSlot = findBowWithAmmo();
-            if (bowSlot >= 0) {
-                swapWithBag(bowSlot);
+            int rangedSlot = findRangedReady();
+            if (rangedSlot >= 0) {
+                swapWithBag(rangedSlot);
             }
         } else if (distanceToTarget < SWITCH_TO_MELEE_DIST) {
             int meleeSlot = findBestMelee(meleeScore(main));
             if (meleeSlot >= 0) {
                 swapWithBag(meleeSlot);
-            } else if (RangedCombat.isBow(main)) {
+            } else if (RangedCombat.isRangedWeapon(main)) {
                 int empty = findEmptySlot();
                 if (empty >= 0) {
-                    swapWithBag(empty); // cất cung, đánh tay không
+                    swapWithBag(empty); // cất cung/nỏ, đánh tay không
                 }
             }
         }
     }
 
-    private int findBowWithAmmo() {
+    // Ưu tiên nỏ đã nạp sẵn (bắn ngay được), rồi tới cung/nỏ còn đạn.
+    private int findRangedReady() {
         SimpleContainer bag = companion.getBag();
+        int fallback = -1;
         for (int i = 0; i < bag.getContainerSize(); i++) {
             ItemStack stack = bag.getItem(i);
-            if (RangedCombat.isBow(stack) && RangedCombat.hasAmmo(companion, stack)) {
+            if (RangedCombat.isCrossbow(stack) && CrossbowItem.isCharged(stack)) {
                 return i;
             }
+            if (fallback < 0 && RangedCombat.canFire(companion, stack)) {
+                fallback = i;
+            }
         }
-        return -1;
+        return fallback;
     }
 
     // Vũ khí cận chiến mạnh hơn món đang cầm (cung coi như 0).
@@ -106,7 +111,7 @@ public class WeaponSwitcher {
 
     // Sát thương cộng thêm khi cầm ở tay chính; chỉ tính đồ có thành phần vũ khí (kiếm, rìu...).
     private static double meleeScore(ItemStack stack) {
-        if (stack.isEmpty() || RangedCombat.isBow(stack) || !stack.has(DataComponents.WEAPON)) {
+        if (stack.isEmpty() || RangedCombat.isRangedWeapon(stack) || !stack.has(DataComponents.WEAPON)) {
             return 0.0;
         }
         double[] bonus = {0.0};
