@@ -19,6 +19,7 @@ import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.monster.zombie.Zombie;
 import net.minecraft.world.entity.monster.zombie.ZombifiedPiglin;
 import net.minecraft.world.entity.player.Player;
@@ -264,6 +265,25 @@ public class SoulfellowGameTest {
                 "Brave should chase farther");
         helper.assertTrue(CombatStyle.unseenMemoryTicks(List.of(Trait.BRAVE)) > CombatStyle.unseenMemoryTicks(List.of()),
                 "Brave should chase longer");
+        helper.succeed();
+    }
+
+    // ---------- A1e: độ bền như người chơi ----------
+
+    @GameTest
+    public void weaponAndArmorWearDown(GameTestHelper helper) {
+        floor(helper);
+        SoulfellowEntity companion = helper.spawnWithNoFreeWill(ModEntities.SOULFELLOW, 0, 1, 0);
+        Zombie zombie = helper.spawnWithNoFreeWill(EntityTypes.ZOMBIE, 1, 1, 0);
+        companion.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.DIAMOND_SWORD));
+        companion.setItemSlot(EquipmentSlot.CHEST, new ItemStack(Items.IRON_CHESTPLATE));
+
+        companion.doHurtTarget(helper.getLevel(), zombie);
+        helper.assertValueEqual(companion.getMainHandItem().getDamageValue(), 1, "sword damage after one hit");
+
+        companion.hurtServer(helper.getLevel(), helper.getLevel().damageSources().mobAttack(zombie), 4.0F);
+        helper.assertTrue(companion.getItemBySlot(EquipmentSlot.CHEST).getDamageValue() >= 1,
+                "Chestplate should lose durability when hit");
         helper.succeed();
     }
 }
