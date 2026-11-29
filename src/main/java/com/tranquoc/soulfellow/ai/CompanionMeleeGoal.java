@@ -36,6 +36,7 @@ public class CompanionMeleeGoal extends Goal {
     private boolean critPending;
     private int critWaitTicks;
 
+    private boolean strafing;
     private int strafeTicks;
     private float strafeSide = 0.5F;
 
@@ -92,6 +93,7 @@ public class CompanionMeleeGoal extends Goal {
         }
         companion.setAggressive(false);
         companion.getNavigation().stop();
+        endStrafe();
         this.lastTarget = null;
         this.critPending = false;
     }
@@ -123,6 +125,7 @@ public class CompanionMeleeGoal extends Goal {
 
         // ----- Đang nhảy để chém chí mạng -----
         if (this.critPending) {
+            endStrafe();
             this.critWaitTicks++;
             boolean falling = !companion.onGround() && companion.getDeltaMovement().y < 0.0;
             boolean landed = companion.onGround() && this.critWaitTicks > 2;
@@ -142,6 +145,7 @@ public class CompanionMeleeGoal extends Goal {
 
         // ----- Đòn đã sẵn sàng -----
         if (this.ticksUntilNextAttack <= 0 && inReach && canSee) {
+            endStrafe();
             if (canStartCrit()) {
                 companion.getNavigation().stop();
                 companion.getJumpControl().jump();
@@ -154,6 +158,7 @@ public class CompanionMeleeGoal extends Goal {
         }
 
         if (staying()) {
+            endStrafe();
             return;
         }
 
@@ -163,6 +168,7 @@ public class CompanionMeleeGoal extends Goal {
             return;
         }
 
+        endStrafe();
         this.strafeTicks = 0;
         moveTowards(target);
     }
@@ -186,9 +192,20 @@ public class CompanionMeleeGoal extends Goal {
             }
         }
         this.strafeTicks--;
+        this.strafing = true;
         companion.getNavigation().stop();
         this.ticksUntilNextPathRecalculation = 0; // hết hồi chiêu thì tính lại đường ngay
         companion.getMoveControl().strafe(CombatStyle.strafeBackward(companion.getTraits()), this.strafeSide);
+    }
+
+    // MoveControl chỉ tự xóa lực tiến/lùi sau khi né, không xóa lực ngang,
+    // nên phải tự xóa, không thì Companion trượt ngang một đoạn sau trận.
+    private void endStrafe() {
+        if (this.strafing) {
+            this.strafing = false;
+            companion.xxa = 0.0F;
+            companion.zza = 0.0F;
+        }
     }
 
     private boolean canStartCrit() {
