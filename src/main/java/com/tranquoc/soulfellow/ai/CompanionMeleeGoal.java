@@ -15,6 +15,7 @@ import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.goal.Goal;
 import net.minecraft.world.item.TridentItem;
+import net.minecraft.world.item.component.AttackRange;
 
 // Cận chiến kiểu người chơi. Dựa trên MeleeAttackGoal của game, thêm:
 // - hồi chiêu theo tốc độ đánh của vũ khí (chỉ đánh khi đòn gần nạp đầy),
@@ -39,6 +40,8 @@ public class CompanionMeleeGoal extends Goal {
     private int critWaitTicks;
 
     private boolean strafing;
+    // Đang lùi giữ tầm cho giáo (tick); lâu quá hoặc va tường thì đổi vũ khí.
+    private int backOffTicks;
 
     // A2c: Riptide — đang giữ đinh ba để lao (tick), và thời gian chờ giữa hai lần lao.
     private int riptideCharge;
@@ -50,6 +53,28 @@ public class CompanionMeleeGoal extends Goal {
         this.companion = companion;
         this.speedModifier = speedModifier;
         this.setFlags(EnumSet.of(Goal.Flag.MOVE, Goal.Flag.LOOK, Goal.Flag.JUMP));
+    }
+
+    // ---------- Tầm đánh theo vũ khí (AttackRange của game) ----------
+
+    private AttackRange range() {
+        return companion.getAttackRangeWith(companion.getMainHandItem());
+    }
+
+    // Khoảng cách từ mắt Companion tới hộp va chạm của mục tiêu (cách game đo tầm đánh).
+    private double reachDistance(LivingEntity target) {
+        return Math.sqrt(target.getBoundingBox().distanceToSqr(companion.getEyePosition()));
+    }
+
+    private boolean inReach(LivingEntity target) {
+        return range().isInRange(companion, target.getBoundingBox(), 0.0);
+    }
+
+    // Vũ khí có tầm tối thiểu (giáo...) mà địch đứng sát quá.
+    private boolean tooClose(LivingEntity target) {
+        AttackRange range = range();
+        double min = range.effectiveMinRange(companion) - range.hitboxMargin();
+        return min > 0.0 && reachDistance(target) < min;
     }
 
     private boolean staying() {
@@ -68,9 +93,9 @@ public class CompanionMeleeGoal extends Goal {
             return false;
         }
         if (staying()) {
-            return companion.isWithinMeleeAttackRange(target);
+            return inReach(target) || tooClose(target);
         }
-        return companion.getNavigation().createPath(target, 0) != null || companion.isWithinMeleeAttackRange(target);
+        return companion.getNavigation().createPath(target, 0) != null || inReach(target);
     }
 
     @Override
@@ -81,7 +106,8 @@ public class CompanionMeleeGoal extends Goal {
         }
         if (staying()) {
             // Đứng yên: mục tiêu ra khỏi tầm tay (cộng chút dư) thì thôi.
-            return companion.distanceToSqr(target) <= 9.0;
+            double max = range().effectiveMaxRange(companion) + 1.0;
+            return reachDistance(target) <= max;
         }
         return true;
     }
@@ -135,7 +161,7 @@ public class CompanionMeleeGoal extends Goal {
         companion.getLookControl().setLookAt(target, 30.0F, 30.0F);
         this.ticksUntilNextAttack = Math.max(this.ticksUntilNextAttack - 1, 0);
 
-        boolean inReach = companion.isWithinMeleeAttackRange(target);
+        boolean inReach = inReach(target);
         boolean canSee = companion.getSensing().hasLineOfSight(target);
 
         // Báo cho khiên: chỉ coi là "sắp chém" khi đòn đã nạp VÀ mục tiêu trong tầm tay.
@@ -205,6 +231,23 @@ public class CompanionMeleeGoal extends Goal {
             return;
         }
 
+        // ----- Vũ khí có tầm tối thiểu (giáo) mà địch áp sát: lùi giữ tầm -----
+        if (tooClose(target)) {
+            if (staying() || backOffTicks > 30) {
+                // Không lùi được (đứng yên / kẹt tường): đổi sang vũ khí đánh sát trong túi.
+                endStrafe();
+                companion.getWeaponSwitcher().swapToCloseQuarters(reachDistance(target));
+                backOffTicks = 0;
+                return;
+            }
+            backOffTicks += companion.horizontalCollision ? 3 : 1;
+            companion.getNavigation().stop();
+            this.strafing = true;
+            companion.getMoveControl().strafe(-0.8F, this.strafeSide * 0.3F);
+            return;
+        }
+        backOffTicks = 0;
+
         if (staying()) {
             endStrafe();
             return;
@@ -218,6 +261,12 @@ public class CompanionMeleeGoal extends Goal {
 
         endStrafe();
         this.strafeTicks = 0;
+        // Vũ khí tầm xa (giáo): chỉ áp tới mép tầm, không áp sát hẳn.
+        if (range().effectiveMinRange(companion) > 0.0
+                && reachDistance(target) <= range().effectiveMaxRange(companion)) {
+            companion.getNavigation().stop();
+            return;
+        }
         moveTowards(target);
     }
 

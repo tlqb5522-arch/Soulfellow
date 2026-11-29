@@ -71,7 +71,7 @@ public class CompanionHuntGoal extends TargetGoal {
 
         for (Mob mob : found) {
             // Có cung thì bắn được cả quái không đi tới được (đang bay, bên kia vực...).
-            if (ranged || companion.isWithinMeleeAttackRange(mob) || companion.getNavigation().createPath(mob, 0) != null) {
+            if (ranged || companion.distanceTo(mob) <= 3.0 || companion.getNavigation().createPath(mob, 0) != null) {
                 return mob;
             }
         }

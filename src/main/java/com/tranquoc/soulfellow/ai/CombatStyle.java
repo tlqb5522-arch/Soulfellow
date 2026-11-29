@@ -139,4 +139,12 @@ public final class CombatStyle {
     public static boolean riptidesOnLand(List<Trait> traits) {
         return !traits.contains(Trait.COWARDLY);
     }
+
+    // A2d: nghỉ bao lâu giữa hai lần lao giáo. Dũng cảm lao liên tục, Nhát gan ít lao.
+    public static int spearChargeCooldown(List<Trait> traits) {
+        if (traits.contains(Trait.BRAVE)) return 30;
+        if (traits.contains(Trait.COWARDLY)) return 100;
+        if (traits.contains(Trait.LAZY)) return 90;
+        return 60;
+    }
 }

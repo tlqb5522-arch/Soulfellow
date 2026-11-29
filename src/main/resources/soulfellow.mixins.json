@@ -3,8 +3,7 @@
 	"package": "com.tranquoc.soulfellow.mixin",
 	"compatibilityLevel": "JAVA_25",
 	"mixins": [
-		"MobAccessor",
-		"NearestAttackableTargetGoalAccessor"
+		"NearestAttackableTargetGoalMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1

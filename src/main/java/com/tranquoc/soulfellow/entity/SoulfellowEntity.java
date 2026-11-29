@@ -9,6 +9,7 @@ import com.tranquoc.soulfellow.ai.CompanionOwnerHurtByTargetGoal;
 import com.tranquoc.soulfellow.ai.CompanionOwnerHurtTargetGoal;
 import com.tranquoc.soulfellow.ai.ShieldControl;
 import com.tranquoc.soulfellow.ai.CompanionRangedGoal;
+import com.tranquoc.soulfellow.ai.CompanionSpearChargeGoal;
 import com.tranquoc.soulfellow.ai.RangedCombat;
 import com.tranquoc.soulfellow.ai.CompanionTargetRules;
 import com.tranquoc.soulfellow.ai.WeaponSwitcher;
@@ -29,6 +30,7 @@ import java.util.List;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import net.minecraft.core.UUIDUtil;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
@@ -143,6 +145,8 @@ public class SoulfellowEntity extends PathfinderMob {
     @Override
     protected void registerGoals() {
         this.goalSelector.addGoal(0, new FloatGoal(this));
+        // A2d: lao giáo ưu tiên hơn cận chiến (được chen ngang khi đủ đà).
+        this.goalSelector.addGoal(0, new CompanionSpearChargeGoal(this, 1.4));
         this.goalSelector.addGoal(1, new CompanionMeleeGoal(this, 1.2));
         this.goalSelector.addGoal(1, new CompanionRangedGoal(this, 1.0));
         this.goalSelector.addGoal(2, new StayGoal(this));
@@ -238,7 +242,8 @@ public class SoulfellowEntity extends PathfinderMob {
         ItemStack weapon = this.getMainHandItem();
         boolean hit = super.doHurtTarget(level, target);
         if (hit && !weapon.isEmpty() && target instanceof LivingEntity living) {
-            if (weapon.hurtEnemy(living, this)) {
+            // Mob.doHurtTarget đã gọi hurtEnemy; chỉ còn thiếu bước trừ độ bền như Player.
+            if (weapon.has(DataComponents.WEAPON)) {
                 weapon.postHurtEnemy(living, this); // kiếm -1, rìu/công cụ -2, có tính Unbreaking
             }
         }
@@ -314,7 +319,9 @@ public class SoulfellowEntity extends PathfinderMob {
         if (speed == null) {
             return;
         }
-        boolean slow = this.isUsingItem() && !this.isPassenger();
+        // Lao giáo thì không bị chậm (cần tốc độ để gây sát thương).
+        boolean slow = this.isUsingItem() && !this.isPassenger()
+                && !this.getUseItem().has(DataComponents.KINETIC_WEAPON);
         boolean applied = speed.getModifier(USING_ITEM_SLOW_ID) != null;
         if (slow && !applied) {
             speed.addTransientModifier(USING_ITEM_SLOW);

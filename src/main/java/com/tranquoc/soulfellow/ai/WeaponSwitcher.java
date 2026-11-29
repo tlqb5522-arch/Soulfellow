@@ -10,6 +10,7 @@ import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.tags.EntityTypeTags;
 import net.minecraft.world.item.CrossbowItem;
 import net.minecraft.world.item.enchantment.Enchantments;
+import net.minecraft.world.item.component.AttackRange;
 import net.minecraft.world.item.ItemStack;
 
 // A2: tự đổi vũ khí giữa trận, lấy từ túi.
@@ -64,13 +65,20 @@ public class WeaponSwitcher {
             if (RangedCombat.canFire(companion, main)) {
                 return;
             }
+            // A2d: đang cầm giáo và địch trong tầm lao (≤ 10 block) thì giữ giáo để lao.
+            if (main.has(DataComponents.KINETIC_WEAPON) && distanceToTarget <= 10.0) {
+                return;
+            }
             int rangedSlot = findRangedReady();
             if (rangedSlot >= 0) {
                 swapWithBag(rangedSlot);
             }
         } else if (distanceToTarget < SWITCH_TO_MELEE_DIST) {
             LivingEntity target = companion.getTarget();
-            int meleeSlot = findBestMelee(meleeScore(main, target), target);
+            // Giáo (tầm tối thiểu) không đánh được ở cự ly sát: coi như 0 để đổi sang món khác.
+            double reach = Math.max(0.0, distanceToTarget - 0.3);
+            double current = usableAt(main, reach) ? meleeScore(main, target) : 0.0;
+            int meleeSlot = findBestMelee(current, target, reach);
             if (meleeSlot >= 0) {
                 swapWithBag(meleeSlot);
             } else if (RangedCombat.isRangedWeapon(main)) {
@@ -99,11 +107,14 @@ public class WeaponSwitcher {
     }
 
     // Vũ khí cận chiến mạnh hơn món đang cầm (cung coi như 0).
-    private int findBestMelee(double currentScore, LivingEntity target) {
+    private int findBestMelee(double currentScore, LivingEntity target, double reach) {
         SimpleContainer bag = companion.getBag();
         int best = -1;
         double bestScore = currentScore;
         for (int i = 0; i < bag.getContainerSize(); i++) {
+            if (!usableAt(bag.getItem(i), reach)) {
+                continue; // không rút giáo ra đánh sát
+            }
             double score = meleeScore(bag.getItem(i), target);
             if (score > bestScore) {
                 bestScore = score;
@@ -134,6 +145,42 @@ public class WeaponSwitcher {
             }
         });
         return bonus[0];
+    }
+
+    // Giáo bị địch áp sát mà không lùi được: lấy vũ khí đánh được ở cự ly này (không có tầm tối thiểu).
+    public void swapToCloseQuarters(double reachDistance) {
+        if (cooldown > 0) {
+            return;
+        }
+        SimpleContainer bag = companion.getBag();
+        LivingEntity target = companion.getTarget();
+        int best = -1;
+        double bestScore = 0.0;
+        for (int i = 0; i < bag.getContainerSize(); i++) {
+            ItemStack stack = bag.getItem(i);
+            if (!usableAt(stack, reachDistance)) {
+                continue;
+            }
+            double score = meleeScore(stack, target);
+            if (score > bestScore) {
+                bestScore = score;
+                best = i;
+            }
+        }
+        if (best >= 0) {
+            swapWithBag(best);
+        } else {
+            int empty = findEmptySlot();
+            if (empty >= 0) {
+                swapWithBag(empty); // cất giáo, đánh tay không
+            }
+        }
+    }
+
+    // Món này đánh trúng được ở cự ly này không (giáo có tầm tối thiểu).
+    private boolean usableAt(ItemStack stack, double reachDistance) {
+        AttackRange range = companion.getAttackRangeWith(stack);
+        return range.effectiveMinRange(companion) - range.hitboxMargin() <= reachDistance;
     }
 
     private int findEmptySlot() {
