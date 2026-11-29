@@ -7,7 +7,9 @@ import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.tags.EntityTypeTags;
 import net.minecraft.world.item.CrossbowItem;
+import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.item.ItemStack;
 
 // A2: tự đổi vũ khí giữa trận, lấy từ túi.
@@ -27,8 +29,9 @@ public class WeaponSwitcher {
     }
 
     // Đang cầm cung và còn tên.
+    // Đang cầm thứ bắn/ném được, hoặc đinh ba vừa ném đang bay về (chờ ở tầm xa).
     public boolean rangedReady() {
-        return RangedCombat.canFire(companion, companion.getMainHandItem());
+        return RangedCombat.canFire(companion, companion.getMainHandItem()) || companion.hasThrownTrident();
     }
 
     // Có cung/nỏ bắn được trong tay hoặc trong túi.
@@ -66,7 +69,8 @@ public class WeaponSwitcher {
                 swapWithBag(rangedSlot);
             }
         } else if (distanceToTarget < SWITCH_TO_MELEE_DIST) {
-            int meleeSlot = findBestMelee(meleeScore(main));
+            LivingEntity target = companion.getTarget();
+            int meleeSlot = findBestMelee(meleeScore(main, target), target);
             if (meleeSlot >= 0) {
                 swapWithBag(meleeSlot);
             } else if (RangedCombat.isRangedWeapon(main)) {
@@ -95,12 +99,12 @@ public class WeaponSwitcher {
     }
 
     // Vũ khí cận chiến mạnh hơn món đang cầm (cung coi như 0).
-    private int findBestMelee(double currentScore) {
+    private int findBestMelee(double currentScore, LivingEntity target) {
         SimpleContainer bag = companion.getBag();
         int best = -1;
         double bestScore = currentScore;
         for (int i = 0; i < bag.getContainerSize(); i++) {
-            double score = meleeScore(bag.getItem(i));
+            double score = meleeScore(bag.getItem(i), target);
             if (score > bestScore) {
                 bestScore = score;
                 best = i;
@@ -109,8 +113,17 @@ public class WeaponSwitcher {
         return best;
     }
 
-    // Sát thương cộng thêm khi cầm ở tay chính; chỉ tính đồ có thành phần vũ khí (kiếm, rìu...).
-    private static double meleeScore(ItemStack stack) {
+    // Sát thương cộng thêm khi cầm ở tay chính; chỉ tính đồ có thành phần vũ khí (kiếm, rìu, đinh ba...).
+    // A2c: đánh sinh vật dưới nước thì cộng thêm sát thương của Impaling (2.5 mỗi cấp).
+    private double meleeScore(ItemStack stack, LivingEntity target) {
+        double score = baseMeleeScore(stack);
+        if (score > 0.0 && target != null && target.is(EntityTypeTags.SENSITIVE_TO_IMPALING)) {
+            score += 2.5 * RangedCombat.enchantLevel(companion.level(), stack, Enchantments.IMPALING);
+        }
+        return score;
+    }
+
+    private static double baseMeleeScore(ItemStack stack) {
         if (stack.isEmpty() || RangedCombat.isRangedWeapon(stack) || !stack.has(DataComponents.WEAPON)) {
             return 0.0;
         }

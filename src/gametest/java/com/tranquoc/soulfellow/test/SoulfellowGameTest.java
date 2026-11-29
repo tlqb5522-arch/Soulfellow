@@ -434,4 +434,39 @@ public class SoulfellowGameTest {
             helper.succeed();
         });
     }
+
+    // ---------- A2c: đinh ba ----------
+
+    @GameTest(maxTicks = 20)
+    public void loyaltyTridentComesBack(GameTestHelper helper) {
+        floor(helper);
+        SoulfellowEntity companion = helper.spawnWithNoFreeWill(ModEntities.SOULFELLOW, 0, 1, 0);
+        ItemStack trident = new ItemStack(Items.TRIDENT);
+        trident.enchant(helper.getLevel().registryAccess()
+                .lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(Enchantments.LOYALTY), 3);
+        companion.setItemSlot(EquipmentSlot.MAINHAND, trident);
+        Zombie zombie = helper.spawnWithNoFreeWill(EntityTypes.ZOMBIE, 3, 1, 3);
+
+        helper.assertTrue(RangedCombat.throwTrident(companion, zombie), "Loyalty trident should be thrown");
+        helper.assertTrue(companion.getMainHandItem().isEmpty(), "Hand is empty while the trident flies");
+        helper.assertTrue(companion.hasThrownTrident(), "Companion remembers the thrown trident");
+
+        companion.getThrownTridentEntity().discard(); // giả lập đinh ba bay về tới nơi
+        helper.runAfterDelay(2, () -> {
+            helper.assertTrue(companion.getMainHandItem().is(Items.TRIDENT), "Trident should be back in hand");
+            helper.assertValueEqual(companion.getMainHandItem().getDamageValue(), 1, "trident damage after one throw");
+            helper.succeed();
+        });
+    }
+
+    @GameTest
+    public void plainTridentIsNotThrown(GameTestHelper helper) {
+        floor(helper);
+        SoulfellowEntity companion = helper.spawnWithNoFreeWill(ModEntities.SOULFELLOW, 0, 1, 0);
+        companion.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.TRIDENT));
+        Zombie zombie = helper.spawnWithNoFreeWill(EntityTypes.ZOMBIE, 3, 1, 3);
+        helper.assertFalse(RangedCombat.throwTrident(companion, zombie), "Trident without Loyalty must not be thrown");
+        helper.assertTrue(companion.getMainHandItem().is(Items.TRIDENT), "Trident stays in hand");
+        helper.succeed();
+    }
 }

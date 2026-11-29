@@ -17,7 +17,22 @@ import net.minecraft.world.entity.projectile.ProjectileUtil;
 import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.util.Mth;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.Holder;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.tags.FluidTags;
+import net.minecraft.world.entity.MoverType;
+import net.minecraft.world.entity.projectile.arrow.ThrownTrident;
 import net.minecraft.world.item.BowItem;
+import net.minecraft.world.item.TridentItem;
+import net.minecraft.world.item.enchantment.Enchantment;
+import net.minecraft.world.item.enchantment.EnchantmentEffectComponents;
+import net.minecraft.world.item.enchantment.Enchantments;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.item.CrossbowItem;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.ChargedProjectiles;
@@ -27,7 +42,7 @@ import net.minecraft.world.item.enchantment.EnchantmentHelper;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
-// A2: bắn cung và nỏ như người chơi — tên lấy từ tay phụ hoặc túi, Infinity không tốn tên,
+// A2: bắn cung, nỏ, ném/lao đinh ba như người chơi — tên lấy từ tay phụ hoặc túi, Infinity không tốn tên,
 // cung mất độ bền mỗi phát, tên bắn ra nhặt lại được.
 public final class RangedCombat {
 
@@ -46,12 +61,158 @@ public final class RangedCombat {
         return isBow(stack) || isCrossbow(stack);
     }
 
-    // Vũ khí này bắn được ngay hoặc nạp được: nỏ đã nạp sẵn, hoặc còn đạn.
+    public static boolean isTrident(ItemStack stack) {
+        return stack.getItem() instanceof TridentItem;
+    }
+
+    // Vũ khí này bắn/ném được: nỏ đã nạp sẵn, cung/nỏ còn đạn, hoặc đinh ba ném được.
     public static boolean canFire(SoulfellowEntity companion, ItemStack weapon) {
         if (isCrossbow(weapon) && CrossbowItem.isCharged(weapon)) {
             return true;
         }
+        if (isTrident(weapon)) {
+            return isThrowableTrident(companion, weapon);
+        }
         return isRangedWeapon(weapon) && hasAmmo(companion, weapon);
+    }
+
+    // ---------- Đinh ba ----------
+
+    public static int enchantLevel(Level level, ItemStack stack, ResourceKey<Enchantment> key) {
+        Holder<Enchantment> holder = level.registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(key);
+        return EnchantmentHelper.getItemEnchantmentLevel(holder, stack);
+    }
+
+    // Chỉ ném đinh ba có Loyalty (tự bay về), không có Riptide (game không cho ném), và không sắp gãy.
+    public static boolean isThrowableTrident(SoulfellowEntity companion, ItemStack stack) {
+        return isTrident(stack)
+                && !stack.nextDamageWillBreak()
+                && enchantLevel(companion.level(), stack, Enchantments.LOYALTY) > 0
+                && EnchantmentHelper.getTridentSpinAttackStrength(stack, companion) <= 0.0F;
+    }
+
+    // Ném đinh ba như người chơi (lực 2.5). Đinh ba bay về thì Companion cầm lại (xem SoulfellowEntity).
+    public static boolean throwTrident(SoulfellowEntity companion, LivingEntity target) {
+        if (!(companion.level() instanceof ServerLevel level)) {
+            return false;
+        }
+        ItemStack stack = companion.getMainHandItem();
+        if (!isThrowableTrident(companion, stack) || companion.hasThrownTrident()) {
+            return false;
+        }
+        // Channeling lúc có giông: sét đánh lan, có người phe mình gần mục tiêu thì thôi.
+        if (level.isThundering() && enchantLevel(level, stack, Enchantments.CHANNELING) > 0
+                && hasFriendNear(companion, target, 4.0)) {
+            return false;
+        }
+        aimAt(companion, target, 2.5F, true);
+        stack.hurtAndBreak(1, companion, InteractionHand.MAIN_HAND);
+        ItemStack thrown = stack.consumeAndReturn(1, companion);
+        ThrownTrident trident = Projectile.spawnProjectileFromRotation(ThrownTrident::new, level, thrown, companion,
+                0.0F, 2.5F, CombatStyle.bowInaccuracy(companion.getTraits()));
+        // Không để ai nhặt mất: đinh ba luôn bay về Companion.
+        trident.pickup = AbstractArrow.Pickup.DISALLOWED;
+        companion.onTridentThrown(trident, thrown.copy());
+        Holder<SoundEvent> sound = EnchantmentHelper.pickHighestLevel(thrown, EnchantmentEffectComponents.TRIDENT_SOUND)
+                .orElse(SoundEvents.TRIDENT_THROW);
+        level.playSound(null, trident, sound.value(), companion.getSoundSource(), 1.0F, 1.0F);
+        return true;
+    }
+
+    // Lao Riptide được không: đang trong nước/dưới mưa, khoảng cách hợp, chỗ đáp an toàn.
+    public static boolean canRiptide(SoulfellowEntity companion, LivingEntity target) {
+        return canRiptide(companion, target, false);
+    }
+
+    // releasing = đã giữ đủ 10 tick, sắp lao: lúc này địch thường đã tiến lại gần,
+    // nên chỉ cần còn cách từ 2 block (lao xoáy trúng ở cự ly gần vẫn tốt).
+    public static boolean canRiptide(SoulfellowEntity companion, LivingEntity target, boolean releasing) {
+        return riptideBlockReason(companion, target, releasing) == null;
+    }
+
+    // Lý do không lao được (null = lao được). Dòng /companion debug hiện lý do này để dò lỗi.
+    public static String riptideBlockReason(SoulfellowEntity companion, LivingEntity target, boolean releasing) {
+        ItemStack stack = companion.getMainHandItem();
+        if (!isTrident(stack)) return "no trident";
+        if (EnchantmentHelper.getTridentSpinAttackStrength(stack, companion) <= 0.0F) return "no riptide";
+        if (stack.nextDamageWillBreak()) return "about to break";
+        if (companion.isPassenger()) return "riding";
+        if (target == null) return "no target";
+        boolean inWater = companion.isInWater();
+        if (!inWater && !companion.isInWaterOrRain()) return "not wet";
+        if (!inWater && !CombatStyle.riptidesOnLand(companion.getTraits())) return "cowardly: water only";
+        double dist = companion.distanceTo(target);
+        double min = releasing ? 2.0 : CombatStyle.riptideMinRange(companion.getTraits());
+        double max = CombatStyle.riptideMaxRange(companion.getTraits()) + (releasing ? 3.0 : 0.0);
+        if (dist < min) return String.format("too close %.1f", dist);
+        if (dist > max) return String.format("too far %.1f", dist);
+        if (Math.abs(target.getY() - companion.getY()) > 4.0) return "height diff";
+        if (!isLineOfFireClear(companion, target)) return "friend in path";
+        if (!inWater && !isLandingSafe(companion, target)) return "unsafe landing";
+        return null;
+    }
+
+    // Lao theo hướng mục tiêu, xoáy trúng ai thì gây sát thương (xem SoulfellowEntity.doAutoAttackOnTouch).
+    public static void riptide(SoulfellowEntity companion, LivingEntity target) {
+        ItemStack stack = companion.getMainHandItem();
+        float strength = EnchantmentHelper.getTridentSpinAttackStrength(stack, companion);
+        if (strength <= 0.0F) {
+            return;
+        }
+        aimAt(companion, target, strength, false);
+        float yRot = companion.getYRot() * (float) (Math.PI / 180.0);
+        float xRot = (companion.getXRot() - 8.0F) * (float) (Math.PI / 180.0); // ngóc lên một chút
+        float xd = -Mth.sin(yRot) * Mth.cos(xRot);
+        float yd = -Mth.sin(xRot);
+        float zd = Mth.cos(yRot) * Mth.cos(xRot);
+        float length = Mth.sqrt(xd * xd + yd * yd + zd * zd);
+        companion.push(xd * strength / length, yd * strength / length, zd * strength / length);
+        companion.startRiptide(20, 8.0F, stack);
+        if (companion.onGround()) {
+            companion.move(MoverType.SELF, new Vec3(0.0, 1.2, 0.0));
+        }
+        stack.hurtAndBreak(1, companion, InteractionHand.MAIN_HAND);
+        Holder<SoundEvent> sound = EnchantmentHelper.pickHighestLevel(stack, EnchantmentEffectComponents.TRIDENT_SOUND)
+                .orElse(SoundEvents.TRIDENT_THROW);
+        companion.level().playSound(null, companion, sound.value(), companion.getSoundSource(), 1.0F, 1.0F);
+    }
+
+    // Dọc đường lao (và quá mục tiêu 4 block): bên dưới phải có đất hoặc nước trong 4 block, không dung nham.
+    private static boolean isLandingSafe(SoulfellowEntity companion, LivingEntity target) {
+        Level level = companion.level();
+        Vec3 start = companion.position();
+        Vec3 flat = new Vec3(target.getX() - start.x, 0.0, target.getZ() - start.z);
+        double length = flat.length();
+        if (length < 0.1) {
+            return true;
+        }
+        Vec3 dir = flat.scale(1.0 / length);
+        double baseY = Math.max(start.y, target.getY());
+        for (double d = 1.0; d <= length + 4.0; d += 1.0) {
+            Vec3 p = start.add(dir.scale(d));
+            BlockPos.MutableBlockPos pos = BlockPos.containing(p.x, baseY, p.z).mutable();
+            boolean ground = false;
+            for (int down = 0; down <= 4; down++) {
+                BlockState state = level.getBlockState(pos);
+                if (state.getFluidState().is(FluidTags.LAVA)) {
+                    return false;
+                }
+                if (!state.isAir()) {
+                    ground = true;
+                    break;
+                }
+                pos.move(Direction.DOWN);
+            }
+            if (!ground) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static boolean hasFriendNear(SoulfellowEntity companion, LivingEntity target, double radius) {
+        return !companion.level().getEntities(companion, target.getBoundingBox().inflate(radius),
+                e -> e != target && isFriendly(companion, e)).isEmpty();
     }
 
     // Tìm đạn hợp với vũ khí: tay phụ trước (nỏ nhận cả pháo hoa ở tay phụ), rồi tới túi (giống người chơi).

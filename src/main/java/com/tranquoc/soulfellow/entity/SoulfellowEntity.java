@@ -10,6 +10,7 @@ import com.tranquoc.soulfellow.ai.CompanionOwnerHurtTargetGoal;
 import com.tranquoc.soulfellow.ai.ShieldControl;
 import com.tranquoc.soulfellow.ai.CompanionRangedGoal;
 import com.tranquoc.soulfellow.ai.RangedCombat;
+import com.tranquoc.soulfellow.ai.CompanionTargetRules;
 import com.tranquoc.soulfellow.ai.WeaponSwitcher;
 import com.tranquoc.soulfellow.ai.StayGoal;
 import com.tranquoc.soulfellow.command.CompanionCommands;
@@ -57,6 +58,7 @@ import net.minecraft.world.entity.ai.goal.RandomLookAroundGoal;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.entity.projectile.arrow.ThrownTrident;
 import net.minecraft.world.item.enchantment.EnchantmentEffectComponents;
 import net.minecraft.world.item.enchantment.EnchantmentHelper;
 import net.minecraft.world.level.Level;
@@ -90,6 +92,11 @@ public class SoulfellowEntity extends PathfinderMob {
     private final ShieldControl shieldControl = new ShieldControl(this);
     // A2: tự đổi vũ khí giữa trận.
     private final WeaponSwitcher weaponSwitcher = new WeaponSwitcher(this);
+    // A2c: đinh ba đang bay (Loyalty). Đinh ba về tới nơi thì game xóa nó; Companion cầm lại bản lưu này.
+    private ItemStack thrownTrident = ItemStack.EMPTY;
+    private ThrownTrident thrownTridentEntity;
+    private int thrownTridentTicks;
+    private static final int THROWN_TRIDENT_TIMEOUT = 1200;
     // Như người chơi: đang dùng đồ (giơ khiên, kéo cung, ăn...) thì đi chậm còn 20%.
     private static final Identifier USING_ITEM_SLOW_ID = Soulfellow.id("using_item_slow");
     private static final AttributeModifier USING_ITEM_SLOW =
@@ -182,6 +189,7 @@ public class SoulfellowEntity extends PathfinderMob {
         if (!this.level().isClientSide() && !quarantined) {
             controller.tick();
             shieldControl.tick();
+            tickThrownTrident();
             // /companion debug: mỗi giây gửi trạng thái lên thanh action bar của chủ.
             if (this.tickCount % 20 == 0 && ownerUuid != null && CompanionCommands.isDebugging(ownerUuid)) {
                 Player owner = getOwnerPlayer();
@@ -195,16 +203,31 @@ public class SoulfellowEntity extends PathfinderMob {
         }
     }
 
+    // Dòng debug rút gọn cho vừa thanh action bar:
+    // [mã] F/S AGG/DEF đi|đứng | T: mục tiêu | khiên | máu | cách chủ | mưa/nước | rip: lý do
+    // Dòng debug rút gọn để vừa màn hình: lệnh, thế trận, mục tiêu, khiên, máu, khoảng cách, nước/mưa, riptide.
     private String debugLine(Player owner) {
-        String target = this.getTarget() != null ? this.getTarget().getName().getString() : "-";
-        String shield = this.getOffhandItem().isEmpty() ? "no offhand"
-                : shieldControl.isDisabled() ? "shield OFF"
-                : this.isBlocking() ? "BLOCKING"
-                : this.isUsingItem() ? "raising" : "shield down";
-        return String.format("[%s] %s %s | %s | target %s | %s | HP %.0f/%.0f | %.1f m",
-                CompanionCommands.shortId(companionId), command, stance,
-                this.getNavigation().isInProgress() ? "moving" : "idle",
-                target, shield, this.getHealth(), this.getMaxHealth(), this.distanceTo(owner));
+        StringBuilder line = new StringBuilder();
+        line.append(command == Command.FOLLOW ? "FOLLOW" : "STAY");
+        line.append(stance == Stance.AGGRESSIVE ? " AGG" : " DEF");
+        line.append(" | ").append(this.getTarget() != null ? this.getTarget().getName().getString() : "-");
+        if (!this.getOffhandItem().isEmpty()) {
+            line.append(" | ").append(shieldControl.isDisabled() ? "shield OFF"
+                    : this.isBlocking() ? "BLOCK" : this.isUsingItem() ? "raise" : "down");
+        }
+        line.append(String.format(" | %.0f/%.0f | %.1fm", this.getHealth(), this.getMaxHealth(), this.distanceTo(owner)));
+        if (this.isInWater()) {
+            line.append(" | water");
+        } else if (this.isInWaterOrRain()) {
+            line.append(" | rain");
+        }
+        if (RangedCombat.isTrident(this.getMainHandItem())) {
+            String reason = RangedCombat.riptideBlockReason(this, this.getTarget(), false);
+            if (!"no riptide".equals(reason)) {
+                line.append(" | rip:").append(reason == null ? "READY" : reason);
+            }
+        }
+        return line.toString();
     }
 
     // ---------- A1e: độ bền như người chơi ----------
@@ -274,6 +297,10 @@ public class SoulfellowEntity extends PathfinderMob {
                 this.setItemSlot(slot, ItemStack.EMPTY);
             }
         }
+        if (!thrownTrident.isEmpty()) {
+            this.spawnAtLocation(level, thrownTrident);
+            thrownTrident = ItemStack.EMPTY;
+        }
         for (int i = 0; i < bag.getContainerSize(); i++) {
             ItemStack stack = bag.removeItemNoUpdate(i);
             if (!stack.isEmpty() && !EnchantmentHelper.has(stack, EnchantmentEffectComponents.PREVENT_EQUIPMENT_DROP)) {
@@ -300,6 +327,70 @@ public class SoulfellowEntity extends PathfinderMob {
     @Override
     public ItemStack getProjectile(ItemStack heldWeapon) {
         return RangedCombat.findAmmo(this, heldWeapon);
+    }
+
+    // ---------- A2c: đinh ba ----------
+
+    public boolean hasThrownTrident() {
+        return !thrownTrident.isEmpty();
+    }
+
+    public ThrownTrident getThrownTridentEntity() {
+        return thrownTridentEntity;
+    }
+
+    public void onTridentThrown(ThrownTrident entity, ItemStack copy) {
+        this.thrownTridentEntity = entity;
+        this.thrownTrident = copy;
+        this.thrownTridentTicks = 0;
+    }
+
+    private void tickThrownTrident() {
+        if (thrownTrident.isEmpty()) {
+            return;
+        }
+        thrownTridentTicks++;
+        if (thrownTridentEntity != null && !thrownTridentEntity.isRemoved() && thrownTridentTicks < THROWN_TRIDENT_TIMEOUT) {
+            return;
+        }
+        if (thrownTridentEntity != null && !thrownTridentEntity.isRemoved()) {
+            thrownTridentEntity.discard(); // kẹt quá lâu: thu về luôn
+        }
+        // Về tay chính nếu trống, không thì vào túi, đầy túi thì rơi dưới chân.
+        ItemStack back = thrownTrident;
+        thrownTrident = ItemStack.EMPTY;
+        thrownTridentEntity = null;
+        if (this.getMainHandItem().isEmpty()) {
+            this.setItemSlot(EquipmentSlot.MAINHAND, back);
+        } else {
+            ItemStack left = bag.addItem(back);
+            if (!left.isEmpty() && this.level() instanceof ServerLevel level) {
+                this.spawnAtLocation(level, left);
+            }
+        }
+    }
+
+    // Riptide: bật trạng thái xoáy như người chơi (LivingEntity tự kiểm tra va chạm mỗi tick).
+    public void startRiptide(int ticks, float damage, ItemStack weapon) {
+        this.autoSpinAttackTicks = ticks;
+        this.autoSpinAttackDmg = damage;
+        this.autoSpinAttackItemStack = weapon;
+        this.setLivingEntityFlag(4, true);
+    }
+
+    // Xoáy trúng ai: chỉ gây sát thương cho kẻ địch hợp lệ, không bao giờ cho phe mình.
+    @Override
+    protected void doAutoAttackOnTouch(LivingEntity target) {
+        if (!(this.level() instanceof ServerLevel level) || !CompanionTargetRules.isValidTarget(this, target)) {
+            return;
+        }
+        ItemStack weapon = this.autoSpinAttackItemStack != null ? this.autoSpinAttackItemStack : this.getMainHandItem();
+        DamageSource source = weapon.getDamageSource(this);
+        float damage = EnchantmentHelper.modifyDamage(level, weapon, target, source, this.autoSpinAttackDmg);
+        if (target.hurtServer(level, source, damage)) {
+            EnchantmentHelper.doPostAttackEffects(level, target, source);
+            target.knockback(0.5, this.getX() - target.getX(), this.getZ() - target.getZ(), source, damage);
+        }
     }
 
     public ShieldControl getShieldControl() { return shieldControl; }
@@ -477,6 +568,9 @@ public class SoulfellowEntity extends PathfinderMob {
         output.putInt("Affinity", affinity);
         output.putInt("BondTier", getBondTier());
         output.putBoolean("ShowBracelet", isShowBracelet());
+        if (!thrownTrident.isEmpty()) {
+            output.store("ThrownTrident", ItemStack.CODEC, thrownTrident);
+        }
     }
 
     @Override
@@ -498,6 +592,9 @@ public class SoulfellowEntity extends PathfinderMob {
         ContainerHelper.loadAllItems(input, bag.getItems());
 
         identityRolled = input.getBooleanOr("IdentityRolled", false);
+        // Đinh ba đang bay lúc lưu: vào lại thì Companion cầm lại luôn (đinh ba ngoài thế giới không ai nhặt được).
+        thrownTrident = input.read("ThrownTrident", ItemStack.CODEC).orElse(ItemStack.EMPTY);
+        thrownTridentEntity = null;
         gender = Gender.fromName(input.getStringOr("Gender", "MALE"));
         pronouns = PronounPair.fromName(input.getStringOr("Pronouns", "MINH_BAN"));
         setSkin(DefaultSkin.fromName(input.getStringOr("Skin", "STEVE")));

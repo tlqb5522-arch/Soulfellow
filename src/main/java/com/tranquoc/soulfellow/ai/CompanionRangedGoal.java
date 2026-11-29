@@ -9,10 +9,12 @@ import net.minecraft.world.entity.ai.goal.Goal;
 import net.minecraft.world.item.BowItem;
 import net.minecraft.world.item.CrossbowItem;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.TridentItem;
 
 // A2: bắn cung và nỏ như người chơi. Dựa trên RangedBowAttackGoal / RangedCrossbowAttackGoal của game, thêm:
 // - cung: kéo căng 20 tick rồi mới thả (lực đầy, tên chí mạng),
 // - nỏ: nạp (Quick Charge nạp nhanh hơn), giữ nỏ đã nạp, bắn khi có đường; hết trận vẫn giữ nỏ đã nạp,
+// - đinh ba Loyalty: giữ 10 tick rồi ném, chờ bay về rồi ném tiếp,
 // - giữ khoảng cách theo tính cách, lùi khi địch áp sát, né ngang khi đứng bắn,
 // - không thả tên khi đường bắn vướng chủ/người chơi/Companion/thú nuôi/dân làng; né sang để tìm góc,
 // - lệnh STAY: đứng tại chỗ bắn.
@@ -100,9 +102,17 @@ public class CompanionRangedGoal extends Goal {
             shotCooldown--;
         }
 
-        if (RangedCombat.isCrossbow(companion.getMainHandItem())) {
+        ItemStack weapon = companion.getMainHandItem();
+        if (RangedCombat.isCrossbow(weapon)) {
             tickCrossbow(target, canSee, clear);
             return;
+        }
+        if (RangedCombat.isTrident(weapon)) {
+            tickTrident(target, canSee, clear);
+            return;
+        }
+        if (!RangedCombat.isBow(weapon)) {
+            return; // tay trống: đinh ba đang bay về, chỉ giữ khoảng cách
         }
 
         if (companion.isUsingItem() && companion.getUsedItemHand() == InteractionHand.MAIN_HAND) {
@@ -135,6 +145,24 @@ public class CompanionRangedGoal extends Goal {
             }
         } else if (!loading && !companion.isUsingItem() && RangedCombat.hasAmmo(companion, crossbow)) {
             // Game tự nạp tên khi giữ đủ thời gian (onUseTick của nỏ).
+            companion.startUsingItem(InteractionHand.MAIN_HAND);
+        }
+    }
+
+    // Đinh ba Loyalty: giữ 10 tick (như người chơi) rồi ném; bay về thì ném tiếp.
+    private void tickTrident(LivingEntity target, boolean canSee, boolean clear) {
+        boolean charging = companion.isUsingItem() && companion.getUsedItemHand() == InteractionHand.MAIN_HAND;
+        if (companion.hasThrownTrident()) {
+            return;
+        }
+        if (charging) {
+            if (companion.getTicksUsingItem() >= TridentItem.THROW_THRESHOLD_TIME && canSee && clear) {
+                companion.stopUsingItem();
+                if (RangedCombat.throwTrident(companion, target)) {
+                    shotCooldown = CombatStyle.bowShotCooldown(companion.getTraits());
+                }
+            }
+        } else if (!companion.isUsingItem() && shotCooldown <= 0 && canSee) {
             companion.startUsingItem(InteractionHand.MAIN_HAND);
         }
     }

@@ -125,4 +125,18 @@ public final class CombatStyle {
         if (traits.contains(Trait.BRAVE)) return 12.0;
         return 15.0;
     }
+
+    // A2c: Riptide — khoảng cách lao. Dũng cảm lao từ gần tới xa hơn.
+    public static double riptideMinRange(List<Trait> traits) {
+        return traits.contains(Trait.BRAVE) ? 3.0 : 4.0;
+    }
+
+    public static double riptideMaxRange(List<Trait> traits) {
+        return traits.contains(Trait.BRAVE) ? 18.0 : 15.0;
+    }
+
+    // A2c: Nhát gan chỉ lao trong nước, không lao trên cạn dưới mưa.
+    public static boolean riptidesOnLand(List<Trait> traits) {
+        return !traits.contains(Trait.COWARDLY);
+    }
 }

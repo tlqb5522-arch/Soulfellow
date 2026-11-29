@@ -14,12 +14,14 @@ import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.goal.Goal;
+import net.minecraft.world.item.TridentItem;
 
 // Cận chiến kiểu người chơi. Dựa trên MeleeAttackGoal của game, thêm:
 // - hồi chiêu theo tốc độ đánh của vũ khí (chỉ đánh khi đòn gần nạp đầy),
 // - lệnh STAY thì không rời chỗ, chỉ đánh kẻ trong tầm tay,
 // - không đuổi xa chủ quá 24 block,
-// - A1b: nhảy chém chí mạng (x1.5), lùi/né ngang khi chờ hồi chiêu, thời gian phản ứng theo tính cách.
+// - A1b: nhảy chém chí mạng (x1.5), lùi/né ngang khi chờ hồi chiêu, thời gian phản ứng theo tính cách,
+// - A2c: lao Riptide áp sát khi ở trong nước hoặc dưới mưa (có kiểm tra chỗ đáp).
 public class CompanionMeleeGoal extends Goal {
     private static final Identifier CRIT_BONUS_ID = Soulfellow.id("crit_bonus");
     private static final AttributeModifier CRIT_BONUS =
@@ -37,6 +39,10 @@ public class CompanionMeleeGoal extends Goal {
     private int critWaitTicks;
 
     private boolean strafing;
+
+    // A2c: Riptide — đang giữ đinh ba để lao (tick), và thời gian chờ giữa hai lần lao.
+    private int riptideCharge;
+    private int riptideCooldown;
     private int strafeTicks;
     private float strafeSide = 0.5F;
 
@@ -99,6 +105,10 @@ public class CompanionMeleeGoal extends Goal {
         companion.setAggressive(false);
         companion.getNavigation().stop();
         endStrafe();
+        if (riptideCharge > 0) {
+            companion.stopUsingItem();
+            riptideCharge = 0;
+        }
         this.lastTarget = null;
         this.critPending = false;
     }
@@ -151,6 +161,31 @@ public class CompanionMeleeGoal extends Goal {
             if (!staying()) {
                 moveTowards(target);
             }
+            return;
+        }
+
+        // ----- A2c: lao Riptide áp sát (giữ 10 tick như người chơi rồi lao) -----
+        if (riptideCooldown > 0) {
+            riptideCooldown--;
+        }
+        if (riptideCharge > 0) {
+            endStrafe();
+            riptideCharge++;
+            if (riptideCharge > TridentItem.THROW_THRESHOLD_TIME) {
+                companion.stopUsingItem();
+                riptideCharge = 0;
+                riptideCooldown = 40;
+                if (RangedCombat.canRiptide(companion, target, true)) {
+                    RangedCombat.riptide(companion, target);
+                }
+            }
+            return;
+        }
+        if (!staying() && !inReach && riptideCooldown <= 0 && !companion.isUsingItem()
+                && RangedCombat.canRiptide(companion, target)) {
+            companion.getNavigation().stop();
+            companion.startUsingItem(InteractionHand.MAIN_HAND);
+            riptideCharge = 1;
             return;
         }
 
