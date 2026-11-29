@@ -1,12 +1,15 @@
 package com.tranquoc.soulfellow.test;
 
+import com.tranquoc.soulfellow.ai.CombatStyle;
 import com.tranquoc.soulfellow.control.Command;
+import com.tranquoc.soulfellow.personality.Trait;
 import com.tranquoc.soulfellow.entity.SoulfellowEntity;
 import com.tranquoc.soulfellow.menu.SoulfellowMenu;
 import com.tranquoc.soulfellow.registry.CompanionRecord;
 import com.tranquoc.soulfellow.registry.CompanionRegistry;
 import com.tranquoc.soulfellow.registry.ModEntities;
 import com.tranquoc.soulfellow.registry.RecordState;
+import java.util.List;
 import java.util.UUID;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -238,5 +241,20 @@ public class SoulfellowGameTest {
             helper.assertTrue(piglin.getTarget() == null, "Neutral mob must not target an unprovoking companion");
             helper.succeed();
         });
+    }
+
+    // ---------- A1b: cách đánh theo tính cách ----------
+
+    @GameTest
+    public void combatStyleFollowsTraits(GameTestHelper helper) {
+        List<Trait> sharp = List.of(Trait.SHARP_EYED, Trait.BRAVE);
+        List<Trait> clumsy = List.of(Trait.CLUMSY, Trait.LAZY);
+        helper.assertTrue(CombatStyle.reactionTicks(sharp) < CombatStyle.reactionTicks(clumsy),
+                "Sharp-eyed should react faster than clumsy");
+        helper.assertTrue(CombatStyle.critJumpChance(sharp) > CombatStyle.critJumpChance(clumsy),
+                "Brave should crit-jump more often than clumsy");
+        helper.assertTrue(CombatStyle.reactionTicks(List.of()) >= 2, "Reaction never below 2 ticks");
+        helper.assertValueEqual(CombatStyle.strafeBackward(List.of(Trait.BRAVE)), 0.0F, "brave strafe backward");
+        helper.succeed();
     }
 }

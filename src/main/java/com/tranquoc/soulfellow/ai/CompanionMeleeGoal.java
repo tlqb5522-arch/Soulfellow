@@ -1,27 +1,48 @@
 package com.tranquoc.soulfellow.ai;
 
+import com.tranquoc.soulfellow.Soulfellow;
 import com.tranquoc.soulfellow.control.Command;
 import com.tranquoc.soulfellow.entity.SoulfellowEntity;
 import java.util.EnumSet;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.ai.attributes.AttributeInstance;
+import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.goal.Goal;
 
 // Cận chiến kiểu người chơi. Dựa trên MeleeAttackGoal của game, thêm:
 // - hồi chiêu theo tốc độ đánh của vũ khí (chỉ đánh khi đòn gần nạp đầy),
 // - lệnh STAY thì không rời chỗ, chỉ đánh kẻ trong tầm tay,
-// - không đuổi xa chủ quá 24 block.
+// - không đuổi xa chủ quá 24 block,
+// - A1b: nhảy chém chí mạng (x1.5), lùi/né ngang khi chờ hồi chiêu, thời gian phản ứng theo tính cách.
 public class CompanionMeleeGoal extends Goal {
+    private static final Identifier CRIT_BONUS_ID = Soulfellow.id("crit_bonus");
+    private static final AttributeModifier CRIT_BONUS =
+            new AttributeModifier(CRIT_BONUS_ID, 0.5, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL);
+    // Đang nhảy chờ rơi xuống để chém, quá số tick này thì đánh thường.
+    private static final int MAX_CRIT_WAIT = 12;
+
     private final SoulfellowEntity companion;
     private final double speedModifier;
     private int ticksUntilNextPathRecalculation;
     private int ticksUntilNextAttack;
+    private LivingEntity lastTarget;
+
+    private boolean critPending;
+    private int critWaitTicks;
+
+    private int strafeTicks;
+    private float strafeSide = 0.5F;
 
     public CompanionMeleeGoal(SoulfellowEntity companion, double speedModifier) {
         this.companion = companion;
         this.speedModifier = speedModifier;
-        this.setFlags(EnumSet.of(Goal.Flag.MOVE, Goal.Flag.LOOK));
+        this.setFlags(EnumSet.of(Goal.Flag.MOVE, Goal.Flag.LOOK, Goal.Flag.JUMP));
     }
 
     private boolean staying() {
@@ -57,8 +78,10 @@ public class CompanionMeleeGoal extends Goal {
     public void start() {
         companion.setAggressive(true);
         this.ticksUntilNextPathRecalculation = 0;
-        // Thời gian phản ứng với mục tiêu mới; A1b sẽ chỉnh theo tính cách.
-        this.ticksUntilNextAttack = 5;
+        this.lastTarget = companion.getTarget();
+        this.ticksUntilNextAttack = reactionDelay();
+        this.critPending = false;
+        this.strafeTicks = 0;
     }
 
     @Override
@@ -69,6 +92,8 @@ public class CompanionMeleeGoal extends Goal {
         }
         companion.setAggressive(false);
         companion.getNavigation().stop();
+        this.lastTarget = null;
+        this.critPending = false;
     }
 
     @Override
@@ -82,26 +107,135 @@ public class CompanionMeleeGoal extends Goal {
         if (target == null) {
             return;
         }
-        companion.getLookControl().setLookAt(target, 30.0F, 30.0F);
 
-        if (!staying()) {
-            this.ticksUntilNextPathRecalculation = Math.max(this.ticksUntilNextPathRecalculation - 1, 0);
-            if (this.ticksUntilNextPathRecalculation <= 0) {
-                this.ticksUntilNextPathRecalculation = 4 + companion.getRandom().nextInt(7);
-                if (!companion.getNavigation().moveTo(target, 0, this.speedModifier)) {
-                    this.ticksUntilNextPathRecalculation += 15;
+        // Đổi mục tiêu giữa trận: cần thời gian để phản ứng lại.
+        if (target != this.lastTarget) {
+            this.lastTarget = target;
+            this.ticksUntilNextAttack = Math.max(this.ticksUntilNextAttack, reactionDelay());
+            this.critPending = false;
+        }
+
+        companion.getLookControl().setLookAt(target, 30.0F, 30.0F);
+        this.ticksUntilNextAttack = Math.max(this.ticksUntilNextAttack - 1, 0);
+
+        boolean inReach = companion.isWithinMeleeAttackRange(target);
+        boolean canSee = companion.getSensing().hasLineOfSight(target);
+
+        // ----- Đang nhảy để chém chí mạng -----
+        if (this.critPending) {
+            this.critWaitTicks++;
+            boolean falling = !companion.onGround() && companion.getDeltaMovement().y < 0.0;
+            boolean landed = companion.onGround() && this.critWaitTicks > 2;
+            if (inReach && canSee && falling) {
+                attack(target, true);
+            } else if (landed || this.critWaitTicks > MAX_CRIT_WAIT) {
+                this.critPending = false;
+                if (inReach && canSee) {
+                    attack(target, false);
                 }
             }
+            if (!staying()) {
+                moveTowards(target);
+            }
+            return;
         }
 
-        this.ticksUntilNextAttack = Math.max(this.ticksUntilNextAttack - 1, 0);
-        if (this.ticksUntilNextAttack <= 0
-                && companion.isWithinMeleeAttackRange(target)
-                && companion.getSensing().hasLineOfSight(target)) {
-            this.ticksUntilNextAttack = attackIntervalTicks();
-            companion.swingForAttack(InteractionHand.MAIN_HAND);
-            companion.doHurtTarget(getServerLevel(companion), target);
+        // ----- Đòn đã sẵn sàng -----
+        if (this.ticksUntilNextAttack <= 0 && inReach && canSee) {
+            if (canStartCrit()) {
+                companion.getNavigation().stop();
+                companion.getJumpControl().jump();
+                this.critPending = true;
+                this.critWaitTicks = 0;
+            } else {
+                attack(target, false);
+            }
+            return;
         }
+
+        if (staying()) {
+            return;
+        }
+
+        // ----- Chờ hồi chiêu trong tầm tay: lùi/né ngang như người chơi -----
+        if (inReach && this.ticksUntilNextAttack > 4) {
+            strafe();
+            return;
+        }
+
+        this.strafeTicks = 0;
+        moveTowards(target);
+    }
+
+    private void moveTowards(LivingEntity target) {
+        this.ticksUntilNextPathRecalculation = Math.max(this.ticksUntilNextPathRecalculation - 1, 0);
+        if (this.ticksUntilNextPathRecalculation <= 0) {
+            this.ticksUntilNextPathRecalculation = 4 + companion.getRandom().nextInt(7);
+            if (!companion.getNavigation().moveTo(target, 0, this.speedModifier)) {
+                this.ticksUntilNextPathRecalculation += 15;
+            }
+        }
+    }
+
+    private void strafe() {
+        if (this.strafeTicks <= 0) {
+            // Đổi hướng né sau mỗi 10–20 tick.
+            this.strafeTicks = 10 + companion.getRandom().nextInt(11);
+            if (companion.getRandom().nextFloat() < 0.5F) {
+                this.strafeSide = -this.strafeSide;
+            }
+        }
+        this.strafeTicks--;
+        companion.getNavigation().stop();
+        this.ticksUntilNextPathRecalculation = 0; // hết hồi chiêu thì tính lại đường ngay
+        companion.getMoveControl().strafe(CombatStyle.strafeBackward(companion.getTraits()), this.strafeSide);
+    }
+
+    private boolean canStartCrit() {
+        if (!companion.onGround() || companion.isInWater() || companion.onClimbable() || companion.isPassenger()) {
+            return false;
+        }
+        // Đòn quá nhanh (tay không) thì không bõ nhảy.
+        if (attackIntervalTicks() < 8) {
+            return false;
+        }
+        return companion.getRandom().nextFloat() < CombatStyle.critJumpChance(companion.getTraits());
+    }
+
+    private void attack(LivingEntity target, boolean critical) {
+        this.critPending = false;
+        this.ticksUntilNextAttack = attackIntervalTicks();
+        ServerLevel level = getServerLevel(companion);
+        companion.swingForAttack(InteractionHand.MAIN_HAND);
+
+        if (!critical) {
+            companion.doHurtTarget(level, target);
+            return;
+        }
+
+        AttributeInstance damage = companion.getAttribute(Attributes.ATTACK_DAMAGE);
+        if (damage != null) {
+            damage.addTransientModifier(CRIT_BONUS);
+        }
+        boolean hit;
+        try {
+            hit = companion.doHurtTarget(level, target);
+        } finally {
+            if (damage != null) {
+                damage.removeModifier(CRIT_BONUS_ID);
+            }
+        }
+        if (hit) {
+            level.playSound(null, companion.getX(), companion.getY(), companion.getZ(),
+                    SoundEvents.PLAYER_ATTACK_CRIT, companion.getSoundSource(), 1.0F, 1.0F);
+            level.sendParticles(ParticleTypes.CRIT,
+                    target.getX(), target.getY(0.5), target.getZ(),
+                    12, target.getBbWidth() * 0.3, target.getBbHeight() * 0.25, target.getBbWidth() * 0.3, 0.3);
+        }
+    }
+
+    private int reactionDelay() {
+        return CombatStyle.reactionTicks(companion.getTraits()) + companion.getRandom().nextInt(3);
     }
 
     // Như người chơi: một đòn nạp đầy mất 20 / tốc độ đánh tick. Đánh khi đã nạp 95%.
