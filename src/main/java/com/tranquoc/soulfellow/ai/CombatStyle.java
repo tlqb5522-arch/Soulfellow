@@ -147,4 +147,11 @@ public final class CombatStyle {
         if (traits.contains(Trait.LAZY)) return 90;
         return 60;
     }
+
+    // A2e: máu dưới mức này mà địch áp sát thì ném cầu gió đẩy nó ra. Nhát gan ném sớm, Dũng cảm ném muộn.
+    public static float windChargePanicHealth(List<Trait> traits) {
+        if (traits.contains(Trait.COWARDLY)) return 0.7F;
+        if (traits.contains(Trait.BRAVE)) return 0.3F;
+        return 0.5F;
+    }
 }

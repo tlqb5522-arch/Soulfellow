@@ -306,7 +306,7 @@ public final class RangedCombat {
     }
 
     // Quay người nhắm thẳng mục tiêu (có bù độ rơi) để game bắn theo hướng nhìn, như người chơi.
-    private static void aimAt(SoulfellowEntity companion, LivingEntity target, float power, boolean gravity) {
+    static void aimAt(SoulfellowEntity companion, LivingEntity target, float power, boolean gravity) {
         double xd = target.getX() - companion.getX();
         double zd = target.getZ() - companion.getZ();
         double horizontal = Math.sqrt(xd * xd + zd * zd);
@@ -336,7 +336,7 @@ public final class RangedCombat {
         return true;
     }
 
-    private static boolean isFriendly(SoulfellowEntity companion, Entity entity) {
+    static boolean isFriendly(SoulfellowEntity companion, Entity entity) {
         if (entity instanceof Player || entity instanceof SoulfellowEntity || entity instanceof AbstractVillager) {
             return true;
         }

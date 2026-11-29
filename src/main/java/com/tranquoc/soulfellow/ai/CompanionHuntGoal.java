@@ -7,6 +7,7 @@ import java.util.Comparator;
 import java.util.EnumSet;
 import java.util.List;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.NeutralMob;
@@ -71,7 +72,8 @@ public class CompanionHuntGoal extends TargetGoal {
 
         for (Mob mob : found) {
             // Có cung thì bắn được cả quái không đi tới được (đang bay, bên kia vực...).
-            if (ranged || companion.distanceTo(mob) <= 3.0 || companion.getNavigation().createPath(mob, 0) != null) {
+            boolean snowballBlaze = mob.getType() == EntityTypes.BLAZE && ThrowableControl.hasSnowballs(companion);
+            if (ranged || snowballBlaze || companion.distanceTo(mob) <= 3.0 || companion.getNavigation().createPath(mob, 0) != null) {
                 return mob;
             }
         }

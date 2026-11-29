@@ -8,6 +8,7 @@ import com.tranquoc.soulfellow.ai.CompanionMeleeGoal;
 import com.tranquoc.soulfellow.ai.CompanionOwnerHurtByTargetGoal;
 import com.tranquoc.soulfellow.ai.CompanionOwnerHurtTargetGoal;
 import com.tranquoc.soulfellow.ai.ShieldControl;
+import com.tranquoc.soulfellow.ai.ThrowableControl;
 import com.tranquoc.soulfellow.ai.CompanionRangedGoal;
 import com.tranquoc.soulfellow.ai.CompanionSpearChargeGoal;
 import com.tranquoc.soulfellow.ai.RangedCombat;
@@ -94,6 +95,8 @@ public class SoulfellowEntity extends PathfinderMob {
     private final ShieldControl shieldControl = new ShieldControl(this);
     // A2: tự đổi vũ khí giữa trận.
     private final WeaponSwitcher weaponSwitcher = new WeaponSwitcher(this);
+    // A2e: ném cầu gió / cầu tuyết trong chiến đấu.
+    private final ThrowableControl throwableControl = new ThrowableControl(this);
     // A2c: đinh ba đang bay (Loyalty). Đinh ba về tới nơi thì game xóa nó; Companion cầm lại bản lưu này.
     private ItemStack thrownTrident = ItemStack.EMPTY;
     private ThrownTrident thrownTridentEntity;
@@ -194,6 +197,7 @@ public class SoulfellowEntity extends PathfinderMob {
             controller.tick();
             shieldControl.tick();
             tickThrownTrident();
+            throwableControl.tick();
             // /companion debug: mỗi giây gửi trạng thái lên thanh action bar của chủ.
             if (this.tickCount % 20 == 0 && ownerUuid != null && CompanionCommands.isDebugging(ownerUuid)) {
                 Player owner = getOwnerPlayer();
