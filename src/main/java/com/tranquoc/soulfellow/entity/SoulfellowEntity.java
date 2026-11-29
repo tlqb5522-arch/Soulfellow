@@ -2,6 +2,7 @@ package com.tranquoc.soulfellow.entity;
 
 import com.tranquoc.soulfellow.Soulfellow;
 import com.tranquoc.soulfellow.ai.CompanionFollowGoal;
+import com.tranquoc.soulfellow.ai.CompanionHuntGoal;
 import com.tranquoc.soulfellow.ai.CompanionHurtByTargetGoal;
 import com.tranquoc.soulfellow.ai.CompanionMeleeGoal;
 import com.tranquoc.soulfellow.ai.CompanionOwnerHurtByTargetGoal;
@@ -10,6 +11,7 @@ import com.tranquoc.soulfellow.ai.StayGoal;
 import com.tranquoc.soulfellow.command.CompanionCommands;
 import com.tranquoc.soulfellow.control.Command;
 import com.tranquoc.soulfellow.control.CompanionController;
+import com.tranquoc.soulfellow.control.Stance;
 import com.tranquoc.soulfellow.menu.SoulfellowMenu;
 import com.tranquoc.soulfellow.personality.CoreTrait;
 import com.tranquoc.soulfellow.personality.Trait;
@@ -63,6 +65,7 @@ public class SoulfellowEntity extends PathfinderMob {
     private UUID ownerUuid;
     private int generation = 1;
     private Command command = Command.STAY;
+    private Stance stance = Stance.AGGRESSIVE;
     private final SimpleContainer bag = new SimpleContainer(BAG_SIZE);
 
     // Danh tính
@@ -115,6 +118,7 @@ public class SoulfellowEntity extends PathfinderMob {
         this.targetSelector.addGoal(1, new CompanionOwnerHurtByTargetGoal(this));
         this.targetSelector.addGoal(2, new CompanionHurtByTargetGoal(this));
         this.targetSelector.addGoal(3, new CompanionOwnerHurtTargetGoal(this));
+        this.targetSelector.addGoal(4, new CompanionHuntGoal(this));
     }
 
     @Override
@@ -154,8 +158,8 @@ public class SoulfellowEntity extends PathfinderMob {
 
     private String debugLine(Player owner) {
         String target = this.getTarget() != null ? this.getTarget().getName().getString() : "-";
-        return String.format("[%s] %s | %s | target %s | tier %d | HP %.0f/%.0f | %.1f m",
-                CompanionCommands.shortId(companionId), command,
+        return String.format("[%s] %s %s | %s | target %s | tier %d | HP %.0f/%.0f | %.1f m",
+                CompanionCommands.shortId(companionId), command, stance,
                 this.getNavigation().isInProgress() ? "moving" : "idle",
                 target, getBondTier(), this.getHealth(), this.getMaxHealth(), this.distanceTo(owner));
     }
@@ -292,6 +296,7 @@ public class SoulfellowEntity extends PathfinderMob {
         }
         output.putInt("Generation", generation);
         output.putString("Command", command.name());
+        output.putString("Stance", stance.name());
         ContainerHelper.saveAllItems(output, bag.getItems());
 
         output.putBoolean("IdentityRolled", identityRolled);
@@ -318,6 +323,7 @@ public class SoulfellowEntity extends PathfinderMob {
         ownerUuid = input.read("Owner", UUIDUtil.CODEC).orElse(null);
         generation = input.getIntOr("Generation", 1);
         command = Command.fromName(input.getStringOr("Command", "STAY"));
+        stance = Stance.fromName(input.getStringOr("Stance", "AGGRESSIVE"));
         bag.clearContent();
         ContainerHelper.loadAllItems(input, bag.getItems());
 
@@ -344,6 +350,16 @@ public class SoulfellowEntity extends PathfinderMob {
     // ---------- Truy cập ----------
 
     public Command getCommand() { return command; }
+    public Stance getStance() { return stance; }
+
+    public void setStance(Stance stance) {
+        this.stance = stance;
+        // Chuyển sang Phòng thủ giữa trận: bỏ con đang tự đi săn.
+        if (stance == Stance.DEFENSIVE) {
+            this.setTarget(null);
+        }
+    }
+
     public UUID getOwnerUuid() { return ownerUuid; }
     public UUID getCompanionId() { return companionId; }
     public int getGeneration() { return generation; }

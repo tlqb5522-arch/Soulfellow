@@ -2,6 +2,7 @@ package com.tranquoc.soulfellow.test;
 
 import com.tranquoc.soulfellow.ai.CombatStyle;
 import com.tranquoc.soulfellow.control.Command;
+import com.tranquoc.soulfellow.control.Stance;
 import com.tranquoc.soulfellow.personality.Trait;
 import com.tranquoc.soulfellow.entity.SoulfellowEntity;
 import com.tranquoc.soulfellow.menu.SoulfellowMenu;
@@ -101,6 +102,7 @@ public class SoulfellowGameTest {
         SoulfellowEntity original = ownedCompanion(helper, owner);
         original.setBondTier(4);
         original.setShowBracelet(false);
+        original.setStance(Stance.DEFENSIVE);
         original.getBag().setItem(5, new ItemStack(Items.DIAMOND, 7));
 
         SoulfellowEntity copy = loadCopy(helper, save(helper, original));
@@ -109,6 +111,7 @@ public class SoulfellowGameTest {
         helper.assertValueEqual(copy.getOwnerUuid(), owner.getUUID(), "owner");
         helper.assertValueEqual(copy.getBondTier(), 4, "bond tier");
         helper.assertValueEqual(copy.isShowBracelet(), false, "show bracelet");
+        helper.assertValueEqual(copy.getStance(), Stance.DEFENSIVE, "stance");
         helper.assertValueEqual(copy.getSkin(), original.getSkin(), "skin");
         helper.assertValueEqual(copy.getGender(), original.getGender(), "gender");
         helper.assertValueEqual(copy.getTraits(), original.getTraits(), "traits");
@@ -255,6 +258,12 @@ public class SoulfellowGameTest {
                 "Brave should crit-jump more often than clumsy");
         helper.assertTrue(CombatStyle.reactionTicks(List.of()) >= 2, "Reaction never below 2 ticks");
         helper.assertValueEqual(CombatStyle.strafeBackward(List.of(Trait.BRAVE)), 0.0F, "brave strafe backward");
+        helper.assertTrue(CombatStyle.huntRange(List.of(Trait.SHARP_EYED)) > CombatStyle.huntRange(List.of(Trait.BRAVE)),
+                "Sharp-eyed should spot monsters farther than brave");
+        helper.assertTrue(CombatStyle.chaseLeash(List.of(Trait.BRAVE)) > CombatStyle.chaseLeash(List.of(Trait.SHARP_EYED)),
+                "Brave should chase farther");
+        helper.assertTrue(CombatStyle.unseenMemoryTicks(List.of(Trait.BRAVE)) > CombatStyle.unseenMemoryTicks(List.of()),
+                "Brave should chase longer");
         helper.succeed();
     }
 }

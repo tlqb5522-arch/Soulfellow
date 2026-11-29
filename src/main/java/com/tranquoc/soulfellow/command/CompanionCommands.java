@@ -4,6 +4,7 @@ import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.brigadier.suggestion.SuggestionProvider;
+import com.tranquoc.soulfellow.control.Stance;
 import com.tranquoc.soulfellow.entity.SoulfellowEntity;
 import com.tranquoc.soulfellow.registry.CompanionRecord;
 import com.tranquoc.soulfellow.registry.CompanionRegistry;
@@ -22,7 +23,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 
-// Lệnh /companion: list, info, recover, debug, và nhóm admin (list, setowner, purge).
+// Lệnh /companion: list, info, recover, stance, debug, và nhóm admin (list, setowner, purge).
 public final class CompanionCommands {
 
     // Người chơi đang bật debug. Không lưu xuống file; tắt game là mất.
@@ -68,6 +69,14 @@ public final class CompanionCommands {
                 .then(Commands.literal("recover")
                         .then(Commands.argument("id", StringArgumentType.word()).suggests(OWN_IDS)
                                 .executes(ctx -> recover(ctx.getSource(), StringArgumentType.getString(ctx, "id")))))
+                .then(Commands.literal("stance")
+                        .then(Commands.argument("id", StringArgumentType.word()).suggests(OWN_IDS)
+                                .then(Commands.literal("aggressive")
+                                        .executes(ctx -> setStance(ctx.getSource(),
+                                                StringArgumentType.getString(ctx, "id"), Stance.AGGRESSIVE)))
+                                .then(Commands.literal("defensive")
+                                        .executes(ctx -> setStance(ctx.getSource(),
+                                                StringArgumentType.getString(ctx, "id"), Stance.DEFENSIVE)))))
                 .then(Commands.literal("debug")
                         .executes(ctx -> toggleDebug(ctx.getSource())))
                 .then(Commands.literal("admin")
@@ -116,7 +125,7 @@ public final class CompanionCommands {
         SoulfellowEntity companion = registry.findLoaded(server, record.companionId());
         if (companion != null) {
             String detail = companion.describeIdentity()
-                    + String.format(" | Command %s | HP %.0f/%.0f", companion.getCommand(),
+                    + String.format(" | Command %s | Stance %s | HP %.0f/%.0f", companion.getCommand(), companion.getStance(),
                     companion.getHealth(), companion.getMaxHealth());
             source.sendSuccess(() -> Component.literal(detail), false);
         }
@@ -147,6 +156,25 @@ public final class CompanionCommands {
         companion.getNavigation().stop();
         companion.teleportTo(player.getX(), player.getY(), player.getZ());
         source.sendSuccess(() -> Component.literal(companion.getDisplayName().getString() + " was brought to you."), false);
+        return 1;
+    }
+
+    private static int setStance(CommandSourceStack source, String input, Stance stance) throws CommandSyntaxException {
+        ServerPlayer player = source.getPlayerOrException();
+        MinecraftServer server = source.getServer();
+        CompanionRegistry registry = CompanionRegistry.get(server);
+        CompanionRecord record = resolve(source, registry, input, player.getUUID());
+        if (record == null) {
+            return 0;
+        }
+        SoulfellowEntity companion = registry.findLoaded(server, record.companionId());
+        if (companion == null) {
+            source.sendFailure(Component.literal("That companion is not loaded. Go closer and try again."));
+            return 0;
+        }
+        companion.setStance(stance);
+        String label = stance == Stance.AGGRESSIVE ? "aggressive" : "defensive";
+        source.sendSuccess(() -> Component.literal(companion.getDisplayName().getString() + " is now " + label + "."), false);
         return 1;
     }
 

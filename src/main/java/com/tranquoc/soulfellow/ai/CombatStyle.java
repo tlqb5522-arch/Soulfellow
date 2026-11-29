@@ -37,4 +37,34 @@ public final class CombatStyle {
         if (traits.contains(Trait.COWARDLY)) return -0.7F;
         return -0.35F;
     }
+
+    // A1d: bán kính tự tìm quái quanh chủ (thế trận Chủ động). Tinh mắt thấy xa nhất.
+    public static double huntRange(List<Trait> traits) {
+        double range = 12.0;
+        if (traits.contains(Trait.SHARP_EYED)) range += 6.0;
+        if (traits.contains(Trait.COWARDLY)) range -= 4.0;
+        return range;
+    }
+
+    // A1d: bao lâu thì để ý xung quanh một lần (tick, ngẫu nhiên trung bình).
+    public static int huntIntervalTicks(List<Trait> traits) {
+        int ticks = 10;
+        if (traits.contains(Trait.DILIGENT) || traits.contains(Trait.SHARP_EYED)) ticks = 5;
+        if (traits.contains(Trait.LAZY)) ticks = 30;
+        return ticks;
+    }
+
+    // Đuổi theo mục tiêu được bao xa tính từ chủ. Dũng cảm đuổi xa nhất.
+    public static double chaseLeash(List<Trait> traits) {
+        if (traits.contains(Trait.BRAVE)) return 32.0;
+        if (traits.contains(Trait.COWARDLY)) return 16.0;
+        return 24.0;
+    }
+
+    // Mất dấu mục tiêu bao lâu (tick) thì bỏ cuộc. Dũng cảm bám dai nhất.
+    public static int unseenMemoryTicks(List<Trait> traits) {
+        if (traits.contains(Trait.BRAVE)) return 200;
+        if (traits.contains(Trait.COWARDLY)) return 30;
+        return 60;
+    }
 }

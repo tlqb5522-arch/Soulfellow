@@ -51,6 +51,7 @@ public class CompanionOwnerHurtByTargetGoal extends TargetGoal {
         if (owner != null) {
             this.timestamp = owner.getLastHurtByMobTimestamp();
         }
+        this.unseenMemoryTicks = CombatStyle.unseenMemoryTicks(companion.getTraits());
         super.start();
     }
 }
