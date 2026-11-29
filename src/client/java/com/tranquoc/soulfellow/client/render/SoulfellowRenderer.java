@@ -9,6 +9,12 @@ import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.entity.HumanoidMobRenderer;
 import net.minecraft.client.renderer.entity.layers.HumanoidArmorLayer;
 import net.minecraft.resources.Identifier;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.HumanoidArm;
+import net.minecraft.world.item.CrossbowItem;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.ItemUseAnimation;
+import net.minecraft.world.item.Items;
 
 public class SoulfellowRenderer
         extends HumanoidMobRenderer<SoulfellowEntity, SoulfellowRenderState, HumanoidModel<SoulfellowRenderState>> {
@@ -40,5 +46,42 @@ public class SoulfellowRenderer
     @Override
     public Identifier getTextureLocation(final SoulfellowRenderState state) {
         return state.skin != null ? state.skin : DefaultSkin.STEVE.texture();
+    }
+
+    // Tư thế tay giống người chơi (theo AvatarRenderer của game): giơ khiên, giương cung,
+    // nạp nỏ, cầm đồ... Mob thường chỉ có tư thế tay không và giáo.
+    @Override
+    protected HumanoidModel.ArmPose getArmPose(final SoulfellowEntity mob, final HumanoidArm arm) {
+        ItemStack mainHandItem = mob.getItemInHand(InteractionHand.MAIN_HAND);
+        ItemStack offHandItem = mob.getItemInHand(InteractionHand.OFF_HAND);
+        HumanoidModel.ArmPose mainHandPose = poseFor(mob, mainHandItem, InteractionHand.MAIN_HAND);
+        HumanoidModel.ArmPose offHandPose = poseFor(mob, offHandItem, InteractionHand.OFF_HAND);
+        if (mainHandPose.isTwoHanded()) {
+            offHandPose = offHandItem.isEmpty() ? HumanoidModel.ArmPose.EMPTY : HumanoidModel.ArmPose.ITEM;
+        }
+        return mob.getMainArm() == arm ? mainHandPose : offHandPose;
+    }
+
+    private static HumanoidModel.ArmPose poseFor(final SoulfellowEntity mob, final ItemStack itemInHand, final InteractionHand hand) {
+        if (itemInHand.isEmpty()) {
+            return HumanoidModel.ArmPose.EMPTY;
+        }
+        if (!mob.isSwinging() && itemInHand.is(Items.CROSSBOW) && CrossbowItem.isCharged(itemInHand)) {
+            return HumanoidModel.ArmPose.CROSSBOW_HOLD;
+        }
+        if (mob.isUsingItem() && mob.getUsedItemHand() == hand && mob.getUseItemRemainingTicks() > 0) {
+            ItemUseAnimation anim = itemInHand.getUseAnimation();
+            if (anim == ItemUseAnimation.BLOCK) return HumanoidModel.ArmPose.BLOCK;
+            if (anim == ItemUseAnimation.BOW) return HumanoidModel.ArmPose.BOW_AND_ARROW;
+            if (anim == ItemUseAnimation.TRIDENT) return HumanoidModel.ArmPose.THROW_TRIDENT;
+            if (anim == ItemUseAnimation.CROSSBOW) return HumanoidModel.ArmPose.CROSSBOW_CHARGE;
+            if (anim == ItemUseAnimation.SPYGLASS) return HumanoidModel.ArmPose.SPYGLASS;
+            if (anim == ItemUseAnimation.TOOT_HORN) return HumanoidModel.ArmPose.TOOT_HORN;
+            if (anim == ItemUseAnimation.BRUSH) return HumanoidModel.ArmPose.BRUSH;
+            if (anim == ItemUseAnimation.SPEAR) return HumanoidModel.ArmPose.SPEAR;
+        }
+        return HumanoidMobRenderer.usesSpearPose(itemInHand, hand.asArm(mob.getMainArm()), mob)
+                ? HumanoidModel.ArmPose.SPEAR
+                : HumanoidModel.ArmPose.ITEM;
     }
 }

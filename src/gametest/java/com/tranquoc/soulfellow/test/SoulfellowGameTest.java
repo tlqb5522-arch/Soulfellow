@@ -265,6 +265,14 @@ public class SoulfellowGameTest {
                 "Brave should chase farther");
         helper.assertTrue(CombatStyle.unseenMemoryTicks(List.of(Trait.BRAVE)) > CombatStyle.unseenMemoryTicks(List.of()),
                 "Brave should chase longer");
+        helper.assertFalse(CombatStyle.blocksMeleeAtHealth(List.of(Trait.BRAVE), 1.0F),
+                "Brave at full health should not block melee");
+        helper.assertTrue(CombatStyle.blocksMeleeAtHealth(List.of(Trait.BRAVE), 0.4F),
+                "Brave at low health should block melee");
+        helper.assertTrue(CombatStyle.turtlesAtHealth(List.of(Trait.COWARDLY), 0.4F),
+                "Cowardly below half health should turtle");
+        helper.assertFalse(CombatStyle.turtlesAtHealth(List.of(), 0.4F),
+                "Normal at 40% health should not turtle yet");
         helper.succeed();
     }
 
@@ -285,5 +293,45 @@ public class SoulfellowGameTest {
         helper.assertTrue(companion.getItemBySlot(EquipmentSlot.CHEST).getDamageValue() >= 1,
                 "Chestplate should lose durability when hit");
         helper.succeed();
+    }
+
+    // ---------- A1f: khiên ----------
+
+    // Companion quay mặt về +z, zombie đứng trước mặt ở +z.
+    private static SoulfellowEntity shieldBearer(GameTestHelper helper) {
+        floor(helper);
+        SoulfellowEntity companion = helper.spawnWithNoFreeWill(ModEntities.SOULFELLOW, 1, 1, 0);
+        companion.setYRot(0.0F);
+        companion.setYHeadRot(0.0F);
+        companion.setItemSlot(EquipmentSlot.OFFHAND, new ItemStack(Items.SHIELD));
+        companion.startUsingItem(InteractionHand.OFF_HAND);
+        return companion;
+    }
+
+    @GameTest(maxTicks = 40)
+    public void shieldBlocksFrontHit(GameTestHelper helper) {
+        SoulfellowEntity companion = shieldBearer(helper);
+        Zombie zombie = helper.spawnWithNoFreeWill(EntityTypes.ZOMBIE, 1, 1, 2);
+        helper.runAfterDelay(8, () -> {
+            helper.assertTrue(companion.isBlocking(), "Companion should be blocking after the raise delay");
+            float before = companion.getHealth();
+            companion.hurtServer(helper.getLevel(), helper.getLevel().damageSources().mobAttack(zombie), 4.0F);
+            helper.assertValueEqual(companion.getHealth(), before, "health after blocked hit");
+            helper.assertTrue(companion.getOffhandItem().getDamageValue() > 0, "Shield should lose durability when blocking");
+            helper.succeed();
+        });
+    }
+
+    @GameTest(maxTicks = 40)
+    public void axeDisablesShield(GameTestHelper helper) {
+        SoulfellowEntity companion = shieldBearer(helper);
+        Zombie zombie = helper.spawnWithNoFreeWill(EntityTypes.ZOMBIE, 1, 1, 2);
+        zombie.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.DIAMOND_AXE));
+        helper.runAfterDelay(8, () -> {
+            companion.hurtServer(helper.getLevel(), helper.getLevel().damageSources().mobAttack(zombie), 4.0F);
+            helper.assertTrue(companion.getShieldControl().isDisabled(), "Axe hit should disable the shield");
+            helper.assertFalse(companion.isBlocking(), "Shield should be lowered after an axe hit");
+            helper.succeed();
+        });
     }
 }

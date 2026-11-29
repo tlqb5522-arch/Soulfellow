@@ -7,8 +7,10 @@ import com.tranquoc.soulfellow.ai.CompanionHurtByTargetGoal;
 import com.tranquoc.soulfellow.ai.CompanionMeleeGoal;
 import com.tranquoc.soulfellow.ai.CompanionOwnerHurtByTargetGoal;
 import com.tranquoc.soulfellow.ai.CompanionOwnerHurtTargetGoal;
+import com.tranquoc.soulfellow.ai.ShieldControl;
 import com.tranquoc.soulfellow.ai.StayGoal;
 import com.tranquoc.soulfellow.command.CompanionCommands;
+import com.tranquoc.soulfellow.item.BondBraceletItem;
 import com.tranquoc.soulfellow.control.Command;
 import com.tranquoc.soulfellow.control.CompanionController;
 import com.tranquoc.soulfellow.control.Stance;
@@ -22,6 +24,8 @@ import java.util.EnumSet;
 import java.util.List;
 import java.util.UUID;
 import java.util.stream.Collectors;
+import net.minecraft.world.item.enchantment.EnchantmentEffectComponents;
+import net.minecraft.world.item.enchantment.EnchantmentHelper;
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.syncher.EntityDataAccessor;
@@ -32,6 +36,7 @@ import net.minecraft.world.ContainerHelper;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.SimpleContainer;
+import net.minecraft.util.Mth;
 import net.minecraft.world.SimpleMenuProvider;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
@@ -46,6 +51,7 @@ import net.minecraft.world.entity.ai.goal.FloatGoal;
 import net.minecraft.world.entity.ai.goal.LookAtPlayerGoal;
 import net.minecraft.world.entity.ai.goal.RandomLookAroundGoal;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.storage.ValueInput;
@@ -74,6 +80,8 @@ public class SoulfellowEntity extends PathfinderMob {
     private Stance stance = Stance.AGGRESSIVE;
     // A1e: ô trang bị đã báo "sắp hỏng" (không lưu; vào lại thế giới sẽ báo lại một lần).
     private final EnumSet<EquipmentSlot> lowDurabilityWarned = EnumSet.noneOf(EquipmentSlot.class);
+    // A1f: điều khiển khiên.
+    private final ShieldControl shieldControl = new ShieldControl(this);
     private final SimpleContainer bag = new SimpleContainer(BAG_SIZE);
 
     // Danh tính
@@ -154,6 +162,7 @@ public class SoulfellowEntity extends PathfinderMob {
 
         if (!this.level().isClientSide() && !quarantined) {
             controller.tick();
+            shieldControl.tick();
             // /companion debug: mỗi giây gửi trạng thái lên thanh action bar của chủ.
             if (this.tickCount % 20 == 0 && ownerUuid != null && CompanionCommands.isDebugging(ownerUuid)) {
                 Player owner = getOwnerPlayer();
@@ -169,10 +178,14 @@ public class SoulfellowEntity extends PathfinderMob {
 
     private String debugLine(Player owner) {
         String target = this.getTarget() != null ? this.getTarget().getName().getString() : "-";
-        return String.format("[%s] %s %s | %s | target %s | tier %d | HP %.0f/%.0f | %.1f m",
+        String shield = this.getOffhandItem().isEmpty() ? "no offhand"
+                : shieldControl.isDisabled() ? "shield OFF"
+                : this.isBlocking() ? "BLOCKING"
+                : this.isUsingItem() ? "raising" : "shield down";
+        return String.format("[%s] %s %s | %s | target %s | %s | HP %.0f/%.0f | %.1f m",
                 CompanionCommands.shortId(companionId), command, stance,
                 this.getNavigation().isInProgress() ? "moving" : "idle",
-                target, getBondTier(), this.getHealth(), this.getMaxHealth(), this.distanceTo(owner));
+                target, shield, this.getHealth(), this.getMaxHealth(), this.distanceTo(owner));
     }
 
     // ---------- A1e: độ bền như người chơi ----------
@@ -201,6 +214,56 @@ public class SoulfellowEntity extends PathfinderMob {
     public void hurtHelmet(DamageSource damageSource, float damage) {
         this.doHurtEquipment(damageSource, damage, EquipmentSlot.HEAD);
     }
+
+    // A1f: bị rìu đánh trúng khi đang đỡ thì khiên bị vô hiệu, như người chơi.
+    @Override
+    protected void blockUsingItem(ServerLevel level, LivingEntity attacker, DamageSource source, float damage, boolean fullyBlocked) {
+        super.blockUsingItem(level, attacker, source, damage, fullyBlocked);
+        float seconds = attacker.getSecondsToDisableBlocking();
+        if (seconds > 0.0F) {
+            shieldControl.disable((int) (seconds * 20.0F));
+            this.playSound(SoundEvents.SHIELD_BREAK.value(), 0.8F, 0.8F + this.random.nextFloat() * 0.4F);
+        }
+    }
+
+    // A1f: game chỉ trừ độ bền khiên cho người chơi; Companion tự trừ theo cùng công thức.
+    @Override
+    public float applyItemBlocking(ServerLevel level, DamageSource source, float damage) {
+        ItemStack shield = this.getItemBlockingWith();
+        int damageBefore = shield != null ? shield.getDamageValue() : 0;
+        float blocked = super.applyItemBlocking(level, source, damage);
+        if (shield != null && !shield.isEmpty() && blocked >= 3.0F && shield.getDamageValue() == damageBefore) {
+            shield.hurtAndBreak(1 + Mth.floor(blocked), this, this.getUsedItemHand());
+        }
+        if (blocked > 0.0F) {
+            shieldControl.onBlocked();
+        }
+        return blocked;
+    }
+
+    // Chết thật thì rơi toàn bộ đồ trên người và trong túi, như người chơi.
+    // Đồ có Curse of Vanishing thì biến mất.
+    @Override
+    protected void dropEquipment(ServerLevel level) {
+        super.dropEquipment(level);
+        for (EquipmentSlot slot : EquipmentSlot.VALUES) {
+            ItemStack stack = this.getItemBySlot(slot);
+            if (!stack.isEmpty()) {
+                if (!EnchantmentHelper.has(stack, EnchantmentEffectComponents.PREVENT_EQUIPMENT_DROP)) {
+                    this.spawnAtLocation(level, stack);
+                }
+                this.setItemSlot(slot, ItemStack.EMPTY);
+            }
+        }
+        for (int i = 0; i < bag.getContainerSize(); i++) {
+            ItemStack stack = bag.removeItemNoUpdate(i);
+            if (!stack.isEmpty() && !EnchantmentHelper.has(stack, EnchantmentEffectComponents.PREVENT_EQUIPMENT_DROP)) {
+                this.spawnAtLocation(level, stack);
+            }
+        }
+    }
+
+    public ShieldControl getShieldControl() { return shieldControl; }
 
     @Override
     public void onEquippedItemBroken(ItemStack brokenItem, EquipmentSlot inSlot) {
@@ -297,7 +360,8 @@ public class SoulfellowEntity extends PathfinderMob {
 
     @Override
     protected InteractionResult mobInteract(Player player, InteractionHand hand) {
-        if (hand != InteractionHand.MAIN_HAND || !player.getItemInHand(hand).isEmpty()) {
+        // Cầm gì cũng mở túi / ra lệnh được; riêng vòng tay để vòng tay tự xử lý (kết bạn, liên kết, ẩn/hiện).
+        if (hand != InteractionHand.MAIN_HAND || player.getItemInHand(hand).getItem() instanceof BondBraceletItem) {
             return super.mobInteract(player, hand);
         }
         if (this.level().isClientSide()) {

@@ -67,4 +67,35 @@ public final class CombatStyle {
         if (traits.contains(Trait.COWARDLY)) return 30;
         return 60;
     }
+
+    // A1f: kẻ địch trong bao xa thì coi là sắp đánh tới (Nhát gan giơ khiên sớm hơn).
+    public static double shieldMeleeRange(List<Trait> traits) {
+        return traits.contains(Trait.COWARDLY) ? 5.0 : 3.5;
+    }
+
+    // A1f: Dũng cảm còn trên nửa máu thì không đỡ cận chiến, lao vào chém.
+    public static boolean blocksMeleeAtHealth(List<Trait> traits, float healthFraction) {
+        return !traits.contains(Trait.BRAVE) || healthFraction < 0.5F;
+    }
+
+    // A1f: máu thấp thì rùa trong khiên, chỉ phản đòn sau khi vừa đỡ được.
+    public static boolean turtlesAtHealth(List<Trait> traits, float healthFraction) {
+        if (traits.contains(Trait.BRAVE)) return false;
+        if (traits.contains(Trait.COWARDLY)) return healthFraction < 0.5F;
+        return healthFraction < 0.3F;
+    }
+
+    // A1f: chậm bao nhiêu tick mới giơ khiên (Hậu đậu hay giơ muộn).
+    public static int shieldRaiseDelayTicks(List<Trait> traits) {
+        int ticks = 1;
+        if (traits.contains(Trait.SHARP_EYED)) ticks = 0;
+        if (traits.contains(Trait.CLUMSY)) ticks += 5;
+        if (traits.contains(Trait.LAZY)) ticks += 2;
+        return ticks;
+    }
+
+    // A1f: phát hiện tên bay tới từ bao xa (Tinh mắt thấy sớm).
+    public static double projectileWatchRange(List<Trait> traits) {
+        return traits.contains(Trait.SHARP_EYED) ? 14.0 : 8.0;
+    }
 }

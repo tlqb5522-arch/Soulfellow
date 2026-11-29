@@ -123,6 +123,12 @@ public class CompanionMeleeGoal extends Goal {
         boolean inReach = companion.isWithinMeleeAttackRange(target);
         boolean canSee = companion.getSensing().hasLineOfSight(target);
 
+        // Báo cho khiên: chỉ coi là "sắp chém" khi đòn đã nạp VÀ mục tiêu trong tầm tay.
+        // Đòn nạp xong mà còn đang áp sát thì vẫn giơ khiên.
+        int readyIn = this.critPending ? 0
+                : (inReach && canSee) ? this.ticksUntilNextAttack : Math.max(this.ticksUntilNextAttack, 2);
+        companion.getShieldControl().reportAttackReadyIn(readyIn);
+
         // ----- Đang nhảy để chém chí mạng -----
         if (this.critPending) {
             endStrafe();
@@ -144,10 +150,12 @@ public class CompanionMeleeGoal extends Goal {
         }
 
         // ----- Đòn đã sẵn sàng -----
-        if (this.ticksUntilNextAttack <= 0 && inReach && canSee) {
+        if (this.ticksUntilNextAttack <= 0 && inReach && canSee
+                && !companion.getShieldControl().wantsToHoldAttack()) {
             endStrafe();
             if (canStartCrit()) {
                 companion.getNavigation().stop();
+                companion.getShieldControl().lowerForAttack();
                 companion.getJumpControl().jump();
                 this.critPending = true;
                 this.critWaitTicks = 0;
@@ -220,6 +228,7 @@ public class CompanionMeleeGoal extends Goal {
     }
 
     private void attack(LivingEntity target, boolean critical) {
+        companion.getShieldControl().lowerForAttack();
         this.critPending = false;
         this.ticksUntilNextAttack = attackIntervalTicks();
         ServerLevel level = getServerLevel(companion);
