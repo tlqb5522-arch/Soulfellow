@@ -1,0 +1,155 @@
+package com.tranquoc.soulfellow.ai;
+
+import com.tranquoc.soulfellow.control.Command;
+import com.tranquoc.soulfellow.entity.SoulfellowEntity;
+import java.util.EnumSet;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.ai.goal.Goal;
+import net.minecraft.world.item.BowItem;
+
+// A2: bắn cung như người chơi. Dựa trên RangedBowAttackGoal của game, thêm:
+// - kéo căng 20 tick rồi mới thả (lực đầy, tên chí mạng),
+// - giữ khoảng cách theo tính cách, lùi khi địch áp sát, né ngang khi đứng bắn,
+// - không thả tên khi đường bắn vướng chủ/người chơi/Companion/thú nuôi/dân làng; né sang để tìm góc,
+// - lệnh STAY: đứng tại chỗ bắn.
+public class CompanionBowGoal extends Goal {
+    private static final int FULL_DRAW_TICKS = 20;
+
+    private final SoulfellowEntity companion;
+    private final double speedModifier;
+    private int seeTime;
+    private int shotCooldown;
+    private int strafeTicks;
+    private float strafeSide = 0.5F;
+    private boolean strafing;
+
+    public CompanionBowGoal(SoulfellowEntity companion, double speedModifier) {
+        this.companion = companion;
+        this.speedModifier = speedModifier;
+        this.setFlags(EnumSet.of(Goal.Flag.MOVE, Goal.Flag.LOOK));
+    }
+
+    private boolean staying() {
+        return companion.getCommand() == Command.STAY;
+    }
+
+    @Override
+    public boolean canUse() {
+        LivingEntity target = companion.getTarget();
+        if (!CompanionTargetRules.isValidTarget(companion, target) || !companion.getWeaponSwitcher().rangedReady()) {
+            return false;
+        }
+        if (companion.distanceToSqr(target) < 9.0) {
+            return false; // sát quá thì để cận chiến lo
+        }
+        return !staying() || companion.getSensing().hasLineOfSight(target);
+    }
+
+    @Override
+    public boolean canContinueToUse() {
+        return canUse();
+    }
+
+    @Override
+    public void start() {
+        companion.setAggressive(true);
+        this.seeTime = 0;
+        this.shotCooldown = CombatStyle.reactionTicks(companion.getTraits());
+    }
+
+    @Override
+    public void stop() {
+        companion.setAggressive(false);
+        if (companion.isUsingItem() && companion.getUsedItemHand() == InteractionHand.MAIN_HAND) {
+            companion.stopUsingItem();
+        }
+        endStrafe();
+        companion.getNavigation().stop();
+    }
+
+    @Override
+    public boolean requiresUpdateEveryTick() {
+        return true;
+    }
+
+    @Override
+    public void tick() {
+        LivingEntity target = companion.getTarget();
+        if (target == null) {
+            return;
+        }
+        boolean canSee = companion.getSensing().hasLineOfSight(target);
+        if (canSee != (seeTime > 0)) {
+            seeTime = 0;
+        }
+        seeTime += canSee ? 1 : -1;
+
+        boolean clear = canSee && RangedCombat.isLineOfFireClear(companion, target);
+        double dist = companion.distanceTo(target);
+        companion.getLookControl().setLookAt(target, 30.0F, 30.0F);
+
+        if (!staying()) {
+            move(target, dist, canSee, clear);
+        }
+
+        if (shotCooldown > 0) {
+            shotCooldown--;
+        }
+
+        if (companion.isUsingItem() && companion.getUsedItemHand() == InteractionHand.MAIN_HAND) {
+            if (!canSee && seeTime < -60) {
+                companion.stopUsingItem();
+                return;
+            }
+            int pull = companion.getTicksUsingItem();
+            if (pull >= FULL_DRAW_TICKS && clear) {
+                companion.stopUsingItem();
+                RangedCombat.shootBow(companion, target, BowItem.getPowerForTime(pull));
+                shotCooldown = CombatStyle.bowShotCooldown(companion.getTraits());
+            }
+        } else if (!companion.isUsingItem() && shotCooldown <= 0 && seeTime > -60) {
+            companion.startUsingItem(InteractionHand.MAIN_HAND);
+        }
+    }
+
+    private void move(LivingEntity target, double dist, boolean canSee, boolean clear) {
+        double min = CombatStyle.bowMinRange(companion.getTraits());
+        double max = CombatStyle.bowMaxRange(companion.getTraits());
+
+        if (!canSee || dist > max) {
+            endStrafe();
+            companion.getNavigation().moveTo(target, speedModifier);
+            return;
+        }
+        companion.getNavigation().stop();
+
+        if (strafeTicks <= 0) {
+            strafeTicks = 20 + companion.getRandom().nextInt(20);
+            if (companion.getRandom().nextFloat() < 0.4F) {
+                strafeSide = -strafeSide;
+            }
+        }
+        strafeTicks--;
+
+        float forward = 0.0F;
+        if (dist < min) {
+            forward = -0.5F; // lùi giữ khoảng cách
+        } else if (dist > max * 0.85) {
+            forward = 0.3F;
+        }
+        // Đường bắn vướng người phe mình: né ngang mạnh hơn để tìm góc.
+        float side = clear ? strafeSide * 0.4F : strafeSide;
+        strafing = true;
+        companion.getMoveControl().strafe(forward, side);
+    }
+
+    // MoveControl không tự xóa lực ngang sau khi né (xem A1b).
+    private void endStrafe() {
+        if (strafing) {
+            strafing = false;
+            companion.xxa = 0.0F;
+            companion.zza = 0.0F;
+        }
+    }
+}

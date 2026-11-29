@@ -1,0 +1,142 @@
+package com.tranquoc.soulfellow.ai;
+
+import com.tranquoc.soulfellow.entity.SoulfellowEntity;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.SimpleContainer;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.item.ItemStack;
+
+// A2: tự đổi vũ khí giữa trận, lấy từ túi.
+// - Mục tiêu từ 5 block trở ra và có cung + tên: cầm cung.
+// - Mục tiêu gần (< 3 block): cầm vũ khí cận chiến tốt nhất trong túi (hoặc cất cung, tay không).
+// Có thời gian chờ giữa hai lần đổi để không đổi qua đổi lại liên tục.
+public class WeaponSwitcher {
+    private static final double SWITCH_TO_BOW_DIST = 5.0;
+    private static final double SWITCH_TO_MELEE_DIST = 3.0;
+    private static final int SWITCH_COOLDOWN = 10;
+
+    private final SoulfellowEntity companion;
+    private int cooldown;
+
+    public WeaponSwitcher(SoulfellowEntity companion) {
+        this.companion = companion;
+    }
+
+    // Đang cầm cung và còn tên.
+    public boolean rangedReady() {
+        ItemStack main = companion.getMainHandItem();
+        return RangedCombat.isBow(main) && RangedCombat.hasAmmo(companion, main);
+    }
+
+    // Có cung + tên trong tay hoặc trong túi.
+    public boolean hasRangedOption() {
+        return rangedReady() || findBowWithAmmo() >= 0;
+    }
+
+    public void tick() {
+        if (cooldown > 0) {
+            cooldown--;
+            return;
+        }
+        LivingEntity target = companion.getTarget();
+        if (target == null || !target.isAlive()) {
+            return;
+        }
+        // Đang kéo cung dở thì chỉ đổi khi địch đã áp sát. (Giơ khiên tay phụ thì vẫn đổi được.)
+        double dist = companion.distanceTo(target);
+        boolean drawing = companion.isUsingItem() && companion.getUsedItemHand() == InteractionHand.MAIN_HAND;
+        if (drawing && dist >= SWITCH_TO_MELEE_DIST) {
+            return;
+        }
+        chooseWeapon(dist);
+    }
+
+    // Tách riêng để GameTest gọi trực tiếp.
+    public void chooseWeapon(double distanceToTarget) {
+        ItemStack main = companion.getMainHandItem();
+        if (distanceToTarget >= SWITCH_TO_BOW_DIST) {
+            if (RangedCombat.isBow(main)) {
+                return;
+            }
+            int bowSlot = findBowWithAmmo();
+            if (bowSlot >= 0) {
+                swapWithBag(bowSlot);
+            }
+        } else if (distanceToTarget < SWITCH_TO_MELEE_DIST) {
+            int meleeSlot = findBestMelee(meleeScore(main));
+            if (meleeSlot >= 0) {
+                swapWithBag(meleeSlot);
+            } else if (RangedCombat.isBow(main)) {
+                int empty = findEmptySlot();
+                if (empty >= 0) {
+                    swapWithBag(empty); // cất cung, đánh tay không
+                }
+            }
+        }
+    }
+
+    private int findBowWithAmmo() {
+        SimpleContainer bag = companion.getBag();
+        for (int i = 0; i < bag.getContainerSize(); i++) {
+            ItemStack stack = bag.getItem(i);
+            if (RangedCombat.isBow(stack) && RangedCombat.hasAmmo(companion, stack)) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    // Vũ khí cận chiến mạnh hơn món đang cầm (cung coi như 0).
+    private int findBestMelee(double currentScore) {
+        SimpleContainer bag = companion.getBag();
+        int best = -1;
+        double bestScore = currentScore;
+        for (int i = 0; i < bag.getContainerSize(); i++) {
+            double score = meleeScore(bag.getItem(i));
+            if (score > bestScore) {
+                bestScore = score;
+                best = i;
+            }
+        }
+        return best;
+    }
+
+    // Sát thương cộng thêm khi cầm ở tay chính; chỉ tính đồ có thành phần vũ khí (kiếm, rìu...).
+    private static double meleeScore(ItemStack stack) {
+        if (stack.isEmpty() || RangedCombat.isBow(stack) || !stack.has(DataComponents.WEAPON)) {
+            return 0.0;
+        }
+        double[] bonus = {0.0};
+        stack.forEachModifier(EquipmentSlot.MAINHAND, (attribute, modifier) -> {
+            if (attribute.is(Attributes.ATTACK_DAMAGE)) {
+                bonus[0] += modifier.amount();
+            }
+        });
+        return bonus[0];
+    }
+
+    private int findEmptySlot() {
+        SimpleContainer bag = companion.getBag();
+        for (int i = 0; i < bag.getContainerSize(); i++) {
+            if (bag.getItem(i).isEmpty()) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    private void swapWithBag(int slot) {
+        SimpleContainer bag = companion.getBag();
+        ItemStack fromBag = bag.getItem(slot);
+        ItemStack held = companion.getMainHandItem();
+        if (companion.isUsingItem() && companion.getUsedItemHand() == InteractionHand.MAIN_HAND) {
+            companion.stopUsingItem();
+        }
+        companion.setItemSlot(EquipmentSlot.MAINHAND, fromBag);
+        bag.setItem(slot, held);
+        cooldown = SWITCH_COOLDOWN;
+    }
+}

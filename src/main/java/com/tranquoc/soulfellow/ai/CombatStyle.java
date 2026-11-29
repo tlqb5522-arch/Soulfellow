@@ -98,4 +98,31 @@ public final class CombatStyle {
     public static double projectileWatchRange(List<Trait> traits) {
         return traits.contains(Trait.SHARP_EYED) ? 14.0 : 8.0;
     }
+
+    // A2: độ lệch khi bắn cung (người chơi ~1.0). Tinh mắt chuẩn, Hậu đậu lệch nhiều.
+    public static float bowInaccuracy(List<Trait> traits) {
+        if (traits.contains(Trait.SHARP_EYED)) return 0.3F;
+        if (traits.contains(Trait.CLUMSY)) return 3.0F;
+        return 1.0F;
+    }
+
+    // A2: nghỉ bao nhiêu tick giữa hai lần kéo cung.
+    public static int bowShotCooldown(List<Trait> traits) {
+        if (traits.contains(Trait.DILIGENT)) return 4;
+        if (traits.contains(Trait.LAZY)) return 20;
+        return 8;
+    }
+
+    // A2: khoảng cách giữ khi bắn. Nhát gan đứng xa, Dũng cảm đứng gần.
+    public static double bowMinRange(List<Trait> traits) {
+        if (traits.contains(Trait.COWARDLY)) return 10.0;
+        if (traits.contains(Trait.BRAVE)) return 5.0;
+        return 7.0;
+    }
+
+    public static double bowMaxRange(List<Trait> traits) {
+        if (traits.contains(Trait.COWARDLY)) return 18.0;
+        if (traits.contains(Trait.BRAVE)) return 12.0;
+        return 15.0;
+    }
 }

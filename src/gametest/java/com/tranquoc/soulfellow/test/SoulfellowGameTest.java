@@ -1,6 +1,7 @@
 package com.tranquoc.soulfellow.test;
 
 import com.tranquoc.soulfellow.ai.CombatStyle;
+import com.tranquoc.soulfellow.ai.RangedCombat;
 import com.tranquoc.soulfellow.control.Command;
 import com.tranquoc.soulfellow.control.Stance;
 import com.tranquoc.soulfellow.personality.Trait;
@@ -18,8 +19,11 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.monster.zombie.Zombie;
 import net.minecraft.world.entity.monster.zombie.ZombifiedPiglin;
 import net.minecraft.world.entity.player.Player;
@@ -333,5 +337,79 @@ public class SoulfellowGameTest {
             helper.assertFalse(companion.isBlocking(), "Shield should be lowered after an axe hit");
             helper.succeed();
         });
+    }
+
+    @GameTest(maxTicks = 20)
+    public void raisingShieldSlowsDown(GameTestHelper helper) {
+        SoulfellowEntity companion = shieldBearer(helper);
+        double base = companion.getAttributeBaseValue(Attributes.MOVEMENT_SPEED);
+        helper.runAfterDelay(2, () -> {
+            helper.assertTrue(companion.getAttributeValue(Attributes.MOVEMENT_SPEED) < base * 0.5,
+                    "Using a shield should slow the companion like a player");
+            companion.stopUsingItem();
+            helper.runAfterDelay(2, () -> {
+                helper.assertTrue(companion.getAttributeValue(Attributes.MOVEMENT_SPEED) >= base * 0.99,
+                        "Speed should return after lowering the shield");
+                helper.succeed();
+            });
+        });
+    }
+
+    // ---------- A2: cung ----------
+
+    private static SoulfellowEntity archer(GameTestHelper helper) {
+        floor(helper);
+        SoulfellowEntity companion = helper.spawnWithNoFreeWill(ModEntities.SOULFELLOW, 0, 1, 0);
+        companion.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.BOW));
+        companion.getBag().setItem(3, new ItemStack(Items.ARROW, 5));
+        return companion;
+    }
+
+    @GameTest
+    public void bowUsesArrowsAndDurability(GameTestHelper helper) {
+        SoulfellowEntity companion = archer(helper);
+        Zombie zombie = helper.spawnWithNoFreeWill(EntityTypes.ZOMBIE, 3, 1, 3);
+        helper.assertTrue(RangedCombat.shootBow(companion, zombie, 1.0F), "Should shoot with arrows in the bag");
+        helper.assertValueEqual(companion.getBag().getItem(3).getCount(), 4, "arrows left");
+        helper.assertValueEqual(companion.getMainHandItem().getDamageValue(), 1, "bow damage after one shot");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void infinityBowKeepsArrows(GameTestHelper helper) {
+        SoulfellowEntity companion = archer(helper);
+        companion.getMainHandItem().enchant(helper.getLevel().registryAccess()
+                .lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(Enchantments.INFINITY), 1);
+        Zombie zombie = helper.spawnWithNoFreeWill(EntityTypes.ZOMBIE, 3, 1, 3);
+        RangedCombat.shootBow(companion, zombie, 1.0F);
+        helper.assertValueEqual(companion.getBag().getItem(3).getCount(), 5, "arrows left with Infinity");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void noShootingThroughFriends(GameTestHelper helper) {
+        SoulfellowEntity companion = archer(helper);
+        helper.spawnWithNoFreeWill(ModEntities.SOULFELLOW, 0, 1, 2); // đứng chắn giữa
+        Zombie zombie = helper.spawnWithNoFreeWill(EntityTypes.ZOMBIE, 0, 1, 3);
+        helper.assertFalse(RangedCombat.isLineOfFireClear(companion, zombie),
+                "Another companion stands in the line of fire");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void switchesBetweenBowAndSword(GameTestHelper helper) {
+        floor(helper);
+        SoulfellowEntity companion = helper.spawnWithNoFreeWill(ModEntities.SOULFELLOW, 0, 1, 0);
+        companion.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.IRON_SWORD));
+        companion.getBag().setItem(0, new ItemStack(Items.BOW));
+        companion.getBag().setItem(1, new ItemStack(Items.ARROW, 16));
+
+        companion.getWeaponSwitcher().chooseWeapon(10.0);
+        helper.assertTrue(companion.getMainHandItem().is(Items.BOW), "Far target: should hold the bow");
+        helper.assertTrue(companion.getBag().getItem(0).is(Items.IRON_SWORD), "Sword goes into the bow's bag slot");
+
+        companion.getWeaponSwitcher().chooseWeapon(2.0);
+        helper.assertTrue(companion.getMainHandItem().is(Items.IRON_SWORD), "Close target: should hold the sword");
+        helper.succeed();
     }
 }

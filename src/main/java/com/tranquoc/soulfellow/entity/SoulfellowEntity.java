@@ -8,6 +8,8 @@ import com.tranquoc.soulfellow.ai.CompanionMeleeGoal;
 import com.tranquoc.soulfellow.ai.CompanionOwnerHurtByTargetGoal;
 import com.tranquoc.soulfellow.ai.CompanionOwnerHurtTargetGoal;
 import com.tranquoc.soulfellow.ai.ShieldControl;
+import com.tranquoc.soulfellow.ai.CompanionBowGoal;
+import com.tranquoc.soulfellow.ai.WeaponSwitcher;
 import com.tranquoc.soulfellow.ai.StayGoal;
 import com.tranquoc.soulfellow.command.CompanionCommands;
 import com.tranquoc.soulfellow.item.BondBraceletItem;
@@ -24,8 +26,6 @@ import java.util.EnumSet;
 import java.util.List;
 import java.util.UUID;
 import java.util.stream.Collectors;
-import net.minecraft.world.item.enchantment.EnchantmentEffectComponents;
-import net.minecraft.world.item.enchantment.EnchantmentHelper;
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.syncher.EntityDataAccessor;
@@ -46,13 +46,18 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.PathfinderMob;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
+import net.minecraft.world.entity.ai.attributes.AttributeInstance;
+import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.ai.goal.FloatGoal;
 import net.minecraft.world.entity.ai.goal.LookAtPlayerGoal;
 import net.minecraft.world.entity.ai.goal.RandomLookAroundGoal;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.enchantment.EnchantmentEffectComponents;
+import net.minecraft.world.item.enchantment.EnchantmentHelper;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
@@ -82,6 +87,12 @@ public class SoulfellowEntity extends PathfinderMob {
     private final EnumSet<EquipmentSlot> lowDurabilityWarned = EnumSet.noneOf(EquipmentSlot.class);
     // A1f: điều khiển khiên.
     private final ShieldControl shieldControl = new ShieldControl(this);
+    // A2: tự đổi vũ khí giữa trận.
+    private final WeaponSwitcher weaponSwitcher = new WeaponSwitcher(this);
+    // Như người chơi: đang dùng đồ (giơ khiên, kéo cung, ăn...) thì đi chậm còn 20%.
+    private static final Identifier USING_ITEM_SLOW_ID = Soulfellow.id("using_item_slow");
+    private static final AttributeModifier USING_ITEM_SLOW =
+            new AttributeModifier(USING_ITEM_SLOW_ID, -0.8, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL);
     private final SimpleContainer bag = new SimpleContainer(BAG_SIZE);
 
     // Danh tính
@@ -125,6 +136,7 @@ public class SoulfellowEntity extends PathfinderMob {
     protected void registerGoals() {
         this.goalSelector.addGoal(0, new FloatGoal(this));
         this.goalSelector.addGoal(1, new CompanionMeleeGoal(this, 1.2));
+        this.goalSelector.addGoal(1, new CompanionBowGoal(this, 1.0));
         this.goalSelector.addGoal(2, new StayGoal(this));
         this.goalSelector.addGoal(3, new CompanionFollowGoal(this, 1.0, 6.0F, 3.0F));
         this.goalSelector.addGoal(4, new LookAtPlayerGoal(this, Player.class, 8.0F));
@@ -156,6 +168,12 @@ public class SoulfellowEntity extends PathfinderMob {
             } else if (this.tickCount % REGISTRY_TOUCH_INTERVAL == 0) {
                 registry.touch(this);
             }
+        }
+
+        // A2: chọn vũ khí trước khi các goal chạy trong tick này.
+        if (!this.level().isClientSide() && !quarantined && registryChecked) {
+            weaponSwitcher.tick();
+            updateUseItemSlowdown();
         }
 
         super.tick();
@@ -263,7 +281,22 @@ public class SoulfellowEntity extends PathfinderMob {
         }
     }
 
+    private void updateUseItemSlowdown() {
+        AttributeInstance speed = this.getAttribute(Attributes.MOVEMENT_SPEED);
+        if (speed == null) {
+            return;
+        }
+        boolean slow = this.isUsingItem() && !this.isPassenger();
+        boolean applied = speed.getModifier(USING_ITEM_SLOW_ID) != null;
+        if (slow && !applied) {
+            speed.addTransientModifier(USING_ITEM_SLOW);
+        } else if (!slow && applied) {
+            speed.removeModifier(USING_ITEM_SLOW_ID);
+        }
+    }
+
     public ShieldControl getShieldControl() { return shieldControl; }
+    public WeaponSwitcher getWeaponSwitcher() { return weaponSwitcher; }
 
     @Override
     public void onEquippedItemBroken(ItemStack brokenItem, EquipmentSlot inSlot) {

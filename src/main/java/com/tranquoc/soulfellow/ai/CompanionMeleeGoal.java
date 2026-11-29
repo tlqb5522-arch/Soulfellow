@@ -50,10 +50,15 @@ public class CompanionMeleeGoal extends Goal {
         return companion.getCommand() == Command.STAY;
     }
 
+    // A2: đang cầm cung còn tên và địch chưa áp sát thì để goal bắn cung lo.
+    private boolean bowShouldHandle(LivingEntity target) {
+        return companion.getWeaponSwitcher().rangedReady() && companion.distanceToSqr(target) >= 9.0;
+    }
+
     @Override
     public boolean canUse() {
         LivingEntity target = companion.getTarget();
-        if (!CompanionTargetRules.isValidTarget(companion, target)) {
+        if (!CompanionTargetRules.isValidTarget(companion, target) || bowShouldHandle(target)) {
             return false;
         }
         if (staying()) {
@@ -65,7 +70,7 @@ public class CompanionMeleeGoal extends Goal {
     @Override
     public boolean canContinueToUse() {
         LivingEntity target = companion.getTarget();
-        if (!CompanionTargetRules.isValidTarget(companion, target)) {
+        if (!CompanionTargetRules.isValidTarget(companion, target) || bowShouldHandle(target)) {
             return false;
         }
         if (staying()) {

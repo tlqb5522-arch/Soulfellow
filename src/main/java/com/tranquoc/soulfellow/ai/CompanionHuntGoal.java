@@ -51,8 +51,12 @@ public class CompanionHuntGoal extends TargetGoal {
 
     private LivingEntity findCandidate(Player owner) {
         boolean staying = companion.getCommand() == Command.STAY;
+        boolean ranged = companion.getWeaponSwitcher().hasRangedOption();
         Entity center = staying ? companion : owner;
-        double range = staying ? STAY_RANGE : CombatStyle.huntRange(companion.getTraits());
+        // STAY: có cung thì bắn mọi quái trong tầm cung; không có thì chỉ đánh quái tới sát bên.
+        double range = staying
+                ? (ranged ? CombatStyle.bowMaxRange(companion.getTraits()) : STAY_RANGE)
+                : CombatStyle.huntRange(companion.getTraits());
         double rangeSqr = range * range;
         AABB box = center.getBoundingBox().inflate(range, Math.max(4.0, range / 2.0), range);
 
@@ -66,8 +70,8 @@ public class CompanionHuntGoal extends TargetGoal {
         found.sort(Comparator.comparingDouble(mob -> companion.distanceToSqr(mob)));
 
         for (Mob mob : found) {
-            // Bỏ qua quái không đi tới được (đang bay, bên kia tường...). Đánh xa làm ở A2.
-            if (companion.isWithinMeleeAttackRange(mob) || companion.getNavigation().createPath(mob, 0) != null) {
+            // Có cung thì bắn được cả quái không đi tới được (đang bay, bên kia vực...).
+            if (ranged || companion.isWithinMeleeAttackRange(mob) || companion.getNavigation().createPath(mob, 0) != null) {
                 return mob;
             }
         }
