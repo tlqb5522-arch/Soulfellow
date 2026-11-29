@@ -25,6 +25,7 @@ import net.minecraft.world.item.CrossbowItem;
 import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.monster.cubemob.Slime;
 import net.minecraft.world.entity.monster.zombie.Zombie;
 import net.minecraft.world.entity.monster.zombie.ZombifiedPiglin;
 import net.minecraft.world.entity.player.Player;
@@ -467,6 +468,20 @@ public class SoulfellowGameTest {
         Zombie zombie = helper.spawnWithNoFreeWill(EntityTypes.ZOMBIE, 3, 1, 3);
         helper.assertFalse(RangedCombat.throwTrident(companion, zombie), "Trident without Loyalty must not be thrown");
         helper.assertTrue(companion.getMainHandItem().is(Items.TRIDENT), "Trident stays in hand");
+        helper.succeed();
+    }
+
+    // ---------- Quái khối (slime, magma cube) ----------
+
+    @GameTest
+    public void slimeHurtsCompanionOnTouch(GameTestHelper helper) {
+        floor(helper);
+        SoulfellowEntity companion = helper.spawnWithNoFreeWill(ModEntities.SOULFELLOW, 1, 1, 1);
+        Slime slime = helper.spawn(EntityTypes.SLIME, 1, 1, 2);
+        slime.setSize(2, true);
+        float before = companion.getHealth();
+        slime.push(companion);
+        helper.assertTrue(companion.getHealth() < before, "A size-2 slime touching the companion should hurt it");
         helper.succeed();
     }
 }

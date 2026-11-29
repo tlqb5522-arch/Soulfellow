@@ -30,6 +30,10 @@ public abstract class NearestAttackableTargetGoalMixin extends TargetGoal {
     @Shadow
     protected LivingEntity target;
 
+    @Shadow
+    @Final
+    protected TargetingConditions targetConditions;
+
     private NearestAttackableTargetGoalMixin(Mob mob, boolean mustSee) {
         super(mob, mustSee);
     }
@@ -40,7 +44,8 @@ public abstract class NearestAttackableTargetGoalMixin extends TargetGoal {
             return;
         }
         double range = this.getFollowDistance();
-        TargetingConditions conditions = TargetingConditions.forCombat().range(range);
+        // Dùng chính điều kiện của goal (vd. slime chỉ nhắm ai chênh độ cao ≤ 4 block).
+        TargetingConditions conditions = this.targetConditions.range(range);
         double best = this.target != null ? this.mob.distanceToSqr(this.target) : Double.MAX_VALUE;
         LivingEntity chosen = this.target;
         for (SoulfellowEntity companion : this.mob.level().getEntitiesOfClass(SoulfellowEntity.class,
