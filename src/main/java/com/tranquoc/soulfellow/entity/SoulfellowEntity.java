@@ -67,6 +67,8 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.entity.projectile.arrow.ThrownTrident;
 import net.minecraft.world.item.enchantment.EnchantmentEffectComponents;
 import net.minecraft.world.item.enchantment.EnchantmentHelper;
+import net.minecraft.tags.FluidTags;
+import net.minecraft.world.food.FoodConstants;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.pathfinder.PathType;
 import net.minecraft.world.level.storage.ValueInput;
@@ -111,6 +113,9 @@ public class SoulfellowEntity extends PathfinderMob {
     private static final AttributeModifier USING_ITEM_SLOW =
             new AttributeModifier(USING_ITEM_SLOW_ID, -0.8, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL);
     private final SimpleContainer bag = new SimpleContainer(BAG_SIZE);
+    // A5a: thanh đói như người chơi.
+    private final CompanionHunger hunger = new CompanionHunger();
+    private CompanionMoveControl companionMoveControl;
 
     // Danh tính
     private boolean identityRolled = false;
@@ -129,6 +134,9 @@ public class SoulfellowEntity extends PathfinderMob {
         super(type, level);
         this.controller = new CompanionController(this);
         this.setPersistenceRequired();
+        // A5a: đói thì không chạy nhanh được (xem CompanionMoveControl).
+        this.companionMoveControl = new CompanionMoveControl(this);
+        this.moveControl = this.companionMoveControl;
         // A3i: tránh chỗ nguy hiểm như người chơi. Mặc định của game đã cấm lava, xương rồng/bụi dâu,
         // tuyết bột; còn lửa (16) và hoa hồng héo/nhũ đá (0) thì mob vẫn đi qua được.
         this.setPathfindingMalus(PathType.FIRE, -1.0F);
@@ -206,9 +214,19 @@ public class SoulfellowEntity extends PathfinderMob {
             updateUseItemSlowdown();
         }
 
+        double lastX = this.getX();
+        double lastY = this.getY();
+        double lastZ = this.getZ();
+
         super.tick();
 
         if (!this.level().isClientSide() && !quarantined) {
+            // A5a: thanh đói như người chơi (kiệt sức vì di chuyển, rồi tính đói / hồi máu).
+            if (this.isAlive() && this.level() instanceof ServerLevel serverLevel) {
+                addMovementExhaustion(this.getX() - lastX, this.getY() - lastY, this.getZ() - lastZ);
+                hunger.tickPeaceful(this, serverLevel);
+                hunger.tick(this, serverLevel);
+            }
             controller.tick();
             shieldControl.tick();
             tickThrownTrident();
@@ -238,7 +256,8 @@ public class SoulfellowEntity extends PathfinderMob {
             line.append(" | ").append(shieldControl.isDisabled() ? "shield OFF"
                     : this.isBlocking() ? "BLOCK" : this.isUsingItem() ? "raise" : "down");
         }
-        line.append(String.format(" | %.0f/%.0f | %.1fm", this.getHealth(), this.getMaxHealth(), this.distanceTo(owner)));
+        line.append(String.format(" | %.0f/%.0f F%d S%.0f | %.1fm", this.getHealth(), this.getMaxHealth(),
+                hunger.getFoodLevel(), hunger.getSaturationLevel(), this.distanceTo(owner)));
         if (this.isInWater()) {
             line.append(" | water");
         } else if (this.isInWaterOrRain()) {
@@ -260,6 +279,9 @@ public class SoulfellowEntity extends PathfinderMob {
     public boolean doHurtTarget(ServerLevel level, Entity target) {
         ItemStack weapon = this.getMainHandItem();
         boolean hit = super.doHurtTarget(level, target);
+        if (hit) {
+            hunger.addExhaustion(FoodConstants.EXHAUSTION_ATTACK); // A5a: như Player.attack
+        }
         if (hit && !weapon.isEmpty() && target instanceof LivingEntity living) {
             // Mob.doHurtTarget đã gọi hurtEnemy; chỉ còn thiếu bước trừ độ bền như Player.
             if (weapon.has(DataComponents.WEAPON)) {
@@ -267,6 +289,53 @@ public class SoulfellowEntity extends PathfinderMob {
             }
         }
         return hit;
+    }
+
+    // ---------- A5a: kiệt sức như người chơi ----------
+
+    public CompanionHunger getHunger() { return hunger; }
+
+    // Như ServerPlayer.checkMovementStatistics: bơi/lội 0.01 mỗi block, chạy nhanh trên đất 0.1 mỗi block, đi thường 0.
+    private void addMovementExhaustion(double dx, double dy, double dz) {
+        if (this.isPassenger() || (dx == 0.0 && dy == 0.0 && dz == 0.0)) {
+            return;
+        }
+        if (this.isSwimming() || this.isEyeInFluid(FluidTags.WATER)) {
+            int distance = Math.round((float) Math.sqrt(dx * dx + dy * dy + dz * dz) * 100.0F);
+            if (distance > 0) {
+                hunger.addExhaustion(FoodConstants.EXHAUSTION_SWIM * distance * 0.01F);
+            }
+        } else if (this.isInWater()) {
+            int horizontal = Math.round((float) Math.sqrt(dx * dx + dz * dz) * 100.0F);
+            if (horizontal > 0) {
+                hunger.addExhaustion(FoodConstants.EXHAUSTION_SWIM * horizontal * 0.01F);
+            }
+        } else if (this.onGround() && !this.onClimbable()) {
+            int horizontal = Math.round((float) Math.sqrt(dx * dx + dz * dz) * 100.0F);
+            if (horizontal > 0 && companionMoveControl.isRunningFast()) {
+                hunger.addExhaustion(FoodConstants.EXHAUSTION_SPRINT * horizontal * 0.01F);
+            }
+        }
+    }
+
+    // Như ServerPlayer.jumpFromGround: nhảy 0.05, vừa chạy vừa nhảy 0.2.
+    @Override
+    public void jumpFromGround() {
+        super.jumpFromGround();
+        if (!this.level().isClientSide()) {
+            hunger.addExhaustion(companionMoveControl.isRunningFast()
+                    ? FoodConstants.EXHAUSTION_SPRINT_JUMP : FoodConstants.EXHAUSTION_JUMP);
+        }
+    }
+
+    // Như Player.actuallyHurt: mất máu thật (sau giáp, hấp thụ) thì cộng kiệt sức theo loại sát thương.
+    @Override
+    protected void actuallyHurt(ServerLevel level, DamageSource source, float damage) {
+        float before = this.getHealth();
+        super.actuallyHurt(level, source, damage);
+        if (this.getHealth() < before) {
+            hunger.addExhaustion(source.getFoodExhaustion());
+        }
     }
 
     // Mob thường không mòn giáp; Companion thì có, giống Player.
@@ -609,6 +678,7 @@ public class SoulfellowEntity extends PathfinderMob {
         output.putInt("Affinity", affinity);
         output.putInt("BondTier", getBondTier());
         output.putBoolean("ShowBracelet", isShowBracelet());
+        hunger.addAdditionalSaveData(output);
         if (!thrownTrident.isEmpty()) {
             output.store("ThrownTrident", ItemStack.CODEC, thrownTrident);
         }
@@ -651,6 +721,7 @@ public class SoulfellowEntity extends PathfinderMob {
         // Có chủ thì ít nhất bậc 1 (sửa cả Companion cũ hoặc đã lỡ lưu bậc 0).
         setBondTier(ownerUuid != null ? Math.max(1, savedTier) : 0);
         setShowBracelet(input.getBooleanOr("ShowBracelet", true));
+        hunger.readAdditionalSaveData(input);
 
         this.setPersistenceRequired();
     }

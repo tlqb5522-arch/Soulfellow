@@ -6,6 +6,7 @@ import com.tranquoc.soulfellow.ai.RangedCombat;
 import com.tranquoc.soulfellow.control.Command;
 import com.tranquoc.soulfellow.control.Stance;
 import com.tranquoc.soulfellow.personality.Trait;
+import com.tranquoc.soulfellow.entity.CompanionHunger;
 import com.tranquoc.soulfellow.entity.SoulfellowEntity;
 import com.tranquoc.soulfellow.menu.SoulfellowMenu;
 import com.tranquoc.soulfellow.registry.CompanionRecord;
@@ -520,6 +521,34 @@ public class SoulfellowGameTest {
         SoulfellowEntity companion = helper.spawnWithNoFreeWill(ModEntities.SOULFELLOW, 0, 1, 0);
         helper.assertTrue(companion.getAttribute(Attributes.SWEEPING_DAMAGE_RATIO) != null,
                 "Companion needs SWEEPING_DAMAGE_RATIO like a player (Sweeping Edge)");
+        helper.succeed();
+    }
+
+    // ---------- A5a: thanh đói như người chơi ----------
+
+    @GameTest
+    public void hungerWorksLikePlayer(GameTestHelper helper) {
+        floor(helper);
+        SoulfellowEntity companion = helper.spawnWithNoFreeWill(ModEntities.SOULFELLOW, 0, 1, 0);
+        CompanionHunger hunger = companion.getHunger();
+        helper.assertValueEqual(hunger.getFoodLevel(), 20, "starting food");
+
+        // Kiệt sức quá 4: trừ bão hòa trước (5 -> 4), độ no giữ nguyên.
+        hunger.addExhaustion(4.5F);
+        hunger.tick(companion, helper.getLevel());
+        helper.assertValueEqual(hunger.getSaturationLevel(), 4.0F, "saturation after exhaustion");
+        helper.assertValueEqual(hunger.getFoodLevel(), 20, "food after exhaustion");
+
+        // Đói từ 6 trở xuống thì không chạy nhanh được.
+        hunger.setFoodLevel(6);
+        helper.assertFalse(hunger.hasEnoughFood(), "Food 6 should be too hungry to sprint");
+        hunger.setFoodLevel(7);
+        helper.assertTrue(hunger.hasEnoughFood(), "Food 7 can sprint");
+
+        // Lưu / đọc giữ nguyên thanh đói.
+        hunger.setFoodLevel(11);
+        SoulfellowEntity copy = loadCopy(helper, save(helper, companion));
+        helper.assertValueEqual(copy.getHunger().getFoodLevel(), 11, "food after save/load");
         helper.succeed();
     }
 }
