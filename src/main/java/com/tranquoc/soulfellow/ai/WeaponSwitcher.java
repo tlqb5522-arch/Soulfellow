@@ -7,6 +7,7 @@ import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.monster.Creeper;
 import net.minecraft.tags.EntityTypeTags;
 import net.minecraft.world.item.CrossbowItem;
 import net.minecraft.world.item.enchantment.Enchantments;
@@ -17,6 +18,8 @@ import net.minecraft.world.item.ItemStack;
 // - Mục tiêu từ 5 block trở ra và có cung/nỏ bắn được: cầm lên (ưu tiên nỏ đã nạp).
 // - Mục tiêu gần (< 3 block): cầm vũ khí cận chiến tốt nhất trong túi (hoặc cất cung, tay không).
 // Có thời gian chờ giữa hai lần đổi để không đổi qua đổi lại liên tục.
+// A3d: đánh creeper thì không theo khoảng cách mà theo CreeperTactics:
+// món một nhát chết được > cung/nỏ > giáo (chọc từ xa) > vũ khí cận chiến tốt nhất > tay không.
 public class WeaponSwitcher {
     private static final double SWITCH_TO_BOW_DIST = 5.0;
     private static final double SWITCH_TO_MELEE_DIST = 3.0;
@@ -61,6 +64,9 @@ public class WeaponSwitcher {
     // Tách riêng để GameTest gọi trực tiếp.
     public void chooseWeapon(double distanceToTarget) {
         ItemStack main = companion.getMainHandItem();
+        if (companion.getTarget() instanceof Creeper creeper && chooseAgainstCreeper(creeper, main)) {
+            return;
+        }
         if (distanceToTarget >= SWITCH_TO_BOW_DIST) {
             if (RangedCombat.canFire(companion, main)) {
                 return;
@@ -88,6 +94,60 @@ public class WeaponSwitcher {
                 }
             }
         }
+    }
+
+    // A3d: trả về true nếu đã quyết xong (giữ nguyên hoặc đã đổi); false thì dùng luật khoảng cách bình thường.
+    private boolean chooseAgainstCreeper(Creeper creeper, ItemStack main) {
+        if (CreeperTactics.canOneShot(companion, creeper)) {
+            return true;
+        }
+        int oneShot = CreeperTactics.oneShotSlot(companion, creeper);
+        if (oneShot >= 0) {
+            swapWithBag(oneShot);
+            return true;
+        }
+        if (RangedCombat.canFire(companion, main) || companion.hasThrownTrident()) {
+            return true;
+        }
+        int rangedSlot = findRangedReady();
+        if (rangedSlot >= 0) {
+            swapWithBag(rangedSlot);
+            return true;
+        }
+        // Không bắn được: có giáo thì cầm giáo để chọc từ ngoài tầm creeper bắt đầu rít.
+        if (CreeperTactics.canPoke(companion, main)) {
+            return true;
+        }
+        int pokeSlot = findBestPoke(creeper);
+        if (pokeSlot >= 0) {
+            swapWithBag(pokeSlot);
+            return true;
+        }
+        // Không có giáo: lấy vũ khí cận chiến tốt nhất ở mọi khoảng cách (đánh rồi lùi).
+        double current = meleeScore(main, creeper);
+        int meleeSlot = findBestMelee(current, creeper, 3.0);
+        if (meleeSlot >= 0) {
+            swapWithBag(meleeSlot);
+        }
+        return true;
+    }
+
+    private int findBestPoke(Creeper creeper) {
+        SimpleContainer bag = companion.getBag();
+        int best = -1;
+        double bestScore = 0.0;
+        for (int i = 0; i < bag.getContainerSize(); i++) {
+            ItemStack stack = bag.getItem(i);
+            if (!CreeperTactics.canPoke(companion, stack)) {
+                continue;
+            }
+            double score = meleeScore(stack, creeper);
+            if (score > bestScore) {
+                bestScore = score;
+                best = i;
+            }
+        }
+        return best;
     }
 
     // Ưu tiên nỏ đã nạp sẵn (bắn ngay được), rồi tới cung/nỏ còn đạn.
@@ -134,7 +194,7 @@ public class WeaponSwitcher {
         return score;
     }
 
-    private static double baseMeleeScore(ItemStack stack) {
+    static double baseMeleeScore(ItemStack stack) {
         if (stack.isEmpty() || RangedCombat.isRangedWeapon(stack) || !stack.has(DataComponents.WEAPON)) {
             return 0.0;
         }
@@ -180,7 +240,7 @@ public class WeaponSwitcher {
     // Món này đánh trúng được ở cự ly này không (giáo có tầm tối thiểu).
     private boolean usableAt(ItemStack stack, double reachDistance) {
         AttackRange range = companion.getAttackRangeWith(stack);
-        return range.effectiveMinRange(companion) - range.hitboxMargin() <= reachDistance;
+        return CompanionReach.min(range) - range.hitboxMargin() <= reachDistance; // A3g: tầm như người chơi
     }
 
     private int findEmptySlot() {

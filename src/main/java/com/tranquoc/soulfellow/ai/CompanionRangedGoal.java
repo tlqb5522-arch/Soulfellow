@@ -6,6 +6,7 @@ import java.util.EnumSet;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.goal.Goal;
+import net.minecraft.world.entity.monster.Creeper;
 import net.minecraft.world.item.BowItem;
 import net.minecraft.world.item.CrossbowItem;
 import net.minecraft.world.item.ItemStack;
@@ -18,6 +19,8 @@ import net.minecraft.world.item.TridentItem;
 // - giữ khoảng cách theo tính cách, lùi khi địch áp sát, né ngang khi đứng bắn,
 // - không thả tên khi đường bắn vướng chủ/người chơi/Companion/thú nuôi/dân làng; né sang để tìm góc,
 // - lệnh STAY: đứng tại chỗ bắn.
+// - A3d: né/lùi thì xoay cả thân về phía địch (thân không quay lưng mà vẫn bắn).
+// - A3d: bắn creeper ở mọi khoảng cách, giữ ngoài tầm theo dõi (10 block, tích điện 13).
 public class CompanionRangedGoal extends Goal {
     private static final int FULL_DRAW_TICKS = 20;
 
@@ -45,7 +48,8 @@ public class CompanionRangedGoal extends Goal {
         if (!CompanionTargetRules.isValidTarget(companion, target) || !companion.getWeaponSwitcher().rangedReady()) {
             return false;
         }
-        if (companion.distanceToSqr(target) < 9.0) {
+        boolean creeper = target instanceof Creeper c && !CreeperTactics.canOneShot(companion, c);
+        if (!creeper && companion.distanceToSqr(target) < 9.0) {
             return false; // sát quá thì để cận chiến lo
         }
         return !staying() || companion.getSensing().hasLineOfSight(target);
@@ -170,6 +174,10 @@ public class CompanionRangedGoal extends Goal {
     private void move(LivingEntity target, double dist, boolean canSee, boolean clear) {
         double min = CombatStyle.bowMinRange(companion.getTraits());
         double max = CombatStyle.bowMaxRange(companion.getTraits());
+        if (target instanceof Creeper creeper) {
+            min = Math.max(min, CreeperTactics.minShootRange(companion, creeper));
+            max = Math.max(max, min + 3.0);
+        }
 
         if (!canSee || dist > max) {
             endStrafe();
@@ -196,6 +204,9 @@ public class CompanionRangedGoal extends Goal {
         float side = clear ? strafeSide * 0.4F : strafeSide;
         strafing = true;
         companion.getMoveControl().strafe(forward, side);
+        // A3d: như cung thủ của game: khi né/lùi phải xoay cả thân về phía địch.
+        // Không thì thân vẫn quay theo hướng chạy trước đó (ví dụ vừa chạy khỏi creeper) mà vẫn bắn.
+        companion.lookAt(target, 30.0F, 30.0F);
     }
 
     // MoveControl không tự xóa lực ngang sau khi né (xem A1b).

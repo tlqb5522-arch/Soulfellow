@@ -14,6 +14,7 @@ import net.minecraft.world.entity.NeutralMob;
 import net.minecraft.world.entity.ai.goal.Goal;
 import net.minecraft.world.entity.ai.goal.target.TargetGoal;
 import net.minecraft.world.entity.ai.targeting.TargetingConditions;
+import net.minecraft.world.entity.monster.Creeper;
 import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.AABB;
@@ -71,6 +72,10 @@ public class CompanionHuntGoal extends TargetGoal {
         found.sort(Comparator.comparingDouble(mob -> companion.distanceToSqr(mob)));
 
         for (Mob mob : found) {
+            // A3f: creeper do CompanionCreeperPriorityGoal chọn (ưu tiên cao hơn, có luật riêng).
+            if (mob instanceof Creeper) {
+                continue;
+            }
             // Có cung thì bắn được cả quái không đi tới được (đang bay, bên kia vực...).
             boolean snowballBlaze = mob.getType() == EntityTypes.BLAZE && ThrowableControl.hasSnowballs(companion);
             if (ranged || snowballBlaze || companion.distanceTo(mob) <= 3.0 || companion.getNavigation().createPath(mob, 0) != null) {

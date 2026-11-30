@@ -7,6 +7,7 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.monster.Creeper;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.item.ItemStack;
@@ -15,6 +16,8 @@ import net.minecraft.world.phys.Vec3;
 
 // A1f: dùng khiên theo tình huống, không tung xúc xắc.
 // - Tên/cầu lửa bay tới: luôn đỡ, kể cả phải nhịn chém.
+// - A3b: creeper sắp nổ mà không kịp chạy: CompanionAvoidCreeperGoal đứng lại, quay mặt và gọi braceAgainst;
+//   đang chạy trốn thì không giơ khiên (chạy quay lưng mà vẫn đỡ được là sai).
 // - Kẻ địch sát bên: đòn mình chưa nạp xong thì đỡ; nạp xong thì hạ khiên chém.
 // - Kẻ địch cầm rìu: không đỡ (rìu phá khiên), để né.
 // - Dũng cảm: còn trên nửa máu thì không đỡ cận chiến, chỉ đỡ tên.
@@ -25,7 +28,7 @@ import net.minecraft.world.phys.Vec3;
 public class ShieldControl {
     private static final int COUNTER_WINDOW_TICKS = 10;
 
-    private enum Threat { NONE, PROJECTILE, MELEE }
+    private enum Threat { NONE, PROJECTILE, MELEE, EXPLOSION }
 
     private final SoulfellowEntity companion;
     private boolean raisedByMe;
@@ -39,8 +42,23 @@ public class ShieldControl {
     private boolean turtling;
     private int counterWindow;
 
+    // A3b: creeper đang phải gồng khiên đỡ (do goal tránh creeper báo mỗi tick).
+    private Creeper braceTarget;
+    private int braceTick = -100;
+
     public ShieldControl(SoulfellowEntity companion) {
         this.companion = companion;
+    }
+
+    // A3b: goal tránh creeper báo "đứng lại đỡ vụ nổ của con này" (gọi mỗi tick).
+    public void braceAgainst(Creeper creeper) {
+        this.braceTarget = creeper;
+        this.braceTick = companion.tickCount;
+    }
+
+    // Có khiên và khiên không bị rìu phá.
+    public boolean canBlock() {
+        return hasShield() && disabledTicks <= 0;
     }
 
     public boolean isDisabled() {
@@ -53,12 +71,17 @@ public class ShieldControl {
         this.attackInfoTick = companion.tickCount;
     }
 
+    // A3e: còn bao nhiêu tick nữa thì chém (chỉ tin khi cận chiến vừa báo ở tick này hoặc tick trước).
+    public int attackReadyIn() {
+        return companion.tickCount - attackInfoTick <= 1 ? attackReadyIn : Integer.MAX_VALUE;
+    }
+
     // Cận chiến hỏi trước khi chém: đang cần giữ khiên thì nhịn.
     public boolean wantsToHoldAttack() {
         if (!hasShield() || disabledTicks > 0) {
             return false;
         }
-        if (threat == Threat.PROJECTILE) {
+        if (threat == Threat.PROJECTILE || threat == Threat.EXPLOSION) {
             return true;
         }
         return turtling && counterWindow <= 0;
@@ -102,7 +125,8 @@ public class ShieldControl {
             return;
         }
         if (previous == Threat.NONE) {
-            raiseDelay = CombatStyle.shieldRaiseDelayTicks(companion.getTraits());
+            // Gồng đỡ vụ nổ là đường cùng: giơ ngay, không chờ phản xạ.
+            raiseDelay = threat == Threat.EXPLOSION ? 0 : CombatStyle.shieldRaiseDelayTicks(companion.getTraits());
         }
 
         float health = companion.getHealth() / companion.getMaxHealth();
@@ -123,7 +147,7 @@ public class ShieldControl {
     }
 
     private boolean shouldBlock(float health) {
-        if (threat == Threat.PROJECTILE) {
+        if (threat == Threat.PROJECTILE || threat == Threat.EXPLOSION) {
             return true;
         }
         if (threatSource instanceof LivingEntity attacker && breaksShields(attacker)) {
@@ -153,6 +177,13 @@ public class ShieldControl {
 
     private Threat findThreat() {
         threatSource = null;
+
+        // A3b: chỉ đỡ vụ nổ khi goal tránh creeper đã đứng lại và quay mặt về phía nó.
+        if (braceTarget != null && braceTarget.isAlive() && companion.tickCount - braceTick <= 1) {
+            threatSource = braceTarget;
+            return Threat.EXPLOSION;
+        }
+        braceTarget = null;
 
         // Tên, cầu lửa... đang bay về phía mình (không tính của chủ và của Companion).
         double range = CombatStyle.projectileWatchRange(companion.getTraits());

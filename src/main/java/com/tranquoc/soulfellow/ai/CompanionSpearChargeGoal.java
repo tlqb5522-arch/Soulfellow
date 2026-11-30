@@ -6,6 +6,7 @@ import java.util.EnumSet;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.monster.Creeper;
 import net.minecraft.world.entity.ai.goal.Goal;
 import net.minecraft.world.entity.ai.util.LandRandomPos;
 import net.minecraft.world.item.component.KineticWeapon;
@@ -48,6 +49,10 @@ public class CompanionSpearChargeGoal extends Goal {
         LivingEntity target = companion.getTarget();
         if (!holdingSpear() || companion.isUsingItem() || companion.getCommand() == Command.STAY
                 || !CompanionTargetRules.isValidTarget(companion, target)) {
+            return false;
+        }
+        // A3d: không lao giáo vào creeper (lao tới sát là nó rít); chọc từ xa trong CompanionMeleeGoal.
+        if (target instanceof Creeper) {
             return false;
         }
         double dist = companion.distanceTo(target);

@@ -154,4 +154,41 @@ public final class CombatStyle {
         if (traits.contains(Trait.BRAVE)) return 0.3F;
         return 0.5F;
     }
+
+    // ---------- A3f: Creeper ----------
+    // Tính cách chỉ đổi độ liều: Dũng cảm dám lao vào và chạy muộn, Nhát gan chạy sớm, chạy xa, chờ lâu.
+    // Cách đánh (nhảy chém chí mạng, bắn, chọc giáo) thì ai cũng giống nhau.
+
+    // Cộng thêm vào bán kính nổ để ra tầm nguy hiểm (phải chạy).
+    public static double creeperSafetyMargin(List<Trait> traits) {
+        if (traits.contains(Trait.BRAVE)) return 2.0;
+        if (traits.contains(Trait.COWARDLY)) return 4.5;
+        return 3.0;
+    }
+
+    // Cộng thêm vào tầm nguy hiểm để ra tầm theo dõi (đứng chờ, đứng bắn).
+    public static double creeperWatchExtra(List<Trait> traits) {
+        if (traits.contains(Trait.BRAVE)) return 2.5;
+        if (traits.contains(Trait.COWARDLY)) return 6.0;
+        return 4.0;
+    }
+
+    // Creeper đã rít tới mức này mà đòn chém đang sẵn sàng thì vẫn chém xong rồi mới chạy.
+    public static float creeperStrikeSwelling(List<Trait> traits) {
+        if (traits.contains(Trait.BRAVE)) return 0.55F;
+        if (traits.contains(Trait.COWARDLY)) return 0.3F;
+        return 0.45F;
+    }
+
+    // Creeper xẹp hẳn rồi còn chờ thêm bao nhiêu tick mới quay lại.
+    public static int creeperCalmTicks(List<Trait> traits) {
+        if (traits.contains(Trait.BRAVE)) return 10;
+        if (traits.contains(Trait.COWARDLY)) return 40;
+        return 20;
+    }
+
+    // Có chủ động nhận creeper chưa gây nguy hiểm không (Nhát gan: không, chỉ đánh khi nó đe dọa).
+    public static boolean huntsCreepers(List<Trait> traits) {
+        return !traits.contains(Trait.COWARDLY);
+    }
 }

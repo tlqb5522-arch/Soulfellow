@@ -1,6 +1,7 @@
 package com.tranquoc.soulfellow.entity;
 
 import com.tranquoc.soulfellow.Soulfellow;
+import com.tranquoc.soulfellow.ai.CompanionCreeperPriorityGoal;
 import com.tranquoc.soulfellow.ai.CompanionFollowGoal;
 import com.tranquoc.soulfellow.ai.CompanionHuntGoal;
 import com.tranquoc.soulfellow.ai.CompanionHurtByTargetGoal;
@@ -11,6 +12,7 @@ import com.tranquoc.soulfellow.ai.ShieldControl;
 import com.tranquoc.soulfellow.ai.ThrowableControl;
 import com.tranquoc.soulfellow.ai.CompanionRangedGoal;
 import com.tranquoc.soulfellow.ai.CompanionSpearChargeGoal;
+import com.tranquoc.soulfellow.ai.CompanionAvoidCreeperGoal;
 import com.tranquoc.soulfellow.ai.RangedCombat;
 import com.tranquoc.soulfellow.ai.CompanionTargetRules;
 import com.tranquoc.soulfellow.ai.WeaponSwitcher;
@@ -132,6 +134,7 @@ public class SoulfellowEntity extends PathfinderMob {
                 .add(Attributes.MAX_HEALTH, 20.0)
                 .add(Attributes.MOVEMENT_SPEED, 0.3)
                 .add(Attributes.ATTACK_DAMAGE, 1.0)
+                .add(Attributes.SWEEPING_DAMAGE_RATIO)
                 // Tốc độ đánh gốc như người chơi; vũ khí cầm tay sẽ cộng/trừ vào.
                 .add(Attributes.ATTACK_SPEED, 4.0)
                 .add(Attributes.FOLLOW_RANGE, 32.0);
@@ -148,6 +151,8 @@ public class SoulfellowEntity extends PathfinderMob {
     @Override
     protected void registerGoals() {
         this.goalSelector.addGoal(0, new FloatGoal(this));
+        // A3a: tránh creeper đang rít — ưu tiên trên mọi goal di chuyển khác.
+        this.goalSelector.addGoal(-1, new CompanionAvoidCreeperGoal(this));
         // A2d: lao giáo ưu tiên hơn cận chiến (được chen ngang khi đủ đà).
         this.goalSelector.addGoal(0, new CompanionSpearChargeGoal(this, 1.4));
         this.goalSelector.addGoal(1, new CompanionMeleeGoal(this, 1.2));
@@ -158,6 +163,8 @@ public class SoulfellowEntity extends PathfinderMob {
         this.goalSelector.addGoal(5, new RandomLookAroundGoal(this));
 
         // Chọn mục tiêu theo thứ tự ưu tiên trong thiết kế (mục 6).
+        // A3f: ưu tiên hạ creeper trước quái khác.
+        this.targetSelector.addGoal(0, new CompanionCreeperPriorityGoal(this));
         this.targetSelector.addGoal(1, new CompanionOwnerHurtByTargetGoal(this));
         this.targetSelector.addGoal(2, new CompanionHurtByTargetGoal(this));
         this.targetSelector.addGoal(3, new CompanionOwnerHurtTargetGoal(this));

@@ -3,7 +3,6 @@ package com.tranquoc.soulfellow.ai;
 import com.tranquoc.soulfellow.entity.SoulfellowEntity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.OwnableEntity;
-import net.minecraft.world.entity.monster.Creeper;
 import net.minecraft.world.entity.player.Player;
 
 // Luật chung: Companion được phép đánh mục tiêu nào.
@@ -20,10 +19,7 @@ public final class CompanionTargetRules {
         if (target instanceof Player || target instanceof SoulfellowEntity) {
             return false;
         }
-        // Creeper: luật lùi tránh làm ở A3; trước mắt bỏ qua để không lao vào ôm nổ.
-        if (target instanceof Creeper) {
-            return false;
-        }
+        // A3d: creeper giờ đánh được; cách đánh xem CreeperTactics, chạy tránh xem CompanionAvoidCreeperGoal.
         // Không đánh thú nuôi của chủ (chó, mèo, ngựa đã thuần...).
         if (target instanceof OwnableEntity pet && companion.getOwnerUuid() != null
                 && pet.getOwnerReference() != null

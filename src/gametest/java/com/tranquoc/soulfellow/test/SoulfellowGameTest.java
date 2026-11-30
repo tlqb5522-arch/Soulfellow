@@ -1,6 +1,7 @@
 package com.tranquoc.soulfellow.test;
 
 import com.tranquoc.soulfellow.ai.CombatStyle;
+import com.tranquoc.soulfellow.ai.CreeperTactics;
 import com.tranquoc.soulfellow.ai.RangedCombat;
 import com.tranquoc.soulfellow.control.Command;
 import com.tranquoc.soulfellow.control.Stance;
@@ -25,6 +26,7 @@ import net.minecraft.world.item.CrossbowItem;
 import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.monster.Creeper;
 import net.minecraft.world.entity.monster.cubemob.Slime;
 import net.minecraft.world.entity.monster.zombie.Zombie;
 import net.minecraft.world.entity.monster.zombie.ZombifiedPiglin;
@@ -482,6 +484,42 @@ public class SoulfellowGameTest {
         float before = companion.getHealth();
         slime.push(companion);
         helper.assertTrue(companion.getHealth() < before, "A size-2 slime touching the companion should hurt it");
+        helper.succeed();
+    }
+
+    // ---------- A3d: hạ Creeper ----------
+
+    @GameTest
+    public void creeperWeaponChoice(GameTestHelper helper) {
+        floor(helper);
+        SoulfellowEntity companion = helper.spawnWithNoFreeWill(ModEntities.SOULFELLOW, 0, 1, 0);
+        Creeper creeper = helper.spawnWithNoFreeWill(EntityTypes.CREEPER, 3, 1, 3);
+        companion.setTarget(creeper);
+        companion.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.IRON_SWORD));
+        companion.getBag().setItem(0, new ItemStack(Items.BOW));
+        companion.getBag().setItem(1, new ItemStack(Items.ARROW, 16));
+
+        // Creeper đầy máu: kiếm sắt không chém chết một nhát, đứng gần vẫn đổi sang cung.
+        helper.assertFalse(CreeperTactics.canOneShot(companion, creeper), "Iron sword cannot one-shot a full creeper");
+        companion.getWeaponSwitcher().chooseWeapon(2.0);
+        helper.assertTrue(companion.getMainHandItem().is(Items.BOW), "Creeper: prefer the bow even when close");
+
+        // Creeper còn ít máu: lấy kiếm ra chém một nhát, kể cả khi đứng xa.
+        creeper.setHealth(5.0F);
+        companion.getWeaponSwitcher().chooseWeapon(10.0);
+        helper.assertTrue(companion.getMainHandItem().is(Items.IRON_SWORD), "Low creeper: take the sword for a one-shot");
+        helper.assertTrue(CreeperTactics.canOneShot(companion, creeper), "Iron sword one-shots a 5 HP creeper");
+        helper.succeed();
+    }
+
+    // ---------- A3g: chém quét như người chơi ----------
+
+    @GameTest
+    public void companionHasSweepingAttribute(GameTestHelper helper) {
+        floor(helper);
+        SoulfellowEntity companion = helper.spawnWithNoFreeWill(ModEntities.SOULFELLOW, 0, 1, 0);
+        helper.assertTrue(companion.getAttribute(Attributes.SWEEPING_DAMAGE_RATIO) != null,
+                "Companion needs SWEEPING_DAMAGE_RATIO like a player (Sweeping Edge)");
         helper.succeed();
     }
 }
