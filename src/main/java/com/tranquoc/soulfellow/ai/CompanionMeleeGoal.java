@@ -35,6 +35,7 @@ import net.minecraft.world.phys.Vec3;
 // - không đuổi xa chủ quá 24 block,
 // - A1b: nhảy chém chí mạng (x1.5), lùi/né ngang khi chờ hồi chiêu, thời gian phản ứng theo tính cách,
 // - A2c: lao Riptide áp sát khi ở trong nước hoặc dưới mưa (có kiểm tra chỗ đáp).
+// - A3i: lùi/né qua CompanionFooting.strafe: không lùi ra mép vực, vào lava, lửa.
 // - A3h: chọn quét hay chí mạng theo số quái quanh mục tiêu và Quét lưỡi (prefersSweep).
 // - A3g: chém quét bằng kiếm (đứng yên/đi chậm), cú vừa chạy vừa chém có lực đẩy, âm thanh đòn đánh như người chơi.
 // - A3g: tầm đánh tính như người chơi (CompanionReach, không nhân mobFactor), giáo chọc xa đúng tầm.
@@ -291,7 +292,7 @@ public class CompanionMeleeGoal extends Goal {
             backOffTicks += companion.horizontalCollision ? 3 : 1;
             companion.getNavigation().stop();
             this.strafing = true;
-            companion.getMoveControl().strafe(-0.8F, this.strafeSide * 0.3F);
+            CompanionFooting.strafe(companion, -0.8F, this.strafeSide * 0.3F);
             companion.lookAt(target, 30.0F, 30.0F);
             return;
         }
@@ -379,7 +380,7 @@ public class CompanionMeleeGoal extends Goal {
         }
         float side = companion.horizontalCollision ? this.strafeSide : this.strafeSide * 0.3F;
         this.strafing = true;
-        companion.getMoveControl().strafe(-1.0F, side);
+        CompanionFooting.strafe(companion, -1.0F, side);
         companion.lookAt(target, 30.0F, 30.0F);
     }
 
@@ -406,7 +407,7 @@ public class CompanionMeleeGoal extends Goal {
         this.strafing = true;
         companion.getNavigation().stop();
         this.ticksUntilNextPathRecalculation = 0; // hết hồi chiêu thì tính lại đường ngay
-        companion.getMoveControl().strafe(CombatStyle.strafeBackward(companion.getTraits()), this.strafeSide);
+        CompanionFooting.strafe(companion, CombatStyle.strafeBackward(companion.getTraits()), this.strafeSide);
         companion.lookAt(target, 30.0F, 30.0F);
     }
 

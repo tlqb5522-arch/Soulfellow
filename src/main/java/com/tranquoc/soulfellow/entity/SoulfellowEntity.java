@@ -2,6 +2,7 @@ package com.tranquoc.soulfellow.entity;
 
 import com.tranquoc.soulfellow.Soulfellow;
 import com.tranquoc.soulfellow.ai.CompanionCreeperPriorityGoal;
+import com.tranquoc.soulfellow.ai.CompanionExtinguishGoal;
 import com.tranquoc.soulfellow.ai.CompanionFollowGoal;
 import com.tranquoc.soulfellow.ai.CompanionHuntGoal;
 import com.tranquoc.soulfellow.ai.CompanionHurtByTargetGoal;
@@ -67,6 +68,7 @@ import net.minecraft.world.entity.projectile.arrow.ThrownTrident;
 import net.minecraft.world.item.enchantment.EnchantmentEffectComponents;
 import net.minecraft.world.item.enchantment.EnchantmentHelper;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.pathfinder.PathType;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
 
@@ -127,6 +129,10 @@ public class SoulfellowEntity extends PathfinderMob {
         super(type, level);
         this.controller = new CompanionController(this);
         this.setPersistenceRequired();
+        // A3i: tránh chỗ nguy hiểm như người chơi. Mặc định của game đã cấm lava, xương rồng/bụi dâu,
+        // tuyết bột; còn lửa (16) và hoa hồng héo/nhũ đá (0) thì mob vẫn đi qua được.
+        this.setPathfindingMalus(PathType.FIRE, -1.0F);
+        this.setPathfindingMalus(PathType.DAMAGE_CAUTIOUS, 8.0F);
     }
 
     public static AttributeSupplier.Builder createAttributes() {
@@ -151,6 +157,8 @@ public class SoulfellowEntity extends PathfinderMob {
     @Override
     protected void registerGoals() {
         this.goalSelector.addGoal(0, new FloatGoal(this));
+        // A3i: đang cháy thì tìm nước, rơi vào lava thì leo lên bờ.
+        this.goalSelector.addGoal(0, new CompanionExtinguishGoal(this));
         // A3a: tránh creeper đang rít — ưu tiên trên mọi goal di chuyển khác.
         this.goalSelector.addGoal(-1, new CompanionAvoidCreeperGoal(this));
         // A2d: lao giáo ưu tiên hơn cận chiến (được chen ngang khi đủ đà).
@@ -440,6 +448,21 @@ public class SoulfellowEntity extends PathfinderMob {
         if (owner != null) {
             owner.sendSystemMessage(Component.literal("<" + this.getDisplayName().getString() + "> " + text));
         }
+    }
+
+    // A3i: nhảy xuống được bao cao. Như người chơi biết lượng sức:
+    // - bình thường: chỉ nhảy độ cao không mất máu;
+    // - đang đánh nhau hoặc chủ đang ở dưới: chấp nhận mất máu, nhưng tiếp đất còn ít nhất 3 tim.
+    // Khoảng trống ra ngoài thế giới không có nền nên tìm đường tự chặn.
+    @Override
+    public int getMaxFallDistance() {
+        Player owner = getOwnerPlayer();
+        boolean needsToDrop = this.getTarget() != null || (owner != null && owner.getY() < this.getY() - 3.0);
+        if (!needsToDrop) {
+            return this.getComfortableFallDistance(0.0F);
+        }
+        float sacrifice = Math.max(0.0F, this.getHealth() - 6.0F);
+        return this.getComfortableFallDistance(sacrifice);
     }
 
     @Override

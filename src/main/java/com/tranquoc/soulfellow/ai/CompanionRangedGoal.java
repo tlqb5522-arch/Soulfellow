@@ -19,6 +19,7 @@ import net.minecraft.world.item.TridentItem;
 // - giữ khoảng cách theo tính cách, lùi khi địch áp sát, né ngang khi đứng bắn,
 // - không thả tên khi đường bắn vướng chủ/người chơi/Companion/thú nuôi/dân làng; né sang để tìm góc,
 // - lệnh STAY: đứng tại chỗ bắn.
+// - A3i: né/lùi không bước ra mép vực, vào lava, lửa (CompanionFooting).
 // - A3d: né/lùi thì xoay cả thân về phía địch (thân không quay lưng mà vẫn bắn).
 // - A3d: bắn creeper ở mọi khoảng cách, giữ ngoài tầm theo dõi (10 block, tích điện 13).
 public class CompanionRangedGoal extends Goal {
@@ -203,7 +204,7 @@ public class CompanionRangedGoal extends Goal {
         // Đường bắn vướng người phe mình: né ngang mạnh hơn để tìm góc.
         float side = clear ? strafeSide * 0.4F : strafeSide;
         strafing = true;
-        companion.getMoveControl().strafe(forward, side);
+        CompanionFooting.strafe(companion, forward, side);
         // A3d: như cung thủ của game: khi né/lùi phải xoay cả thân về phía địch.
         // Không thì thân vẫn quay theo hướng chạy trước đó (ví dụ vừa chạy khỏi creeper) mà vẫn bắn.
         companion.lookAt(target, 30.0F, 30.0F);
