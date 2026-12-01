@@ -20,7 +20,7 @@ public class SoulfellowRenderer
         extends HumanoidMobRenderer<SoulfellowEntity, SoulfellowRenderState, HumanoidModel<SoulfellowRenderState>> {
 
     public SoulfellowRenderer(final EntityRendererProvider.Context context) {
-        super(context, new HumanoidModel<>(context.bakeLayer(ModelLayers.PLAYER)), 0.5F);
+        super(context, new SoulfellowModel(context.bakeLayer(ModelLayers.PLAYER)), 0.5F);
 
         // Lớp vẽ giáp, làm giống AbstractZombieRenderer của game.
         // Vòng tay vẽ trước giáp, nên giáp ngực có tay áo sẽ che vòng.
@@ -41,6 +41,8 @@ public class SoulfellowRenderer
         state.skin = entity.getSkin().texture();
         state.bondTier = entity.getBondTier();
         state.showBracelet = entity.isShowBracelet();
+        state.kneel = entity.getKneelAmount(partialTicks);
+        state.kneelHeadUp = entity.isKneelHeadUp();
     }
 
     @Override

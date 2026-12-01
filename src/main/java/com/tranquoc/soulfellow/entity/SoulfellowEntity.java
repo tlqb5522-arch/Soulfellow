@@ -37,6 +37,7 @@ import java.util.List;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import net.minecraft.core.UUIDUtil;
+import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.syncher.EntityDataAccessor;
@@ -51,7 +52,14 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.SimpleMenuProvider;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityDimensions;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.Pose;
+import net.minecraft.world.entity.TraceableEntity;
+import net.minecraft.world.entity.ai.goal.Goal;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.ExperienceOrb;
 import net.minecraft.world.entity.item.ItemEntity;
@@ -107,6 +115,15 @@ public class SoulfellowEntity extends PathfinderMob {
     public static final int STATUS_EATING = 1;
     public static final int STATUS_SHELTERED = 2;
     public static final int STATUS_STAYING = 4;
+    public static final int STATUS_DOWNED = 8;
+    public static final int STATUS_SUMMONING = 16;
+    private static final EntityDataAccessor<Integer> DATA_DOWNED_SECONDS =
+            SynchedEntityData.defineId(SoulfellowEntity.class, EntityDataSerializers.INT);
+    // A4: đang đứng dậy từ tư thế quỳ (lúc mới gọi ra bằng vòng tay, hoặc vừa được cứu): số tick còn lại.
+    private static final EntityDataAccessor<Integer> DATA_RISE =
+            SynchedEntityData.defineId(SoulfellowEntity.class, EntityDataSerializers.INT);
+    public static final int RISE_TICKS = 20;
+    private static final int SUMMON_KNEEL_TICKS = 30;
 
     private UUID companionId = UUID.randomUUID();
     private UUID ownerUuid;
@@ -138,6 +155,14 @@ public class SoulfellowEntity extends PathfinderMob {
     private boolean eating;
     // A5b3: đang trốn trong hộp tự xây để hồi máu.
     private boolean sheltered;
+    // A4: gục ngã thay vì chết.
+    private final CompanionDowned downedState = new CompanionDowned(this);
+    private boolean allowRealDeath;
+    private int riseTicks;
+    private RiseKind riseKind = RiseKind.REVIVE;
+    private static final int SOUL_RETURN_TICKS = 15;
+    private boolean inEffectTick;
+    private boolean suppressSplashRevive;
 
     // Danh tính
     private boolean identityRolled = false;
@@ -186,10 +211,14 @@ public class SoulfellowEntity extends PathfinderMob {
         entityData.define(DATA_FOOD, 20);
         entityData.define(DATA_ABSORPTION, 0.0F);
         entityData.define(DATA_STATUS, (byte) 0);
+        entityData.define(DATA_DOWNED_SECONDS, 0);
+        entityData.define(DATA_RISE, 0);
     }
 
     @Override
     protected void registerGoals() {
+        // A4: đang gục thì giữ hết MOVE/LOOK/JUMP, mọi goal khác đứng im.
+        this.goalSelector.addGoal(-2, new DownedGoal(this));
         this.goalSelector.addGoal(0, new FloatGoal(this));
         // A3i: đang cháy thì tìm nước, rơi vào lava thì leo lên bờ.
         this.goalSelector.addGoal(0, new CompanionExtinguishGoal(this));
@@ -241,7 +270,7 @@ public class SoulfellowEntity extends PathfinderMob {
 
         // A2: chọn vũ khí trước khi các goal chạy trong tick này.
         if (!this.level().isClientSide() && !quarantined && registryChecked) {
-            if (!eating) {
+            if (!eating && !downedState.isDowned()) {
                 weaponSwitcher.tick();
             }
             updateUseItemSlowdown();
@@ -253,6 +282,17 @@ public class SoulfellowEntity extends PathfinderMob {
 
         super.tick();
 
+        if (!this.level().isClientSide() && riseTicks > 0) {
+            tickRise();
+        }
+        if (!this.level().isClientSide() && !quarantined && downedState.isDowned()) {
+            // A4: đang gục: chỉ đếm giờ chờ cứu, không đói, không hồi máu, không nhặt đồ, không đánh.
+            if (this.level() instanceof ServerLevel serverLevel) {
+                downedState.tick(serverLevel);
+            }
+            syncHudData();
+            return;
+        }
         if (!this.level().isClientSide() && !quarantined) {
             // A5a: thanh đói như người chơi (kiệt sức vì di chuyển, rồi tính đói / hồi máu).
             if (this.isAlive() && this.level() instanceof ServerLevel serverLevel) {
@@ -406,6 +446,252 @@ public class SoulfellowEntity extends PathfinderMob {
         }
     }
 
+    // ---------- A4: gục ngã ----------
+
+    public boolean isDowned() { return downedState.isDowned(); }
+
+    // Đang quỳ hoặc đang đứng dậy: không đi, không đánh.
+    public boolean isImmobilized() { return downedState.isDowned() || riseTicks > 0; }
+
+    // ---------- Đứng dậy từ tư thế quỳ: lúc gọi ra bằng vòng tay, lúc được cứu ----------
+
+    // Kiểu đứng dậy: gọi ra lần đầu (đầu ngẩng, linh hồn xoáy), được cứu ngay (đầu ngẩng, linh hồn trở về), đỡ dậy thường.
+    public enum RiseKind { SUMMON, SOUL_RETURN, REVIVE }
+
+    void startRise(int ticks, RiseKind kind) {
+        riseTicks = ticks;
+        riseKind = kind;
+        this.entityData.set(DATA_RISE, riseTicks);
+    }
+
+    // Lần đầu gọi ra bằng vòng tay: hiện ra trong tư thế quỳ, linh hồn xoáy quanh, rồi đứng dậy.
+    public void playSummonAnimation() {
+        startRise(SUMMON_KNEEL_TICKS + RISE_TICKS, RiseKind.SUMMON);
+        if (this.level() instanceof ServerLevel level) {
+            level.sendParticles(ParticleTypes.SOUL, this.getX(), this.getY() + 0.2, this.getZ(), 30, 0.5, 0.1, 0.5, 0.02);
+            this.playSound(SoundEvents.BEACON_ACTIVATE, 0.8F, 1.4F);
+        }
+    }
+
+    // Được cứu ngay (Táo vàng phù phép, chủ ném thuốc) — màn riêng "linh hồn trở về":
+    // 1. Cột sáng rọi xuống, vòng sáng thu dần vào người (0,75 giây), com vẫn quỳ nhưng ngẩng đầu.
+    // 2. Bùng sáng như Vật tổ bất tử + pháo hoa, tiếng Vật tổ và Đèn hiệu, com phát sáng viền 3 giây.
+    // 3. Đứng dậy (1 giây).
+    public void playInstantRevive() {
+        startRise(SOUL_RETURN_TICKS + RISE_TICKS, RiseKind.SOUL_RETURN);
+        this.playSound(SoundEvents.BEACON_POWER_SELECT, 1.0F, 1.6F);
+    }
+
+    private void tickRise() {
+        riseTicks--;
+        this.entityData.set(DATA_RISE, riseTicks);
+        if (!(this.level() instanceof ServerLevel level)) {
+            return;
+        }
+        if (riseKind == RiseKind.SOUL_RETURN) {
+            tickSoulReturn(level);
+            return;
+        }
+        if (riseKind != RiseKind.SUMMON) {
+            return;
+        }
+        // Linh hồn xoáy lên quanh người trong lúc hiện ra.
+        if (riseTicks % 2 == 0) {
+            double angle = riseTicks * 0.5;
+            double height = (SUMMON_KNEEL_TICKS + RISE_TICKS - riseTicks) / (double) (SUMMON_KNEEL_TICKS + RISE_TICKS) * 1.8;
+            for (int i = 0; i < 2; i++) {
+                double a = angle + i * Math.PI;
+                level.sendParticles(ParticleTypes.SOUL_FIRE_FLAME, this.getX() + Math.cos(a) * 0.7, this.getY() + height,
+                        this.getZ() + Math.sin(a) * 0.7, 1, 0.0, 0.0, 0.0, 0.0);
+            }
+        }
+        if (riseTicks == RISE_TICKS) {
+            this.playSound(SoundEvents.AMETHYST_BLOCK_CHIME, 1.0F, 1.0F); // bắt đầu đứng dậy
+        }
+    }
+
+    private void tickSoulReturn(ServerLevel level) {
+        double x = this.getX();
+        double y = this.getY();
+        double z = this.getZ();
+        if (riseTicks > RISE_TICKS) {
+            // Cột sáng từ trên trời rọi xuống người.
+            for (int i = 0; i < 3; i++) {
+                level.sendParticles(ParticleTypes.END_ROD, x, y + 2.0 + this.random.nextDouble() * 4.0, z, 1, 0.05, 0.0, 0.05, 0.0);
+            }
+            // Vòng sáng thu dần vào ngực.
+            double progress = (SOUL_RETURN_TICKS + RISE_TICKS - riseTicks) / (double) SOUL_RETURN_TICKS;
+            double radius = 1.6 * (1.0 - progress) + 0.2;
+            for (int i = 0; i < 8; i++) {
+                double a = i * Math.PI / 4.0 + progress * Math.PI;
+                level.sendParticles(ParticleTypes.TOTEM_OF_UNDYING, x + Math.cos(a) * radius, y + 1.0, z + Math.sin(a) * radius,
+                        1, 0.0, 0.0, 0.0, 0.0);
+            }
+            return;
+        }
+        if (riseTicks == RISE_TICKS) {
+            // Linh hồn nhập lại: bùng sáng.
+            level.sendParticles(ParticleTypes.TOTEM_OF_UNDYING, x, y + 1.0, z, 90, 0.3, 0.6, 0.3, 0.6);
+            level.sendParticles(ParticleTypes.FIREWORK, x, y + 1.0, z, 30, 0.2, 0.4, 0.2, 0.15);
+            level.sendParticles(ParticleTypes.END_ROD, x, y + 1.0, z, 25, 0.2, 0.4, 0.2, 0.12);
+            this.playSound(SoundEvents.TOTEM_USE, 0.9F, 1.1F);
+            this.playSound(SoundEvents.BEACON_ACTIVATE, 1.0F, 1.8F);
+            this.addEffect(new MobEffectInstance(MobEffects.GLOWING, 60, 0, false, false));
+        }
+    }
+
+    // Dùng ở client cho mô hình: lúc mới gọi ra thì quỳ nhưng đầu ngẩng (khác lúc gục, đầu cúi).
+    public boolean isKneelHeadUp() {
+        return hasStatus(STATUS_SUMMONING);
+    }
+
+    // Dùng ở client cho mô hình: 1 = quỳ hẳn, 0 = đứng thẳng.
+    public float getKneelAmount(float partialTicks) {
+        if (hasStatus(STATUS_DOWNED)) {
+            return 1.0F;
+        }
+        int rise = this.entityData.get(DATA_RISE);
+        if (rise <= 0) {
+            return 0.0F;
+        }
+        return Mth.clamp((rise - partialTicks) / RISE_TICKS, 0.0F, 1.0F);
+    }
+
+    // Chủ ném thuốc Hồi máu tức thì (thuốc ném / thuốc lưu lại) trúng lúc đang gục: dậy ngay.
+    // Không tính: hồi máu do hiệu ứng Hồi phục, thuốc cho uống, thuốc người khác ném.
+    @Override
+    protected void tickEffects() {
+        inEffectTick = true;
+        try {
+            super.tickEffects();
+        } finally {
+            inEffectTick = false;
+        }
+    }
+
+    @Override
+    public void heal(float amount) {
+        if (downedState.isDowned() && !inEffectTick && !suppressSplashRevive && !this.level().isClientSide()
+                && amount > 0.0F && ownerPotionNearby()) {
+            downedState.onBeneficialSplash();
+        }
+        super.heal(amount);
+    }
+
+    // Có bình thuốc / đám mây thuốc của chủ ngay quanh mình (lúc thuốc vỡ, nó còn tồn tại trong tick đó).
+    private boolean ownerPotionNearby() {
+        Player owner = getOwnerPlayer();
+        if (owner == null) {
+            return false;
+        }
+        return !this.level().getEntities(this, this.getBoundingBox().inflate(4.5),
+                e -> e instanceof TraceableEntity traceable && traceable.getOwner() == owner).isEmpty();
+    }
+
+    // Vật / người gây hiệu ứng có phải do chủ ném không.
+    private boolean isFromOwner(Entity source) {
+        Player owner = getOwnerPlayer();
+        return owner != null && (source == owner
+                || (source instanceof TraceableEntity traceable && traceable.getOwner() == owner));
+    }
+
+    // Áp hiệu ứng món ăn / thuốc uống mà không tính là "được chủ ném thuốc".
+    void withoutSplashRevive(Runnable action) {
+        suppressSplashRevive = true;
+        try {
+            action.run();
+        } finally {
+            suppressSplashRevive = false;
+        }
+    }
+
+    // Máu về 0 mà không có Vật tổ bất tử: Companion có chủ thì gục ngã thay vì chết.
+    @Override
+    public void die(DamageSource source) {
+        if (!this.level().isClientSide() && !allowRealDeath && !quarantined && ownerUuid != null
+                && !downedState.isDowned() && !source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)) {
+            downedState.enter(source);
+            return;
+        }
+        super.die(source);
+    }
+
+    // Hết giờ chờ cứu: chết thật như thường (đồ rơi tại chỗ).
+    void dieForReal(DamageSource source) {
+        allowRealDeath = true;
+        this.setPose(Pose.STANDING);
+        this.setHealth(0.0F);
+        this.die(source);
+    }
+
+    // Đang gục: bị đánh chỉ mất thời gian chờ, không mất máu (trừ /kill, rơi khỏi thế giới).
+    @Override
+    public boolean hurtServer(ServerLevel level, DamageSource source, float damage) {
+        if (downedState.isDowned()) {
+            if (downedState.absorbHit(level, source)) {
+                return false;
+            }
+            allowRealDeath = true;
+        }
+        return super.hurtServer(level, source, damage);
+    }
+
+    // Quái không nhắm vào Companion đang gục; con đang đánh cũng bỏ (Mob.getTarget kiểm tra điều này).
+    @Override
+    public boolean canBeSeenAsEnemy() {
+        return !downedState.isDowned() && super.canBeSeenAsEnemy();
+    }
+
+    // Chủ ném thuốc có lợi trúng Companion đang gục: dậy ngay.
+    @Override
+    public boolean addEffect(MobEffectInstance effect, Entity source) {
+        boolean added = super.addEffect(effect, source);
+        if (source != null && !suppressSplashRevive && downedState.isDowned()
+                && effect.getEffect().value().isBeneficial() && isFromOwner(source)) {
+            downedState.onBeneficialSplash();
+        }
+        return added;
+    }
+
+    // Gục ngã (tư thế SITTING, vẽ là quỳ một chân): thấp hơn khi đứng.
+    @Override
+    protected EntityDimensions getDefaultDimensions(Pose pose) {
+        if (pose == Pose.SITTING) {
+            return EntityDimensions.scalable(0.6F, 1.5F).withEyeHeight(1.2F);
+        }
+        return super.getDefaultDimensions(pose);
+    }
+
+    // Trừ món người cứu dùng (kèm vỏ chai / bát trả lại) như khi cho mob ăn.
+    void useItemOf(Player player, InteractionHand hand, ItemStack stack) {
+        this.usePlayerItem(player, hand, stack);
+    }
+
+    // Goal giữ chỗ lúc gục: chặn mọi goal di chuyển / nhìn / nhảy khác.
+    private static class DownedGoal extends Goal {
+        private final SoulfellowEntity companion;
+
+        DownedGoal(SoulfellowEntity companion) {
+            this.companion = companion;
+            this.setFlags(EnumSet.of(Goal.Flag.MOVE, Goal.Flag.LOOK, Goal.Flag.JUMP));
+        }
+
+        @Override
+        public boolean canUse() {
+            return companion.isImmobilized();
+        }
+
+        @Override
+        public boolean requiresUpdateEveryTick() {
+            return true;
+        }
+
+        @Override
+        public void tick() {
+            companion.getNavigation().stop();
+        }
+    }
+
     // ---------- A5d: dữ liệu HUD ----------
 
     // Gửi xuống client những gì HUD cần; game chỉ gửi gói khi giá trị thực sự đổi.
@@ -414,8 +700,10 @@ public class SoulfellowEntity extends PathfinderMob {
         this.entityData.set(DATA_FOOD, hunger.getFoodLevel());
         this.entityData.set(DATA_ABSORPTION, this.getAbsorptionAmount());
         int status = (eating ? STATUS_EATING : 0) | (sheltered ? STATUS_SHELTERED : 0)
-                | (command == Command.STAY ? STATUS_STAYING : 0);
+                | (command == Command.STAY ? STATUS_STAYING : 0) | (downedState.isDowned() ? STATUS_DOWNED : 0)
+                | (riseTicks > 0 && riseKind != RiseKind.REVIVE ? STATUS_SUMMONING : 0);
         this.entityData.set(DATA_STATUS, (byte) status);
+        this.entityData.set(DATA_DOWNED_SECONDS, downedState.isDowned() ? downedState.secondsLeft() : 0);
     }
 
     // Dùng ở client: Companion này có phải của người chơi đó không.
@@ -425,6 +713,7 @@ public class SoulfellowEntity extends PathfinderMob {
     }
 
     public int getSyncedFood() { return this.entityData.get(DATA_FOOD); }
+    public int getSyncedDownedSeconds() { return this.entityData.get(DATA_DOWNED_SECONDS); }
     public float getSyncedAbsorption() { return this.entityData.get(DATA_ABSORPTION); }
     public boolean hasStatus(int flag) { return (this.entityData.get(DATA_STATUS) & flag) != 0; }
 
@@ -811,6 +1100,9 @@ public class SoulfellowEntity extends PathfinderMob {
             return InteractionResult.SUCCESS;
         }
 
+        if (downedState.isDowned()) {
+            return downedState.interact(player, hand); // cho ăn, cứu ngay, giữ chuột đỡ dậy
+        }
         if (quarantined) {
             player.sendOverlayMessage(Component.literal("This Soulfellow was saved by a newer mod version and is frozen."));
             return InteractionResult.SUCCESS;
@@ -848,7 +1140,11 @@ public class SoulfellowEntity extends PathfinderMob {
     // Gắn Companion với chủ mới. Vòng tay gọi hàm này khi triệu hồi hoặc kết bạn.
     // Đã có chủ thì luôn đeo vòng, ít nhất bậc 1.
     public void bindTo(Player player) {
+        boolean firstBond = this.ownerUuid == null;
         this.ownerUuid = player.getUUID();
+        if (firstBond) {
+            playSummonAnimation(); // lần đầu gọi ra / kết bạn bằng vòng tay
+        }
         this.command = Command.FOLLOW;
         this.getNavigation().stop();
         if (getBondTier() < 1) {
@@ -881,6 +1177,7 @@ public class SoulfellowEntity extends PathfinderMob {
         output.putInt("BondTier", getBondTier());
         output.putBoolean("ShowBracelet", isShowBracelet());
         hunger.addAdditionalSaveData(output);
+        downedState.save(output);
         if (!thrownTrident.isEmpty()) {
             output.store("ThrownTrident", ItemStack.CODEC, thrownTrident);
         }
@@ -924,6 +1221,7 @@ public class SoulfellowEntity extends PathfinderMob {
         setBondTier(ownerUuid != null ? Math.max(1, savedTier) : 0);
         setShowBracelet(input.getBooleanOr("ShowBracelet", true));
         hunger.readAdditionalSaveData(input);
+        downedState.load(input);
 
         this.setPersistenceRequired();
     }

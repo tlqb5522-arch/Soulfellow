@@ -8,4 +8,6 @@ public class SoulfellowRenderState extends HumanoidRenderState {
     public Identifier skin;
     public int bondTier;
     public boolean showBracelet = true;
+    public float kneel;
+    public boolean kneelHeadUp;
 }

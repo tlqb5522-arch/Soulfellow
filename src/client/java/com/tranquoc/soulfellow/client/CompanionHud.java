@@ -52,6 +52,7 @@ public final class CompanionHud {
     private static final int YELLOW = 0xFFFFDD55;
     private static final int GRAY = 0xFFAAAAAA;
     private static final int AQUA = 0xFF55FFFF;
+    private static final int RED = 0xFFFF5555;
 
     private static boolean visible = true;
     private static KeyMapping toggleKey;
@@ -116,7 +117,10 @@ public final class CompanionHud {
         graphics.text(font, name, nameX, y, WHITE);
         String status = null;
         int statusColor = WHITE;
-        if (companion.hasStatus(SoulfellowEntity.STATUS_SHELTERED)) {
+        if (companion.hasStatus(SoulfellowEntity.STATUS_DOWNED)) {
+            status = "[Gục " + companion.getSyncedDownedSeconds() + "s]";
+            statusColor = RED;
+        } else if (companion.hasStatus(SoulfellowEntity.STATUS_SHELTERED)) {
             status = "[Trốn]";
             statusColor = GRAY;
         } else if (companion.hasStatus(SoulfellowEntity.STATUS_EATING)) {

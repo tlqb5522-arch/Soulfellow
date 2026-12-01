@@ -619,4 +619,39 @@ public class SoulfellowGameTest {
         helper.assertTrue(companion.getOffhandItem().is(Items.SHIELD), "Empty off hand takes the shield");
         helper.succeed();
     }
+
+    // ---------- A4: gục ngã ----------
+
+    @GameTest
+    public void ownedCompanionGetsDownedInsteadOfDying(GameTestHelper helper) {
+        floor(helper);
+        Player owner = helper.makeMockPlayer(GameType.SURVIVAL);
+        SoulfellowEntity companion = helper.spawnWithNoFreeWill(ModEntities.SOULFELLOW, 0, 1, 0);
+        companion.bindTo(owner);
+        companion.hurtServer(helper.getLevel(), companion.damageSources().generic(), 100.0F);
+        helper.assertTrue(companion.isAlive(), "Owned companion should survive the killing blow");
+        helper.assertTrue(companion.isDowned(), "Owned companion should be downed");
+
+        // Đang gục: bị đánh không mất máu.
+        companion.hurtServer(helper.getLevel(), companion.damageSources().generic(), 100.0F);
+        helper.assertTrue(companion.isAlive() && companion.isDowned(), "Hits while downed only cost time");
+
+        // Hồi máu không phải do chủ ném thuốc thì không dậy.
+        companion.heal(4.0F);
+        helper.assertTrue(companion.isDowned(), "Healing not from the owner's thrown potion does not revive");
+
+        // /kill vẫn chết thật.
+        companion.kill(helper.getLevel());
+        helper.assertFalse(companion.isAlive(), "Kill command bypasses being downed");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void unownedCompanionDiesNormally(GameTestHelper helper) {
+        floor(helper);
+        SoulfellowEntity companion = helper.spawnWithNoFreeWill(ModEntities.SOULFELLOW, 0, 1, 0);
+        companion.hurtServer(helper.getLevel(), companion.damageSources().generic(), 100.0F);
+        helper.assertFalse(companion.isAlive(), "Companion without owner just dies");
+        helper.succeed();
+    }
 }
