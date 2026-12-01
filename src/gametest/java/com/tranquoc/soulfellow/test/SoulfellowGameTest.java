@@ -1,7 +1,13 @@
 package com.tranquoc.soulfellow.test;
 
 import com.tranquoc.soulfellow.ai.CombatStyle;
+import com.tranquoc.soulfellow.Soulfellow;
+import com.tranquoc.soulfellow.block.SoulAltarBlockEntity;
 import com.tranquoc.soulfellow.block.SoulPedestalBlockEntity;
+import com.tranquoc.soulfellow.block.SoulRitual;
+import com.tranquoc.soulfellow.registry.ModComponents;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
 import com.tranquoc.soulfellow.registry.ModBlocks;
 import com.tranquoc.soulfellow.ai.CompanionEatGoal;
 import com.tranquoc.soulfellow.ai.CreeperTactics;
@@ -694,5 +700,78 @@ public class SoulfellowGameTest {
         helper.assertTrue(pedestal.getItem().is(Items.DIAMOND), "Pedestal should hold the diamond");
         helper.assertTrue(pedestal.takeItem().is(Items.DIAMOND) && pedestal.isEmpty(), "Taking returns the item and empties the pedestal");
         helper.succeed();
+    }
+
+    // ---------- A4c2: nghi lễ hồi sinh ----------
+
+    private static final BlockPos ALTAR = new BlockPos(2, 1, 2);
+
+    // Companion có chủ, gục rồi linh hồn về vòng. Trả về companionId.
+    private static UUID soulCompanion(GameTestHelper helper) {
+        helper.setBlock(6, 0, 6, Blocks.STONE);
+        Player owner = helper.makeMockPlayer(GameType.SURVIVAL);
+        SoulfellowEntity companion = helper.spawnWithNoFreeWill(ModEntities.SOULFELLOW, 6, 1, 6);
+        companion.bindTo(owner);
+        registry(helper).onEntityLoaded(companion);
+        companion.hurtServer(helper.getLevel(), companion.damageSources().generic(), 100.0F);
+        companion.returnSoulToBracelet();
+        return companion.getCompanionId();
+    }
+
+    private static ItemStack bracelet(UUID companionId, int tier) {
+        ItemStack stack = new ItemStack(BuiltInRegistries.ITEM.getValue(Soulfellow.id("bond_bracelet")));
+        stack.set(ModComponents.BOND_COMPANION, companionId);
+        stack.set(ModComponents.BOND_TIER, tier);
+        return stack;
+    }
+
+    private static SoulPedestalBlockEntity pedestal(GameTestHelper helper, SoulRitual.Role role) {
+        return (SoulPedestalBlockEntity) helper.getLevel().getBlockEntity(helper.absolutePos(role.pedestalPos(ALTAR)));
+    }
+
+    // Bàn tế ở giữa, 4 bệ cách 2 khối. Đồ đặt theo thứ tự Thánh tích, Sinh mệnh, Dẫn hồn, Căn cơ.
+    private static void buildAltar(GameTestHelper helper, ItemStack bracelet, ItemStack... offerings) {
+        for (int x = 0; x <= 4; x++) {
+            for (int z = 0; z <= 4; z++) {
+                helper.setBlock(x, 0, z, Blocks.STONE);
+            }
+        }
+        for (SoulRitual.Role role : SoulRitual.Role.values()) {
+            helper.setBlock(role.pedestalPos(ALTAR), ModBlocks.SOUL_PEDESTAL);
+            pedestal(helper, role).setItem(offerings[role.ordinal()]);
+        }
+        helper.setBlock(ALTAR, ModBlocks.SOUL_ALTAR);
+        SoulAltarBlockEntity altar = (SoulAltarBlockEntity) helper.getLevel().getBlockEntity(helper.absolutePos(ALTAR));
+        altar.setItem(bracelet);
+    }
+
+    @GameTest(maxTicks = 220)
+    public void tierOneRitualPutsSoulToRest(GameTestHelper helper) {
+        UUID id = soulCompanion(helper);
+        buildAltar(helper, bracelet(id, 1),
+                new ItemStack(Items.SOUL_TORCH), new ItemStack(Items.APPLE),
+                new ItemStack(Items.CANDLE), new ItemStack(Items.OAK_LOG));
+        helper.succeedWhen(() -> {
+            CompanionRecord record = registry(helper).getRecord(id);
+            helper.assertTrue(record != null && record.state() == RecordState.RESTING, "Soul should be resting after the ritual");
+            for (SoulRitual.Role role : SoulRitual.Role.values()) {
+                helper.assertTrue(pedestal(helper, role).isEmpty(), "Offering on " + role.title + " should be consumed");
+            }
+        });
+    }
+
+    @GameTest(maxTicks = 220)
+    public void offeringOnWrongPedestalDoesNothing(GameTestHelper helper) {
+        UUID id = soulCompanion(helper);
+        // Táo và Đuốc linh hồn bị đặt đổi chỗ.
+        buildAltar(helper, bracelet(id, 1),
+                new ItemStack(Items.APPLE), new ItemStack(Items.SOUL_TORCH),
+                new ItemStack(Items.CANDLE), new ItemStack(Items.OAK_LOG));
+        helper.runAfterDelay(200, () -> {
+            CompanionRecord record = registry(helper).getRecord(id);
+            helper.assertTrue(record != null && record.state() == RecordState.SOUL, "Soul should stay in the bracelet");
+            helper.assertTrue(pedestal(helper, SoulRitual.Role.THANH_TICH).getItem().is(Items.APPLE), "Nothing is consumed");
+            helper.succeed();
+        });
     }
 }

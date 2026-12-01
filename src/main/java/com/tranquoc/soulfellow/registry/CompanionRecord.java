@@ -12,6 +12,7 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.level.Level;
 
 // Một dòng trong sổ đăng ký.
+// A4c2: thêm "rest_until" — lúc linh hồn nghỉ xong sau nghi lễ.
 // A4b: thêm "soul" — dữ liệu Companion (tên, tính cách, hảo cảm, đói...; không có đồ) khi linh hồn về vòng tay.
 public class CompanionRecord {
 
@@ -24,7 +25,8 @@ public class CompanionRecord {
             Codec.STRING.fieldOf("state").forGetter(r -> r.state.name()),
             Codec.INT.optionalFieldOf("data_version", 1).forGetter(r -> r.dataVersion),
             Codec.INT.optionalFieldOf("bond_tier", 0).forGetter(r -> r.bondTier),
-            CompoundTag.CODEC.optionalFieldOf("soul").forGetter(r -> Optional.ofNullable(r.soul))
+            CompoundTag.CODEC.optionalFieldOf("soul").forGetter(r -> Optional.ofNullable(r.soul)),
+            Codec.LONG.optionalFieldOf("rest_until", 0L).forGetter(r -> r.restUntil)
     ).apply(instance, CompanionRecord::new));
 
     private final UUID companionId;
@@ -36,10 +38,11 @@ public class CompanionRecord {
     private int dataVersion;
     private int bondTier;
     private CompoundTag soul;
+    private long restUntil; // A4c2: game time (getGameTime) lúc linh hồn nghỉ xong
 
     private CompanionRecord(UUID companionId, Optional<UUID> owner, int generation,
                             ResourceKey<Level> dimension, BlockPos lastPos, String state, int dataVersion, int bondTier,
-                            Optional<CompoundTag> soul) {
+                            Optional<CompoundTag> soul, long restUntil) {
         this.companionId = companionId;
         this.owner = owner.orElse(null);
         this.generation = generation;
@@ -49,12 +52,13 @@ public class CompanionRecord {
         this.dataVersion = dataVersion;
         this.bondTier = bondTier;
         this.soul = soul.orElse(null);
+        this.restUntil = restUntil;
     }
 
     public static CompanionRecord createFrom(SoulfellowEntity entity, RecordState state) {
         return new CompanionRecord(entity.getCompanionId(), Optional.ofNullable(entity.getOwnerUuid()),
                 entity.getGeneration(), entity.level().dimension(), entity.blockPosition(),
-                state.name(), entity.getLoadedDataVersion(), entity.getBondTier(), Optional.empty());
+                state.name(), entity.getLoadedDataVersion(), entity.getBondTier(), Optional.empty(), 0L);
     }
 
     public void updateFrom(SoulfellowEntity entity, RecordState newState) {
@@ -75,7 +79,9 @@ public class CompanionRecord {
     public RecordState state() { return state; }
     public int bondTier() { return bondTier; }
     public CompoundTag soul() { return soul; }
+    public long restUntil() { return restUntil; }
 
     public void setState(RecordState state) { this.state = state; }
     public void setSoul(CompoundTag soul) { this.soul = soul; }
+    public void setRestUntil(long restUntil) { this.restUntil = restUntil; }
 }

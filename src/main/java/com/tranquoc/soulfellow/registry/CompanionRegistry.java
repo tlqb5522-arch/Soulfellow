@@ -117,6 +117,20 @@ public class CompanionRegistry extends SavedData {
         Soulfellow.LOGGER.info("[Registry] Soul of {} returned to the bracelet", id);
     }
 
+    // A4c2: nghi lễ xong — linh hồn chuyển từ SOUL sang RESTING, giữ nguyên dữ liệu linh hồn.
+    // Trả về false (không đổi gì) nếu Companion không còn ở trạng thái SOUL.
+    public boolean beginRest(UUID companionId, long restUntil) {
+        CompanionRecord record = records.get(companionId);
+        if (record == null || record.state() != RecordState.SOUL) {
+            return false;
+        }
+        record.setState(RecordState.RESTING);
+        record.setRestUntil(restUntil);
+        this.setDirty();
+        Soulfellow.LOGGER.info("[Registry] Soul of {} is resting until game time {}", companionId, restUntil);
+        return true;
+    }
+
     // Cập nhật vị trí / chủ định kỳ khi Companion đang có mặt.
     public void touch(SoulfellowEntity entity) {
         CompanionRecord record = records.get(entity.getCompanionId());

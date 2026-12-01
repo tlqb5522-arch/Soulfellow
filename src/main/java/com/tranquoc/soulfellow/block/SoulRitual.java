@@ -1,0 +1,368 @@
+package com.tranquoc.soulfellow.block;
+
+import com.tranquoc.soulfellow.Soulfellow;
+import com.tranquoc.soulfellow.item.BondBraceletItem;
+import com.tranquoc.soulfellow.registry.CompanionRecord;
+import com.tranquoc.soulfellow.registry.CompanionRegistry;
+import com.tranquoc.soulfellow.registry.RecordState;
+import java.util.UUID;
+import java.util.function.Predicate;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.Holder;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.tags.ItemTags;
+import net.minecraft.tags.TagKey;
+import net.minecraft.util.Mth;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.alchemy.Potion;
+import net.minecraft.world.item.alchemy.PotionContents;
+import net.minecraft.world.item.alchemy.Potions;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.CampfireBlock;
+import net.minecraft.world.level.block.RespawnAnchorBlock;
+import net.minecraft.world.level.block.entity.BeaconBeamOwner;
+import net.minecraft.world.level.block.entity.BeaconBlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+
+// A4c2: Nghi lễ hồi sinh theo bậc vòng.
+// Bàn tế giữ Vòng liên kết đang chứa linh hồn; 4 Bệ hiến tế cách Bàn tế 2 khối theo 4 hướng,
+// mỗi bệ một vai trò và nhận đúng một món theo bậc vòng (OFFERINGS[bậc][vai trò]).
+// Đủ đồ + đủ điều kiện thì nghi lễ tự chạy 3 màn. Giao dịch nguyên tử: đồ chỉ bị tiêu ở tick cuối,
+// sau khi kiểm tra lại toàn bộ; hủy giữa chừng (lấy đồ, lấy vòng, unload) thì không mất gì.
+public final class SoulRitual {
+    public static final int MIN_TIER = 1;
+    public static final int MAX_TIER = 7;
+    public static final int PEDESTAL_DISTANCE = 2;
+    public static final int PHASE_TICKS = 40;
+    public static final int RITUAL_TICKS = PHASE_TICKS * 3;
+    public static final long TICKS_PER_DAY = 24000L;
+    private static final int CHECK_INTERVAL = 20;
+    private static final int[] REST_DAYS = {0, 0, 1, 1, 2, 3, 5};
+
+    public enum Role {
+        THANH_TICH(Direction.NORTH, "Bệ Thánh tích"),
+        SINH_MENH(Direction.EAST, "Bệ Sinh mệnh"),
+        DAN_HON(Direction.SOUTH, "Bệ Dẫn hồn"),
+        CAN_CO(Direction.WEST, "Bệ Căn cơ");
+
+        public final Direction side;
+        public final String title;
+
+        Role(Direction side, String title) {
+            this.side = side;
+            this.title = title;
+        }
+
+        public BlockPos pedestalPos(BlockPos altarPos) {
+            return altarPos.relative(side, PEDESTAL_DISTANCE);
+        }
+    }
+
+    public record Offering(Predicate<ItemStack> accepts, String hint) {
+        static Offering item(Item item, String hint) {
+            return new Offering(stack -> stack.is(item), hint);
+        }
+
+        static Offering tag(TagKey<Item> tag, String hint) {
+            return new Offering(stack -> stack.is(tag), hint);
+        }
+
+        // Chỉ thuốc uống (không tính thuốc ném / thuốc lưu hương).
+        static Offering potion(Holder<Potion> potion, String hint) {
+            return new Offering(stack -> {
+                if (!stack.is(Items.POTION)) {
+                    return false;
+                }
+                PotionContents contents = stack.get(DataComponents.POTION_CONTENTS);
+                return contents != null && contents.is(potion);
+            }, hint);
+        }
+    }
+
+    // Hàng: bậc 1..7. Cột: Thánh tích | Sinh mệnh | Dẫn hồn | Căn cơ.
+    private static final Offering[][] OFFERINGS = {
+            {
+                    Offering.item(Items.SOUL_TORCH, "Ngọn đuốc cháy lửa linh hồn"),
+                    Offering.item(Items.APPLE, "Trái rụng từ lá sồi"),
+                    Offering.tag(ItemTags.CANDLES, "Một ngọn nến bất kỳ"),
+                    Offering.tag(ItemTags.LOGS, "Một khúc gỗ")
+            },
+            {
+                    Offering.item(Items.EMERALD, "Viên đá xanh dân làng mê"),
+                    Offering.item(Items.HONEY_BOTTLE, "Giọt ngọt từ tổ ong"),
+                    Offering.item(Items.SOUL_LANTERN, "Đèn lồng cháy lửa linh hồn"),
+                    Offering.item(Items.COPPER_INGOT, "Thỏi kim loại hóa xanh theo năm tháng")
+            },
+            {
+                    Offering.item(Items.DIAMOND, "Viên đá quý nhất lòng đất"),
+                    Offering.item(Items.GOLDEN_CARROT, "Củ cà rốt dát vàng"),
+                    Offering.item(Items.COMPASS, "Vật luôn chỉ về một hướng"),
+                    Offering.item(Items.IRON_INGOT, "Thỏi kim loại của người Golem")
+            },
+            {
+                    Offering.item(Items.GHAST_TEAR, "Giọt lệ của bóng ma Nether"),
+                    Offering.item(Items.GOLDEN_APPLE, "Trái táo dát vàng"),
+                    Offering.item(Items.ENDER_EYE, "Con mắt dẫn lối tới Thành trì"),
+                    Offering.item(Items.GOLD_INGOT, "Thỏi kim loại Piglin mê")
+            },
+            {
+                    Offering.item(Items.HEART_OF_THE_SEA, "Trái tim ngủ dưới đáy biển"),
+                    Offering.potion(Potions.HEALING, "Liều thuốc hồi sinh lực"),
+                    Offering.item(Items.NAUTILUS_SHELL, "Vỏ ốc biển trôi dạt"),
+                    Offering.item(Items.EMERALD_BLOCK, "Khối đá xanh dân làng mê")
+            },
+            {
+                    Offering.item(Items.TOTEM_OF_UNDYING, "Vật giữ mạng khỏi cái chết"),
+                    Offering.item(Items.ENCHANTED_GOLDEN_APPLE, "Trái táo được thần ban phép"),
+                    Offering.item(Items.ECHO_SHARD, "Mảnh vỡ của thành phố cổ"),
+                    Offering.item(Items.DIAMOND_BLOCK, "Khối đá quý nhất lòng đất")
+            },
+            {
+                    Offering.item(Items.NETHER_STAR, "Ngôi sao rơi từ Wither"),
+                    Offering.potion(Potions.STRONG_REGENERATION, "Liều thuốc hồi phục mạnh nhất"),
+                    Offering.item(Items.DRAGON_BREATH, "Hơi thở của Rồng Ender"),
+                    Offering.item(Items.NETHERITE_INGOT, "Thỏi kim loại từ nơi sâu thẳm rực lửa")
+            }
+    };
+
+    private SoulRitual() {
+    }
+
+    public static int clampTier(int tier) {
+        return Mth.clamp(tier, MIN_TIER, MAX_TIER);
+    }
+
+    public static Offering offering(int tier, Role role) {
+        return OFFERINGS[clampTier(tier) - 1][role.ordinal()];
+    }
+
+    public static int restDays(int tier) {
+        return REST_DAYS[clampTier(tier) - 1];
+    }
+
+    // ---------- Kiểm tra ----------
+
+    // Bản ghi linh hồn của vòng trên Bàn tế; null nếu không phải vòng hoặc vòng không chứa linh hồn.
+    public static CompanionRecord soulRecord(ServerLevel level, ItemStack bracelet) {
+        if (!(bracelet.getItem() instanceof BondBraceletItem)) {
+            return null;
+        }
+        UUID id = BondBraceletItem.getBoundCompanion(bracelet);
+        if (id == null) {
+            return null;
+        }
+        CompanionRecord record = CompanionRegistry.get(level.getServer()).getRecord(id);
+        return record != null && record.state() == RecordState.SOUL ? record : null;
+    }
+
+    public static boolean pedestalReady(Level level, BlockPos altarPos, int tier, Role role) {
+        return level.getBlockEntity(role.pedestalPos(altarPos)) instanceof SoulPedestalBlockEntity pedestal
+                && !pedestal.isEmpty()
+                && offering(tier, role).accepts().test(pedestal.getItem());
+    }
+
+    public static boolean allPedestalsReady(Level level, BlockPos altarPos, int tier) {
+        for (Role role : Role.values()) {
+            if (!pedestalReady(level, altarPos, tier, role)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    // Điều kiện môi trường theo bậc. Đủ thì trả về null, thiếu thì trả về câu báo.
+    public static String missingCondition(Level level, BlockPos altarPos, int tier) {
+        if (tier >= 2 && tier <= 3 && !hasLitCampfireBeside(level, altarPos)) {
+            return "Cần Lửa trại đang cháy cạnh Bàn tế";
+        }
+        if (tier == 3 && !level.isDarkOutside()) {
+            return "Chỉ làm được vào ban đêm";
+        }
+        if (tier == 5 && !hasChargedAnchorNearby(level, altarPos)) {
+            return "Cần Neo hồi sinh đã nạp gần Bàn tế";
+        }
+        if (tier >= 6 && !(level.isDarkOutside() && isFullMoon(level))) {
+            return "Chỉ làm được vào đêm trăng tròn";
+        }
+        if (tier == 7 && !isInBeaconBeam(level, altarPos)) {
+            return "Bàn tế phải nằm trong cột sáng Đèn hiệu";
+        }
+        return null;
+    }
+
+    // Lửa trại đang cháy ở một trong 8 ô sát Bàn tế (cùng độ cao).
+    private static boolean hasLitCampfireBeside(Level level, BlockPos altarPos) {
+        for (int dx = -1; dx <= 1; dx++) {
+            for (int dz = -1; dz <= 1; dz++) {
+                if ((dx != 0 || dz != 0) && CampfireBlock.isLitCampfire(level.getBlockState(altarPos.offset(dx, 0, dz)))) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    // Neo hồi sinh có ít nhất 1 nạp, trong vòng 3 khối ngang, lệch cao tối đa 1.
+    private static boolean hasChargedAnchorNearby(Level level, BlockPos altarPos) {
+        for (BlockPos p : BlockPos.betweenClosed(altarPos.offset(-3, -1, -3), altarPos.offset(3, 1, 3))) {
+            BlockState state = level.getBlockState(p);
+            if (state.getBlock() instanceof RespawnAnchorBlock && state.getValue(RespawnAnchorBlock.CHARGE) > 0) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    // Trăng tròn: pha trăng 0 của chu kỳ 8 ngày, tính theo đồng hồ Overworld (như vanilla: ngày % 8 == 0).
+    public static boolean isFullMoon(Level level) {
+        return (level.getOverworldClockTime() / TICKS_PER_DAY) % 8L == 0L;
+    }
+
+    // Có Đèn hiệu ở cùng cột bên dưới, đang hoạt động, và tia sáng của nó cao tới Bàn tế.
+    private static boolean isInBeaconBeam(Level level, BlockPos altarPos) {
+        BlockPos.MutableBlockPos p = new BlockPos.MutableBlockPos();
+        for (int y = altarPos.getY() - 1; y >= level.getMinY(); y--) {
+            p.set(altarPos.getX(), y, altarPos.getZ());
+            if (level.getBlockEntity(p) instanceof BeaconBlockEntity beacon) {
+                int height = 0;
+                for (BeaconBeamOwner.Section section : beacon.getBeamSections()) {
+                    height += section.getHeight();
+                }
+                return height > altarPos.getY() - y;
+            }
+        }
+        return false;
+    }
+
+    // ---------- Chạy nghi lễ (gọi mỗi tick phía server từ Bàn tế) ----------
+
+    static void tick(ServerLevel level, BlockPos pos, SoulAltarBlockEntity altar) {
+        if (altar.ritualTicks < 0) {
+            if (++altar.checkCooldown >= CHECK_INTERVAL) {
+                altar.checkCooldown = 0;
+                tryStart(level, pos, altar);
+            }
+            return;
+        }
+
+        CompanionRecord record = soulRecord(level, altar.getItem());
+        if (record == null || !record.companionId().equals(altar.ritualCompanion)
+                || !allPedestalsReady(level, pos, altar.ritualTier)) {
+            abort(level, pos, altar);
+            return;
+        }
+
+        playPhase(level, pos, altar.ritualTier, altar.ritualTicks);
+        altar.ritualTicks++;
+        if (altar.ritualTicks >= RITUAL_TICKS) {
+            finish(level, pos, altar, record);
+        }
+    }
+
+    private static void tryStart(ServerLevel level, BlockPos pos, SoulAltarBlockEntity altar) {
+        CompanionRecord record = soulRecord(level, altar.getItem());
+        if (record == null) {
+            return;
+        }
+        int tier = clampTier(BondBraceletItem.getTier(altar.getItem()));
+        if (!allPedestalsReady(level, pos, tier) || missingCondition(level, pos, tier) != null) {
+            return;
+        }
+        altar.ritualTicks = 0;
+        altar.ritualTier = tier;
+        altar.ritualCompanion = record.companionId();
+        level.playSound(null, pos, SoundEvents.RESPAWN_ANCHOR_CHARGE, SoundSource.BLOCKS, 1.0F, 0.6F);
+    }
+
+    private static void abort(ServerLevel level, BlockPos pos, SoulAltarBlockEntity altar) {
+        altar.resetRitual();
+        Vec3 c = Vec3.atCenterOf(pos);
+        level.sendParticles(ParticleTypes.SMOKE, c.x, pos.getY() + 1.0, c.z, 12, 0.3, 0.2, 0.3, 0.01);
+        level.playSound(null, pos, SoundEvents.FIRE_EXTINGUISH, SoundSource.BLOCKS, 0.8F, 0.8F);
+    }
+
+    // Tick cuối: kiểm tra lại điều kiện rồi mới tiêu đồ và chuyển linh hồn sang nghỉ, cùng một tick.
+    private static void finish(ServerLevel level, BlockPos pos, SoulAltarBlockEntity altar, CompanionRecord record) {
+        int tier = altar.ritualTier;
+        if (missingCondition(level, pos, tier) != null) {
+            abort(level, pos, altar);
+            return;
+        }
+        long restUntil = level.getGameTime() + restDays(tier) * TICKS_PER_DAY;
+        if (!CompanionRegistry.get(level.getServer()).beginRest(record.companionId(), restUntil)) {
+            abort(level, pos, altar);
+            return;
+        }
+        for (Role role : Role.values()) {
+            if (level.getBlockEntity(role.pedestalPos(pos)) instanceof SoulPedestalBlockEntity pedestal) {
+                pedestal.takeItem();
+            }
+        }
+        altar.resetRitual();
+
+        level.playSound(null, pos, SoundEvents.BEACON_ACTIVATE, SoundSource.BLOCKS, 1.0F, 1.2F);
+        int days = restDays(tier);
+        Component message = Component.literal(days == 0
+                ? "Nghi lễ hoàn tất. Linh hồn đã yên nghỉ trong vòng."
+                : "Nghi lễ hoàn tất. Linh hồn cần nghỉ " + days + " ngày trong vòng.");
+        for (Player player : level.getEntitiesOfClass(Player.class, new AABB(pos).inflate(16.0))) {
+            player.sendOverlayMessage(message);
+        }
+        Soulfellow.LOGGER.info("[Ritual] Companion {} revived at tier {}, resting {} day(s)", record.companionId(), tier, days);
+    }
+
+    // ---------- Hiệu ứng 3 màn ----------
+
+    private static void playPhase(ServerLevel level, BlockPos pos, int tier, int t) {
+        Vec3 c = Vec3.atCenterOf(pos);
+        double top = pos.getY() + 1.0;
+
+        if (t < PHASE_TICKS) {
+            // Màn 1: hồn từ 4 bệ trôi về Bàn tế.
+            if (t % 4 == 0) {
+                double k = t / (double) PHASE_TICKS;
+                for (Role role : Role.values()) {
+                    Vec3 from = Vec3.atCenterOf(role.pedestalPos(pos));
+                    level.sendParticles(ParticleTypes.SOUL, Mth.lerp(k, from.x, c.x), top, Mth.lerp(k, from.z, c.z),
+                            1, 0.05, 0.05, 0.05, 0.0);
+                }
+            }
+        } else if (t < PHASE_TICKS * 2) {
+            // Màn 2: lửa linh hồn xoáy lên, bậc càng cao càng dày.
+            int k = t - PHASE_TICKS;
+            if (k == 0) {
+                level.playSound(null, pos, SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.BLOCKS, 1.0F, 0.6F);
+            }
+            double angle = k * 0.4;
+            double y = top + k * 0.04;
+            int count = 1 + tier / 3;
+            level.sendParticles(ParticleTypes.SOUL_FIRE_FLAME, c.x + Math.cos(angle) * 0.8, y, c.z + Math.sin(angle) * 0.8,
+                    count, 0.02, 0.02, 0.02, 0.0);
+            level.sendParticles(ParticleTypes.SOUL_FIRE_FLAME, c.x - Math.cos(angle) * 0.8, y, c.z - Math.sin(angle) * 0.8,
+                    count, 0.02, 0.02, 0.02, 0.0);
+        } else {
+            // Màn 3: bùng sáng. Bậc 4+ thêm tia sáng, bậc 6+ thêm bùng hạt Vật tổ ở tick cuối.
+            int k = t - PHASE_TICKS * 2;
+            if (k % 10 == 0) {
+                level.sendParticles(ParticleTypes.SOUL, c.x, top + 0.5, c.z, 4 + tier * 2, 0.3, 0.6, 0.3, 0.02);
+            }
+            if (tier >= 4 && k % 5 == 0) {
+                level.sendParticles(ParticleTypes.END_ROD, c.x, top + 0.8, c.z, tier, 0.2, 0.8, 0.2, 0.03);
+            }
+            if (tier >= 6 && k == PHASE_TICKS - 1) {
+                level.sendParticles(ParticleTypes.TOTEM_OF_UNDYING, c.x, top + 0.8, c.z, 30 + tier * 10, 0.4, 0.8, 0.4, 0.4);
+            }
+        }
+    }
+}

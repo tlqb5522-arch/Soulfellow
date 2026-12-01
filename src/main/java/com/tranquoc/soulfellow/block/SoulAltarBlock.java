@@ -1,6 +1,7 @@
 package com.tranquoc.soulfellow.block;
 
 import com.tranquoc.soulfellow.item.BondBraceletItem;
+import com.tranquoc.soulfellow.registry.ModBlocks;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.sounds.SoundEvents;
@@ -14,7 +15,10 @@ import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.EntityBlock;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.entity.BlockEntityTicker;
+import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.CollisionContext;
@@ -23,7 +27,7 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 
 // A4c1: Bàn tế linh hồn — bệ đá đen hai tầng, trụ khắc phù văn phát sáng, chậu "hồ linh hồn" trên đỉnh,
 // bốn ngọn nến xương cháy lửa linh hồn ở bốn góc. Đặt Vòng liên kết vào chậu: vòng lơ lửng, xoay.
-// Nghi lễ hồi sinh (4 Bệ hiến tế xung quanh) làm ở A4c2.
+// A4c2: Bàn tế tick phía server để chạy nghi lễ hồi sinh (SoulRitual).
 public class SoulAltarBlock extends Block implements EntityBlock {
     private static final VoxelShape SHAPE = Shapes.or(
             Block.box(0, 0, 0, 16, 3, 16),
@@ -80,6 +84,16 @@ public class SoulAltarBlock extends Block implements EntityBlock {
             level.addParticle(ParticleTypes.SOUL, pos.getX() + 0.3 + random.nextDouble() * 0.4, pos.getY() + 0.85,
                     pos.getZ() + 0.3 + random.nextDouble() * 0.4, 0.0, 0.03, 0.0);
         }
+    }
+
+    @Override
+    @SuppressWarnings("unchecked")
+    public <T extends BlockEntity> BlockEntityTicker<T> getTicker(final Level level, final BlockState state, final BlockEntityType<T> type) {
+        if (level.isClientSide() || type != ModBlocks.SOUL_ALTAR_ENTITY) {
+            return null;
+        }
+        return (BlockEntityTicker<T>) (BlockEntityTicker<SoulAltarBlockEntity>) (tickLevel, tickPos, tickState, altar) ->
+                SoulRitual.tick((ServerLevel) tickLevel, tickPos, altar);
     }
 
     @Override
