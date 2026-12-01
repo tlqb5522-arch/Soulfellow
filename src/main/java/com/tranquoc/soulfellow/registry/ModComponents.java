@@ -33,6 +33,26 @@ public final class ModComponents {
                     .build()
     );
 
+    // A4c3: linh hồn đang nghỉ sau nghi lễ. Số giây còn lại và tổng số giây nghỉ (để vẽ thanh như độ bền).
+    // Server cập nhật mỗi giây khi vòng nằm trong túi; hết giờ thì bỏ cả hai.
+    public static final DataComponentType<Integer> REST_LEFT = Registry.register(
+            BuiltInRegistries.DATA_COMPONENT_TYPE,
+            Soulfellow.id("rest_left"),
+            DataComponentType.<Integer>builder()
+                    .persistent(ExtraCodecs.NON_NEGATIVE_INT)
+                    .networkSynchronized(ByteBufCodecs.VAR_INT)
+                    .build()
+    );
+
+    public static final DataComponentType<Integer> REST_TOTAL = Registry.register(
+            BuiltInRegistries.DATA_COMPONENT_TYPE,
+            Soulfellow.id("rest_total"),
+            DataComponentType.<Integer>builder()
+                    .persistent(ExtraCodecs.NON_NEGATIVE_INT)
+                    .networkSynchronized(ByteBufCodecs.VAR_INT)
+                    .build()
+    );
+
     private ModComponents() {
     }
 

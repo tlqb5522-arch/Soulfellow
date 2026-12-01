@@ -278,6 +278,14 @@ public class CompanionDowned {
         }
     }
 
+    // A4c3: hồi sinh từ linh hồn — bỏ hẳn trạng thái gục (dữ liệu linh hồn được lưu lúc đang gục).
+    public void clear() {
+        downed = false;
+        ticksLeft = 0;
+        reviver = null;
+        cause = null;
+    }
+
     // ---------- Lưu / đọc ----------
 
     public void save(ValueOutput output) {

@@ -6,6 +6,7 @@ import com.tranquoc.soulfellow.block.SoulAltarBlockEntity;
 import com.tranquoc.soulfellow.block.SoulPedestalBlock;
 import com.tranquoc.soulfellow.block.SoulPedestalBlockEntity;
 import com.tranquoc.soulfellow.block.SoulRitual;
+import com.tranquoc.soulfellow.item.BondBraceletItem;
 import com.tranquoc.soulfellow.registry.ModComponents;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -709,8 +710,11 @@ public class SoulfellowGameTest {
 
     // Companion có chủ, gục rồi linh hồn về vòng. Trả về companionId.
     private static UUID soulCompanion(GameTestHelper helper) {
+        return soulCompanion(helper, helper.makeMockPlayer(GameType.SURVIVAL));
+    }
+
+    private static UUID soulCompanion(GameTestHelper helper, Player owner) {
         helper.setBlock(6, 0, 6, Blocks.STONE);
-        Player owner = helper.makeMockPlayer(GameType.SURVIVAL);
         SoulfellowEntity companion = helper.spawnWithNoFreeWill(ModEntities.SOULFELLOW, 6, 1, 6);
         companion.bindTo(owner);
         registry(helper).onEntityLoaded(companion);
@@ -796,5 +800,54 @@ public class SoulfellowGameTest {
                     "Awakening keeps the offering on the pedestal");
             helper.succeed();
         });
+    }
+
+    // ---------- A4c3: linh hồn nghỉ, gọi về ----------
+
+    @GameTest
+    public void restingBraceletShowsBarThenGlows(GameTestHelper helper) {
+        UUID id = soulCompanion(helper);
+        long now = helper.getLevel().getGameTime();
+        registry(helper).beginRest(id, now + 2400L);
+        CompanionRecord record = registry(helper).getRecord(id);
+        ItemStack stack = bracelet(id, 3);
+        BondBraceletItem.refreshRestAppearance(stack, record, now);
+        helper.assertTrue(stack.getItem().isBarVisible(stack), "Resting bracelet shows the rest bar");
+        helper.assertTrue(stack.getOrDefault(ModComponents.REST_LEFT, 0) == 120, "120 seconds of rest left");
+        BondBraceletItem.refreshRestAppearance(stack, record, now + 1200L);
+        helper.assertTrue(stack.getItem().getBarWidth(stack) > 0, "Bar fills while resting");
+        BondBraceletItem.refreshRestAppearance(stack, record, now + 2400L);
+        helper.assertFalse(stack.getItem().isBarVisible(stack), "Bar disappears when rest is over");
+        helper.assertTrue(Boolean.TRUE.equals(stack.get(net.minecraft.core.component.DataComponents.ENCHANTMENT_GLINT_OVERRIDE)),
+                "Ready bracelet glows");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void readySoulComesBackFresh(GameTestHelper helper) {
+        Player owner = helper.makeMockPlayer(GameType.SURVIVAL);
+        UUID id = soulCompanion(helper, owner);
+        registry(helper).beginRest(id, helper.getLevel().getGameTime());
+        for (int x = 0; x <= 6; x++) {
+            for (int z = 0; z <= 6; z++) {
+                helper.setBlock(x, 0, z, Blocks.STONE);
+            }
+        }
+        owner.setPos(helper.absoluteVec(new Vec3(3.5, 1.0, 3.5)));
+        ItemStack stack = bracelet(id, 1);
+        owner.setItemInHand(InteractionHand.MAIN_HAND, stack);
+        stack.getItem().use(helper.getLevel(), owner, InteractionHand.MAIN_HAND);
+
+        CompanionRecord record = registry(helper).getRecord(id);
+        helper.assertTrue(record != null && record.state() == RecordState.LOADED, "Record is back to LOADED");
+        helper.assertTrue(record.soul() == null, "Soul data is cleared after revival");
+        SoulfellowEntity companion = registry(helper).findLoaded(helper.getLevel().getServer(), id);
+        helper.assertTrue(companion != null, "Companion is back in the world");
+        helper.assertFalse(companion.isDowned(), "Revived companion is not downed");
+        helper.assertTrue(companion.getHealth() == companion.getMaxHealth(), "Full health");
+        helper.assertTrue(companion.getHunger().getFoodLevel() == 20, "Full food");
+        helper.assertTrue(companion.getGeneration() == 2, "Generation goes up by one");
+        helper.assertTrue(companion.getMainHandItem().isEmpty() && companion.getBag().isEmpty(), "Comes back empty-handed");
+        helper.succeed();
     }
 }

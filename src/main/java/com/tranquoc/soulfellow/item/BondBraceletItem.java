@@ -12,6 +12,14 @@ import com.tranquoc.soulfellow.registry.ModComponents;
 import com.tranquoc.soulfellow.registry.ModEntities;
 import com.tranquoc.soulfellow.registry.RecordState;
 import java.util.UUID;
+import java.util.function.Consumer;
+import net.minecraft.ChatFormatting;
+import net.minecraft.util.ProblemReporter;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.item.TooltipFlag;
+import net.minecraft.world.item.component.TooltipDisplay;
+import net.minecraft.world.level.storage.TagValueInput;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponents;
@@ -73,6 +81,18 @@ public class BondBraceletItem extends Item {
         }
 
         CompanionRecord record = registry.getRecord(bound);
+        // A4c3: nghi lễ xong, linh hồn đang nghỉ. Nghỉ xong thì dùng vòng ở đâu cũng gọi về được.
+        if (record != null && record.state() == RecordState.RESTING && player.getUUID().equals(record.owner())) {
+            long now = serverLevel.getGameTime();
+            refreshRestAppearance(stack, record, now);
+            if (now < record.restUntil()) {
+                player.sendOverlayMessage(Component.literal("Linh hồn của " + soulName(record) + " đang nghỉ, còn "
+                        + formatSeconds(stack.getOrDefault(ModComponents.REST_LEFT, 0)) + "."));
+            } else {
+                reviveFromSoul(serverLevel, player, stack, registry, record);
+            }
+            return InteractionResult.SUCCESS;
+        }
         // A4b: linh hồn đang ở trong vòng — nhắc mang tới Bàn tế linh hồn để hồi sinh.
         if (record != null && record.state() == RecordState.SOUL && player.getUUID().equals(record.owner())) {
             String soulName = soulName(record);
@@ -134,8 +154,133 @@ public class BondBraceletItem extends Item {
             } else {
                 stack.remove(DataComponents.ENCHANTMENT_GLINT_OVERRIDE);
                 stack.remove(DataComponents.ITEM_NAME);
+                stack.remove(ModComponents.REST_LEFT);
+                stack.remove(ModComponents.REST_TOTAL);
             }
         }
+    }
+
+    // ---------- A4c3: linh hồn nghỉ sau nghi lễ ----------
+
+    // Đổi vẻ ngoài vòng theo thời gian nghỉ: đang nghỉ thì có thanh nghỉ, nghỉ xong thì phát sáng.
+    public static void refreshRestAppearance(ItemStack stack, CompanionRecord record, long gameTime) {
+        long left = record.restUntil() - gameTime;
+        String name = soulName(record);
+        if (left > 0) {
+            int seconds = (int) Math.ceil(left / 20.0);
+            if (stack.getOrDefault(ModComponents.REST_TOTAL, 0) < seconds) {
+                stack.set(ModComponents.REST_TOTAL, seconds);
+            }
+            stack.set(ModComponents.REST_LEFT, seconds);
+            stack.remove(DataComponents.ENCHANTMENT_GLINT_OVERRIDE);
+            stack.set(DataComponents.ITEM_NAME, Component.literal("Vòng liên kết (linh hồn của " + name + " đang nghỉ)"));
+        } else {
+            stack.remove(ModComponents.REST_LEFT);
+            stack.remove(ModComponents.REST_TOTAL);
+            stack.set(DataComponents.ENCHANTMENT_GLINT_OVERRIDE, true);
+            stack.set(DataComponents.ITEM_NAME, Component.literal("Vòng liên kết (linh hồn của " + name + " đã sẵn sàng)"));
+        }
+    }
+
+    // Vòng nằm trong túi: mỗi giây đọc sổ đăng ký để cập nhật thanh nghỉ.
+    @Override
+    public void inventoryTick(final ItemStack itemStack, final ServerLevel level, final Entity owner, final EquipmentSlot slot) {
+        if (level.getGameTime() % 20L != 0L) {
+            return;
+        }
+        UUID bound = getBoundCompanion(itemStack);
+        if (bound == null) {
+            return;
+        }
+        CompanionRecord record = CompanionRegistry.get(level.getServer()).getRecord(bound);
+        if (record != null && record.state() == RecordState.RESTING) {
+            refreshRestAppearance(itemStack, record, level.getGameTime());
+        } else if (itemStack.has(ModComponents.REST_LEFT) || itemStack.has(ModComponents.REST_TOTAL)) {
+            itemStack.remove(ModComponents.REST_LEFT);
+            itemStack.remove(ModComponents.REST_TOTAL);
+        }
+    }
+
+    // Thanh nghỉ: đầy dần theo thời gian nghỉ, màu xanh linh hồn.
+    @Override
+    public boolean isBarVisible(final ItemStack stack) {
+        return stack.getOrDefault(ModComponents.REST_LEFT, 0) > 0 && stack.getOrDefault(ModComponents.REST_TOTAL, 0) > 0;
+    }
+
+    @Override
+    public int getBarWidth(final ItemStack stack) {
+        int total = stack.getOrDefault(ModComponents.REST_TOTAL, 1);
+        int left = stack.getOrDefault(ModComponents.REST_LEFT, 0);
+        return Math.clamp(Math.round(13.0F * (total - left) / Math.max(1, total)), 0, 13);
+    }
+
+    @Override
+    public int getBarColor(final ItemStack stack) {
+        return 0x5FD8E6;
+    }
+
+    @Override
+    public void appendHoverText(final ItemStack itemStack, final Item.TooltipContext context, final TooltipDisplay display,
+                                final Consumer<Component> builder, final TooltipFlag tooltipFlag) {
+        int left = itemStack.getOrDefault(ModComponents.REST_LEFT, 0);
+        if (left > 0) {
+            builder.accept(Component.literal("Linh hồn đang nghỉ: còn " + formatSeconds(left)).withStyle(ChatFormatting.AQUA));
+        } else if (Boolean.TRUE.equals(itemStack.get(DataComponents.ENCHANTMENT_GLINT_OVERRIDE)) && itemStack.has(DataComponents.ITEM_NAME)
+                && itemStack.get(DataComponents.ITEM_NAME).getString().endsWith("đã sẵn sàng)")) {
+            builder.accept(Component.literal("Dùng vòng để gọi Companion trở về").withStyle(ChatFormatting.AQUA));
+        }
+    }
+
+    public static String formatSeconds(int seconds) {
+        int h = seconds / 3600;
+        int m = (seconds % 3600) / 60;
+        int s = seconds % 60;
+        if (h > 0) {
+            return h + " giờ " + m + " phút";
+        }
+        if (m > 0) {
+            return m + " phút " + s + " giây";
+        }
+        return s + " giây";
+    }
+
+    // Nghỉ xong: tạo lại Companion từ dữ liệu linh hồn, hiện ra cạnh chủ.
+    private static void reviveFromSoul(ServerLevel level, Player player, ItemStack stack, CompanionRegistry registry, CompanionRecord record) {
+        CompoundTag soul = record.soul();
+        if (soul == null) {
+            player.sendOverlayMessage(Component.literal("Không tìm thấy dữ liệu linh hồn."));
+            return;
+        }
+        SoulfellowEntity companion = ModEntities.SOULFELLOW.create(level, EntitySpawnReason.MOB_SUMMONED);
+        if (companion == null) {
+            return;
+        }
+        companion.load(TagValueInput.create(ProblemReporter.DISCARDING, level.registryAccess(), soul));
+        companion.setUUID(UUID.randomUUID());
+        placeNear(level, player, companion);
+        companion.reviveFromSoul();
+        companion.setBondTier(getTier(stack));
+        record.setSoul(null);
+        record.setRestUntil(0L);
+        level.addFreshEntity(companion);
+        registry.onEntityLoaded(companion);
+        updateSoulAppearance(player, companion.getCompanionId(), soulName(record), false);
+        player.sendOverlayMessage(Component.literal(companion.getDisplayName().getString() + " đã trở về."));
+    }
+
+    // Xuất hiện cách người chơi 1,5 block theo hướng nhìn; vướng khối thì xuất hiện ngay chỗ người chơi.
+    private static void placeNear(ServerLevel level, Player player, SoulfellowEntity companion) {
+        Vec3 look = player.getLookAngle();
+        Vec3 flat = new Vec3(look.x, 0.0, look.z);
+        Vec3 spot = flat.lengthSqr() > 1.0E-4 ? player.position().add(flat.normalize().scale(1.5)) : player.position();
+        companion.setPos(spot.x, spot.y, spot.z);
+        if (!level.noCollision(companion)) {
+            companion.setPos(player.getX(), player.getY(), player.getZ());
+        }
+        float yaw = player.getYRot() + 180.0F;
+        companion.setYRot(yaw);
+        companion.setYHeadRot(yaw);
+        companion.setYBodyRot(yaw);
     }
 
     // ---------- Nhận lựa chọn từ màn hình Gọi Companion ----------

@@ -650,6 +650,31 @@ public class SoulfellowEntity extends PathfinderMob {
         this.discard();
     }
 
+    // A4c3: gọi về từ vòng sau khi linh hồn nghỉ xong (thực thể mới nạp từ dữ liệu linh hồn, chưa thêm vào thế giới).
+    // Tay không, đầy máu, no 20, đời +1, hiện ra quỳ rồi đứng dậy như lần đầu gọi.
+    public void reviveFromSoul() {
+        downedState.clear();
+        allowRealDeath = false;
+        generation++;
+        for (EquipmentSlot slot : EquipmentSlot.VALUES) {
+            this.setItemSlot(slot, ItemStack.EMPTY);
+        }
+        bag.clearContent();
+        thrownTrident = ItemStack.EMPTY;
+        thrownTridentEntity = null;
+        this.removeAllEffects();
+        this.clearFire();
+        this.resetFallDistance();
+        this.setPose(Pose.STANDING);
+        this.setHealth(this.getMaxHealth());
+        hunger.setFoodLevel(FoodConstants.MAX_FOOD);
+        hunger.setSaturation(FoodConstants.START_SATURATION);
+        eating = false;
+        sheltered = false;
+        command = Command.FOLLOW;
+        playSummonAnimation();
+    }
+
     // Hết giờ chờ cứu: chết thật như thường (đồ rơi tại chỗ).
     void dieForReal(DamageSource source) {
         allowRealDeath = true;

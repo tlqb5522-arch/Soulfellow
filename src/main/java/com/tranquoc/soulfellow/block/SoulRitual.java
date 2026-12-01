@@ -4,6 +4,7 @@ import com.tranquoc.soulfellow.Soulfellow;
 import com.tranquoc.soulfellow.item.BondBraceletItem;
 import com.tranquoc.soulfellow.registry.CompanionRecord;
 import com.tranquoc.soulfellow.registry.CompanionRegistry;
+import com.tranquoc.soulfellow.registry.ModComponents;
 import com.tranquoc.soulfellow.registry.RecordState;
 import java.util.UUID;
 import java.util.function.Predicate;
@@ -337,6 +338,16 @@ public final class SoulRitual {
             }
         }
         altar.resetRitual();
+
+        // A4c3: vòng trên Bàn tế chuyển sang "đang nghỉ" (có thanh nghỉ), hoặc "đã sẵn sàng" nếu bậc không phải nghỉ.
+        ItemStack bracelet = altar.getItem();
+        if (restDays(tier) > 0) {
+            bracelet.set(ModComponents.REST_TOTAL, (int) (restDays(tier) * TICKS_PER_DAY / 20L));
+        } else {
+            bracelet.remove(ModComponents.REST_TOTAL);
+        }
+        BondBraceletItem.refreshRestAppearance(bracelet, record, level.getGameTime());
+        altar.markUpdated();
 
         level.playSound(null, pos, SoundEvents.BEACON_ACTIVATE, SoundSource.BLOCKS, 1.0F, 1.2F);
         int days = restDays(tier);
