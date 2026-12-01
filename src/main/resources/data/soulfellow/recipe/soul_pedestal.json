@@ -2,13 +2,14 @@
   "type": "minecraft:crafting_shaped",
   "category": "misc",
   "pattern": [
-    "BSB",
-    " B ",
-    "BBB"
+    "PBP",
+    " P ",
+    "DDD"
   ],
   "key": {
-    "S": "minecraft:soul_soil",
-    "B": "minecraft:stone"
+    "B": "minecraft:bone_block",
+    "P": "minecraft:polished_deepslate",
+    "D": "minecraft:cobbled_deepslate"
   },
   "result": {
     "id": "soulfellow:soul_pedestal",

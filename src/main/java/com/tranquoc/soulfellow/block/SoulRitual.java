@@ -47,7 +47,7 @@ public final class SoulRitual {
     public static final int PHASE_TICKS = 40;
     public static final int RITUAL_TICKS = PHASE_TICKS * 3;
     public static final long TICKS_PER_DAY = 24000L;
-    private static final int CHECK_INTERVAL = 20;
+    private static final int CHECK_INTERVAL = 10;
     private static final int[] REST_DAYS = {0, 0, 1, 1, 2, 3, 5};
 
     public enum Role {
@@ -248,11 +248,14 @@ public final class SoulRitual {
     // ---------- Chạy nghi lễ (gọi mỗi tick phía server từ Bàn tế) ----------
 
     static void tick(ServerLevel level, BlockPos pos, SoulAltarBlockEntity altar) {
-        if (altar.ritualTicks < 0) {
-            if (++altar.checkCooldown >= CHECK_INTERVAL) {
-                altar.checkCooldown = 0;
+        if (++altar.checkCooldown >= CHECK_INTERVAL) {
+            altar.checkCooldown = 0;
+            refreshPedestals(level, pos, altar);
+            if (altar.ritualTicks < 0) {
                 tryStart(level, pos, altar);
             }
+        }
+        if (altar.ritualTicks < 0) {
             return;
         }
 
@@ -267,6 +270,30 @@ public final class SoulRitual {
         altar.ritualTicks++;
         if (altar.ritualTicks >= RITUAL_TICKS) {
             finish(level, pos, altar, record);
+        }
+    }
+
+    // Bước 2: báo bậc linh hồn xuống client (để hiện gợi ý) và cho bệ đặt đúng đồ "thức tỉnh".
+    private static void refreshPedestals(ServerLevel level, BlockPos pos, SoulAltarBlockEntity altar) {
+        CompanionRecord record = soulRecord(level, altar.getItem());
+        int tier = record == null ? 0 : clampTier(BondBraceletItem.getTier(altar.getItem()));
+        altar.setSoulTier(tier);
+        for (Role role : Role.values()) {
+            setAwake(level, role.pedestalPos(pos), tier > 0 && pedestalReady(level, pos, tier, role));
+        }
+    }
+
+    // Đổi blockstate LIT của bệ. Vừa thức tỉnh: tiếng chuông thạch anh tím và lửa linh hồn bùng lên.
+    static void setAwake(Level level, BlockPos pedestalPos, boolean awake) {
+        BlockState state = level.getBlockState(pedestalPos);
+        if (!(state.getBlock() instanceof SoulPedestalBlock) || state.getValue(SoulPedestalBlock.LIT) == awake) {
+            return;
+        }
+        level.setBlock(pedestalPos, state.setValue(SoulPedestalBlock.LIT, awake), 3);
+        if (awake && level instanceof ServerLevel serverLevel) {
+            Vec3 c = Vec3.atCenterOf(pedestalPos);
+            serverLevel.sendParticles(ParticleTypes.SOUL_FIRE_FLAME, c.x, pedestalPos.getY() + 0.85, c.z, 10, 0.2, 0.15, 0.2, 0.02);
+            level.playSound(null, pedestalPos, SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.BLOCKS, 1.0F, 1.2F);
         }
     }
 

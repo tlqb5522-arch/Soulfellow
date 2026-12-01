@@ -2,14 +2,15 @@
   "type": "minecraft:crafting_shaped",
   "category": "misc",
   "pattern": [
-    "C C",
-    "SSS",
-    "BBB"
+    "BAB",
+    "PPP",
+    "DDD"
   ],
   "key": {
-    "C": "minecraft:candle",
-    "S": "minecraft:soul_soil",
-    "B": "minecraft:stone"
+    "B": "minecraft:bone_block",
+    "A": "minecraft:amethyst_shard",
+    "P": "minecraft:polished_deepslate",
+    "D": "minecraft:cobbled_deepslate"
   },
   "result": {
     "id": "soulfellow:soul_altar",

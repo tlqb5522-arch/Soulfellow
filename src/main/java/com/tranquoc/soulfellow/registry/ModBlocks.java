@@ -40,7 +40,7 @@ public final class ModBlocks {
             .strength(2.0F, 6.0F)
             .requiresCorrectToolForDrops()
             .sound(SoundType.POLISHED_DEEPSLATE)
-            .lightLevel(state -> 6)
+            .lightLevel(state -> state.getValue(SoulPedestalBlock.LIT) ? 12 : 6)
             .noOcclusion());
 
     public static final BlockEntityType<SoulAltarBlockEntity> SOUL_ALTAR_ENTITY =

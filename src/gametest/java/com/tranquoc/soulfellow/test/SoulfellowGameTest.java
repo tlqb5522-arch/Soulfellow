@@ -3,6 +3,7 @@ package com.tranquoc.soulfellow.test;
 import com.tranquoc.soulfellow.ai.CombatStyle;
 import com.tranquoc.soulfellow.Soulfellow;
 import com.tranquoc.soulfellow.block.SoulAltarBlockEntity;
+import com.tranquoc.soulfellow.block.SoulPedestalBlock;
 import com.tranquoc.soulfellow.block.SoulPedestalBlockEntity;
 import com.tranquoc.soulfellow.block.SoulRitual;
 import com.tranquoc.soulfellow.registry.ModComponents;
@@ -771,6 +772,28 @@ public class SoulfellowGameTest {
             CompanionRecord record = registry(helper).getRecord(id);
             helper.assertTrue(record != null && record.state() == RecordState.SOUL, "Soul should stay in the bracelet");
             helper.assertTrue(pedestal(helper, SoulRitual.Role.THANH_TICH).getItem().is(Items.APPLE), "Nothing is consumed");
+            helper.succeed();
+        });
+    }
+
+    // ---------- Bước 2: bệ thức tỉnh ----------
+
+    @GameTest(maxTicks = 60)
+    public void correctOfferingAwakensPedestal(GameTestHelper helper) {
+        UUID id = soulCompanion(helper);
+        // Bệ Căn cơ đặt sai đồ (Đất) nên nghi lễ không chạy, chỉ 3 bệ đúng thức tỉnh.
+        buildAltar(helper, bracelet(id, 1),
+                new ItemStack(Items.SOUL_TORCH), new ItemStack(Items.APPLE),
+                new ItemStack(Items.CANDLE), new ItemStack(Items.DIRT));
+        helper.runAfterDelay(30, () -> {
+            SoulAltarBlockEntity altar = (SoulAltarBlockEntity) helper.getLevel().getBlockEntity(helper.absolutePos(ALTAR));
+            helper.assertTrue(altar.getSoulTier() == 1, "Altar should report the soul's tier");
+            helper.assertTrue(helper.getBlockState(SoulRitual.Role.THANH_TICH.pedestalPos(ALTAR)).getValue(SoulPedestalBlock.LIT),
+                    "Pedestal with the right offering should awaken");
+            helper.assertFalse(helper.getBlockState(SoulRitual.Role.CAN_CO.pedestalPos(ALTAR)).getValue(SoulPedestalBlock.LIT),
+                    "Pedestal with the wrong offering stays dark");
+            helper.assertTrue(pedestal(helper, SoulRitual.Role.THANH_TICH).getItem().is(Items.SOUL_TORCH),
+                    "Awakening keeps the offering on the pedestal");
             helper.succeed();
         });
     }

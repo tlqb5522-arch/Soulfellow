@@ -1,7 +1,10 @@
 {
   "variants": {
-    "": {
+    "lit=false": {
       "model": "soulfellow:block/soul_pedestal"
+    },
+    "lit=true": {
+      "model": "soulfellow:block/soul_pedestal_lit"
     }
   }
 }

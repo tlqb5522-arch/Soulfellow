@@ -46,7 +46,7 @@ public abstract class SoulItemHolderBlockEntity extends BlockEntity {
         return taken;
     }
 
-    private void markUpdated() {
+    protected void markUpdated() {
         this.setChanged();
         if (this.level != null) {
             this.level.sendBlockUpdated(this.getBlockPos(), this.getBlockState(), this.getBlockState(), 3);
