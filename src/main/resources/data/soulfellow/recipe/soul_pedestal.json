@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "BSB",
+    " B ",
+    "BBB"
+  ],
+  "key": {
+    "S": "minecraft:soul_soil",
+    "B": "minecraft:stone"
+  },
+  "result": {
+    "id": "soulfellow:soul_pedestal",
+    "count": 1
+  }
+}

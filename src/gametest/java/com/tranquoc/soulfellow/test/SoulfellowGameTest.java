@@ -1,6 +1,8 @@
 package com.tranquoc.soulfellow.test;
 
 import com.tranquoc.soulfellow.ai.CombatStyle;
+import com.tranquoc.soulfellow.block.SoulPedestalBlockEntity;
+import com.tranquoc.soulfellow.registry.ModBlocks;
 import com.tranquoc.soulfellow.ai.CompanionEatGoal;
 import com.tranquoc.soulfellow.ai.CreeperTactics;
 import com.tranquoc.soulfellow.ai.RangedCombat;
@@ -675,6 +677,22 @@ public class SoulfellowGameTest {
         helper.assertTrue(record.soul() != null, "Soul data should be stored");
         helper.assertFalse(helper.getLevel().getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class,
                 companion.getBoundingBox().inflate(3.0)).isEmpty(), "Items should drop where the companion fell");
+        helper.succeed();
+    }
+
+    // ---------- A4c1: Bàn tế, Bệ hiến tế ----------
+
+    @GameTest
+    public void pedestalHoldsOneItem(GameTestHelper helper) {
+        helper.setBlock(1, 1, 1, ModBlocks.SOUL_PEDESTAL);
+        helper.assertBlockPresent(ModBlocks.SOUL_PEDESTAL, 1, 1, 1);
+        helper.setBlock(2, 1, 1, ModBlocks.SOUL_ALTAR);
+        helper.assertBlockPresent(ModBlocks.SOUL_ALTAR, 2, 1, 1);
+        SoulPedestalBlockEntity pedestal = (SoulPedestalBlockEntity) helper.getLevel()
+                .getBlockEntity(helper.absolutePos(new net.minecraft.core.BlockPos(1, 1, 1)));
+        pedestal.setItem(new ItemStack(Items.DIAMOND));
+        helper.assertTrue(pedestal.getItem().is(Items.DIAMOND), "Pedestal should hold the diamond");
+        helper.assertTrue(pedestal.takeItem().is(Items.DIAMOND) && pedestal.isEmpty(), "Taking returns the item and empties the pedestal");
         helper.succeed();
     }
 }

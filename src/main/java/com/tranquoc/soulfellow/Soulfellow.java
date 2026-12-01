@@ -6,6 +6,7 @@ import com.tranquoc.soulfellow.registry.ModComponents;
 import com.tranquoc.soulfellow.registry.ModEntities;
 import com.tranquoc.soulfellow.registry.ModItems;
 import com.tranquoc.soulfellow.registry.ModMenus;
+import com.tranquoc.soulfellow.registry.ModBlocks;
 import com.tranquoc.soulfellow.network.ModNetworking;
 import com.tranquoc.soulfellow.command.CompanionCommands;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
@@ -23,6 +24,7 @@ public class Soulfellow implements ModInitializer {
 	public void onInitialize() {
 		ModComponents.init();
 		ModItems.init();
+		ModBlocks.init();
 		ModEntities.init();
 		ModMenus.init();
 		ModNetworking.init();

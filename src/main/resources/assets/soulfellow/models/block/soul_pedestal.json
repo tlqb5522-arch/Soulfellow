@@ -1,0 +1,170 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "soulfellow:block/soul_pedestal_side",
+    "side": "soulfellow:block/soul_pedestal_side",
+    "top_t": "soulfellow:block/soul_pedestal_top",
+    "flame": "soulfellow:block/soul_altar_flame"
+  },
+  "elements": [
+    {
+      "from": [
+        3,
+        0,
+        3
+      ],
+      "to": [
+        13,
+        2,
+        13
+      ],
+      "faces": {
+        "north": {
+          "texture": "#top_t"
+        },
+        "south": {
+          "texture": "#top_t"
+        },
+        "east": {
+          "texture": "#top_t"
+        },
+        "west": {
+          "texture": "#top_t"
+        },
+        "up": {
+          "texture": "#top_t"
+        },
+        "down": {
+          "texture": "#top_t",
+          "cullface": "down"
+        }
+      }
+    },
+    {
+      "from": [
+        5,
+        2,
+        5
+      ],
+      "to": [
+        11,
+        11,
+        11
+      ],
+      "faces": {
+        "north": {
+          "texture": "#side"
+        },
+        "south": {
+          "texture": "#side"
+        },
+        "east": {
+          "texture": "#side"
+        },
+        "west": {
+          "texture": "#side"
+        },
+        "up": {
+          "texture": "#side"
+        },
+        "down": {
+          "texture": "#side"
+        }
+      }
+    },
+    {
+      "from": [
+        4,
+        11,
+        4
+      ],
+      "to": [
+        12,
+        12,
+        12
+      ],
+      "faces": {
+        "north": {
+          "texture": "#top_t"
+        },
+        "south": {
+          "texture": "#top_t"
+        },
+        "east": {
+          "texture": "#top_t"
+        },
+        "west": {
+          "texture": "#top_t"
+        },
+        "up": {
+          "texture": "#top_t"
+        },
+        "down": {
+          "texture": "#top_t"
+        }
+      }
+    },
+    {
+      "from": [
+        3,
+        12,
+        3
+      ],
+      "to": [
+        13,
+        13,
+        13
+      ],
+      "faces": {
+        "north": {
+          "texture": "#top_t"
+        },
+        "south": {
+          "texture": "#top_t"
+        },
+        "east": {
+          "texture": "#top_t"
+        },
+        "west": {
+          "texture": "#top_t"
+        },
+        "up": {
+          "texture": "#top_t"
+        },
+        "down": {
+          "texture": "#top_t"
+        }
+      }
+    },
+    {
+      "from": [
+        6,
+        13,
+        6
+      ],
+      "to": [
+        10,
+        13.25,
+        10
+      ],
+      "faces": {
+        "north": {
+          "texture": "#flame"
+        },
+        "south": {
+          "texture": "#flame"
+        },
+        "east": {
+          "texture": "#flame"
+        },
+        "west": {
+          "texture": "#flame"
+        },
+        "up": {
+          "texture": "#flame"
+        }
+      },
+      "light_emission": 12
+    }
+  ]
+}

@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "C C",
+    "SSS",
+    "BBB"
+  ],
+  "key": {
+    "C": "minecraft:candle",
+    "S": "minecraft:soul_soil",
+    "B": "minecraft:stone"
+  },
+  "result": {
+    "id": "soulfellow:soul_altar",
+    "count": 1
+  }
+}

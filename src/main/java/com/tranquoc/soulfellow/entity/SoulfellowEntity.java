@@ -477,7 +477,7 @@ public class SoulfellowEntity extends PathfinderMob {
 
     // Được cứu ngay (Táo vàng phù phép, chủ ném thuốc) — màn riêng "linh hồn trở về":
     // 1. Cột sáng rọi xuống, vòng sáng thu dần vào người (0,75 giây), com vẫn quỳ nhưng ngẩng đầu.
-    // 2. Bùng sáng như Vật tổ bất tử + pháo hoa, tiếng Vật tổ và Đèn hiệu, com phát sáng viền 3 giây.
+    // 2. Bùng sáng + pháo hoa, tiếng Neo hồi sinh và Đèn hiệu, com phát sáng viền 3 giây.
     // 3. Đứng dậy (1 giây).
     public void playInstantRevive() {
         startRise(SOUL_RETURN_TICKS + RISE_TICKS, RiseKind.SOUL_RETURN);
@@ -536,7 +536,7 @@ public class SoulfellowEntity extends PathfinderMob {
             level.sendParticles(ParticleTypes.TOTEM_OF_UNDYING, x, y + 1.0, z, 90, 0.3, 0.6, 0.3, 0.6);
             level.sendParticles(ParticleTypes.FIREWORK, x, y + 1.0, z, 30, 0.2, 0.4, 0.2, 0.15);
             level.sendParticles(ParticleTypes.END_ROD, x, y + 1.0, z, 25, 0.2, 0.4, 0.2, 0.12);
-            this.playSound(SoundEvents.TOTEM_USE, 0.9F, 1.1F);
+            this.playSound(SoundEvents.RESPAWN_ANCHOR_SET_SPAWN, 1.0F, 1.0F); // tiếng riêng, không trùng Vật tổ bất tử thật
             this.playSound(SoundEvents.BEACON_ACTIVATE, 1.0F, 1.8F);
             this.addEffect(new MobEffectInstance(MobEffects.GLOWING, 60, 0, false, false));
         }
