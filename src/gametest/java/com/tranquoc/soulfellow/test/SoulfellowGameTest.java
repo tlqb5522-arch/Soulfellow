@@ -8,6 +8,7 @@ import com.tranquoc.soulfellow.control.Command;
 import com.tranquoc.soulfellow.control.Stance;
 import com.tranquoc.soulfellow.personality.Trait;
 import com.tranquoc.soulfellow.entity.CompanionHunger;
+import com.tranquoc.soulfellow.entity.CompanionPickup;
 import com.tranquoc.soulfellow.entity.SoulfellowEntity;
 import com.tranquoc.soulfellow.menu.SoulfellowMenu;
 import com.tranquoc.soulfellow.registry.CompanionRecord;
@@ -586,6 +587,36 @@ public class SoulfellowGameTest {
         helper.assertValueEqual(CombatStyle.retreatHealth(List.of(Trait.BRAVE)), 0.3F, "brave retreat");
         helper.assertValueEqual(CombatStyle.retreatHealth(List.of()), 0.4F, "normal retreat");
         helper.assertValueEqual(CombatStyle.retreatHealth(List.of(Trait.COWARDLY)), 0.55F, "cowardly retreat");
+        helper.succeed();
+    }
+
+    // ---------- A5c: nhặt đồ cần thiết, tự mặc giáp ----------
+
+    @GameTest
+    public void picksUpOnlyUsefulItems(GameTestHelper helper) {
+        helper.assertTrue(CompanionPickup.wantsToPickUp(new ItemStack(Items.BREAD)), "Food is useful");
+        helper.assertTrue(CompanionPickup.wantsToPickUp(new ItemStack(Items.IRON_SWORD)), "Weapons are useful");
+        helper.assertTrue(CompanionPickup.wantsToPickUp(new ItemStack(Items.IRON_PICKAXE)), "Tools are useful");
+        helper.assertTrue(CompanionPickup.wantsToPickUp(new ItemStack(Items.COBBLESTONE)), "Filler blocks are useful");
+        helper.assertTrue(CompanionPickup.wantsToPickUp(new ItemStack(Items.IRON_HELMET)), "Armor is useful");
+        helper.assertTrue(CompanionPickup.wantsToPickUp(new ItemStack(Items.ARROW)), "Arrows are useful");
+        helper.assertFalse(CompanionPickup.wantsToPickUp(new ItemStack(Items.ROTTEN_FLESH)), "Rotten flesh is junk");
+        helper.assertFalse(CompanionPickup.wantsToPickUp(new ItemStack(Items.POPPY)), "Flowers are left for the owner");
+        helper.assertFalse(CompanionPickup.wantsToPickUp(new ItemStack(Items.CARVED_PUMPKIN)), "Carved pumpkin is not armor");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void autoEquipsBetterArmor(GameTestHelper helper) {
+        floor(helper);
+        SoulfellowEntity companion = helper.spawnWithNoFreeWill(ModEntities.SOULFELLOW, 0, 1, 0);
+        companion.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.LEATHER_HELMET));
+        companion.getBag().setItem(0, new ItemStack(Items.IRON_HELMET));
+        companion.getBag().setItem(1, new ItemStack(Items.SHIELD));
+        companion.autoEquip();
+        helper.assertTrue(companion.getItemBySlot(EquipmentSlot.HEAD).is(Items.IRON_HELMET), "Should wear the iron helmet");
+        helper.assertTrue(companion.getBag().getItem(0).is(Items.LEATHER_HELMET), "Old helmet goes back to the bag");
+        helper.assertTrue(companion.getOffhandItem().is(Items.SHIELD), "Empty off hand takes the shield");
         helper.succeed();
     }
 }

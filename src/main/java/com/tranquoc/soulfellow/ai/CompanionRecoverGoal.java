@@ -1,5 +1,6 @@
 package com.tranquoc.soulfellow.ai;
 
+import com.tranquoc.soulfellow.entity.CompanionPickup;
 import com.tranquoc.soulfellow.entity.SoulfellowEntity;
 import java.util.ArrayList;
 import java.util.EnumSet;
@@ -19,7 +20,6 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.SwingAnimation;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
@@ -52,11 +52,6 @@ public class CompanionRecoverGoal extends Goal {
     private static final int BREAK_INTERVAL = 4;
     private static final int GIVE_UP_TICKS = 1200;
     private static final int COOLDOWN = 100;
-
-    private static final List<Item> FILLER = List.of(
-            Items.DIRT, Items.COARSE_DIRT, Items.COBBLESTONE, Items.COBBLED_DEEPSLATE, Items.NETHERRACK,
-            Items.STONE, Items.ANDESITE, Items.DIORITE, Items.GRANITE, Items.TUFF, Items.DEEPSLATE,
-            Items.BLACKSTONE, Items.END_STONE);
 
     private final SoulfellowEntity companion;
     private final CompanionEatGoal eatGoal;
@@ -359,7 +354,7 @@ public class CompanionRecoverGoal extends Goal {
     private void removeBlock(ServerLevel level, BlockPos pos) {
         BlockState state = level.getBlockState(pos);
         Item item = state.getBlock().asItem();
-        if (!FILLER.contains(item) && !new ItemStack(item).is(ItemTags.PLANKS)) {
+        if (!CompanionPickup.isFillerBlock(new ItemStack(item))) {
             return;
         }
         if (level.destroyBlock(pos, false, companion)) {
@@ -376,13 +371,13 @@ public class CompanionRecoverGoal extends Goal {
         int planks = -1;
         for (int i = 0; i < bag.getContainerSize(); i++) {
             ItemStack stack = bag.getItem(i);
-            if (stack.isEmpty()) {
+            if (!CompanionPickup.isFillerBlock(stack)) {
                 continue;
             }
-            if (FILLER.contains(stack.getItem())) {
+            if (!stack.is(ItemTags.PLANKS)) {
                 return i;
             }
-            if (planks < 0 && stack.is(ItemTags.PLANKS)) {
+            if (planks < 0) {
                 planks = i;
             }
         }

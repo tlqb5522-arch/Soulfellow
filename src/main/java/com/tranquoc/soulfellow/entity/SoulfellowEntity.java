@@ -26,6 +26,7 @@ import com.tranquoc.soulfellow.control.Command;
 import com.tranquoc.soulfellow.control.CompanionController;
 import com.tranquoc.soulfellow.control.Stance;
 import com.tranquoc.soulfellow.menu.SoulfellowMenu;
+import com.tranquoc.soulfellow.mixin.ExperienceOrbAccessor;
 import com.tranquoc.soulfellow.personality.CoreTrait;
 import com.tranquoc.soulfellow.personality.Trait;
 import com.tranquoc.soulfellow.personality.TraitRoller;
@@ -52,6 +53,8 @@ import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.ExperienceOrb;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.PathfinderMob;
@@ -241,6 +244,14 @@ public class SoulfellowEntity extends PathfinderMob {
                 hunger.tickPeaceful(this, serverLevel);
                 hunger.tick(this, serverLevel);
             }
+            // A5c: nhặt đồ cần thiết, cục kinh nghiệm, tự mặc giáp tốt hơn.
+            if (this.isAlive() && ownerUuid != null && this.level() instanceof ServerLevel serverLevel) {
+                pickUpNearbyItems(serverLevel);
+                collectExperience(serverLevel);
+                if (this.tickCount % 20 == 0 && !eating && !this.isUsingItem()) {
+                    autoEquip();
+                }
+            }
             controller.tick();
             shieldControl.tick();
             tickThrownTrident();
@@ -375,6 +386,118 @@ public class SoulfellowEntity extends PathfinderMob {
         super.actuallyHurt(level, source, damage);
         if (this.getHealth() < before) {
             hunger.addExhaustion(source.getFoodExhaustion());
+        }
+    }
+
+    // ---------- A5c: nhặt đồ, kinh nghiệm, tự mặc giáp ----------
+
+    // Như người chơi chạm vào vật phẩm (vùng 1 block ngang, 0.5 dọc), chờ hết thời gian chờ nhặt.
+    // Chỉ nhặt đồ cần thiết (CompanionPickup); túi đầy phần nào thì để lại phần đó.
+    private void pickUpNearbyItems(ServerLevel level) {
+        for (ItemEntity entity : level.getEntitiesOfClass(ItemEntity.class, this.getBoundingBox().inflate(1.0, 0.5, 1.0))) {
+            ItemStack stack = entity.getItem();
+            if (entity.isRemoved() || stack.isEmpty() || entity.hasPickUpDelay() || !CompanionPickup.wantsToPickUp(stack)) {
+                continue;
+            }
+            int before = stack.getCount();
+            ItemStack left = bag.addItem(stack.copy());
+            int taken = before - left.getCount();
+            if (taken <= 0) {
+                continue;
+            }
+            this.take(entity, taken);
+            this.onItemPickup(entity);
+            stack.shrink(taken);
+            if (stack.isEmpty()) {
+                entity.discard();
+            } else {
+                entity.setItem(stack.copy()); // bản sao để client cập nhật số lượng còn lại
+            }
+        }
+    }
+
+    // Như mod Clumps: chạm vào là hút hết ngay mọi cục kinh nghiệm quanh mình (kể cả cục gộp nhiều cục),
+    // không phải chờ từng cục. Tổng kinh nghiệm sửa đồ Hàn gắn của Companion trước, phần dư chuyển cho chủ.
+    // Chủ không ở cùng thế giới thì không nhặt (để lại cho người chơi).
+    private void collectExperience(ServerLevel level) {
+        Player owner = getOwnerPlayer();
+        if (owner == null) {
+            return;
+        }
+        int total = 0;
+        for (ExperienceOrb orb : level.getEntitiesOfClass(ExperienceOrb.class, this.getBoundingBox().inflate(1.0, 0.5, 1.0))) {
+            if (orb.isRemoved()) {
+                continue;
+            }
+            int count = Math.max(1, ((ExperienceOrbAccessor) orb).soulfellow$getCount());
+            total += orb.getValue() * count;
+            this.take(orb, count);
+            orb.discard();
+        }
+        if (total <= 0) {
+            return;
+        }
+        int remaining = repairWithExperience(level, total);
+        if (remaining > 0) {
+            owner.giveExperiencePoints(remaining);
+        }
+    }
+
+    // Chép ExperienceOrb.repairPlayerItems (26.3), áp cho đồ Companion đang mặc / cầm.
+    private int repairWithExperience(ServerLevel level, int amount) {
+        java.util.Optional<net.minecraft.world.item.enchantment.EnchantedItemInUse> selected =
+                EnchantmentHelper.getRandomItemWith(EnchantmentEffectComponents.REPAIR_WITH_XP, this, ItemStack::isDamaged);
+        if (selected.isEmpty()) {
+            return amount;
+        }
+        ItemStack stack = selected.get().itemStack();
+        int toRepairFromXp = EnchantmentHelper.modifyDurabilityToRepairFromXp(level, stack, amount);
+        int repair = Math.min(toRepairFromXp, stack.getDamageValue());
+        stack.setDamageValue(stack.getDamageValue() - repair);
+        if (repair > 0) {
+            int remaining = amount - repair * amount / toRepairFromXp;
+            if (remaining > 0) {
+                return repairWithExperience(level, remaining);
+            }
+        }
+        return 0;
+    }
+
+    // Tự mặc giáp tốt hơn trong túi (so như mob: điểm giáp, độ cứng, rồi phù phép / độ bền), giáp cũ cất vào túi.
+    // Không cởi đồ dính Lời nguyền trói buộc, không tự mặc đồ có lời nguyền đó. Tay phụ trống thì cầm khiên.
+    public void autoEquip() {
+        for (EquipmentSlot slot : new EquipmentSlot[] {EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET}) {
+            ItemStack current = this.getItemBySlot(slot);
+            if (EnchantmentHelper.has(current, EnchantmentEffectComponents.PREVENT_ARMOR_CHANGE)) {
+                continue;
+            }
+            int bestSlot = -1;
+            ItemStack best = current;
+            for (int i = 0; i < bag.getContainerSize(); i++) {
+                ItemStack candidate = bag.getItem(i);
+                if (candidate.isEmpty() || !CompanionPickup.isArmor(candidate) || !this.isEquippableInSlot(candidate, slot)
+                        || EnchantmentHelper.has(candidate, EnchantmentEffectComponents.PREVENT_ARMOR_CHANGE)) {
+                    continue;
+                }
+                if (this.canReplaceCurrentItem(candidate, best, slot)) {
+                    bestSlot = i;
+                    best = candidate;
+                }
+            }
+            if (bestSlot >= 0) {
+                bag.setItem(bestSlot, current);
+                this.setItemSlot(slot, best);
+            }
+        }
+        if (this.getOffhandItem().isEmpty()) {
+            for (int i = 0; i < bag.getContainerSize(); i++) {
+                ItemStack candidate = bag.getItem(i);
+                if (candidate.has(DataComponents.BLOCKS_ATTACKS)) {
+                    this.setItemSlot(EquipmentSlot.OFFHAND, candidate);
+                    bag.setItem(i, ItemStack.EMPTY);
+                    break;
+                }
+            }
         }
     }
 
