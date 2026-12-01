@@ -191,4 +191,11 @@ public final class CombatStyle {
     public static boolean huntsCreepers(List<Trait> traits) {
         return !traits.contains(Trait.COWARDLY);
     }
+
+    // A5b3: máu còn bằng tỉ lệ này thì rút lui hồi sức (Dũng cảm 30%, bình thường 40%, Nhát gan 55%).
+    public static float retreatHealth(List<Trait> traits) {
+        if (traits.contains(Trait.BRAVE)) return 0.3F;
+        if (traits.contains(Trait.COWARDLY)) return 0.55F;
+        return 0.4F;
+    }
 }

@@ -2,6 +2,8 @@ package com.tranquoc.soulfellow.entity;
 
 import com.tranquoc.soulfellow.Soulfellow;
 import com.tranquoc.soulfellow.ai.CompanionCreeperPriorityGoal;
+import com.tranquoc.soulfellow.ai.CompanionEatGoal;
+import com.tranquoc.soulfellow.ai.CompanionRecoverGoal;
 import com.tranquoc.soulfellow.ai.CompanionExtinguishGoal;
 import com.tranquoc.soulfellow.ai.CompanionFollowGoal;
 import com.tranquoc.soulfellow.ai.CompanionHuntGoal;
@@ -63,6 +65,7 @@ import net.minecraft.world.entity.ai.goal.LookAtPlayerGoal;
 import net.minecraft.world.entity.ai.goal.RandomLookAroundGoal;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.sounds.SoundEvents;
+import net.minecraft.world.food.FoodProperties;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.entity.projectile.arrow.ThrownTrident;
 import net.minecraft.world.item.enchantment.EnchantmentEffectComponents;
@@ -116,6 +119,10 @@ public class SoulfellowEntity extends PathfinderMob {
     // A5a: thanh đói như người chơi.
     private final CompanionHunger hunger = new CompanionHunger();
     private CompanionMoveControl companionMoveControl;
+    // A5b: đang ăn (CompanionEatGoal bật/tắt) thì không tự đổi vũ khí.
+    private boolean eating;
+    // A5b3: đang trốn trong hộp tự xây để hồi máu.
+    private boolean sheltered;
 
     // Danh tính
     private boolean identityRolled = false;
@@ -171,6 +178,11 @@ public class SoulfellowEntity extends PathfinderMob {
         this.goalSelector.addGoal(-1, new CompanionAvoidCreeperGoal(this));
         // A2d: lao giáo ưu tiên hơn cận chiến (được chen ngang khi đủ đà).
         this.goalSelector.addGoal(0, new CompanionSpearChargeGoal(this, 1.4));
+        // A5b: tự ăn — chen ngang cận chiến / bắn / đi theo như người chơi dừng tay để ăn.
+        CompanionEatGoal eatGoal = new CompanionEatGoal(this);
+        this.goalSelector.addGoal(0, eatGoal);
+        // A5b3: máu thấp thì rút lui, xây hộp, ăn hồi máu, phá hộp rồi đánh tiếp hoặc về với chủ.
+        this.goalSelector.addGoal(0, new CompanionRecoverGoal(this, eatGoal));
         this.goalSelector.addGoal(1, new CompanionMeleeGoal(this, 1.2));
         this.goalSelector.addGoal(1, new CompanionRangedGoal(this, 1.0));
         this.goalSelector.addGoal(2, new StayGoal(this));
@@ -210,7 +222,9 @@ public class SoulfellowEntity extends PathfinderMob {
 
         // A2: chọn vũ khí trước khi các goal chạy trong tick này.
         if (!this.level().isClientSide() && !quarantined && registryChecked) {
-            weaponSwitcher.tick();
+            if (!eating) {
+                weaponSwitcher.tick();
+            }
             updateUseItemSlowdown();
         }
 
@@ -258,6 +272,12 @@ public class SoulfellowEntity extends PathfinderMob {
         }
         line.append(String.format(" | %.0f/%.0f F%d S%.0f | %.1fm", this.getHealth(), this.getMaxHealth(),
                 hunger.getFoodLevel(), hunger.getSaturationLevel(), this.distanceTo(owner)));
+        if (eating) {
+            line.append(" | eat");
+        }
+        if (sheltered) {
+            line.append(" | box");
+        }
         if (this.isInWater()) {
             line.append(" | water");
         } else if (this.isInWaterOrRain()) {
@@ -315,6 +335,26 @@ public class SoulfellowEntity extends PathfinderMob {
             if (horizontal > 0 && companionMoveControl.isRunningFast()) {
                 hunger.addExhaustion(FoodConstants.EXHAUSTION_SPRINT * horizontal * 0.01F);
             }
+        }
+    }
+
+    public boolean isEating() { return eating; }
+    public void setEating(boolean eating) { this.eating = eating; }
+    public boolean isSheltered() { return sheltered; }
+    public void setSheltered(boolean sheltered) { this.sheltered = sheltered; }
+
+    // A5b: game chỉ cộng độ no cho người chơi (FoodProperties.onConsume); Companion tự cộng, kèm tiếng ợ như người chơi.
+    // Hiệu ứng của món (Táo vàng, Quả chorus...) game đã áp cho mọi sinh vật nên không phải làm thêm.
+    @Override
+    protected void completeUsingItem() {
+        ItemStack using = this.useItem;
+        FoodProperties food = using.get(DataComponents.FOOD);
+        int countBefore = using.getCount();
+        super.completeUsingItem();
+        if (food != null && !this.level().isClientSide() && using.getCount() < countBefore) {
+            hunger.eat(food);
+            this.level().playSound(null, this.getX(), this.getY(), this.getZ(), SoundEvents.PLAYER_BURP,
+                    this.getSoundSource(), 0.5F, Mth.randomBetween(this.random, 0.9F, 1.0F));
         }
     }
 

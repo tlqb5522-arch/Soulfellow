@@ -1,6 +1,7 @@
 package com.tranquoc.soulfellow.test;
 
 import com.tranquoc.soulfellow.ai.CombatStyle;
+import com.tranquoc.soulfellow.ai.CompanionEatGoal;
 import com.tranquoc.soulfellow.ai.CreeperTactics;
 import com.tranquoc.soulfellow.ai.RangedCombat;
 import com.tranquoc.soulfellow.control.Command;
@@ -549,6 +550,42 @@ public class SoulfellowGameTest {
         hunger.setFoodLevel(11);
         SoulfellowEntity copy = loadCopy(helper, save(helper, companion));
         helper.assertValueEqual(copy.getHunger().getFoodLevel(), 11, "food after save/load");
+        helper.succeed();
+    }
+
+    // ---------- A5b: tự ăn ----------
+
+    @GameTest(maxTicks = 60)
+    public void companionEatsSafeFood(GameTestHelper helper) {
+        helper.assertTrue(CompanionEatGoal.isEverydayFood(new ItemStack(Items.BREAD)), "Bread is everyday food");
+        helper.assertTrue(CompanionEatGoal.isEverydayFood(new ItemStack(Items.SUSPICIOUS_STEW)), "Suspicious stew is allowed");
+        helper.assertFalse(CompanionEatGoal.isEverydayFood(new ItemStack(Items.ROTTEN_FLESH)), "Never eat rotten flesh");
+        helper.assertFalse(CompanionEatGoal.isEverydayFood(new ItemStack(Items.SPIDER_EYE)), "Never eat spider eye");
+        helper.assertFalse(CompanionEatGoal.isEverydayFood(new ItemStack(Items.PUFFERFISH)), "Never eat pufferfish");
+        helper.assertFalse(CompanionEatGoal.isEverydayFood(new ItemStack(Items.POISONOUS_POTATO)), "Never eat poisonous potato");
+        helper.assertFalse(CompanionEatGoal.isEverydayFood(new ItemStack(Items.CHICKEN)), "Never eat raw chicken");
+        helper.assertFalse(CompanionEatGoal.isEverydayFood(new ItemStack(Items.ENCHANTED_GOLDEN_APPLE)), "Enchanted golden apple is saved for revival");
+
+        // Ăn xong thì cộng độ no như người chơi (Bánh mì +5).
+        floor(helper);
+        SoulfellowEntity companion = helper.spawnWithNoFreeWill(ModEntities.SOULFELLOW, 0, 1, 0);
+        companion.getHunger().setFoodLevel(10);
+        companion.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.BREAD, 2));
+        companion.startUsingItem(InteractionHand.MAIN_HAND);
+        helper.runAfterDelay(40, () -> {
+            helper.assertValueEqual(companion.getHunger().getFoodLevel(), 15, "food after eating bread");
+            helper.assertValueEqual(companion.getMainHandItem().getCount(), 1, "one bread eaten");
+            helper.succeed();
+        });
+    }
+
+    // ---------- A5b3: rút lui hồi sức ----------
+
+    @GameTest
+    public void retreatThresholdsByTrait(GameTestHelper helper) {
+        helper.assertValueEqual(CombatStyle.retreatHealth(List.of(Trait.BRAVE)), 0.3F, "brave retreat");
+        helper.assertValueEqual(CombatStyle.retreatHealth(List.of()), 0.4F, "normal retreat");
+        helper.assertValueEqual(CombatStyle.retreatHealth(List.of(Trait.COWARDLY)), 0.55F, "cowardly retreat");
         helper.succeed();
     }
 }

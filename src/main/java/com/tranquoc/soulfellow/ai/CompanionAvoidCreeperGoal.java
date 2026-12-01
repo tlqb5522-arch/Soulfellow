@@ -83,6 +83,10 @@ public class CompanionAvoidCreeperGoal extends Goal {
 
     @Override
     public boolean canUse() {
+        // A5b3: đang trong hộp kín thì không thấy creeper bên ngoài (nó cũng không thấy mình nên không rít được).
+        if (companion.isSheltered()) {
+            return false;
+        }
         toAvoid = findThreat();
         if (toAvoid == null) {
             // Đã ở ngoài tầm nguy hiểm nhưng creeper còn rít gần đó: đứng chờ, chưa quay về chủ.
