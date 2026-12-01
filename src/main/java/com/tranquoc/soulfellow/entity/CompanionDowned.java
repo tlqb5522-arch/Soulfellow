@@ -32,7 +32,7 @@ import net.minecraft.world.level.storage.ValueOutput;
 // - Cứu: ngồi (Shift) giữ chuột phải 3 giây (trúng đòn hoặc ra xa 3 khối là ngắt) -> dậy 4 máu, đói tối đa 6,
 //   Yếu và Chậm 30 giây. Táo vàng phù phép, hoặc CHỦ ném thuốc có lợi trúng -> dậy ngay, không bị phạt.
 // - Bậc vòng từ 4 trở lên: chỉ chủ cứu được; thấp hơn thì người khác cũng cứu được.
-// - Hết giờ: chết thật (đồ rơi tại chỗ). Linh hồn về vòng tay làm ở bước sau.
+// - Hết giờ: đồ rơi tại chỗ, linh hồn về vòng tay (giữ tên, tính cách, hảo cảm); hồi sinh ở Bàn tế.
 public class CompanionDowned {
     private static final int BASE_SECONDS = 20;
     private static final int SECONDS_PER_FOOD = 2;
@@ -104,7 +104,7 @@ public class CompanionDowned {
         }
         if (--ticksLeft <= 0) {
             downed = false;
-            companion.dieForReal(cause != null ? cause : companion.damageSources().generic());
+            companion.returnSoulToBracelet(); // A4b: đồ rơi tại chỗ, linh hồn về vòng tay
             return;
         }
         if (ticksLeft % 20 == 0 && reviver == null) {

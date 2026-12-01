@@ -5,7 +5,8 @@ public enum RecordState {
     LOADED,
     UNLOADED,
     DEAD,
-    QUARANTINED;
+    QUARANTINED,
+    SOUL;
 
     public static RecordState fromName(String name) {
         for (RecordState s : values()) {

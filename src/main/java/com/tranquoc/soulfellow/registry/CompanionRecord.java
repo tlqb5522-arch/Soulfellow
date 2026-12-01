@@ -7,10 +7,12 @@ import java.util.Optional;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.UUIDUtil;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.level.Level;
 
 // Một dòng trong sổ đăng ký.
+// A4b: thêm "soul" — dữ liệu Companion (tên, tính cách, hảo cảm, đói...; không có đồ) khi linh hồn về vòng tay.
 public class CompanionRecord {
 
     public static final Codec<CompanionRecord> CODEC = RecordCodecBuilder.create(instance -> instance.group(
@@ -21,7 +23,8 @@ public class CompanionRecord {
             BlockPos.CODEC.fieldOf("pos").forGetter(r -> r.lastPos),
             Codec.STRING.fieldOf("state").forGetter(r -> r.state.name()),
             Codec.INT.optionalFieldOf("data_version", 1).forGetter(r -> r.dataVersion),
-            Codec.INT.optionalFieldOf("bond_tier", 0).forGetter(r -> r.bondTier)
+            Codec.INT.optionalFieldOf("bond_tier", 0).forGetter(r -> r.bondTier),
+            CompoundTag.CODEC.optionalFieldOf("soul").forGetter(r -> Optional.ofNullable(r.soul))
     ).apply(instance, CompanionRecord::new));
 
     private final UUID companionId;
@@ -32,9 +35,11 @@ public class CompanionRecord {
     private RecordState state;
     private int dataVersion;
     private int bondTier;
+    private CompoundTag soul;
 
     private CompanionRecord(UUID companionId, Optional<UUID> owner, int generation,
-                            ResourceKey<Level> dimension, BlockPos lastPos, String state, int dataVersion, int bondTier) {
+                            ResourceKey<Level> dimension, BlockPos lastPos, String state, int dataVersion, int bondTier,
+                            Optional<CompoundTag> soul) {
         this.companionId = companionId;
         this.owner = owner.orElse(null);
         this.generation = generation;
@@ -43,12 +48,13 @@ public class CompanionRecord {
         this.state = RecordState.fromName(state);
         this.dataVersion = dataVersion;
         this.bondTier = bondTier;
+        this.soul = soul.orElse(null);
     }
 
     public static CompanionRecord createFrom(SoulfellowEntity entity, RecordState state) {
         return new CompanionRecord(entity.getCompanionId(), Optional.ofNullable(entity.getOwnerUuid()),
                 entity.getGeneration(), entity.level().dimension(), entity.blockPosition(),
-                state.name(), entity.getLoadedDataVersion(), entity.getBondTier());
+                state.name(), entity.getLoadedDataVersion(), entity.getBondTier(), Optional.empty());
     }
 
     public void updateFrom(SoulfellowEntity entity, RecordState newState) {
@@ -68,6 +74,8 @@ public class CompanionRecord {
     public BlockPos lastPos() { return lastPos; }
     public RecordState state() { return state; }
     public int bondTier() { return bondTier; }
+    public CompoundTag soul() { return soul; }
 
     public void setState(RecordState state) { this.state = state; }
+    public void setSoul(CompoundTag soul) { this.soul = soul; }
 }

@@ -14,6 +14,8 @@ import com.tranquoc.soulfellow.registry.RecordState;
 import java.util.UUID;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -22,6 +24,7 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -70,6 +73,15 @@ public class BondBraceletItem extends Item {
         }
 
         CompanionRecord record = registry.getRecord(bound);
+        // A4b: linh hồn đang ở trong vòng — nhắc mang tới Bàn tế linh hồn để hồi sinh.
+        if (record != null && record.state() == RecordState.SOUL && player.getUUID().equals(record.owner())) {
+            String soulName = soulName(record);
+            updateSoulAppearance(player, bound, soulName, true);
+            BlockPos at = record.lastPos();
+            player.sendOverlayMessage(Component.literal("Vòng đang chứa linh hồn của " + soulName
+                    + ". Mất ở " + at.getX() + ", " + at.getY() + ", " + at.getZ() + " — hãy hồi sinh ở Bàn tế linh hồn."));
+            return InteractionResult.SUCCESS;
+        }
         if (record == null || record.state() == RecordState.DEAD) {
             stack.remove(ModComponents.BOND_COMPANION);
             player.sendOverlayMessage(Component.literal("The bond has faded. Use the bracelet again to call a new companion."));
@@ -91,6 +103,39 @@ public class BondBraceletItem extends Item {
                 "Bond tier %d. Your companion is %s at %d, %d, %d (%s).",
                 getTier(stack), where, pos.getX(), pos.getY(), pos.getZ(), record.dimension().identifier())));
         return InteractionResult.SUCCESS;
+    }
+
+    // ---------- A4b: vòng chứa linh hồn ----------
+
+    // Tên Companion lưu trong linh hồn (tên đặt riêng); không có thì gọi chung.
+    private static String soulName(CompanionRecord record) {
+        CompoundTag soul = record.soul();
+        if (soul != null) {
+            String raw = soul.getStringOr("CustomName", "");
+            if (!raw.isEmpty()) {
+                return raw.replaceAll("^\"|\"$", "");
+            }
+        }
+        return "Soulfellow";
+    }
+
+    // Đổi vẻ ngoài mọi vòng tay gắn với Companion này trong túi người chơi:
+    // chứa linh hồn thì phát sáng (ánh phù phép) và đổi tên; hồi sinh xong thì trả lại như cũ.
+    public static void updateSoulAppearance(Player player, UUID companionId, String name, boolean holdingSoul) {
+        Inventory inventory = player.getInventory();
+        for (int i = 0; i < inventory.getContainerSize(); i++) {
+            ItemStack stack = inventory.getItem(i);
+            if (!(stack.getItem() instanceof BondBraceletItem) || !companionId.equals(getBoundCompanion(stack))) {
+                continue;
+            }
+            if (holdingSoul) {
+                stack.set(DataComponents.ENCHANTMENT_GLINT_OVERRIDE, true);
+                stack.set(DataComponents.ITEM_NAME, Component.literal("Vòng liên kết (chứa linh hồn của " + name + ")"));
+            } else {
+                stack.remove(DataComponents.ENCHANTMENT_GLINT_OVERRIDE);
+                stack.remove(DataComponents.ITEM_NAME);
+            }
+        }
     }
 
     // ---------- Nhận lựa chọn từ màn hình Gọi Companion ----------

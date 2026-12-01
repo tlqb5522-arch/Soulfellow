@@ -9,6 +9,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.datafix.DataFixTypes;
@@ -100,6 +101,22 @@ public class CompanionRegistry extends SavedData {
         }
     }
 
+    // A4b: hết giờ chờ cứu — linh hồn về vòng tay. Lưu dữ liệu Companion (không đồ), chỗ chết, trạng thái SOUL.
+    // Bỏ khỏi danh sách đang có mặt trước, để lúc thực thể bị xóa không ghi đè trạng thái.
+    public void storeSoul(SoulfellowEntity entity, CompoundTag soul) {
+        UUID id = entity.getCompanionId();
+        liveEntities.remove(id);
+        CompanionRecord record = records.get(id);
+        if (record == null) {
+            record = CompanionRecord.createFrom(entity, RecordState.SOUL);
+            records.put(id, record);
+        }
+        record.updateFrom(entity, RecordState.SOUL);
+        record.setSoul(soul);
+        this.setDirty();
+        Soulfellow.LOGGER.info("[Registry] Soul of {} returned to the bracelet", id);
+    }
+
     // Cập nhật vị trí / chủ định kỳ khi Companion đang có mặt.
     public void touch(SoulfellowEntity entity) {
         CompanionRecord record = records.get(entity.getCompanionId());
@@ -109,7 +126,7 @@ public class CompanionRegistry extends SavedData {
         }
     }
 
-    // Số Companion còn sống (chưa DEAD) của một người chơi.
+    // Số Companion còn sống (chưa DEAD) của một người chơi. Linh hồn đang ở vòng tay (SOUL) vẫn tính.
     public int countActiveCompanions(UUID owner) {
         int count = 0;
         for (CompanionRecord record : records.values()) {

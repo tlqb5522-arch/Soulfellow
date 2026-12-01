@@ -654,4 +654,27 @@ public class SoulfellowGameTest {
         helper.assertFalse(companion.isAlive(), "Companion without owner just dies");
         helper.succeed();
     }
+
+    // ---------- A4b: linh hồn về vòng tay ----------
+
+    @GameTest
+    public void soulReturnsToBraceletWhenTimeRunsOut(GameTestHelper helper) {
+        floor(helper);
+        Player owner = helper.makeMockPlayer(GameType.SURVIVAL);
+        SoulfellowEntity companion = helper.spawnWithNoFreeWill(ModEntities.SOULFELLOW, 1, 1, 1);
+        companion.bindTo(owner);
+        registry(helper).onEntityLoaded(companion);
+        companion.getBag().setItem(0, new ItemStack(Items.BREAD, 3));
+        companion.hurtServer(helper.getLevel(), companion.damageSources().generic(), 100.0F);
+        helper.assertTrue(companion.isDowned(), "Companion should be downed first");
+
+        companion.returnSoulToBracelet();
+        helper.assertTrue(companion.isRemoved(), "Body disappears when the soul returns");
+        CompanionRecord record = registry(helper).getRecord(companion.getCompanionId());
+        helper.assertTrue(record != null && record.state() == RecordState.SOUL, "Record should be SOUL");
+        helper.assertTrue(record.soul() != null, "Soul data should be stored");
+        helper.assertFalse(helper.getLevel().getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class,
+                companion.getBoundingBox().inflate(3.0)).isEmpty(), "Items should drop where the companion fell");
+        helper.succeed();
+    }
 }

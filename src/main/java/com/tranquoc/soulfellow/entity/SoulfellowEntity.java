@@ -87,6 +87,8 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.pathfinder.PathType;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.util.ProblemReporter;
+import net.minecraft.world.level.storage.TagValueOutput;
 
 public class SoulfellowEntity extends PathfinderMob {
 
@@ -614,6 +616,38 @@ public class SoulfellowEntity extends PathfinderMob {
             return;
         }
         super.die(source);
+    }
+
+    // A4b: hết giờ chờ cứu — đồ rơi tại chỗ như chết, linh hồn (tên, tính cách, hảo cảm, đói...) về vòng tay.
+    // Thực thể biến mất (không phải chết), sổ đăng ký giữ dữ liệu để hồi sinh ở Bàn tế.
+    public void returnSoulToBracelet() {
+        if (!(this.level() instanceof ServerLevel level)) {
+            return;
+        }
+        this.setPose(Pose.STANDING);
+        riseTicks = 0;
+        this.stopUsingItem();
+        this.dropEquipment(level); // đồ trên người + túi + đinh ba đang bay; Lời nguyền biến mất thì mất
+        this.removeAllEffects();
+
+        double x = this.getX();
+        double y = this.getY();
+        double z = this.getZ();
+        level.sendParticles(ParticleTypes.SOUL, x, y + 0.8, z, 40, 0.3, 0.6, 0.3, 0.06);
+        level.sendParticles(ParticleTypes.SOUL_FIRE_FLAME, x, y + 0.5, z, 15, 0.3, 0.3, 0.3, 0.02);
+        this.playSound(SoundEvents.BEACON_DEACTIVATE, 1.0F, 1.2F);
+
+        TagValueOutput output = TagValueOutput.createWithContext(ProblemReporter.DISCARDING, level.registryAccess());
+        this.saveWithoutId(output);
+        CompanionRegistry.get(level.getServer()).storeSoul(this, output.buildResult());
+
+        Player owner = getOwnerPlayer();
+        if (owner != null) {
+            owner.sendSystemMessage(Component.literal("Linh hồn của " + this.getDisplayName().getString()
+                    + " đã trở về Vòng liên kết. Đồ rơi ở " + this.getBlockX() + ", " + this.getBlockY() + ", " + this.getBlockZ() + "."));
+            BondBraceletItem.updateSoulAppearance(owner, companionId, this.getDisplayName().getString(), true);
+        }
+        this.discard();
     }
 
     // Hết giờ chờ cứu: chết thật như thường (đồ rơi tại chỗ).
