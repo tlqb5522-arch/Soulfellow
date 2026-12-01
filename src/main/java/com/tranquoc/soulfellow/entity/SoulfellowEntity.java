@@ -95,6 +95,18 @@ public class SoulfellowEntity extends PathfinderMob {
             SynchedEntityData.defineId(SoulfellowEntity.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Boolean> DATA_SHOW_BRACELET =
             SynchedEntityData.defineId(SoulfellowEntity.class, EntityDataSerializers.BOOLEAN);
+    // A5d: dữ liệu cho HUD của chủ (thanh đói, hấp thụ, trạng thái, chủ là ai).
+    private static final EntityDataAccessor<Integer> DATA_OWNER_HASH =
+            SynchedEntityData.defineId(SoulfellowEntity.class, EntityDataSerializers.INT);
+    private static final EntityDataAccessor<Integer> DATA_FOOD =
+            SynchedEntityData.defineId(SoulfellowEntity.class, EntityDataSerializers.INT);
+    private static final EntityDataAccessor<Float> DATA_ABSORPTION =
+            SynchedEntityData.defineId(SoulfellowEntity.class, EntityDataSerializers.FLOAT);
+    private static final EntityDataAccessor<Byte> DATA_STATUS =
+            SynchedEntityData.defineId(SoulfellowEntity.class, EntityDataSerializers.BYTE);
+    public static final int STATUS_EATING = 1;
+    public static final int STATUS_SHELTERED = 2;
+    public static final int STATUS_STAYING = 4;
 
     private UUID companionId = UUID.randomUUID();
     private UUID ownerUuid;
@@ -170,6 +182,10 @@ public class SoulfellowEntity extends PathfinderMob {
         entityData.define(DATA_SKIN, DefaultSkin.STEVE.ordinal());
         entityData.define(DATA_BOND_TIER, 0);
         entityData.define(DATA_SHOW_BRACELET, true);
+        entityData.define(DATA_OWNER_HASH, 0);
+        entityData.define(DATA_FOOD, 20);
+        entityData.define(DATA_ABSORPTION, 0.0F);
+        entityData.define(DATA_STATUS, (byte) 0);
     }
 
     @Override
@@ -252,6 +268,7 @@ public class SoulfellowEntity extends PathfinderMob {
                     autoEquip();
                 }
             }
+            syncHudData();
             controller.tick();
             shieldControl.tick();
             tickThrownTrident();
@@ -388,6 +405,28 @@ public class SoulfellowEntity extends PathfinderMob {
             hunger.addExhaustion(source.getFoodExhaustion());
         }
     }
+
+    // ---------- A5d: dữ liệu HUD ----------
+
+    // Gửi xuống client những gì HUD cần; game chỉ gửi gói khi giá trị thực sự đổi.
+    private void syncHudData() {
+        this.entityData.set(DATA_OWNER_HASH, ownerUuid == null ? 0 : ownerUuid.hashCode());
+        this.entityData.set(DATA_FOOD, hunger.getFoodLevel());
+        this.entityData.set(DATA_ABSORPTION, this.getAbsorptionAmount());
+        int status = (eating ? STATUS_EATING : 0) | (sheltered ? STATUS_SHELTERED : 0)
+                | (command == Command.STAY ? STATUS_STAYING : 0);
+        this.entityData.set(DATA_STATUS, (byte) status);
+    }
+
+    // Dùng ở client: Companion này có phải của người chơi đó không.
+    public boolean isOwnedByClient(UUID playerUuid) {
+        int hash = this.entityData.get(DATA_OWNER_HASH);
+        return hash != 0 && hash == playerUuid.hashCode();
+    }
+
+    public int getSyncedFood() { return this.entityData.get(DATA_FOOD); }
+    public float getSyncedAbsorption() { return this.entityData.get(DATA_ABSORPTION); }
+    public boolean hasStatus(int flag) { return (this.entityData.get(DATA_STATUS) & flag) != 0; }
 
     // ---------- A5c: nhặt đồ, kinh nghiệm, tự mặc giáp ----------
 
