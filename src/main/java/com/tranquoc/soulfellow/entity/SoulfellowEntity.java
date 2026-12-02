@@ -30,7 +30,9 @@ import com.tranquoc.soulfellow.menu.SoulfellowMenu;
 import com.tranquoc.soulfellow.mixin.ExperienceOrbAccessor;
 import com.tranquoc.soulfellow.personality.CoreTrait;
 import com.tranquoc.soulfellow.personality.Trait;
+import com.tranquoc.soulfellow.personality.TraitLevel;
 import com.tranquoc.soulfellow.personality.TraitRoller;
+import java.util.EnumMap;
 import com.tranquoc.soulfellow.registry.CompanionRegistry;
 import com.tranquoc.soulfellow.ai.CompanionPathNavigation;
 import net.minecraft.world.entity.ai.navigation.PathNavigation;
@@ -179,6 +181,9 @@ public class SoulfellowEntity extends PathfinderMob {
     private Gender gender = Gender.MALE;
     private PronounPair pronouns = PronounPair.MINH_BAN;
     private final List<Trait> traits = new ArrayList<>();
+    // A7a: mức của từng nét (thiếu = bình thường) và đặc tính cốt lõi bốc riêng.
+    private final EnumMap<Trait, TraitLevel> traitLevels = new EnumMap<>(Trait.class);
+    private CoreTrait coreTrait = CoreTrait.NONE;
     private int affinity = 0;
 
     private int loadedDataVersion = DATA_VERSION;
@@ -1188,7 +1193,9 @@ public class SoulfellowEntity extends PathfinderMob {
             this.setCustomNameVisible(true);
         }
         this.traits.clear();
+        this.traitLevels.clear();
         this.traits.addAll(TraitRoller.roll(this.random));
+        this.coreTrait = CoreTrait.roll(this.random);
         this.affinity = this.random.nextInt(11); // 0–10
         this.identityRolled = true;
     }
@@ -1224,11 +1231,28 @@ public class SoulfellowEntity extends PathfinderMob {
     }
 
     public CoreTrait getCoreTrait() {
-        return CoreTrait.of(traits);
+        return coreTrait;
+    }
+
+    // Mức của một nét; null nếu Companion không có nét đó.
+    public TraitLevel getTraitLevel(Trait trait) {
+        return traits.contains(trait) ? traitLevels.getOrDefault(trait, TraitLevel.NORMAL) : null;
+    }
+
+    // Độ mạnh của nét (0 nếu không có; Less 0,5, bình thường 1, More 1,5). CombatStyle dùng ở A7b.
+    public float traitStrength(Trait trait) {
+        TraitLevel level = getTraitLevel(trait);
+        return level == null ? 0.0F : level.strength();
+    }
+
+    public void setTraitLevel(Trait trait, TraitLevel level) {
+        if (traits.contains(trait)) {
+            traitLevels.put(trait, level);
+        }
     }
 
     public String describeIdentity() {
-        String traitText = traits.stream().map(Trait::displayName).collect(Collectors.joining(", "));
+        String traitText = traits.stream().map(t -> getTraitLevel(t).label(t)).collect(Collectors.joining(", "));
         return String.format("%s (%s, skin %s) | Affinity %d | Traits: %s | Core: %s",
                 this.getDisplayName().getString(), gender.displayName(), getSkin().displayName(),
                 affinity, traitText, getCoreTrait().displayName());
@@ -1318,7 +1342,10 @@ public class SoulfellowEntity extends PathfinderMob {
         output.putString("Gender", gender.name());
         output.putString("Pronouns", pronouns.name());
         output.putString("Skin", getSkin().name());
-        output.putString("Traits", traits.stream().map(Trait::name).collect(Collectors.joining(",")));
+        // A7a: "BRAVE:NORMAL,LAZY:LESS"; bản cũ chỉ có tên nét (đọc vào thành mức bình thường).
+        output.putString("Traits", traits.stream().map(t -> t.name() + ":" + getTraitLevel(t).name())
+                .collect(Collectors.joining(",")));
+        output.putString("CoreTrait", coreTrait.name());
         output.putInt("Affinity", affinity);
         output.putInt("BondTier", getBondTier());
         output.putBoolean("ShowBracelet", isShowBracelet());
@@ -1355,12 +1382,19 @@ public class SoulfellowEntity extends PathfinderMob {
         pronouns = PronounPair.fromName(input.getStringOr("Pronouns", "MINH_BAN"));
         setSkin(DefaultSkin.fromName(input.getStringOr("Skin", "STEVE")));
         traits.clear();
-        for (String name : input.getStringOr("Traits", "").split(",")) {
-            Trait t = Trait.fromName(name);
-            if (t != null) {
+        traitLevels.clear();
+        for (String entry : input.getStringOr("Traits", "").split(",")) {
+            String[] parts = entry.split(":");
+            Trait t = Trait.fromName(parts[0]);
+            if (t != null && !traits.contains(t) && traits.stream().noneMatch(t::conflictsWith)) {
                 traits.add(t);
+                if (parts.length > 1) {
+                    traitLevels.put(t, TraitLevel.fromName(parts[1]));
+                }
             }
         }
+        String core = input.getStringOr("CoreTrait", "");
+        coreTrait = core.isEmpty() ? CoreTrait.fromLegacy(traits) : CoreTrait.fromName(core);
         affinity = Math.max(0, Math.min(MAX_AFFINITY, input.getIntOr("Affinity", 0)));
         int savedTier = input.getIntOr("BondTier", 0);
         // Có chủ thì ít nhất bậc 1 (sửa cả Companion cũ hoặc đã lỡ lưu bậc 0).

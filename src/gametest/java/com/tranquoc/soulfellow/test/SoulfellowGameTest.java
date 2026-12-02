@@ -1039,4 +1039,53 @@ public class SoulfellowGameTest {
         helper.assertTrue(companion.getItemBySlot(EquipmentSlot.HEAD).is(Items.GOLDEN_HELMET), "Empty head slot still takes the helmet");
         helper.succeed();
     }
+
+    // ---------- A7a: bảng tính cách mới ----------
+
+    @GameTest
+    public void everyTraitHasExactlyOneOpposite(GameTestHelper helper) {
+        helper.assertValueEqual(com.tranquoc.soulfellow.personality.Trait.values().length, 40, "40 traits");
+        for (com.tranquoc.soulfellow.personality.Trait t : com.tranquoc.soulfellow.personality.Trait.values()) {
+            long opposites = java.util.Arrays.stream(com.tranquoc.soulfellow.personality.Trait.values()).filter(t::conflictsWith).count();
+            helper.assertValueEqual(opposites, 1L, t + " opposite count");
+            helper.assertTrue(t.opposite().opposite() == t, t + " opposite is symmetric");
+        }
+        helper.succeed();
+    }
+
+    @GameTest
+    public void rollerGivesTwoRootTraitsAndSeparateLuck(GameTestHelper helper) {
+        net.minecraft.util.RandomSource random = net.minecraft.util.RandomSource.create(42L);
+        for (int i = 0; i < 500; i++) {
+            List<com.tranquoc.soulfellow.personality.Trait> rolled = com.tranquoc.soulfellow.personality.TraitRoller.roll(random);
+            helper.assertValueEqual(rolled.size(), 2, "two root traits");
+            helper.assertFalse(rolled.get(0).conflictsWith(rolled.get(1)), "root traits are never opposites");
+        }
+        int lucky = 0;
+        int unlucky = 0;
+        for (int i = 0; i < 4000; i++) {
+            com.tranquoc.soulfellow.personality.CoreTrait core = com.tranquoc.soulfellow.personality.CoreTrait.roll(random);
+            if (core == com.tranquoc.soulfellow.personality.CoreTrait.LUCKY) lucky++;
+            if (core == com.tranquoc.soulfellow.personality.CoreTrait.UNLUCKY) unlucky++;
+        }
+        helper.assertTrue(lucky > 280 && lucky < 520, "about 10% lucky, got " + lucky);
+        helper.assertTrue(unlucky > 460 && unlucky < 740, "about 15% unlucky, got " + unlucky);
+        helper.succeed();
+    }
+
+    @GameTest
+    public void traitLevelsAndCoreTraitSurviveSaveLoad(GameTestHelper helper) {
+        Player owner = helper.makeMockPlayer(GameType.SURVIVAL);
+        SoulfellowEntity original = ownedCompanion(helper, owner);
+        original.rollRandomIdentity();
+        com.tranquoc.soulfellow.personality.Trait first = original.getTraits().get(0);
+        original.setTraitLevel(first, com.tranquoc.soulfellow.personality.TraitLevel.MORE);
+
+        SoulfellowEntity copy = loadCopy(helper, save(helper, original));
+        helper.assertValueEqual(copy.getTraits(), original.getTraits(), "traits");
+        helper.assertValueEqual(copy.getTraitLevel(first), com.tranquoc.soulfellow.personality.TraitLevel.MORE, "level of " + first);
+        helper.assertValueEqual(copy.getCoreTrait(), original.getCoreTrait(), "core trait");
+        helper.assertValueEqual(copy.traitStrength(first), 1.5F, "More is 1.5x");
+        helper.succeed();
+    }
 }
