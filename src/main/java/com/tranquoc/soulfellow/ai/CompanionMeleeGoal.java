@@ -106,8 +106,9 @@ public class CompanionMeleeGoal extends Goal {
                 || CreeperTactics.canPoke(companion, companion.getMainHandItem()));
     }
 
+    // Lệnh Đứng yên, hoặc A5b4: đang cố thủ trong hộp (đánh qua cửa sổ, không rời chỗ).
     private boolean staying() {
-        return companion.getCommand() == Command.STAY;
+        return companion.getCommand() == Command.STAY || companion.isFortified();
     }
 
     // A2: đang cầm cung còn tên và địch chưa áp sát thì để goal bắn cung lo.

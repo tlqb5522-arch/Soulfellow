@@ -127,7 +127,7 @@ public class CompanionRegistry extends SavedData {
         record.setState(RecordState.RESTING);
         record.setRestUntil(restUntil);
         this.setDirty();
-        Soulfellow.LOGGER.info("[Registry] Soul of {} is resting until game time {}", companionId, restUntil);
+        Soulfellow.LOGGER.info("[Registry] Soul of {} is resting until overworld clock {}", companionId, restUntil);
         return true;
     }
 

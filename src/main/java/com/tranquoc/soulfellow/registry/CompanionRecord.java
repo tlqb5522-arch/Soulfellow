@@ -12,7 +12,7 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.level.Level;
 
 // Một dòng trong sổ đăng ký.
-// A4c2: thêm "rest_until" — lúc linh hồn nghỉ xong sau nghi lễ.
+// A4c2: thêm "rest_until_clock" — lúc linh hồn nghỉ xong sau nghi lễ, theo đồng hồ Thế giới chính (ngủ thì nhảy tới luôn).
 // A4b: thêm "soul" — dữ liệu Companion (tên, tính cách, hảo cảm, đói...; không có đồ) khi linh hồn về vòng tay.
 public class CompanionRecord {
 
@@ -26,7 +26,7 @@ public class CompanionRecord {
             Codec.INT.optionalFieldOf("data_version", 1).forGetter(r -> r.dataVersion),
             Codec.INT.optionalFieldOf("bond_tier", 0).forGetter(r -> r.bondTier),
             CompoundTag.CODEC.optionalFieldOf("soul").forGetter(r -> Optional.ofNullable(r.soul)),
-            Codec.LONG.optionalFieldOf("rest_until", 0L).forGetter(r -> r.restUntil)
+            Codec.LONG.optionalFieldOf("rest_until_clock", 0L).forGetter(r -> r.restUntil)
     ).apply(instance, CompanionRecord::new));
 
     private final UUID companionId;
@@ -38,7 +38,7 @@ public class CompanionRecord {
     private int dataVersion;
     private int bondTier;
     private CompoundTag soul;
-    private long restUntil; // A4c2: game time (getGameTime) lúc linh hồn nghỉ xong
+    private long restUntil; // A4c2: mốc đồng hồ Thế giới chính (getOverworldClockTime) lúc linh hồn nghỉ xong
 
     private CompanionRecord(UUID companionId, Optional<UUID> owner, int generation,
                             ResourceKey<Level> dimension, BlockPos lastPos, String state, int dataVersion, int bondTier,

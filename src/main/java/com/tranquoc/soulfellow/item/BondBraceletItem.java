@@ -11,6 +11,7 @@ import com.tranquoc.soulfellow.registry.CompanionRegistry;
 import com.tranquoc.soulfellow.registry.ModComponents;
 import com.tranquoc.soulfellow.registry.ModEntities;
 import com.tranquoc.soulfellow.registry.RecordState;
+import java.util.Objects;
 import java.util.UUID;
 import java.util.function.Consumer;
 import net.minecraft.ChatFormatting;
@@ -83,11 +84,11 @@ public class BondBraceletItem extends Item {
         CompanionRecord record = registry.getRecord(bound);
         // A4c3: nghi lễ xong, linh hồn đang nghỉ. Nghỉ xong thì dùng vòng ở đâu cũng gọi về được.
         if (record != null && record.state() == RecordState.RESTING && player.getUUID().equals(record.owner())) {
-            long now = serverLevel.getGameTime();
+            long now = serverLevel.getOverworldClockTime();
             refreshRestAppearance(stack, record, now);
             if (now < record.restUntil()) {
-                player.sendOverlayMessage(Component.literal("Linh hồn của " + soulName(record) + " đang nghỉ, còn "
-                        + formatSeconds(stack.getOrDefault(ModComponents.REST_LEFT, 0)) + "."));
+                player.sendOverlayMessage(Component.literal("Linh hồn của " + soulName(record) + " đang nghỉ, "
+                        + describeRest(stack.getOrDefault(ModComponents.REST_LEFT, 0)) + "."));
             } else {
                 reviveFromSoul(serverLevel, player, stack, registry, record);
             }
@@ -163,8 +164,9 @@ public class BondBraceletItem extends Item {
     // ---------- A4c3: linh hồn nghỉ sau nghi lễ ----------
 
     // Đổi vẻ ngoài vòng theo thời gian nghỉ: đang nghỉ thì có thanh nghỉ, nghỉ xong thì phát sáng.
-    public static void refreshRestAppearance(ItemStack stack, CompanionRecord record, long gameTime) {
-        long left = record.restUntil() - gameTime;
+    // clockTime: đồng hồ Thế giới chính (getOverworldClockTime) — ngủ qua đêm thì nhảy tới luôn.
+    public static void refreshRestAppearance(ItemStack stack, CompanionRecord record, long clockTime) {
+        long left = record.restUntil() - clockTime;
         String name = soulName(record);
         if (left > 0) {
             int seconds = (int) Math.ceil(left / 20.0);
@@ -194,11 +196,19 @@ public class BondBraceletItem extends Item {
         }
         CompanionRecord record = CompanionRegistry.get(level.getServer()).getRecord(bound);
         if (record != null && record.state() == RecordState.RESTING) {
-            refreshRestAppearance(itemStack, record, level.getGameTime());
+            refreshRestAppearance(itemStack, record, level.getOverworldClockTime());
         } else if (itemStack.has(ModComponents.REST_LEFT) || itemStack.has(ModComponents.REST_TOTAL)) {
             itemStack.remove(ModComponents.REST_LEFT);
             itemStack.remove(ModComponents.REST_TOTAL);
         }
+    }
+
+    // Thanh nghỉ cập nhật mỗi giây: không chạy hoạt ảnh "rút ra cầm lại" khi chỉ số đếm thay đổi.
+    // Chỉ chạy khi đổi sang vòng của Companion khác (như đổi món đồ thật).
+    @Override
+    public boolean allowComponentsUpdateAnimation(final Player player, final InteractionHand hand,
+                                                  final ItemStack oldStack, final ItemStack newStack) {
+        return !Objects.equals(oldStack.get(ModComponents.BOND_COMPANION), newStack.get(ModComponents.BOND_COMPANION));
     }
 
     // Thanh nghỉ: đầy dần theo thời gian nghỉ, màu xanh linh hồn.
@@ -224,11 +234,19 @@ public class BondBraceletItem extends Item {
                                 final Consumer<Component> builder, final TooltipFlag tooltipFlag) {
         int left = itemStack.getOrDefault(ModComponents.REST_LEFT, 0);
         if (left > 0) {
-            builder.accept(Component.literal("Linh hồn đang nghỉ: còn " + formatSeconds(left)).withStyle(ChatFormatting.AQUA));
+            builder.accept(Component.literal("Linh hồn đang nghỉ: " + describeRest(left)).withStyle(ChatFormatting.AQUA));
+            builder.accept(Component.literal("Ngủ qua đêm để thời gian trôi nhanh hơn").withStyle(ChatFormatting.GRAY));
         } else if (Boolean.TRUE.equals(itemStack.get(DataComponents.ENCHANTMENT_GLINT_OVERRIDE)) && itemStack.has(DataComponents.ITEM_NAME)
                 && itemStack.get(DataComponents.ITEM_NAME).getString().endsWith("đã sẵn sàng)")) {
             builder.accept(Component.literal("Dùng vòng để gọi Companion trở về").withStyle(ChatFormatting.AQUA));
         }
+    }
+
+    // "còn 2 bình minh (khoảng 23 phút 10 giây)". Mốc nghỉ luôn rơi đúng bình minh, mỗi ngày 1200 giây.
+    public static String describeRest(int seconds) {
+        int dawns = Math.max(1, (int) Math.ceil(seconds / 1200.0));
+        String when = dawns == 1 ? "tới bình minh" : "còn " + dawns + " bình minh";
+        return when + " (khoảng " + formatSeconds(seconds) + ")";
     }
 
     public static String formatSeconds(int seconds) {

@@ -1,12 +1,18 @@
 package com.tranquoc.soulfellow.entity;
 
+import com.tranquoc.soulfellow.Soulfellow;
 import com.tranquoc.soulfellow.knowledge.ItemKnowledge;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.tags.TagKey;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 
 // A5c: Companion chỉ nhặt đồ cần thiết (chủ chốt): khối để đặt, vũ khí, công cụ, giáp, thức ăn.
 // Rác (hoa, hạt giống, đồ trang trí...) và đồ quý (elytra, ngọc Ender...) để lại cho chủ.
 // A6a: phân loại chuyển sang ItemKnowledge; lớp này giữ tên hàm cũ cho các chỗ đang gọi.
+// Thêm: đồ quái rơi (thẻ soulfellow:mob_loot: Xương, Tên, Tơ, Thuốc súng, Thịt thối...) cũng nhặt, như người chơi đi nhặt chiến lợi phẩm.
 public final class CompanionPickup {
+    public static final TagKey<Item> MOB_LOOT = TagKey.create(Registries.ITEM, Soulfellow.id("mob_loot"));
 
     private CompanionPickup() {
     }
@@ -16,7 +22,7 @@ public final class CompanionPickup {
     }
 
     public static boolean wantsToPickUp(ItemStack stack) {
-        return ItemKnowledge.isUseful(stack);
+        return ItemKnowledge.isUseful(stack) || stack.is(MOB_LOOT);
     }
 
     public static boolean isWeapon(ItemStack stack) {

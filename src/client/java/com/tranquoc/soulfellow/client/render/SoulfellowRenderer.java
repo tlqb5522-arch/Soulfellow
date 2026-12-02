@@ -26,7 +26,7 @@ public class SoulfellowRenderer
         // Vòng tay vẽ trước giáp, nên giáp ngực có tay áo sẽ che vòng.
         this.addLayer(new BondBraceletLayer(this));
         ArmorModelSet<HumanoidModel<SoulfellowRenderState>> armor =
-                ArmorModelSet.bake(ModelLayers.PLAYER_ARMOR, context.getModelSet(), HumanoidModel::new);
+                ArmorModelSet.bake(ModelLayers.PLAYER_ARMOR, context.getModelSet(), SoulfellowModel::new);
         this.addLayer(new HumanoidArmorLayer<>(this, armor, armor, context.getEquipmentRenderer()));
     }
 

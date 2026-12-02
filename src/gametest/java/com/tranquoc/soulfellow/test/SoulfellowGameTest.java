@@ -618,7 +618,7 @@ public class SoulfellowGameTest {
         helper.assertTrue(CompanionPickup.wantsToPickUp(new ItemStack(Items.COBBLESTONE)), "Filler blocks are useful");
         helper.assertTrue(CompanionPickup.wantsToPickUp(new ItemStack(Items.IRON_HELMET)), "Armor is useful");
         helper.assertTrue(CompanionPickup.wantsToPickUp(new ItemStack(Items.ARROW)), "Arrows are useful");
-        helper.assertFalse(CompanionPickup.wantsToPickUp(new ItemStack(Items.ROTTEN_FLESH)), "Rotten flesh is junk");
+        helper.assertTrue(CompanionPickup.wantsToPickUp(new ItemStack(Items.ROTTEN_FLESH)), "Rotten flesh is mob loot");
         helper.assertFalse(CompanionPickup.wantsToPickUp(new ItemStack(Items.POPPY)), "Flowers are left for the owner");
         helper.assertFalse(CompanionPickup.wantsToPickUp(new ItemStack(Items.CARVED_PUMPKIN)), "Carved pumpkin is not armor");
         helper.succeed();
@@ -1187,4 +1187,105 @@ public class SoulfellowGameTest {
         helper.assertTrue(SurvivalStyle.exhaustionScale(glutton) > 1.0F, "Gluttonous gets hungry faster");
         helper.succeed();
     }
+    // ---------- A8a: cửa ----------
+
+    // Nền đá 5×7, tường cao 2 ở z = 3, chừa ô (2, 3) cho cửa / cổng.
+    private static void doorWall(GameTestHelper helper, net.minecraft.world.level.block.state.BlockState lower, net.minecraft.world.level.block.state.BlockState upper) {
+        for (int x = 0; x <= 4; x++) {
+            for (int z = 0; z <= 6; z++) {
+                helper.setBlock(x, 0, z, Blocks.STONE);
+            }
+            if (x != 2) {
+                helper.setBlock(x, 1, 3, Blocks.STONE);
+                helper.setBlock(x, 2, 3, Blocks.STONE);
+            }
+        }
+        helper.setBlock(2, 1, 3, lower);
+        helper.setBlock(2, 2, 3, upper);
+    }
+
+    private static net.minecraft.world.level.block.state.BlockState doorHalf(net.minecraft.world.level.block.Block door, boolean upper) {
+        return door.defaultBlockState()
+                .setValue(net.minecraft.world.level.block.DoorBlock.FACING, net.minecraft.core.Direction.NORTH)
+                .setValue(net.minecraft.world.level.block.DoorBlock.HALF, upper
+                        ? net.minecraft.world.level.block.state.properties.DoubleBlockHalf.UPPER
+                        : net.minecraft.world.level.block.state.properties.DoubleBlockHalf.LOWER);
+    }
+
+    // Đường tới bên kia tường có đi qua ô cửa (2, 1, 3) không.
+    private static boolean pathGoesThroughDoor(GameTestHelper helper, SoulfellowEntity companion) {
+        net.minecraft.world.level.pathfinder.Path path = companion.getNavigation().createPath(helper.absolutePos(new BlockPos(2, 1, 5)), 0);
+        if (path == null) {
+            return false;
+        }
+        BlockPos door = helper.absolutePos(new BlockPos(2, 1, 3));
+        for (int i = 0; i < path.getNodeCount(); i++) {
+            net.minecraft.world.level.pathfinder.Node node = path.getNode(i);
+            if (node.x == door.getX() && node.y == door.getY() && node.z == door.getZ()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    @GameTest
+    public void companionPathsThroughWoodenDoor(GameTestHelper helper) {
+        doorWall(helper, doorHalf(Blocks.OAK_DOOR, false), doorHalf(Blocks.OAK_DOOR, true));
+        SoulfellowEntity companion = helper.spawnWithNoFreeWill(ModEntities.SOULFELLOW, 2, 1, 1);
+        helper.runAfterDelay(20, () -> {
+            helper.assertTrue(pathGoesThroughDoor(helper, companion), "A closed wooden door is passable (companion opens it)");
+            helper.succeed();
+        });
+    }
+
+    @GameTest
+    public void companionPathsThroughFenceGate(GameTestHelper helper) {
+        net.minecraft.world.level.block.state.BlockState gate = Blocks.OAK_FENCE_GATE.defaultBlockState()
+                .setValue(net.minecraft.world.level.block.FenceGateBlock.FACING, net.minecraft.core.Direction.NORTH);
+        doorWall(helper, gate, Blocks.AIR.defaultBlockState());
+        SoulfellowEntity companion = helper.spawnWithNoFreeWill(ModEntities.SOULFELLOW, 2, 1, 1);
+        helper.runAfterDelay(20, () -> {
+            helper.assertTrue(pathGoesThroughDoor(helper, companion), "A closed fence gate is passable (companion opens it)");
+            helper.succeed();
+        });
+    }
+
+    @GameTest
+    public void ironDoorBlocksWithoutRedstone(GameTestHelper helper) {
+        doorWall(helper, doorHalf(Blocks.IRON_DOOR, false), doorHalf(Blocks.IRON_DOOR, true));
+        SoulfellowEntity companion = helper.spawnWithNoFreeWill(ModEntities.SOULFELLOW, 2, 1, 1);
+        helper.runAfterDelay(20, () -> {
+            helper.assertFalse(pathGoesThroughDoor(helper, companion), "A closed iron door cannot be opened by hand");
+            helper.succeed();
+        });
+    }
+
+    @GameTest
+    public void doorAccessOpensAndClosesLikeAPlayer(GameTestHelper helper) {
+        doorWall(helper, doorHalf(Blocks.OAK_DOOR, false), doorHalf(Blocks.OAK_DOOR, true));
+        helper.setBlock(0, 1, 3, doorHalf(Blocks.IRON_DOOR, false));
+        helper.setBlock(0, 2, 3, doorHalf(Blocks.IRON_DOOR, true));
+        helper.setBlock(4, 1, 3, Blocks.OAK_FENCE_GATE.defaultBlockState());
+        SoulfellowEntity companion = helper.spawnWithNoFreeWill(ModEntities.SOULFELLOW, 2, 1, 1);
+        BlockPos wood = helper.absolutePos(new BlockPos(2, 1, 3));
+        BlockPos iron = helper.absolutePos(new BlockPos(0, 1, 3));
+        BlockPos gate = helper.absolutePos(new BlockPos(4, 1, 3));
+        net.minecraft.world.level.Level level = helper.getLevel();
+
+        helper.assertTrue(com.tranquoc.soulfellow.ai.DoorAccess.isClosedOpenable(level.getBlockState(wood)), "wooden door is openable");
+        helper.assertTrue(com.tranquoc.soulfellow.ai.DoorAccess.setOpen(companion, wood, true), "opens wooden door");
+        helper.assertTrue(level.getBlockState(wood).getValue(net.minecraft.world.level.block.DoorBlock.OPEN), "wooden door is open");
+        helper.assertTrue(level.getBlockState(wood.above()).getValue(net.minecraft.world.level.block.DoorBlock.OPEN), "upper half follows");
+        com.tranquoc.soulfellow.ai.DoorAccess.setOpen(companion, wood, false);
+        helper.assertFalse(level.getBlockState(wood).getValue(net.minecraft.world.level.block.DoorBlock.OPEN), "wooden door closed again");
+
+        helper.assertFalse(com.tranquoc.soulfellow.ai.DoorAccess.isClosedOpenable(level.getBlockState(iron)), "iron door is not openable by hand");
+        helper.assertFalse(com.tranquoc.soulfellow.ai.DoorAccess.setOpen(companion, iron, true), "cannot open iron door");
+        helper.assertFalse(level.getBlockState(iron).getValue(net.minecraft.world.level.block.DoorBlock.OPEN), "iron door stays shut");
+
+        helper.assertTrue(com.tranquoc.soulfellow.ai.DoorAccess.setOpen(companion, gate, true), "opens fence gate");
+        helper.assertTrue(level.getBlockState(gate).getValue(net.minecraft.world.level.block.FenceGateBlock.OPEN), "fence gate is open");
+        helper.succeed();
+    }
+
 }

@@ -5,6 +5,8 @@ import com.tranquoc.soulfellow.block.SoulAltarBlockEntity;
 import com.tranquoc.soulfellow.block.SoulPedestalBlock;
 import com.tranquoc.soulfellow.block.SoulPedestalBlockEntity;
 import com.tranquoc.soulfellow.block.SoulRitual;
+import com.tranquoc.soulfellow.Soulfellow;
+import net.minecraft.network.chat.FontDescription;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
@@ -23,13 +25,14 @@ import org.jspecify.annotations.Nullable;
 // Bàn tế giữ vòng chứa linh hồn mà bệ trống / sai đồ: hiện câu gợi ý lễ vật dưới tên.
 public class SoulPedestalRenderer extends SoulItemHolderRenderer<SoulPedestalBlockEntity> {
     private static final int FULL_BRIGHT = 15728880;
-    private static final int SOUL_BLUE = 0xFF5FD8E6;
+    private static final int SOUL_BLUE = 0xFF1F9FB2;
     private static final int AWAKE_WHITE = 0xFFFFFFFF;
-    private static final int HINT_COLOR = 0xFFA9C9CF;
-    private static final int BACKGROUND = 0x40000000;
-    private static final float LABEL_HEIGHT = 1.75F;
-    private static final float TEXT_SCALE = 0.025F;   // bằng bảng tên vanilla
+    private static final int HINT_COLOR = 0xFF6F98A0;
+    private static final int BACKGROUND = 0x55000000;
+    private static final float LABEL_HEIGHT = 1.55F;
+    private static final float TEXT_SCALE = 0.018F;   // bằng bảng tên vanilla
     private static final double TEXT_RANGE_SQR = 16.0 * 16.0;
+    private static final FontDescription RITUAL_FONT = new FontDescription.Resource(Soulfellow.id("ritual"));
     private final Font font;
 
     public SoulPedestalRenderer(final BlockEntityRendererProvider.Context context) {
@@ -50,7 +53,11 @@ public class SoulPedestalRenderer extends SoulItemHolderRenderer<SoulPedestalBlo
         state.role = null;
         state.hint = null;
         BlockPos pos = blockEntity.getBlockPos();
-        state.inTextRange = Vec3.atCenterOf(pos).distanceToSqr(cameraPosition) < TEXT_RANGE_SQR;
+        net.minecraft.client.Minecraft minecraft = net.minecraft.client.Minecraft.getInstance();
+        boolean lookedAt = minecraft.hitResult instanceof net.minecraft.world.phys.BlockHitResult hit
+                && hit.getType() == net.minecraft.world.phys.HitResult.Type.BLOCK
+                && hit.getBlockPos().equals(pos);
+        state.inTextRange = lookedAt && Vec3.atCenterOf(pos).distanceToSqr(cameraPosition) < TEXT_RANGE_SQR;
         state.awake = blockEntity.getBlockState().hasProperty(SoulPedestalBlock.LIT)
                 && blockEntity.getBlockState().getValue(SoulPedestalBlock.LIT);
 
@@ -59,7 +66,7 @@ public class SoulPedestalRenderer extends SoulItemHolderRenderer<SoulPedestalBlo
             return;
         }
         for (SoulRitual.Role role : SoulRitual.Role.values()) {
-            BlockPos altarPos = pos.relative(role.side.getOpposite(), SoulRitual.PEDESTAL_DISTANCE);
+            BlockPos altarPos = role.altarPosFrom(pos);
             if (level.getBlockEntity(altarPos) instanceof SoulAltarBlockEntity altar) {
                 state.role = role;
                 int tier = altar.getSoulTier();
@@ -91,8 +98,8 @@ public class SoulPedestalRenderer extends SoulItemHolderRenderer<SoulPedestalBlo
     }
 
     private void submitLine(final PoseStack poseStack, final SubmitNodeCollector collector, final String text, final float y, final int color) {
-        FormattedCharSequence line = Component.literal(text).getVisualOrderText();
+        FormattedCharSequence line = Component.literal(text).withStyle(style -> style.withFont(RITUAL_FONT)).getVisualOrderText();
         float x = -this.font.width(line) / 2.0F;
-        collector.submitText(poseStack, x, y, line, false, Font.DisplayMode.NORMAL, FULL_BRIGHT, color, BACKGROUND, 0);
+        collector.submitText(poseStack, x, y, line, true, Font.DisplayMode.NORMAL, FULL_BRIGHT, color, BACKGROUND, 0);
     }
 }

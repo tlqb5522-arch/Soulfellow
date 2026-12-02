@@ -2,7 +2,10 @@ package com.tranquoc.soulfellow.entity;
 
 import com.tranquoc.soulfellow.Soulfellow;
 import com.tranquoc.soulfellow.ai.CompanionCreeperPriorityGoal;
+import com.tranquoc.soulfellow.ai.CompanionCollectLootGoal;
+import com.tranquoc.soulfellow.ai.CompanionDoorGoal;
 import com.tranquoc.soulfellow.ai.CompanionEatGoal;
+import com.tranquoc.soulfellow.ai.CompanionFortGoal;
 import com.tranquoc.soulfellow.ai.CompanionRecoverGoal;
 import com.tranquoc.soulfellow.ai.CompanionExtinguishGoal;
 import com.tranquoc.soulfellow.ai.CompanionFollowGoal;
@@ -169,6 +172,7 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
     private boolean eating;
     // A5b3: đang trốn trong hộp tự xây để hồi máu.
     private boolean sheltered;
+    private boolean fortified; // A5b4: đang cố thủ trong hộp (không lưu: tải lại thì thôi)
     // A4: gục ngã thay vì chết.
     private final CompanionDowned downedState = new CompanionDowned(this);
     private boolean allowRealDeath;
@@ -243,6 +247,7 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
         // A4: đang gục thì giữ hết MOVE/LOOK/JUMP, mọi goal khác đứng im.
         this.goalSelector.addGoal(-2, new DownedGoal(this));
         this.goalSelector.addGoal(0, new FloatGoal(this));
+        this.goalSelector.addGoal(0, new CompanionDoorGoal(this)); // A8a: tự mở / đóng cửa
         // A3i: đang cháy thì tìm nước, rơi vào lava thì leo lên bờ.
         this.goalSelector.addGoal(0, new CompanionExtinguishGoal(this));
         // A3a: tránh creeper đang rít — ưu tiên trên mọi goal di chuyển khác.
@@ -255,10 +260,15 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
         CompanionEatGoal eatGoal = new CompanionEatGoal(this);
         this.goalSelector.addGoal(0, eatGoal);
         // A5b3: máu thấp thì rút lui, xây hộp, ăn hồi máu, phá hộp rồi đánh tiếp hoặc về với chủ.
-        this.goalSelector.addGoal(0, new CompanionRecoverGoal(this, eatGoal));
+        CompanionRecoverGoal recoverGoal = new CompanionRecoverGoal(this, eatGoal);
+        this.goalSelector.addGoal(0, recoverGoal);
+        // A5b4: cố thủ trong hộp — trông chừng creeper, lấp hố, thôi cố thủ khi hết quái.
+        this.goalSelector.addGoal(0, new CompanionFortGoal(this, recoverGoal));
         this.goalSelector.addGoal(1, new CompanionMeleeGoal(this, 1.2));
         this.goalSelector.addGoal(1, new CompanionRangedGoal(this, 1.0));
         this.goalSelector.addGoal(2, new StayGoal(this));
+        // Đánh xong, quanh đây hết quái: đi nhặt đồ rơi (chiến lợi phẩm, đồ dùng được).
+        this.goalSelector.addGoal(2, new CompanionCollectLootGoal(this));
         this.goalSelector.addGoal(3, new CompanionFollowGoal(this, 1.0, 6.0F, 3.0F));
         this.goalSelector.addGoal(4, new LookAtPlayerGoal(this, Player.class, 8.0F));
         this.goalSelector.addGoal(5, new RandomLookAroundGoal(this));
@@ -434,6 +444,8 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
     public boolean isEating() { return eating; }
     public void setEating(boolean eating) { this.eating = eating; }
     public boolean isSheltered() { return sheltered; }
+    public boolean isFortified() { return fortified; }
+    public void setFortified(boolean fortified) { this.fortified = fortified; }
     public void setSheltered(boolean sheltered) { this.sheltered = sheltered; }
 
     // A5b: game chỉ cộng độ no cho người chơi (FoodProperties.onConsume); Companion tự cộng, kèm tiếng ợ như người chơi.

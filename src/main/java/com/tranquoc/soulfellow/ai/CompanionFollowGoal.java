@@ -49,7 +49,7 @@ public class CompanionFollowGoal extends Goal {
 
     @Override
     public boolean canUse() {
-        if (mob.getCommand() != Command.FOLLOW) {
+        if (mob.getCommand() != Command.FOLLOW || mob.isFortified()) { // A5b4: cố thủ thì không đi theo
             return false;
         }
         Player found = mob.getOwnerPlayer();
@@ -62,7 +62,7 @@ public class CompanionFollowGoal extends Goal {
 
     @Override
     public boolean canContinueToUse() {
-        return mob.getCommand() == Command.FOLLOW && owner != null && owner.isAlive()
+        return mob.getCommand() == Command.FOLLOW && !mob.isFortified() && owner != null && owner.isAlive()
                 && !owner.isSpectator() && owner.level() == mob.level();
     }
 

@@ -9,7 +9,7 @@ public final class SoulBlocksClient {
     }
 
     public static void register() {
-        BlockEntityRenderers.register(ModBlocks.SOUL_ALTAR_ENTITY, context -> new SoulItemHolderRenderer<>(context, 1.05F, 0.75F, true));
+        BlockEntityRenderers.register(ModBlocks.SOUL_ALTAR_ENTITY, SoulAltarRenderer::new);
         BlockEntityRenderers.register(ModBlocks.SOUL_PEDESTAL_ENTITY, SoulPedestalRenderer::new);
     }
 }

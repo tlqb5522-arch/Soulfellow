@@ -9,7 +9,6 @@ import com.tranquoc.soulfellow.registry.RecordState;
 import java.util.UUID;
 import java.util.function.Predicate;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.particles.ParticleTypes;
@@ -37,7 +36,7 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 // A4c2: Nghi lễ hồi sinh theo bậc vòng.
-// Bàn tế giữ Vòng liên kết đang chứa linh hồn; 4 Bệ hiến tế cách Bàn tế 2 khối theo 4 hướng,
+// Bàn tế giữ Vòng liên kết đang chứa linh hồn; 4 Bệ hiến tế đặt chéo ở 4 góc, cách Bàn tế 2 khối mỗi trục,
 // mỗi bệ một vai trò và nhận đúng một món theo bậc vòng (OFFERINGS[bậc][vai trò]).
 // Đủ đồ + đủ điều kiện thì nghi lễ tự chạy 3 màn. Giao dịch nguyên tử: đồ chỉ bị tiêu ở tick cuối,
 // sau khi kiểm tra lại toàn bộ; hủy giữa chừng (lấy đồ, lấy vòng, unload) thì không mất gì.
@@ -49,24 +48,33 @@ public final class SoulRitual {
     public static final int RITUAL_TICKS = PHASE_TICKS * 3;
     public static final long TICKS_PER_DAY = 24000L;
     private static final int CHECK_INTERVAL = 10;
-    private static final int[] REST_DAYS = {0, 0, 1, 1, 2, 3, 5};
+    // Số bình minh linh hồn phải chờ sau nghi lễ (theo đồng hồ Thế giới chính: ngủ qua đêm thì tính luôn).
+    private static final int[] REST_DAYS = {1, 2, 3, 4, 5, 6, 8};
 
+    // Bệ hiến tế đặt chéo ở 4 góc, cách Bàn tế 2 khối theo cả hai trục (giữa bệ và Bàn tế chừa 1 ô trống chéo).
     public enum Role {
-        THANH_TICH(Direction.NORTH, "Bệ Thánh tích"),
-        SINH_MENH(Direction.EAST, "Bệ Sinh mệnh"),
-        DAN_HON(Direction.SOUTH, "Bệ Dẫn hồn"),
-        CAN_CO(Direction.WEST, "Bệ Căn cơ");
+        THANH_TICH(1, -1, "Bệ Thánh tích"),   // Đông Bắc
+        SINH_MENH(1, 1, "Bệ Sinh mệnh"),      // Đông Nam
+        DAN_HON(-1, 1, "Bệ Dẫn hồn"),         // Tây Nam
+        CAN_CO(-1, -1, "Bệ Căn cơ");          // Tây Bắc
 
-        public final Direction side;
+        public final int dx;
+        public final int dz;
         public final String title;
 
-        Role(Direction side, String title) {
-            this.side = side;
+        Role(int dx, int dz, String title) {
+            this.dx = dx;
+            this.dz = dz;
             this.title = title;
         }
 
         public BlockPos pedestalPos(BlockPos altarPos) {
-            return altarPos.relative(side, PEDESTAL_DISTANCE);
+            return altarPos.offset(dx * PEDESTAL_DISTANCE, 0, dz * PEDESTAL_DISTANCE);
+        }
+
+        // Từ vị trí bệ suy ra vị trí Bàn tế mà bệ này phục vụ.
+        public BlockPos altarPosFrom(BlockPos pedestalPos) {
+            return pedestalPos.offset(-dx * PEDESTAL_DISTANCE, 0, -dz * PEDESTAL_DISTANCE);
         }
     }
 
@@ -150,6 +158,12 @@ public final class SoulRitual {
 
     public static int restDays(int tier) {
         return REST_DAYS[clampTier(tier) - 1];
+    }
+
+    // Mốc nghỉ xong: bình minh thứ "days" tính từ bây giờ, theo đồng hồ Thế giới chính (0 = xong ngay).
+    public static long restUntilClock(Level level, int days) {
+        long now = level.getOverworldClockTime();
+        return days <= 0 ? now : (now / TICKS_PER_DAY + days) * TICKS_PER_DAY;
     }
 
     // ---------- Kiểm tra ----------
@@ -274,11 +288,12 @@ public final class SoulRitual {
         }
     }
 
-    // Bước 2: báo bậc linh hồn xuống client (để hiện gợi ý) và cho bệ đặt đúng đồ "thức tỉnh".
+    // Bước 2: báo bậc linh hồn và điều kiện còn thiếu xuống client (để hiện gợi ý) và cho bệ đặt đúng đồ "thức tỉnh".
     private static void refreshPedestals(ServerLevel level, BlockPos pos, SoulAltarBlockEntity altar) {
         CompanionRecord record = soulRecord(level, altar.getItem());
         int tier = record == null ? 0 : clampTier(BondBraceletItem.getTier(altar.getItem()));
         altar.setSoulTier(tier);
+        altar.setConditionHint(tier > 0 ? missingCondition(level, pos, tier) : null);
         for (Role role : Role.values()) {
             setAwake(level, role.pedestalPos(pos), tier > 0 && pedestalReady(level, pos, tier, role));
         }
@@ -327,7 +342,8 @@ public final class SoulRitual {
             abort(level, pos, altar);
             return;
         }
-        long restUntil = level.getGameTime() + restDays(tier) * TICKS_PER_DAY;
+        long now = level.getOverworldClockTime();
+        long restUntil = restUntilClock(level, restDays(tier));
         if (!CompanionRegistry.get(level.getServer()).beginRest(record.companionId(), restUntil)) {
             abort(level, pos, altar);
             return;
@@ -341,23 +357,25 @@ public final class SoulRitual {
 
         // A4c3: vòng trên Bàn tế chuyển sang "đang nghỉ" (có thanh nghỉ), hoặc "đã sẵn sàng" nếu bậc không phải nghỉ.
         ItemStack bracelet = altar.getItem();
-        if (restDays(tier) > 0) {
-            bracelet.set(ModComponents.REST_TOTAL, (int) (restDays(tier) * TICKS_PER_DAY / 20L));
+        if (restUntil > now) {
+            bracelet.set(ModComponents.REST_TOTAL, (int) Math.ceil((restUntil - now) / 20.0));
         } else {
             bracelet.remove(ModComponents.REST_TOTAL);
         }
-        BondBraceletItem.refreshRestAppearance(bracelet, record, level.getGameTime());
+        BondBraceletItem.refreshRestAppearance(bracelet, record, now);
         altar.markUpdated();
 
         level.playSound(null, pos, SoundEvents.BEACON_ACTIVATE, SoundSource.BLOCKS, 1.0F, 1.2F);
         int days = restDays(tier);
         Component message = Component.literal(days == 0
-                ? "Nghi lễ hoàn tất. Linh hồn đã yên nghỉ trong vòng."
-                : "Nghi lễ hoàn tất. Linh hồn cần nghỉ " + days + " ngày trong vòng.");
+                ? "Nghi lễ hoàn tất. Linh hồn đã hồi phục, sẵn sàng trở về."
+                : days == 1
+                ? "Nghi lễ hoàn tất. Linh hồn đang hồi phục trong vòng, bình minh tới sẽ trở về."
+                : "Nghi lễ hoàn tất. Linh hồn đang hồi phục trong vòng, sau " + days + " bình minh sẽ trở về.");
         for (Player player : level.getEntitiesOfClass(Player.class, new AABB(pos).inflate(16.0))) {
             player.sendOverlayMessage(message);
         }
-        Soulfellow.LOGGER.info("[Ritual] Companion {} revived at tier {}, resting {} day(s)", record.companionId(), tier, days);
+        Soulfellow.LOGGER.info("[Ritual] Companion {} revived at tier {}, resting {} dawn(s)", record.companionId(), tier, days);
     }
 
     // ---------- Hiệu ứng 3 màn ----------

@@ -39,8 +39,9 @@ public class CompanionRangedGoal extends Goal {
         this.setFlags(EnumSet.of(Goal.Flag.MOVE, Goal.Flag.LOOK));
     }
 
+    // Lệnh Đứng yên, hoặc A5b4: đang cố thủ trong hộp (đánh qua cửa sổ, không rời chỗ).
     private boolean staying() {
-        return companion.getCommand() == Command.STAY;
+        return companion.getCommand() == Command.STAY || companion.isFortified();
     }
 
     @Override
