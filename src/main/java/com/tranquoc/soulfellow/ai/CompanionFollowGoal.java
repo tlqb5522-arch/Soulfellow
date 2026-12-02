@@ -191,14 +191,15 @@ public class CompanionFollowGoal extends Goal {
         }
     }
 
-    // Ô đứng được gần điểm muốn tới (dò lên xuống 2 block): có nền, không nguy hiểm, không phải nước.
+    // Ô đứng được gần điểm muốn tới (dò lên xuống 2 block): có nền, không nguy hiểm, không phải nước, không có bẫy.
     private BlockPos standableNear(Vec3 wanted) {
         BlockPos base = BlockPos.containing(wanted);
         int[] offsets = {0, 1, -1, 2, -2};
         for (int dy : offsets) {
             BlockPos pos = base.above(dy);
             PathType type = WalkNodeEvaluator.getPathTypeStatic(mob, pos);
-            if (type != PathType.OPEN && type != PathType.WATER && mob.getPathfindingMalus(type) == 0.0F) {
+            if (type != PathType.OPEN && type != PathType.WATER && mob.getPathfindingMalus(type) == 0.0F
+                    && !TrapAwareness.isTrap(mob.level(), pos)) { // A6b: không chọn chỗ đứng trên bẫy
                 return pos;
             }
         }

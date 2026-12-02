@@ -31,6 +31,8 @@ import com.tranquoc.soulfellow.personality.CoreTrait;
 import com.tranquoc.soulfellow.personality.Trait;
 import com.tranquoc.soulfellow.personality.TraitRoller;
 import com.tranquoc.soulfellow.registry.CompanionRegistry;
+import com.tranquoc.soulfellow.ai.CompanionPathNavigation;
+import net.minecraft.world.entity.ai.navigation.PathNavigation;
 import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.List;
@@ -201,6 +203,12 @@ public class SoulfellowEntity extends PathfinderMob {
                 // Tốc độ đánh gốc như người chơi; vũ khí cầm tay sẽ cộng/trừ vào.
                 .add(Attributes.ATTACK_SPEED, 4.0)
                 .add(Attributes.FOLLOW_RANGE, 32.0);
+    }
+
+    // A6b: tìm đường biết tránh bẫy (Dây bẫy, Tấm áp lực lạ, đường bắn Máy phân phát).
+    @Override
+    protected PathNavigation createNavigation(Level level) {
+        return new CompanionPathNavigation(this, level);
     }
 
     @Override

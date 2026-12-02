@@ -12,6 +12,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import com.tranquoc.soulfellow.registry.ModBlocks;
 import com.tranquoc.soulfellow.ai.CompanionEatGoal;
+import com.tranquoc.soulfellow.ai.TrapAwareness;
 import com.tranquoc.soulfellow.ai.CreeperTactics;
 import com.tranquoc.soulfellow.ai.RangedCombat;
 import com.tranquoc.soulfellow.control.Command;
@@ -898,5 +899,54 @@ public class SoulfellowGameTest {
         companion.autoEquip();
         helper.assertTrue(companion.getItemBySlot(EquipmentSlot.CHEST).is(Items.IRON_CHESTPLATE), "Real armor is still worn");
         helper.succeed();
+    }
+
+    // ---------- A6b: tránh bẫy ----------
+
+    private static net.minecraft.world.level.pathfinder.PathType trapAt(GameTestHelper helper, int x, int y, int z) {
+        return TrapAwareness.trapPathType(helper.getLevel(), helper.absolutePos(new BlockPos(x, y, z)));
+    }
+
+    @GameTest
+    public void trapAwarenessKnowsTraps(GameTestHelper helper) {
+        for (int x = 0; x <= 7; x++) {
+            for (int z = 0; z <= 7; z++) {
+                helper.setBlock(x, 0, z, Blocks.STONE);
+            }
+        }
+        helper.setBlock(1, 1, 1, Blocks.TRIPWIRE);
+        helper.setBlock(3, 1, 1, Blocks.STONE_PRESSURE_PLATE);
+        helper.setBlock(6, 1, 1, Blocks.OAK_PRESSURE_PLATE);
+        helper.setBlock(6, 1, 2, Blocks.OAK_DOOR);
+        helper.setBlock(1, 1, 6, Blocks.DISPENSER.defaultBlockState()
+                .setValue(net.minecraft.world.level.block.DispenserBlock.FACING, net.minecraft.core.Direction.EAST));
+        helper.assertTrue(trapAt(helper, 1, 1, 1) == net.minecraft.world.level.pathfinder.PathType.BLOCKED, "Never step on tripwire");
+        helper.assertTrue(trapAt(helper, 3, 1, 1) == net.minecraft.world.level.pathfinder.PathType.BLOCKED, "Lone pressure plate is a trap");
+        helper.assertTrue(trapAt(helper, 6, 1, 1) == null, "Pressure plate next to a door opens the door");
+        helper.assertTrue(trapAt(helper, 3, 1, 6) == net.minecraft.world.level.pathfinder.PathType.DAMAGE_CAUTIOUS, "In front of a dispenser");
+        helper.assertTrue(trapAt(helper, 1, 1, 4) == null, "Beside the dispenser is safe");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void companionPathGoesAroundTripwire(GameTestHelper helper) {
+        for (int x = 0; x <= 4; x++) {
+            for (int z = 0; z <= 6; z++) {
+                helper.setBlock(x, 0, z, Blocks.STONE);
+            }
+        }
+        helper.setBlock(2, 1, 3, Blocks.TRIPWIRE);
+        SoulfellowEntity companion = helper.spawnWithNoFreeWill(ModEntities.SOULFELLOW, 2, 1, 1);
+        BlockPos trap = helper.absolutePos(new BlockPos(2, 1, 3));
+        // Chờ Companion chạm đất: tìm đường chỉ chạy khi đang đứng trên nền.
+        helper.runAfterDelay(20, () -> {
+            net.minecraft.world.level.pathfinder.Path path = companion.getNavigation().createPath(helper.absolutePos(new BlockPos(2, 1, 5)), 0);
+            helper.assertTrue(path != null && path.canReach(), "A path around the tripwire exists");
+            for (int i = 0; i < path.getNodeCount(); i++) {
+                net.minecraft.world.level.pathfinder.Node node = path.getNode(i);
+                helper.assertFalse(node.x == trap.getX() && node.y == trap.getY() && node.z == trap.getZ(), "Path never steps on the tripwire");
+            }
+            helper.succeed();
+        });
     }
 }
