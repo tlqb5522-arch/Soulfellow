@@ -33,6 +33,13 @@ public class CompanionHunger {
         this.add(food.nutrition(), food.saturation());
     }
 
+    // A7c: bão hòa cộng thêm (không vượt quá độ no hiện tại, như game).
+    public void addSaturation(float amount) {
+        if (amount > 0.0F) {
+            this.saturationLevel = Mth.clamp(this.saturationLevel + amount, 0.0F, this.foodLevel);
+        }
+    }
+
     public void tick(SoulfellowEntity companion, ServerLevel level) {
         this.exhaustionScale = SurvivalStyle.exhaustionScale(companion);
         Difficulty difficulty = level.getDifficulty();

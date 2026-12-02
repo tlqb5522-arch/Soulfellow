@@ -11,9 +11,10 @@ public final class SurvivalStyle {
         return Math.round(20.0F * view.strength(Trait.HARDY) - 10.0F * view.strength(Trait.FRAIL));
     }
 
-    // Nhân vào kiệt sức (đói nhanh hay chậm). Dẻo dai −20%, Mảnh mai +25% (nhân theo mức).
+    // Nhân vào kiệt sức (đói nhanh hay chậm). Dẻo dai −20%, Mảnh mai +25%, Phàm ăn +15% (nhân theo mức).
     public static float exhaustionScale(TraitView view) {
-        float scale = 1.0F - 0.2F * view.strength(Trait.HARDY) + 0.25F * view.strength(Trait.FRAIL);
+        float scale = 1.0F - 0.2F * view.strength(Trait.HARDY) + 0.25F * view.strength(Trait.FRAIL)
+                + 0.15F * view.strength(Trait.GLUTTONOUS);
         return Math.max(0.5F, scale);
     }
 

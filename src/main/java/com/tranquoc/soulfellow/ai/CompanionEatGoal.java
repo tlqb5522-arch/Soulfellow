@@ -1,6 +1,7 @@
 package com.tranquoc.soulfellow.ai;
 
 import com.tranquoc.soulfellow.entity.SoulfellowEntity;
+import com.tranquoc.soulfellow.knowledge.FoodTaste;
 import com.tranquoc.soulfellow.knowledge.ItemKnowledge;
 import java.util.EnumSet;
 import net.minecraft.core.component.DataComponents;
@@ -25,6 +26,7 @@ import net.minecraft.world.item.Items;
 //   A5b2: ăn cấp cứu thì vừa ăn vừa lùi khỏi con địch gần nhất (né vực/lava qua CompanionFooting), như người chơi.
 // - Không bao giờ ăn đồ gây hiệu ứng xấu và Táo vàng phù phép (dành để hồi sinh).
 //   Súp nghi vấn vẫn ăn (hiệu ứng ngẫu nhiên, trúng xấu thì chịu như người chơi).
+// - A7c: khẩu vị theo FoodTaste (Kén ăn chê đồ sống, Phàm ăn đói lả thì ăn cả Thịt thối; Phàm ăn ăn sớm).
 public class CompanionEatGoal extends Goal {
     private static final double SAFE_DIST = 6.0;
     private static final double ABORT_DIST = 3.0;
@@ -195,26 +197,29 @@ public class CompanionEatGoal extends Goal {
             if (!needs || nearestThreat(SAFE_DIST) <= SAFE_DIST) {
                 return -1;
             }
-            return bestFood(bag, foodLevel, true);
+            return bestFood(companion, bag, foodLevel, true);
         }
         // Mất máu mà chưa no đầy: ăn món no nhất (chấp nhận phí) để được hồi máu.
-        return bestFood(bag, foodLevel, hurt);
+        return bestFood(companion, bag, foodLevel, hurt || FoodTaste.eatsEarly(companion));
     }
 
-    // Món no nhất trong túi. allowWaste = false thì chỉ chọn món không làm tràn thanh đói.
-    private static int bestFood(SimpleContainer bag, int foodLevel, boolean allowWaste) {
+    // Món no nhất trong túi mà Companion chịu ăn. allowWaste = false thì chỉ chọn món không làm tràn thanh đói.
+    private static int bestFood(SoulfellowEntity companion, SimpleContainer bag, int foodLevel, boolean allowWaste) {
         int best = -1;
-        float bestScore = -1.0F;
+        float bestScore = -Float.MAX_VALUE;
         for (int i = 0; i < bag.getContainerSize(); i++) {
             ItemStack stack = bag.getItem(i);
-            if (!isEverydayFood(stack)) {
+            if (!FoodTaste.willEat(stack, companion, foodLevel)) {
                 continue;
             }
             FoodProperties food = stack.get(DataComponents.FOOD);
+            if (food == null) {
+                continue;
+            }
             if (!allowWaste && food.nutrition() > FoodConstants.MAX_FOOD - foodLevel) {
                 continue;
             }
-            float score = food.nutrition() + food.saturation();
+            float score = food.nutrition() + food.saturation() + FoodTaste.preference(stack, companion);
             if (score > bestScore) {
                 bestScore = score;
                 best = i;

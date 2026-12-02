@@ -28,6 +28,7 @@ import com.tranquoc.soulfellow.control.CompanionController;
 import com.tranquoc.soulfellow.control.Stance;
 import com.tranquoc.soulfellow.menu.SoulfellowMenu;
 import com.tranquoc.soulfellow.mixin.ExperienceOrbAccessor;
+import com.tranquoc.soulfellow.knowledge.FoodTaste;
 import com.tranquoc.soulfellow.personality.CoreTrait;
 import com.tranquoc.soulfellow.personality.Trait;
 import com.tranquoc.soulfellow.personality.TraitLevel;
@@ -442,9 +443,11 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
         ItemStack using = this.useItem;
         FoodProperties food = using.get(DataComponents.FOOD);
         int countBefore = using.getCount();
+        boolean fineFood = using.is(FoodTaste.FINE_FOOD); // A7c: xét trước khi món bị trừ đi
         super.completeUsingItem();
         if (food != null && !this.level().isClientSide() && using.getCount() < countBefore) {
             hunger.eat(food);
+            hunger.addSaturation(FoodTaste.saturationBonus(fineFood, this)); // A7c: Kén ăn ăn đồ ngon
             this.level().playSound(null, this.getX(), this.getY(), this.getZ(), SoundEvents.PLAYER_BURP,
                     this.getSoundSource(), 0.5F, Mth.randomBetween(this.random, 0.9F, 1.0F));
         }

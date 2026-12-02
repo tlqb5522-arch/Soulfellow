@@ -25,6 +25,7 @@ import com.tranquoc.soulfellow.personality.TraitView;
 import com.tranquoc.soulfellow.personality.SurvivalStyle;
 import com.tranquoc.soulfellow.entity.CompanionHunger;
 import com.tranquoc.soulfellow.entity.CompanionPickup;
+import com.tranquoc.soulfellow.knowledge.FoodTaste;
 import com.tranquoc.soulfellow.knowledge.ItemKnowledge;
 import com.tranquoc.soulfellow.entity.SoulfellowEntity;
 import com.tranquoc.soulfellow.menu.SoulfellowMenu;
@@ -1156,6 +1157,34 @@ public class SoulfellowGameTest {
         helper.assertTrue(SurvivalStyle.exhaustionScale(TraitView.of(Trait.HARDY)) < 1.0F, "Hardy gets hungry slower");
         helper.assertTrue(SurvivalStyle.exhaustionScale(TraitView.of(Trait.FRAIL)) > 1.0F, "Frail gets hungry faster");
         helper.assertValueEqual(SurvivalStyle.exhaustionScale(TraitView.of()), 1.0F, "normal hunger");
+        helper.succeed();
+    }
+    // ---------- A7c: khẩu vị ----------
+
+    @GameTest
+    public void pickyAndGluttonousTaste(GameTestHelper helper) {
+        TraitView picky = TraitView.of(Trait.PICKY);
+        TraitView glutton = TraitView.of(Trait.GLUTTONOUS);
+        TraitView normal = TraitView.of();
+        ItemStack beef = new ItemStack(Items.BEEF);
+        ItemStack steak = new ItemStack(Items.COOKED_BEEF);
+        ItemStack flesh = new ItemStack(Items.ROTTEN_FLESH);
+        ItemStack eye = new ItemStack(Items.SPIDER_EYE);
+
+        helper.assertFalse(FoodTaste.willEat(beef, picky, 15), "Picky refuses raw beef when not starving");
+        helper.assertTrue(FoodTaste.willEat(beef, picky, 6), "Picky eats raw beef when starving");
+        helper.assertTrue(FoodTaste.willEat(steak, picky, 15), "Picky eats steak");
+        helper.assertTrue(FoodTaste.willEat(beef, normal, 15), "Normal eats raw beef");
+
+        helper.assertTrue(FoodTaste.willEat(flesh, glutton, 6), "Gluttonous eats rotten flesh when starving");
+        helper.assertFalse(FoodTaste.willEat(flesh, glutton, 15), "Gluttonous skips rotten flesh when not starving");
+        helper.assertFalse(FoodTaste.willEat(flesh, normal, 6), "Normal never eats rotten flesh");
+        helper.assertFalse(FoodTaste.willEat(eye, glutton, 2), "Spider eye (poison) is never eaten");
+
+        helper.assertTrue(FoodTaste.saturationBonus(true, picky) > 0.0F, "Picky enjoys fine food");
+        helper.assertValueEqual(FoodTaste.saturationBonus(true, normal), 0.0F, "no bonus without Picky");
+        helper.assertTrue(FoodTaste.eatsEarly(glutton) && !FoodTaste.eatsEarly(normal), "Gluttonous eats early");
+        helper.assertTrue(SurvivalStyle.exhaustionScale(glutton) > 1.0F, "Gluttonous gets hungry faster");
         helper.succeed();
     }
 }
