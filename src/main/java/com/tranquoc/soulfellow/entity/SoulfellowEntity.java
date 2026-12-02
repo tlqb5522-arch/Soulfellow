@@ -1,9 +1,14 @@
 package com.tranquoc.soulfellow.entity;
 
 import com.tranquoc.soulfellow.Soulfellow;
+import com.tranquoc.soulfellow.personality.SurvivalStyle;
+import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.entity.MoverType;
 import com.tranquoc.soulfellow.ai.CompanionCreeperPriorityGoal;
 import com.tranquoc.soulfellow.ai.CompanionCollectLootGoal;
+import com.tranquoc.soulfellow.ai.CompanionBreathGoal;
 import com.tranquoc.soulfellow.ai.CompanionDoorGoal;
+import com.tranquoc.soulfellow.ai.CompanionFloatGoal;
 import com.tranquoc.soulfellow.ai.CompanionEatGoal;
 import com.tranquoc.soulfellow.ai.CompanionFortGoal;
 import com.tranquoc.soulfellow.ai.CompanionRecoverGoal;
@@ -40,6 +45,7 @@ import com.tranquoc.soulfellow.personality.TraitView;
 import java.util.EnumMap;
 import com.tranquoc.soulfellow.registry.CompanionRegistry;
 import com.tranquoc.soulfellow.ai.CompanionPathNavigation;
+import net.minecraft.world.entity.ai.navigation.AmphibiousPathNavigation;
 import net.minecraft.world.entity.ai.navigation.PathNavigation;
 import java.util.ArrayList;
 import java.util.EnumSet;
@@ -81,7 +87,6 @@ import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.resources.Identifier;
-import net.minecraft.world.entity.ai.goal.FloatGoal;
 import net.minecraft.world.entity.ai.goal.LookAtPlayerGoal;
 import net.minecraft.world.entity.ai.goal.RandomLookAroundGoal;
 import net.minecraft.world.entity.player.Player;
@@ -168,6 +173,12 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
     // A5a: thanh đói như người chơi.
     private final CompanionHunger hunger = new CompanionHunger();
     private CompanionMoveControl companionMoveControl;
+    // A8b: bơi như người chơi. Hai cách tìm đường: trên cạn / mặt nước (CompanionPathNavigation)
+    // và dưới nước (AmphibiousPathNavigation của game) — đổi qua lại theo chỗ đang ở.
+    private PathNavigation groundNavigation;
+    private PathNavigation waterNavigation;
+    private boolean diving;          // đang lặn theo chủ / mục tiêu (không nổi lên)
+    private boolean catchingBreath;  // hơi sắp hết: bơi lên, thở đầy mới thôi
     // A5b: đang ăn (CompanionEatGoal bật/tắt) thì không tự đổi vũ khí.
     private boolean eating;
     // A5b3: đang trốn trong hộp tự xây để hồi máu.
@@ -225,7 +236,87 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
     // A6b: tìm đường biết tránh bẫy (Dây bẫy, Tấm áp lực lạ, đường bắn Máy phân phát).
     @Override
     protected PathNavigation createNavigation(Level level) {
-        return new CompanionPathNavigation(this, level);
+        this.groundNavigation = new CompanionPathNavigation(this, level);
+        this.groundNavigation.setCanFloat(true);
+        return this.groundNavigation;
+    }
+
+    // ---------- A8b: bơi, lặn, lấy hơi ----------
+
+    public boolean isDiving() { return diving; }
+    public boolean isCatchingBreath() { return catchingBreath; }
+
+    // Đang bơi dưới mặt nước có chủ đích (lặn hoặc bơi tới chỗ lấy hơi): MoveControl đẩy theo 3 chiều.
+    public boolean isSwimmingUnderwater() {
+        return (diving || catchingBreath) && this.isInWater() && this.isEyeInFluid(FluidTags.WATER);
+    }
+
+    // Có lý do để lặn: chủ đang lặn gần đây, hoặc mục tiêu ở dưới nước thấp hơn mình. Sợ nước chỉ lặn theo chủ.
+    private boolean wantsToDive() {
+        Player owner = getOwnerPlayer();
+        if (owner != null && owner.isUnderWater() && owner.distanceToSqr(this) < 16.0 * 16.0) {
+            return true;
+        }
+        if (this.hasTrait(Trait.HYDROPHOBIC)) {
+            return false;
+        }
+        LivingEntity target = this.getTarget();
+        return target != null && target.isAlive() && target.isInWater() && target.getY() < this.getY() - 0.5;
+    }
+
+    // Gọi mỗi tick phía server: lấy hơi, lặn, đổi cách tìm đường, giá tìm đường qua nước theo tính cách.
+    private void tickSwimming() {
+        int air = this.getAirSupply();
+        int max = this.getMaxAirSupply();
+        if (!catchingBreath && this.isEyeInFluid(FluidTags.WATER) && air <= max * SurvivalStyle.surfaceAirFraction(this)) {
+            catchingBreath = true;
+        } else if (catchingBreath && air >= max) {
+            catchingBreath = false;
+        }
+        diving = this.isInWater() && !catchingBreath && !this.isDowned() && wantsToDive();
+
+        boolean underwater = this.isInWater() && this.isEyeInFluid(FluidTags.WATER);
+        PathNavigation wanted = underwater && (diving || catchingBreath) ? waterNavigation() : groundNavigation;
+        if (this.navigation != wanted) {
+            this.navigation.stop();
+            this.navigation = wanted;
+        }
+        if (this.navigation == groundNavigation) {
+            // Bộ tìm đường dưới nước đặt giá nước về 0 lúc dùng; trên cạn đặt lại theo tính cách.
+            this.setPathfindingMalus(PathType.WATER, SurvivalStyle.waterPathMalus(this));
+        }
+    }
+
+    private PathNavigation waterNavigation() {
+        if (waterNavigation == null) {
+            waterNavigation = new AmphibiousPathNavigation(this, this.level());
+        }
+        return waterNavigation;
+    }
+
+    // Như Drowned: đang lặn thì không chìm, không nổi, chỉ đi theo hướng bơi.
+    @Override
+    protected void travelInWater(final Vec3 input, final double baseGravity, final boolean isFalling, final double oldY) {
+        if (isSwimmingUnderwater()) {
+            this.moveRelative(0.01F, input);
+            this.move(MoverType.SELF, this.getDeltaMovement());
+            this.setDeltaMovement(this.getDeltaMovement().scale(0.9));
+        } else {
+            super.travelInWater(input, baseGravity, isFalling, oldY);
+        }
+    }
+
+    // Tư thế bơi (nằm ngang) khi đang bơi dưới nước có chủ đích, như người chơi bơi nhanh.
+    @Override
+    public void updateSwimming() {
+        if (!this.level().isClientSide()) {
+            this.setSwimming(this.isEffectiveAi() && isSwimmingUnderwater());
+        }
+    }
+
+    @Override
+    public boolean isPushedByFluid() {
+        return !this.isSwimming();
     }
 
     @Override
@@ -246,7 +337,9 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
     protected void registerGoals() {
         // A4: đang gục thì giữ hết MOVE/LOOK/JUMP, mọi goal khác đứng im.
         this.goalSelector.addGoal(-2, new DownedGoal(this));
-        this.goalSelector.addGoal(0, new FloatGoal(this));
+        this.goalSelector.addGoal(0, new CompanionFloatGoal(this)); // A8b: như FloatGoal, trừ lúc lặn
+        // A8b: hơi sắp hết thì bơi tới chỗ lấy hơi gần nhất.
+        this.goalSelector.addGoal(-1, new CompanionBreathGoal(this));
         this.goalSelector.addGoal(0, new CompanionDoorGoal(this)); // A8a: tự mở / đóng cửa
         // A3i: đang cháy thì tìm nước, rơi vào lava thì leo lên bờ.
         this.goalSelector.addGoal(0, new CompanionExtinguishGoal(this));
@@ -284,6 +377,9 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
 
     @Override
     public void tick() {
+        if (!this.level().isClientSide()) {
+            tickSwimming(); // A8b
+        }
         if (this.level() instanceof ServerLevel serverLevel) {
             CompanionRegistry registry = CompanionRegistry.get(serverLevel.getServer());
 

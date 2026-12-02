@@ -1,5 +1,7 @@
 package com.tranquoc.soulfellow.client.render;
 
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.math.Axis;
 import com.tranquoc.soulfellow.entity.DefaultSkin;
 import com.tranquoc.soulfellow.entity.SoulfellowEntity;
 import net.minecraft.client.model.HumanoidModel;
@@ -9,6 +11,7 @@ import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.entity.HumanoidMobRenderer;
 import net.minecraft.client.renderer.entity.layers.HumanoidArmorLayer;
 import net.minecraft.resources.Identifier;
+import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.item.CrossbowItem;
@@ -48,6 +51,18 @@ public class SoulfellowRenderer
     @Override
     public Identifier getTextureLocation(final SoulfellowRenderState state) {
         return state.skin != null ? state.skin : DefaultSkin.STEVE.texture();
+    }
+
+    // A8b: bơi dưới nước thì nằm ngang như người chơi bơi nhanh (xoay quanh giữa người, như DrownedRenderer).
+    @Override
+    protected void setupRotations(final SoulfellowRenderState state, final PoseStack poseStack, final float bodyRot, final float entityScale) {
+        super.setupRotations(state, poseStack, bodyRot, entityScale);
+        float swimAmount = state.swimAmount;
+        if (swimAmount > 0.0F) {
+            float targetRotationX = -90.0F - state.xRot;
+            float rotationX = Mth.lerp(swimAmount, 0.0F, targetRotationX);
+            poseStack.rotateAround(Axis.XP.rotationDegrees(rotationX), 0.0F, state.boundingBoxHeight / 2.0F / entityScale, 0.0F);
+        }
     }
 
     // Tư thế tay giống người chơi (theo AvatarRenderer của game): giơ khiên, giương cung,

@@ -1287,5 +1287,64 @@ public class SoulfellowGameTest {
         helper.assertTrue(level.getBlockState(gate).getValue(net.minecraft.world.level.block.FenceGateBlock.OPEN), "fence gate is open");
         helper.succeed();
     }
+    // ---------- A8b: bơi, lặn, lấy hơi ----------
+
+    @GameTest
+    public void waterTraitsChangeBreathAndPaths(GameTestHelper helper) {
+        TraitView normal = TraitView.of();
+        TraitView lover = TraitView.of(Trait.WATER_LOVING);
+        TraitView hater = TraitView.of(Trait.HYDROPHOBIC);
+        float base = SurvivalStyle.surfaceAirFraction(normal);
+        helper.assertTrue(SurvivalStyle.surfaceAirFraction(lover) < base, "Water-loving stays down longer");
+        helper.assertTrue(SurvivalStyle.surfaceAirFraction(hater) > base, "Hydrophobic surfaces earlier");
+        helper.assertValueEqual(SurvivalStyle.waterPathMalus(normal), 8.0F, "normal water malus like vanilla");
+        helper.assertTrue(SurvivalStyle.waterPathMalus(hater) > 8.0F, "Hydrophobic avoids water");
+        helper.assertTrue(SurvivalStyle.waterPathMalus(lover) < 8.0F, "Water-loving does not mind water");
+        helper.assertTrue(SurvivalStyle.swimSpeedScale(lover) > SurvivalStyle.swimSpeedScale(normal), "Water-loving swims faster");
+        helper.succeed();
+    }
+
+    // Hồ 3×3 sâu 5 ô, trần đá che kín trừ một góc thông lên.
+    private static void flooded(GameTestHelper helper) {
+        for (int x = 0; x <= 4; x++) {
+            for (int z = 0; z <= 4; z++) {
+                helper.setBlock(x, 0, z, Blocks.STONE);
+                for (int y = 1; y <= 6; y++) {
+                    boolean wall = x == 0 || x == 4 || z == 0 || z == 4;
+                    helper.setBlock(x, y, z, wall ? Blocks.STONE : Blocks.WATER);
+                }
+            }
+        }
+        for (int x = 1; x <= 3; x++) {
+            for (int z = 1; z <= 3; z++) {
+                if (!(x == 3 && z == 3)) {
+                    helper.setBlock(x, 6, z, Blocks.STONE); // trần
+                }
+            }
+        }
+        helper.setBlock(3, 6, 3, Blocks.WATER);
+        helper.setBlock(3, 7, 3, Blocks.AIR);
+    }
+
+    @GameTest
+    public void findsTheGapToBreathe(GameTestHelper helper) {
+        flooded(helper);
+        BlockPos spot = com.tranquoc.soulfellow.ai.CompanionBreathGoal.findAirSpot(helper.getLevel(), helper.absolutePos(new BlockPos(1, 1, 1)));
+        helper.assertTrue(spot != null && spot.equals(helper.absolutePos(new BlockPos(3, 6, 3))), "Finds the only gap in the ceiling, got " + spot);
+        helper.succeed();
+    }
+
+    @GameTest(maxTicks = 300)
+    public void companionSwimsUpForAir(GameTestHelper helper) {
+        flooded(helper);
+        Player owner = helper.makeMockPlayer(GameType.SURVIVAL);
+        SoulfellowEntity companion = helper.spawn(ModEntities.SOULFELLOW, 1, 1, 1);
+        companion.bindTo(owner);
+        companion.setAirSupply(60); // còn 3 giây hơi
+        helper.succeedWhen(() -> {
+            helper.assertTrue(companion.isAlive(), "Companion must not drown");
+            helper.assertTrue(companion.getAirSupply() >= 100, "Companion reached air, air " + companion.getAirSupply());
+        });
+    }
 
 }

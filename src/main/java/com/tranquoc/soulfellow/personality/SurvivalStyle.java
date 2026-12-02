@@ -18,6 +18,23 @@ public final class SurvivalStyle {
         return Math.max(0.5F, scale);
     }
 
+    // A8b: hơi còn tỉ lệ này thì bơi lên lấy hơi. Bình thường ⅓, Thích nước 1/5, Sợ nước ½ (nhân theo mức).
+    public static float surfaceAirFraction(TraitView view) {
+        float fraction = 0.35F - 0.15F * view.strength(Trait.WATER_LOVING) + 0.15F * view.strength(Trait.HYDROPHOBIC);
+        return Math.clamp(fraction, 0.1F, 0.75F);
+    }
+
+    // A8b: giá tìm đường qua nước (game mặc định 8). Thích nước coi như đường thường hơn, Sợ nước tránh hẳn nếu có đường khác.
+    public static float waterPathMalus(TraitView view) {
+        float malus = 8.0F - 4.0F * view.strength(Trait.WATER_LOVING) + 8.0F * view.strength(Trait.HYDROPHOBIC);
+        return Math.max(1.0F, malus);
+    }
+
+    // A8b: nhân vào tốc độ bơi dưới nước. Thích nước +10%, Sợ nước −10%.
+    public static float swimSpeedScale(TraitView view) {
+        return 1.0F + 0.1F * view.strength(Trait.WATER_LOVING) - 0.1F * view.strength(Trait.HYDROPHOBIC);
+    }
+
     // Độ tỉnh táo theo giờ: dương là tỉnh, âm là uể oải.
     // Cú đêm: đêm +1, ngày −0,5. Dậy sớm: ngày +0,5, đêm −1 (nhân theo mức).
     public static float alertness(TraitView view) {
