@@ -16,6 +16,7 @@ import com.tranquoc.soulfellow.ai.ThrowableControl;
 import com.tranquoc.soulfellow.ai.CompanionRangedGoal;
 import com.tranquoc.soulfellow.ai.CompanionSpearChargeGoal;
 import com.tranquoc.soulfellow.ai.CompanionAvoidCreeperGoal;
+import com.tranquoc.soulfellow.ai.CompanionAvoidWardenGoal;
 import com.tranquoc.soulfellow.ai.RangedCombat;
 import com.tranquoc.soulfellow.ai.CompanionTargetRules;
 import com.tranquoc.soulfellow.ai.WeaponSwitcher;
@@ -90,6 +91,11 @@ import net.minecraft.world.level.pathfinder.PathType;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.util.ProblemReporter;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.component.ItemAttributeModifiers;
+import net.minecraft.world.item.equipment.trim.ArmorTrim;
+import net.minecraft.world.item.equipment.trim.TrimMaterials;
 import net.minecraft.world.level.storage.TagValueOutput;
 
 public class SoulfellowEntity extends PathfinderMob {
@@ -234,6 +240,8 @@ public class SoulfellowEntity extends PathfinderMob {
         this.goalSelector.addGoal(0, new CompanionExtinguishGoal(this));
         // A3a: tránh creeper đang rít — ưu tiên trên mọi goal di chuyển khác.
         this.goalSelector.addGoal(-1, new CompanionAvoidCreeperGoal(this));
+        // A6c: gặp Warden thì lùi xa, không đánh.
+        this.goalSelector.addGoal(-1, new CompanionAvoidWardenGoal(this));
         // A2d: lao giáo ưu tiên hơn cận chiến (được chen ngang khi đủ đà).
         this.goalSelector.addGoal(0, new CompanionSpearChargeGoal(this, 1.4));
         // A5b: tự ăn — chen ngang cận chiến / bắn / đi theo như người chơi dừng tay để ăn.
@@ -858,12 +866,26 @@ public class SoulfellowEntity extends PathfinderMob {
         return 0;
     }
 
+    // A6c: ở Nether luôn mặc ít nhất một món "an toàn với Piglin": giáp vàng, hoặc giáp bất kỳ có trim vàng.
+    private static final List<Item> GOLD_ARMOR = List.of(
+            Items.GOLDEN_HELMET, Items.GOLDEN_CHESTPLATE, Items.GOLDEN_LEGGINGS, Items.GOLDEN_BOOTS);
+    private static final EquipmentSlot[] ARMOR_SLOTS = {
+            EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET};
+
     // Tự mặc giáp tốt hơn trong túi (so như mob: điểm giáp, độ cứng, rồi phù phép / độ bền), giáp cũ cất vào túi.
     // Không cởi đồ dính Lời nguyền trói buộc, không tự mặc đồ có lời nguyền đó. Tay phụ trống thì cầm khiên.
     public void autoEquip() {
-        for (EquipmentSlot slot : new EquipmentSlot[] {EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET}) {
+        autoEquip(this.level().dimension() == Level.NETHER);
+    }
+
+    public void autoEquip(boolean inNether) {
+        for (EquipmentSlot slot : ARMOR_SLOTS) {
             ItemStack current = this.getItemBySlot(slot);
             if (EnchantmentHelper.has(current, EnchantmentEffectComponents.PREVENT_ARMOR_CHANGE)) {
+                continue;
+            }
+            // Ở Nether: món an toàn với Piglin duy nhất đang mặc thì giữ nguyên.
+            if (inNether && isPiglinSafe(current) && wornGoldCount() == 1) {
                 continue;
             }
             int bestSlot = -1;
@@ -884,6 +906,9 @@ public class SoulfellowEntity extends PathfinderMob {
                 this.setItemSlot(slot, best);
             }
         }
+        if (inNether && wornGoldCount() == 0) {
+            equipCheapestGold();
+        }
         if (this.getOffhandItem().isEmpty()) {
             for (int i = 0; i < bag.getContainerSize(); i++) {
                 ItemStack candidate = bag.getItem(i);
@@ -894,6 +919,60 @@ public class SoulfellowEntity extends PathfinderMob {
                 }
             }
         }
+    }
+
+    private static boolean isPiglinSafe(ItemStack stack) {
+        if (GOLD_ARMOR.contains(stack.getItem())) {
+            return true;
+        }
+        ArmorTrim trim = stack.get(DataComponents.TRIM);
+        return trim != null && trim.material().is(TrimMaterials.GOLD);
+    }
+
+    private int wornGoldCount() {
+        int count = 0;
+        for (EquipmentSlot slot : ARMOR_SLOTS) {
+            if (isPiglinSafe(this.getItemBySlot(slot))) {
+                count++;
+            }
+        }
+        return count;
+    }
+
+    // Mặc món an toàn với Piglin trong túi vào ô mất ít điểm giáp nhất; món cũ cất vào túi.
+    private void equipCheapestGold() {
+        int bestBagSlot = -1;
+        EquipmentSlot bestSlot = null;
+        double bestLoss = Double.MAX_VALUE;
+        for (int i = 0; i < bag.getContainerSize(); i++) {
+            ItemStack candidate = bag.getItem(i);
+            if (!isPiglinSafe(candidate) || !CompanionPickup.isArmor(candidate)) {
+                continue;
+            }
+            for (EquipmentSlot slot : ARMOR_SLOTS) {
+                ItemStack current = this.getItemBySlot(slot);
+                if (!this.isEquippableInSlot(candidate, slot)
+                        || EnchantmentHelper.has(current, EnchantmentEffectComponents.PREVENT_ARMOR_CHANGE)) {
+                    continue;
+                }
+                double loss = armorValue(current, slot) - armorValue(candidate, slot);
+                if (loss < bestLoss) {
+                    bestLoss = loss;
+                    bestBagSlot = i;
+                    bestSlot = slot;
+                }
+            }
+        }
+        if (bestBagSlot >= 0) {
+            ItemStack gold = bag.getItem(bestBagSlot);
+            bag.setItem(bestBagSlot, this.getItemBySlot(bestSlot));
+            this.setItemSlot(bestSlot, gold);
+        }
+    }
+
+    private static double armorValue(ItemStack stack, EquipmentSlot slot) {
+        ItemAttributeModifiers modifiers = stack.getOrDefault(DataComponents.ATTRIBUTE_MODIFIERS, ItemAttributeModifiers.EMPTY);
+        return modifiers.compute(Attributes.ARMOR, 0.0, slot) + modifiers.compute(Attributes.ARMOR_TOUGHNESS, 0.0, slot);
     }
 
     // Mob thường không mòn giáp; Companion thì có, giống Player.

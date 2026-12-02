@@ -13,6 +13,8 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import com.tranquoc.soulfellow.registry.ModBlocks;
 import com.tranquoc.soulfellow.ai.CompanionEatGoal;
 import com.tranquoc.soulfellow.ai.TrapAwareness;
+import com.tranquoc.soulfellow.ai.CompanionTargetRules;
+import net.minecraft.world.entity.Mob;
 import com.tranquoc.soulfellow.ai.CreeperTactics;
 import com.tranquoc.soulfellow.ai.RangedCombat;
 import com.tranquoc.soulfellow.control.Command;
@@ -948,5 +950,93 @@ public class SoulfellowGameTest {
             }
             helper.succeed();
         });
+    }
+
+    // ---------- A6c: quái đặc biệt ----------
+
+    @GameTest
+    public void specialMobsAreLeftAloneUnlessProvoked(GameTestHelper helper) {
+        for (int x = 0; x <= 7; x++) {
+            for (int z = 0; z <= 7; z++) {
+                helper.setBlock(x, 0, z, Blocks.STONE);
+            }
+        }
+        Player owner = helper.makeMockPlayer(GameType.SURVIVAL);
+        SoulfellowEntity companion = helper.spawnWithNoFreeWill(ModEntities.SOULFELLOW, 1, 1, 1);
+        companion.bindTo(owner);
+        Mob warden = helper.spawnWithNoFreeWill(EntityTypes.WARDEN, 6, 1, 6);
+        Mob enderman = helper.spawnWithNoFreeWill(EntityTypes.ENDERMAN, 3, 1, 1);
+        Mob piglin = helper.spawnWithNoFreeWill(EntityTypes.PIGLIN, 1, 1, 4);
+        Mob zombifiedPiglin = helper.spawnWithNoFreeWill(EntityTypes.ZOMBIFIED_PIGLIN, 4, 1, 4);
+        Mob zombie = helper.spawnWithNoFreeWill(EntityTypes.ZOMBIE, 2, 1, 6);
+
+        helper.assertFalse(CompanionTargetRules.isValidTarget(companion, warden), "Never fight the Warden");
+        helper.assertFalse(CompanionTargetRules.isValidTarget(companion, enderman), "Calm Enderman is left alone");
+        helper.assertFalse(CompanionTargetRules.isValidTarget(companion, piglin), "Calm Piglin is left alone");
+        helper.assertFalse(CompanionTargetRules.isValidTarget(companion, zombifiedPiglin), "Calm Zombified Piglin is left alone");
+        helper.assertTrue(CompanionTargetRules.isValidTarget(companion, zombie), "Zombies are fair game");
+
+        enderman.setTarget(companion);
+        helper.assertTrue(CompanionTargetRules.isValidTarget(companion, enderman), "Fight back an angry Enderman");
+        zombifiedPiglin.setTarget(owner);
+        helper.assertFalse(CompanionTargetRules.isValidTarget(companion, zombifiedPiglin), "Do not join the owner's gold farm fight");
+        zombifiedPiglin.setTarget(companion);
+        helper.assertTrue(CompanionTargetRules.isValidTarget(companion, zombifiedPiglin), "Defend itself from a Zombified Piglin");
+        helper.succeed();
+    }
+
+    @GameTest(maxTicks = 200)
+    public void companionBacksAwayFromWarden(GameTestHelper helper) {
+        for (int x = 0; x <= 7; x++) {
+            for (int z = 0; z <= 7; z++) {
+                helper.setBlock(x, 0, z, Blocks.STONE);
+            }
+        }
+        helper.spawnWithNoFreeWill(EntityTypes.WARDEN, 1, 1, 1);
+        SoulfellowEntity companion = helper.spawn(ModEntities.SOULFELLOW, 3, 1, 3);
+        BlockPos wardenPos = helper.absolutePos(new BlockPos(1, 1, 1));
+        double start = companion.position().distanceTo(net.minecraft.world.phys.Vec3.atBottomCenterOf(wardenPos));
+        helper.succeedWhen(() -> {
+            double now = companion.position().distanceTo(net.minecraft.world.phys.Vec3.atBottomCenterOf(wardenPos));
+            helper.assertTrue(now > start + 2.5, "Companion moves away from the Warden");
+        });
+    }
+
+    @GameTest
+    public void companionWearsGoldInTheNether(GameTestHelper helper) {
+        helper.setBlock(1, 0, 1, Blocks.STONE);
+        SoulfellowEntity companion = helper.spawnWithNoFreeWill(ModEntities.SOULFELLOW, 1, 1, 1);
+        companion.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.IRON_HELMET));
+        companion.setItemSlot(EquipmentSlot.CHEST, new ItemStack(Items.IRON_CHESTPLATE));
+        companion.setItemSlot(EquipmentSlot.LEGS, new ItemStack(Items.IRON_LEGGINGS));
+        companion.setItemSlot(EquipmentSlot.FEET, new ItemStack(Items.IRON_BOOTS));
+        companion.getBag().setItem(0, new ItemStack(Items.GOLDEN_CHESTPLATE));
+
+        companion.autoEquip(true);
+        helper.assertTrue(companion.getItemBySlot(EquipmentSlot.CHEST).is(Items.GOLDEN_CHESTPLATE), "Wears gold in the Nether");
+        helper.assertTrue(companion.getBag().getItem(0).is(Items.IRON_CHESTPLATE), "Iron chestplate goes to the bag");
+        companion.autoEquip(true);
+        helper.assertTrue(companion.getItemBySlot(EquipmentSlot.CHEST).is(Items.GOLDEN_CHESTPLATE), "Keeps the only gold piece on");
+
+        companion.autoEquip(false);
+        helper.assertTrue(companion.getItemBySlot(EquipmentSlot.CHEST).is(Items.IRON_CHESTPLATE), "Back to better armor outside the Nether");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void goldTrimCountsInTheNether(GameTestHelper helper) {
+        helper.setBlock(1, 0, 1, Blocks.STONE);
+        SoulfellowEntity companion = helper.spawnWithNoFreeWill(ModEntities.SOULFELLOW, 1, 1, 1);
+        var registries = helper.getLevel().registryAccess();
+        ItemStack trimmed = new ItemStack(Items.DIAMOND_CHESTPLATE);
+        trimmed.set(net.minecraft.core.component.DataComponents.TRIM, new net.minecraft.world.item.equipment.trim.ArmorTrim(
+                registries.lookupOrThrow(Registries.TRIM_MATERIAL).getOrThrow(net.minecraft.world.item.equipment.trim.TrimMaterials.GOLD),
+                registries.lookupOrThrow(Registries.TRIM_PATTERN).getOrThrow(net.minecraft.world.item.equipment.trim.TrimPatterns.COAST)));
+        companion.setItemSlot(EquipmentSlot.CHEST, trimmed);
+        companion.getBag().setItem(0, new ItemStack(Items.GOLDEN_HELMET));
+        companion.autoEquip(true);
+        helper.assertTrue(companion.getItemBySlot(EquipmentSlot.CHEST).is(Items.DIAMOND_CHESTPLATE), "Gold-trimmed diamond chestplate stays on");
+        helper.assertTrue(companion.getItemBySlot(EquipmentSlot.HEAD).is(Items.GOLDEN_HELMET), "Empty head slot still takes the helmet");
+        helper.succeed();
     }
 }
