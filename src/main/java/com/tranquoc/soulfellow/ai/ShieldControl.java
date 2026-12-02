@@ -126,11 +126,11 @@ public class ShieldControl {
         }
         if (previous == Threat.NONE) {
             // Gồng đỡ vụ nổ là đường cùng: giơ ngay, không chờ phản xạ.
-            raiseDelay = threat == Threat.EXPLOSION ? 0 : CombatStyle.shieldRaiseDelayTicks(companion.getTraits());
+            raiseDelay = threat == Threat.EXPLOSION ? 0 : CombatStyle.shieldRaiseDelayTicks(companion);
         }
 
         float health = companion.getHealth() / companion.getMaxHealth();
-        turtling = threat == Threat.MELEE && CombatStyle.turtlesAtHealth(companion.getTraits(), health);
+        turtling = threat == Threat.MELEE && CombatStyle.turtlesAtHealth(companion, health);
 
         if (!shouldBlock(health)) {
             lower();
@@ -153,7 +153,7 @@ public class ShieldControl {
         if (threatSource instanceof LivingEntity attacker && breaksShields(attacker)) {
             return false;
         }
-        if (!CombatStyle.blocksMeleeAtHealth(companion.getTraits(), health)) {
+        if (!CombatStyle.blocksMeleeAtHealth(companion, health)) {
             return false;
         }
         if (turtling) {
@@ -186,7 +186,7 @@ public class ShieldControl {
         braceTarget = null;
 
         // Tên, cầu lửa... đang bay về phía mình (không tính của chủ và của Companion).
-        double range = CombatStyle.projectileWatchRange(companion.getTraits());
+        double range = CombatStyle.projectileWatchRange(companion);
         Player owner = companion.getOwnerPlayer();
         List<Projectile> projectiles = companion.level().getEntitiesOfClass(Projectile.class,
                 companion.getBoundingBox().inflate(range), p -> {
@@ -199,7 +199,7 @@ public class ShieldControl {
             return Threat.PROJECTILE;
         }
 
-        double meleeRange = CombatStyle.shieldMeleeRange(companion.getTraits());
+        double meleeRange = CombatStyle.shieldMeleeRange(companion);
         double meleeRangeSqr = meleeRange * meleeRange;
 
         // Kẻ mình đang đánh, đứng sát bên.

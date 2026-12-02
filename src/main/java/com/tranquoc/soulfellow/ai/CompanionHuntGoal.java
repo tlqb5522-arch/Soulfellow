@@ -43,7 +43,7 @@ public class CompanionHuntGoal extends TargetGoal {
         if (owner == null) {
             return false;
         }
-        int interval = reducedTickDelay(CombatStyle.huntIntervalTicks(companion.getTraits()));
+        int interval = reducedTickDelay(CombatStyle.huntIntervalTicks(companion));
         if (interval > 0 && companion.getRandom().nextInt(interval) != 0) {
             return false;
         }
@@ -57,8 +57,8 @@ public class CompanionHuntGoal extends TargetGoal {
         Entity center = staying ? companion : owner;
         // STAY: có cung thì bắn mọi quái trong tầm cung; không có thì chỉ đánh quái tới sát bên.
         double range = staying
-                ? (ranged ? CombatStyle.bowMaxRange(companion.getTraits()) : STAY_RANGE)
-                : CombatStyle.huntRange(companion.getTraits());
+                ? (ranged ? CombatStyle.bowMaxRange(companion) : STAY_RANGE)
+                : CombatStyle.huntRange(companion);
         double rangeSqr = range * range;
         AABB box = center.getBoundingBox().inflate(range, Math.max(4.0, range / 2.0), range);
 
@@ -93,7 +93,7 @@ public class CompanionHuntGoal extends TargetGoal {
     @Override
     public void start() {
         companion.setTarget(this.candidate);
-        this.unseenMemoryTicks = CombatStyle.unseenMemoryTicks(companion.getTraits());
+        this.unseenMemoryTicks = CombatStyle.unseenMemoryTicks(companion);
         super.start();
     }
 

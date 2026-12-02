@@ -38,7 +38,7 @@ public class CompanionHurtByTargetGoal extends TargetGoal {
     public void start() {
         this.mob.setTarget(this.attacker);
         this.timestamp = companion.getLastHurtByMobTimestamp();
-        this.unseenMemoryTicks = CombatStyle.unseenMemoryTicks(companion.getTraits());
+        this.unseenMemoryTicks = CombatStyle.unseenMemoryTicks(companion);
         super.start();
     }
 }

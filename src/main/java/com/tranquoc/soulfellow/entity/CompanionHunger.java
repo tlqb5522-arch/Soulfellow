@@ -1,5 +1,6 @@
 package com.tranquoc.soulfellow.entity;
 
+import com.tranquoc.soulfellow.personality.SurvivalStyle;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.Mth;
 import net.minecraft.world.Difficulty;
@@ -20,6 +21,8 @@ public class CompanionHunger {
     private float saturationLevel = FoodConstants.START_SATURATION;
     private float exhaustionLevel;
     private int tickTimer;
+    // A7b: Dẻo dai đói chậm, Mảnh mai đói nhanh. Cập nhật mỗi tick theo tính cách.
+    private float exhaustionScale = 1.0F;
 
     private void add(int food, float saturation) {
         this.foodLevel = Mth.clamp(food + this.foodLevel, 0, FoodConstants.MAX_FOOD);
@@ -31,6 +34,7 @@ public class CompanionHunger {
     }
 
     public void tick(SoulfellowEntity companion, ServerLevel level) {
+        this.exhaustionScale = SurvivalStyle.exhaustionScale(companion);
         Difficulty difficulty = level.getDifficulty();
         if (this.exhaustionLevel > FoodConstants.EXHAUSTION_DROP) {
             this.exhaustionLevel -= FoodConstants.EXHAUSTION_DROP;
@@ -118,7 +122,7 @@ public class CompanionHunger {
     }
 
     public void addExhaustion(float amount) {
-        this.exhaustionLevel = Math.min(this.exhaustionLevel + amount, 40.0F);
+        this.exhaustionLevel = Math.min(this.exhaustionLevel + amount * this.exhaustionScale, 40.0F);
     }
 
     public float getSaturationLevel() {

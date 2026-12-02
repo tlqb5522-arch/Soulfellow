@@ -48,7 +48,7 @@ public class CompanionCreeperPriorityGoal extends TargetGoal {
     }
 
     private Creeper findCandidate(Player owner) {
-        double range = CombatStyle.huntRange(companion.getTraits());
+        double range = CombatStyle.huntRange(companion);
         AABB box = owner.getBoundingBox().inflate(range, Math.max(4.0, range / 2.0), range);
         List<Creeper> creepers = companion.level().getEntitiesOfClass(Creeper.class, box, c ->
                 CompanionTargetRules.isValidTarget(companion, c)
@@ -59,7 +59,7 @@ public class CompanionCreeperPriorityGoal extends TargetGoal {
         LivingEntity current = companion.getTarget();
         double currentDist = current != null && current.isAlive() ? companion.distanceTo(current) : Double.MAX_VALUE;
         boolean aggressive = companion.getStance() == Stance.AGGRESSIVE;
-        boolean huntsCalm = CombatStyle.huntsCreepers(companion.getTraits());
+        boolean huntsCalm = CombatStyle.huntsCreepers(companion);
 
         for (Creeper creeper : creepers) {
             boolean dangerous = CompanionAvoidCreeperGoal.isArmed(creeper)
@@ -88,7 +88,7 @@ public class CompanionCreeperPriorityGoal extends TargetGoal {
     @Override
     public void start() {
         companion.setTarget(this.candidate);
-        this.unseenMemoryTicks = CombatStyle.unseenMemoryTicks(companion.getTraits());
+        this.unseenMemoryTicks = CombatStyle.unseenMemoryTicks(companion);
         super.start();
     }
 

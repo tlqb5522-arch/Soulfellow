@@ -79,7 +79,7 @@ public class ThrowableControl {
         // 2) Máu thấp mà địch áp sát: đẩy nó ra.
         LivingEntity target = companion.getTarget();
         float health = companion.getHealth() / companion.getMaxHealth();
-        if (target != null && target.isAlive() && health < CombatStyle.windChargePanicHealth(companion.getTraits())
+        if (target != null && target.isAlive() && health < CombatStyle.windChargePanicHealth(companion)
                 && companion.distanceTo(target) < 3.0 && isImpactSafe(target)) {
             throwWindCharge(level, target, ammo);
             return true;
@@ -129,7 +129,7 @@ public class ThrowableControl {
         }
         RangedCombat.aimAt(companion, target, 1.5F, true);
         Projectile.spawnProjectileFromRotation(Snowball::new, level, ammo, companion, 0.0F, 1.5F,
-                CombatStyle.bowInaccuracy(companion.getTraits()));
+                CombatStyle.bowInaccuracy(companion));
         level.playSound(null, companion.getX(), companion.getY(), companion.getZ(), SoundEvents.SNOWBALL_THROW,
                 SoundSource.NEUTRAL, 0.5F, 0.4F / (companion.getRandom().nextFloat() * 0.4F + 0.8F));
         companion.swingForAttack(InteractionHand.MAIN_HAND);

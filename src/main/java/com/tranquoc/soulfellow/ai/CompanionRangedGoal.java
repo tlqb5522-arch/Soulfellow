@@ -65,7 +65,7 @@ public class CompanionRangedGoal extends Goal {
     public void start() {
         companion.setAggressive(true);
         this.seeTime = 0;
-        this.shotCooldown = CombatStyle.reactionTicks(companion.getTraits());
+        this.shotCooldown = CombatStyle.reactionTicks(companion);
     }
 
     @Override
@@ -129,7 +129,7 @@ public class CompanionRangedGoal extends Goal {
             if (pull >= FULL_DRAW_TICKS && clear) {
                 companion.stopUsingItem();
                 RangedCombat.shootBow(companion, target, BowItem.getPowerForTime(pull));
-                shotCooldown = CombatStyle.bowShotCooldown(companion.getTraits());
+                shotCooldown = CombatStyle.bowShotCooldown(companion);
             }
         } else if (!companion.isUsingItem() && shotCooldown <= 0 && seeTime > -60) {
             companion.startUsingItem(InteractionHand.MAIN_HAND);
@@ -146,7 +146,7 @@ public class CompanionRangedGoal extends Goal {
             }
             if (shotCooldown <= 0 && canSee && clear) {
                 RangedCombat.shootCrossbow(companion, target);
-                shotCooldown = CombatStyle.bowShotCooldown(companion.getTraits());
+                shotCooldown = CombatStyle.bowShotCooldown(companion);
             }
         } else if (!loading && !companion.isUsingItem() && RangedCombat.hasAmmo(companion, crossbow)) {
             // Game tự nạp tên khi giữ đủ thời gian (onUseTick của nỏ).
@@ -164,7 +164,7 @@ public class CompanionRangedGoal extends Goal {
             if (companion.getTicksUsingItem() >= TridentItem.THROW_THRESHOLD_TIME && canSee && clear) {
                 companion.stopUsingItem();
                 if (RangedCombat.throwTrident(companion, target)) {
-                    shotCooldown = CombatStyle.bowShotCooldown(companion.getTraits());
+                    shotCooldown = CombatStyle.bowShotCooldown(companion);
                 }
             }
         } else if (!companion.isUsingItem() && shotCooldown <= 0 && canSee) {
@@ -173,8 +173,8 @@ public class CompanionRangedGoal extends Goal {
     }
 
     private void move(LivingEntity target, double dist, boolean canSee, boolean clear) {
-        double min = CombatStyle.bowMinRange(companion.getTraits());
-        double max = CombatStyle.bowMaxRange(companion.getTraits());
+        double min = CombatStyle.bowMinRange(companion);
+        double max = CombatStyle.bowMaxRange(companion);
         if (target instanceof Creeper creeper) {
             min = Math.max(min, CreeperTactics.minShootRange(companion, creeper));
             max = Math.max(max, min + 3.0);

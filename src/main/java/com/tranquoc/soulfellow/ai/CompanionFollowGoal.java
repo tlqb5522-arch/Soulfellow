@@ -4,7 +4,6 @@ import com.tranquoc.soulfellow.control.Command;
 import com.tranquoc.soulfellow.entity.SoulfellowEntity;
 import com.tranquoc.soulfellow.personality.Trait;
 import java.util.EnumSet;
-import java.util.List;
 import net.minecraft.core.BlockPos;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.ai.goal.Goal;
@@ -209,22 +208,34 @@ public class CompanionFollowGoal extends Goal {
     // ---------- Theo tính cách ----------
 
     // Tầm đi loanh quanh quanh chủ (block). Nhát gan đứng gần, Dũng cảm / Tinh mắt đi xa hơn.
+    // A7b: Bảo vệ đứng sát chủ hơn, Độc lập đi xa hơn; mọi số nhân theo mức.
     private double roamRadius() {
-        List<Trait> traits = mob.getTraits();
-        if (traits.contains(Trait.COWARDLY)) return 2.5;
-        if (traits.contains(Trait.BRAVE) || traits.contains(Trait.SHARP_EYED)) return 6.0;
-        return 4.0;
+        double radius = 4.0;
+        float far = Math.max(mob.strength(Trait.BRAVE), mob.strength(Trait.SHARP_EYED));
+        if (far > 0.0F) radius += far * 2.0;
+        float near = mob.strength(Trait.COWARDLY);
+        if (near > 0.0F) radius -= near * 1.5;
+        radius += 2.0 * mob.strength(Trait.INDEPENDENT) - 1.5 * mob.strength(Trait.PROTECTIVE);
+        return Math.max(1.5, radius);
     }
 
     // Bao lâu đổi chỗ một lần (tick). Lười ít đi lại, Siêng năng hay đi lại.
     private int roamIntervalTicks() {
-        List<Trait> traits = mob.getTraits();
-        if (traits.contains(Trait.LAZY)) return 100 + mob.getRandom().nextInt(80);
-        if (traits.contains(Trait.DILIGENT)) return 30 + mob.getRandom().nextInt(30);
-        return 50 + mob.getRandom().nextInt(50);
+        float lazy = mob.strength(Trait.LAZY);
+        float diligent = mob.strength(Trait.DILIGENT);
+        int base = 50;
+        int spread = 50;
+        if (lazy > 0.0F) {
+            base = Math.round(50 + 50 * lazy);
+            spread = Math.round(50 + 30 * lazy);
+        } else if (diligent > 0.0F) {
+            base = Math.max(15, Math.round(50 - 20 * diligent));
+            spread = Math.max(15, Math.round(50 - 20 * diligent));
+        }
+        return base + mob.getRandom().nextInt(spread);
     }
 
     private float standStillChance() {
-        return mob.getTraits().contains(Trait.LAZY) ? 0.4F : 0.15F;
+        return Math.min(0.6F, 0.15F + 0.25F * mob.strength(Trait.LAZY));
     }
 }

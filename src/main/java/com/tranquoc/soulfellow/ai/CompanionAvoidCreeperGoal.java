@@ -64,7 +64,7 @@ public class CompanionAvoidCreeperGoal extends Goal {
 
     // Tầm nguy hiểm: bán kính nổ + khoảng dư theo tính cách (A3f: Dũng cảm 2, thường 3, Nhát gan 4.5).
     public static double dangerRadius(SoulfellowEntity companion, Creeper creeper) {
-        return blastRadius(creeper) + CombatStyle.creeperSafetyMargin(companion.getTraits());
+        return blastRadius(creeper) + CombatStyle.creeperSafetyMargin(companion);
     }
 
     public static boolean isArmed(Creeper creeper) {
@@ -73,7 +73,7 @@ public class CompanionAvoidCreeperGoal extends Goal {
 
     // Tầm theo dõi: ngoài tầm nguy hiểm thêm một khoảng theo tính cách; trong vùng này chưa quay về chủ.
     public static double watchRadius(SoulfellowEntity companion, Creeper creeper) {
-        return dangerRadius(companion, creeper) + CombatStyle.creeperWatchExtra(companion.getTraits());
+        return dangerRadius(companion, creeper) + CombatStyle.creeperWatchExtra(companion);
     }
 
     // Còn rít, hoặc vừa ngừng rít nhưng chưa xẹp hẳn (có thể rít lại rất nhanh).
@@ -167,7 +167,7 @@ public class CompanionAvoidCreeperGoal extends Goal {
     // A3e: đòn chém đã sẵn sàng trong tầm và creeper mới bắt đầu rít: cho chém một nhát rồi chạy.
     private boolean yieldsToStrike(Creeper creeper) {
         return companion.getTarget() == creeper
-                && creeper.getSwelling(1.0F) < CombatStyle.creeperStrikeSwelling(companion.getTraits())
+                && creeper.getSwelling(1.0F) < CombatStyle.creeperStrikeSwelling(companion)
                 && companion.getShieldControl().attackReadyIn() <= 1;
     }
 
@@ -241,7 +241,7 @@ public class CompanionAvoidCreeperGoal extends Goal {
             // Tới chỗ an toàn mà creeper vẫn rít: chuyển sang đứng chờ, không bỏ goal.
             if (!isThreat(toAvoid, dist) && isLingering(toAvoid) && dist < watchRadius(companion, toAvoid)) {
                 mode = Mode.WAIT;
-                calmTicks = CombatStyle.creeperCalmTicks(companion.getTraits());
+                calmTicks = CombatStyle.creeperCalmTicks(companion);
                 return true;
             }
             return false;
@@ -252,7 +252,7 @@ public class CompanionAvoidCreeperGoal extends Goal {
     @Override
     public void start() {
         replanIn = REPLAN_TICKS;
-        calmTicks = CombatStyle.creeperCalmTicks(companion.getTraits());
+        calmTicks = CombatStyle.creeperCalmTicks(companion);
         if (mode == Mode.FLEE) {
             companion.getNavigation().moveTo(path, WALK_SPEED);
         } else {
@@ -326,7 +326,7 @@ public class CompanionAvoidCreeperGoal extends Goal {
         companion.getNavigation().stop();
         companion.getLookControl().setLookAt(toAvoid, 30.0F, 30.0F);
         if (isLingering(toAvoid)) {
-            calmTicks = CombatStyle.creeperCalmTicks(companion.getTraits());
+            calmTicks = CombatStyle.creeperCalmTicks(companion);
         } else if (calmTicks > 0) {
             calmTicks--;
         }

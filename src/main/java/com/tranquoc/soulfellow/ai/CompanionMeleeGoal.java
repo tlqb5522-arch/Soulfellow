@@ -407,7 +407,7 @@ public class CompanionMeleeGoal extends Goal {
         this.strafing = true;
         companion.getNavigation().stop();
         this.ticksUntilNextPathRecalculation = 0; // hết hồi chiêu thì tính lại đường ngay
-        CompanionFooting.strafe(companion, CombatStyle.strafeBackward(companion.getTraits()), this.strafeSide);
+        CompanionFooting.strafe(companion, CombatStyle.strafeBackward(companion), this.strafeSide);
         companion.lookAt(target, 30.0F, 30.0F);
     }
 
@@ -433,7 +433,7 @@ public class CompanionMeleeGoal extends Goal {
         if (companion.getTarget() instanceof Creeper creeper) {
             return !pokingCreeper(creeper);
         }
-        return companion.getRandom().nextFloat() < CombatStyle.critJumpChance(companion.getTraits());
+        return companion.getRandom().nextFloat() < CombatStyle.critJumpChance(companion);
     }
 
     private void attack(LivingEntity target, boolean critical) {
@@ -559,7 +559,7 @@ public class CompanionMeleeGoal extends Goal {
     }
 
     private int reactionDelay() {
-        return CombatStyle.reactionTicks(companion.getTraits()) + companion.getRandom().nextInt(3);
+        return CombatStyle.reactionTicks(companion) + companion.getRandom().nextInt(3);
     }
 
     // Như người chơi: một đòn nạp đầy mất 20 / tốc độ đánh tick. Đánh khi đã nạp 95%.

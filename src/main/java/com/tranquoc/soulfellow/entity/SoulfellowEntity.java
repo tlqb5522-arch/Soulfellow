@@ -32,6 +32,7 @@ import com.tranquoc.soulfellow.personality.CoreTrait;
 import com.tranquoc.soulfellow.personality.Trait;
 import com.tranquoc.soulfellow.personality.TraitLevel;
 import com.tranquoc.soulfellow.personality.TraitRoller;
+import com.tranquoc.soulfellow.personality.TraitView;
 import java.util.EnumMap;
 import com.tranquoc.soulfellow.registry.CompanionRegistry;
 import com.tranquoc.soulfellow.ai.CompanionPathNavigation;
@@ -100,7 +101,7 @@ import net.minecraft.world.item.equipment.trim.ArmorTrim;
 import net.minecraft.world.item.equipment.trim.TrimMaterials;
 import net.minecraft.world.level.storage.TagValueOutput;
 
-public class SoulfellowEntity extends PathfinderMob {
+public class SoulfellowEntity extends PathfinderMob implements TraitView {
 
     public static final int DATA_VERSION = 1;
     public static final int BAG_SIZE = 27;
@@ -1243,6 +1244,18 @@ public class SoulfellowEntity extends PathfinderMob {
     public float traitStrength(Trait trait) {
         TraitLevel level = getTraitLevel(trait);
         return level == null ? 0.0F : level.strength();
+    }
+
+    // A7b: TraitView — CombatStyle, SurvivalStyle đọc tính cách qua đây.
+    @Override
+    public float strength(Trait trait) {
+        return traitStrength(trait);
+    }
+
+    // Cú đêm / Dậy sớm: tính theo giờ của Thế giới chính (như người chơi nhìn trời).
+    @Override
+    public boolean isNightTime() {
+        return this.level().isDarkOutside();
     }
 
     public void setTraitLevel(Trait trait, TraitLevel level) {

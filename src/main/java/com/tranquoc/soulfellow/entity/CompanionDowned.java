@@ -1,6 +1,7 @@
 package com.tranquoc.soulfellow.entity;
 
 import com.tranquoc.soulfellow.ai.CompanionEatGoal;
+import com.tranquoc.soulfellow.personality.SurvivalStyle;
 import java.util.UUID;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.particles.ParticleTypes;
@@ -71,7 +72,10 @@ public class CompanionDowned {
     public void enter(DamageSource source) {
         downed = true;
         cause = source;
-        ticksLeft = (BASE_SECONDS + SECONDS_PER_FOOD * companion.getHunger().getFoodLevel()) * 20;
+        // A7b: Dẻo dai +20 giây, Mảnh mai −10 giây (nhân theo mức), không dưới 10 giây.
+        int seconds = BASE_SECONDS + SECONDS_PER_FOOD * companion.getHunger().getFoodLevel()
+                + SurvivalStyle.downedBonusSeconds(companion);
+        ticksLeft = Math.max(HIT_FLOOR_SECONDS, seconds) * 20;
         reviver = null;
         companion.setHealth(1.0F);
         companion.stopUsingItem();

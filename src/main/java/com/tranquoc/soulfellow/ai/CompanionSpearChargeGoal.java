@@ -84,7 +84,7 @@ public class CompanionSpearChargeGoal extends Goal {
         if (companion.isUsingItem() && companion.getUsedItemHand() == InteractionHand.MAIN_HAND) {
             companion.stopUsingItem();
         }
-        cooldown = CombatStyle.spearChargeCooldown(companion.getTraits());
+        cooldown = CombatStyle.spearChargeCooldown(companion);
     }
 
     @Override

@@ -109,7 +109,7 @@ public final class RangedCombat {
         stack.hurtAndBreak(1, companion, InteractionHand.MAIN_HAND);
         ItemStack thrown = stack.consumeAndReturn(1, companion);
         ThrownTrident trident = Projectile.spawnProjectileFromRotation(ThrownTrident::new, level, thrown, companion,
-                0.0F, 2.5F, CombatStyle.bowInaccuracy(companion.getTraits()));
+                0.0F, 2.5F, CombatStyle.bowInaccuracy(companion));
         // Không để ai nhặt mất: đinh ba luôn bay về Companion.
         trident.pickup = AbstractArrow.Pickup.DISALLOWED;
         companion.onTridentThrown(trident, thrown.copy());
@@ -140,10 +140,10 @@ public final class RangedCombat {
         if (target == null) return "no target";
         boolean inWater = companion.isInWater();
         if (!inWater && !companion.isInWaterOrRain()) return "not wet";
-        if (!inWater && !CombatStyle.riptidesOnLand(companion.getTraits())) return "cowardly: water only";
+        if (!inWater && !CombatStyle.riptidesOnLand(companion)) return "cowardly: water only";
         double dist = companion.distanceTo(target);
-        double min = releasing ? 2.0 : CombatStyle.riptideMinRange(companion.getTraits());
-        double max = CombatStyle.riptideMaxRange(companion.getTraits()) + (releasing ? 3.0 : 0.0);
+        double min = releasing ? 2.0 : CombatStyle.riptideMinRange(companion);
+        double max = CombatStyle.riptideMaxRange(companion) + (releasing ? 3.0 : 0.0);
         if (dist < min) return String.format("too close %.1f", dist);
         if (dist > max) return String.format("too far %.1f", dist);
         if (Math.abs(target.getY() - companion.getY()) > 4.0) return "height diff";
@@ -270,7 +270,7 @@ public final class RangedCombat {
         float velocity = power * 3.0F;
         double drop = horizontal * horizontal * 0.0035 / Math.max(0.3, power * power);
         Projectile.spawnProjectileUsingShoot(arrow, level, projectile, xd, yd + drop, zd, velocity,
-                CombatStyle.bowInaccuracy(companion.getTraits()));
+                CombatStyle.bowInaccuracy(companion));
 
         bow.hurtAndBreak(1, companion, InteractionHand.MAIN_HAND);
         companion.playSound(SoundEvents.ARROW_SHOOT, 1.0F,
@@ -292,7 +292,7 @@ public final class RangedCombat {
         float power = firework ? 1.6F : 3.15F; // như người chơi
         aimAt(companion, target, power, !firework);
         crossbowItem.performShooting(level, companion, InteractionHand.MAIN_HAND, crossbow, power,
-                CombatStyle.bowInaccuracy(companion.getTraits()), null);
+                CombatStyle.bowInaccuracy(companion), null);
 
         // Game chỉ cho nhặt lại tên và tính chí mạng khi người bắn là người chơi; Companion bắn cũng vậy.
         for (AbstractArrow arrow : level.getEntitiesOfClass(AbstractArrow.class, companion.getBoundingBox().inflate(4.0),

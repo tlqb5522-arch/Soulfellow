@@ -20,6 +20,9 @@ import com.tranquoc.soulfellow.ai.RangedCombat;
 import com.tranquoc.soulfellow.control.Command;
 import com.tranquoc.soulfellow.control.Stance;
 import com.tranquoc.soulfellow.personality.Trait;
+import com.tranquoc.soulfellow.personality.TraitLevel;
+import com.tranquoc.soulfellow.personality.TraitView;
+import com.tranquoc.soulfellow.personality.SurvivalStyle;
 import com.tranquoc.soulfellow.entity.CompanionHunger;
 import com.tranquoc.soulfellow.entity.CompanionPickup;
 import com.tranquoc.soulfellow.knowledge.ItemKnowledge;
@@ -276,27 +279,27 @@ public class SoulfellowGameTest {
 
     @GameTest
     public void combatStyleFollowsTraits(GameTestHelper helper) {
-        List<Trait> sharp = List.of(Trait.SHARP_EYED, Trait.BRAVE);
-        List<Trait> clumsy = List.of(Trait.CLUMSY, Trait.LAZY);
+        TraitView sharp = TraitView.of(Trait.SHARP_EYED, Trait.BRAVE);
+        TraitView clumsy = TraitView.of(Trait.CLUMSY, Trait.LAZY);
         helper.assertTrue(CombatStyle.reactionTicks(sharp) < CombatStyle.reactionTicks(clumsy),
                 "Sharp-eyed should react faster than clumsy");
         helper.assertTrue(CombatStyle.critJumpChance(sharp) > CombatStyle.critJumpChance(clumsy),
                 "Brave should crit-jump more often than clumsy");
-        helper.assertTrue(CombatStyle.reactionTicks(List.of()) >= 2, "Reaction never below 2 ticks");
-        helper.assertValueEqual(CombatStyle.strafeBackward(List.of(Trait.BRAVE)), 0.0F, "brave strafe backward");
-        helper.assertTrue(CombatStyle.huntRange(List.of(Trait.SHARP_EYED)) > CombatStyle.huntRange(List.of(Trait.BRAVE)),
+        helper.assertTrue(CombatStyle.reactionTicks(TraitView.of()) >= 2, "Reaction never below 2 ticks");
+        helper.assertValueEqual(CombatStyle.strafeBackward(TraitView.of(Trait.BRAVE)), 0.0F, "brave strafe backward");
+        helper.assertTrue(CombatStyle.huntRange(TraitView.of(Trait.SHARP_EYED)) > CombatStyle.huntRange(TraitView.of(Trait.BRAVE)),
                 "Sharp-eyed should spot monsters farther than brave");
-        helper.assertTrue(CombatStyle.chaseLeash(List.of(Trait.BRAVE)) > CombatStyle.chaseLeash(List.of(Trait.SHARP_EYED)),
+        helper.assertTrue(CombatStyle.chaseLeash(TraitView.of(Trait.BRAVE)) > CombatStyle.chaseLeash(TraitView.of(Trait.SHARP_EYED)),
                 "Brave should chase farther");
-        helper.assertTrue(CombatStyle.unseenMemoryTicks(List.of(Trait.BRAVE)) > CombatStyle.unseenMemoryTicks(List.of()),
+        helper.assertTrue(CombatStyle.unseenMemoryTicks(TraitView.of(Trait.BRAVE)) > CombatStyle.unseenMemoryTicks(TraitView.of()),
                 "Brave should chase longer");
-        helper.assertFalse(CombatStyle.blocksMeleeAtHealth(List.of(Trait.BRAVE), 1.0F),
+        helper.assertFalse(CombatStyle.blocksMeleeAtHealth(TraitView.of(Trait.BRAVE), 1.0F),
                 "Brave at full health should not block melee");
-        helper.assertTrue(CombatStyle.blocksMeleeAtHealth(List.of(Trait.BRAVE), 0.4F),
+        helper.assertTrue(CombatStyle.blocksMeleeAtHealth(TraitView.of(Trait.BRAVE), 0.4F),
                 "Brave at low health should block melee");
-        helper.assertTrue(CombatStyle.turtlesAtHealth(List.of(Trait.COWARDLY), 0.4F),
+        helper.assertTrue(CombatStyle.turtlesAtHealth(TraitView.of(Trait.COWARDLY), 0.4F),
                 "Cowardly below half health should turtle");
-        helper.assertFalse(CombatStyle.turtlesAtHealth(List.of(), 0.4F),
+        helper.assertFalse(CombatStyle.turtlesAtHealth(TraitView.of(), 0.4F),
                 "Normal at 40% health should not turtle yet");
         helper.succeed();
     }
@@ -598,9 +601,9 @@ public class SoulfellowGameTest {
 
     @GameTest
     public void retreatThresholdsByTrait(GameTestHelper helper) {
-        helper.assertValueEqual(CombatStyle.retreatHealth(List.of(Trait.BRAVE)), 0.3F, "brave retreat");
-        helper.assertValueEqual(CombatStyle.retreatHealth(List.of()), 0.4F, "normal retreat");
-        helper.assertValueEqual(CombatStyle.retreatHealth(List.of(Trait.COWARDLY)), 0.55F, "cowardly retreat");
+        helper.assertValueEqual(CombatStyle.retreatHealth(TraitView.of(Trait.BRAVE)), 0.3F, "brave retreat");
+        helper.assertValueEqual(CombatStyle.retreatHealth(TraitView.of()), 0.4F, "normal retreat");
+        helper.assertValueEqual(CombatStyle.retreatHealth(TraitView.of(Trait.COWARDLY)), 0.55F, "cowardly retreat");
         helper.succeed();
     }
 
@@ -1086,6 +1089,73 @@ public class SoulfellowGameTest {
         helper.assertValueEqual(copy.getTraitLevel(first), com.tranquoc.soulfellow.personality.TraitLevel.MORE, "level of " + first);
         helper.assertValueEqual(copy.getCoreTrait(), original.getCoreTrait(), "core trait");
         helper.assertValueEqual(copy.traitStrength(first), 1.5F, "More is 1.5x");
+        helper.succeed();
+    }
+
+    // ---------- A7b: tác dụng của tính cách theo mức ----------
+
+    @GameTest
+    public void traitLevelsScaleCombatStyle(GameTestHelper helper) {
+        TraitView none = TraitView.of();
+        float braveLess = CombatStyle.retreatHealth(TraitView.withLevel(Trait.BRAVE, TraitLevel.LESS));
+        float braveMore = CombatStyle.retreatHealth(TraitView.withLevel(Trait.BRAVE, TraitLevel.MORE));
+        helper.assertTrue(braveLess > 0.3F && braveLess < 0.4F, "Less brave retreats between brave and normal, got " + braveLess);
+        helper.assertTrue(braveMore < 0.3F, "More brave retreats later than brave, got " + braveMore);
+        helper.assertTrue(CombatStyle.retreatHealth(TraitView.withLevel(Trait.COWARDLY, TraitLevel.MORE)) > 0.55F,
+                "More cowardly retreats earlier");
+        helper.assertValueEqual(CombatStyle.strafeBackward(TraitView.withLevel(Trait.BRAVE, TraitLevel.MORE)), 0.0F,
+                "strafe never goes forward");
+
+        helper.assertTrue(CombatStyle.retreatHealth(TraitView.of(Trait.RECKLESS)) < CombatStyle.retreatHealth(none),
+                "Reckless retreats later");
+        helper.assertTrue(CombatStyle.retreatHealth(TraitView.of(Trait.CAUTIOUS)) > CombatStyle.retreatHealth(none),
+                "Cautious retreats earlier");
+        helper.assertTrue(CombatStyle.creeperSafetyMargin(TraitView.of(Trait.CAUTIOUS)) > CombatStyle.creeperSafetyMargin(none)
+                        && CombatStyle.creeperSafetyMargin(none) > CombatStyle.creeperSafetyMargin(TraitView.of(Trait.RECKLESS)),
+                "Cautious keeps farther from creepers than reckless");
+        helper.assertFalse(CombatStyle.riptidesOnLand(TraitView.of(Trait.CAUTIOUS)), "Cautious only riptides in water");
+
+        helper.assertTrue(CombatStyle.bowInaccuracy(TraitView.of(Trait.NEAR_SIGHTED)) > CombatStyle.bowInaccuracy(TraitView.of(Trait.CLUMSY))
+                        && CombatStyle.bowInaccuracy(TraitView.of(Trait.CLUMSY)) > CombatStyle.bowInaccuracy(none)
+                        && CombatStyle.bowInaccuracy(none) > CombatStyle.bowInaccuracy(TraitView.of(Trait.SHARP_EYED)),
+                "Bow spread: near-sighted > clumsy > normal > sharp-eyed");
+        helper.assertTrue(CombatStyle.huntRange(TraitView.of(Trait.NEAR_SIGHTED)) < CombatStyle.huntRange(none),
+                "Near-sighted spots monsters closer");
+        helper.assertTrue(CombatStyle.projectileWatchRange(TraitView.of(Trait.NEAR_SIGHTED)) < CombatStyle.projectileWatchRange(none),
+                "Near-sighted notices arrows later");
+
+        helper.assertTrue(CombatStyle.chaseLeash(TraitView.of(Trait.PROTECTIVE)) < CombatStyle.chaseLeash(none)
+                        && CombatStyle.chaseLeash(none) < CombatStyle.chaseLeash(TraitView.of(Trait.INDEPENDENT)),
+                "Protective stays close, independent roams far");
+        helper.assertTrue(CombatStyle.unseenMemoryTicks(TraitView.of(Trait.VENGEFUL)) > CombatStyle.unseenMemoryTicks(none)
+                        && CombatStyle.unseenMemoryTicks(none) > CombatStyle.unseenMemoryTicks(TraitView.of(Trait.FORGIVING)),
+                "Vengeful holds a grudge, forgiving lets go");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void nightOwlAndEarlyBirdFollowTheClock(GameTestHelper helper) {
+        helper.assertTrue(CombatStyle.huntRange(TraitView.atNight(Trait.NIGHT_OWL)) > CombatStyle.huntRange(TraitView.of(Trait.NIGHT_OWL)),
+                "Night owl is sharper at night");
+        helper.assertTrue(CombatStyle.reactionTicks(TraitView.atNight(Trait.EARLY_BIRD)) > CombatStyle.reactionTicks(TraitView.atNight()),
+                "Early bird is sluggish at night");
+        helper.assertTrue(CombatStyle.reactionTicks(TraitView.of(Trait.EARLY_BIRD)) <= CombatStyle.reactionTicks(TraitView.of()),
+                "Early bird is alert by day");
+        helper.assertValueEqual(CombatStyle.huntRange(TraitView.atNight()), CombatStyle.huntRange(TraitView.of()),
+                "No clock trait: day and night are the same");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void hardyAndFrailChangeSurvival(GameTestHelper helper) {
+        helper.assertValueEqual(SurvivalStyle.downedBonusSeconds(TraitView.of(Trait.HARDY)), 20, "hardy downed bonus");
+        helper.assertValueEqual(SurvivalStyle.downedBonusSeconds(TraitView.of(Trait.FRAIL)), -10, "frail downed penalty");
+        helper.assertValueEqual(SurvivalStyle.downedBonusSeconds(TraitView.withLevel(Trait.HARDY, TraitLevel.MORE)), 30,
+                "more hardy downed bonus");
+        helper.assertValueEqual(SurvivalStyle.downedBonusSeconds(TraitView.of()), 0, "no bonus");
+        helper.assertTrue(SurvivalStyle.exhaustionScale(TraitView.of(Trait.HARDY)) < 1.0F, "Hardy gets hungry slower");
+        helper.assertTrue(SurvivalStyle.exhaustionScale(TraitView.of(Trait.FRAIL)) > 1.0F, "Frail gets hungry faster");
+        helper.assertValueEqual(SurvivalStyle.exhaustionScale(TraitView.of()), 1.0F, "normal hunger");
         helper.succeed();
     }
 }

@@ -85,7 +85,7 @@ public class CompanionRecoverGoal extends Goal {
 
     // Ngưỡng rút theo tính cách; bị từ 3 con trở lên nhắm thì rút sớm hơn 10%.
     private boolean isLowHealth() {
-        float threshold = CombatStyle.retreatHealth(companion.getTraits());
+        float threshold = CombatStyle.retreatHealth(companion);
         if (countThreats(THREAT_SCAN) >= 3) {
             threshold += 0.1F;
         }

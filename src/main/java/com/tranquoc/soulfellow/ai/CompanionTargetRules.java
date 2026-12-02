@@ -75,7 +75,7 @@ public final class CompanionTargetRules {
         if (owner == null) {
             return true;
         }
-        double max = CombatStyle.chaseLeash(companion.getTraits());
+        double max = CombatStyle.chaseLeash(companion);
         return owner.distanceToSqr(target) <= max * max && owner.distanceToSqr(companion) <= max * max;
     }
 }
