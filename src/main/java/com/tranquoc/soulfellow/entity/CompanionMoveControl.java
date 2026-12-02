@@ -3,6 +3,7 @@ package com.tranquoc.soulfellow.entity;
 import com.tranquoc.soulfellow.personality.SurvivalStyle;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.entity.ai.control.MoveControl;
 
 // A5a: như người chơi, đói (no từ 6 trở xuống) thì không chạy nhanh được.
@@ -14,8 +15,7 @@ public class CompanionMoveControl extends MoveControl<SoulfellowEntity> {
     public static final double SPRINT_THRESHOLD = 1.25;
     private static final double HUNGRY_MAX_SPEED = 1.2;
     private static final double SWIM_HORIZONTAL = 0.012;
-    private static final double SWIM_VERTICAL = 0.12;
-
+    private static final double SWIM_VERTICAL = 0.06;
     private final SoulfellowEntity companion;
 
     public CompanionMoveControl(SoulfellowEntity companion) {
@@ -64,5 +64,7 @@ public class CompanionMoveControl extends MoveControl<SoulfellowEntity> {
         companion.setSpeed(newSpeed);
         companion.setDeltaMovement(companion.getDeltaMovement().add(
                 newSpeed * xd * SWIM_HORIZONTAL, newSpeed * yd * SWIM_VERTICAL, newSpeed * zd * SWIM_HORIZONTAL));
-    }
+        // Không để tốc độ lên/xuống dồn tích (tới mặt nước sẽ vọt lên trời).
+        Vec3 v = companion.getDeltaMovement();
+        companion.setDeltaMovement(v.x, Mth.clamp(v.y, -0.15, 0.08), v.z);    }
 }

@@ -3,14 +3,14 @@
   "category": "misc",
   "pattern": [
     "BAB",
-    "PPP",
-    "DDD"
+    "CPC",
+    "PPP"
   ],
   "key": {
     "B": "minecraft:bone_block",
     "A": "minecraft:amethyst_shard",
-    "P": "minecraft:polished_deepslate",
-    "D": "minecraft:cobbled_deepslate"
+    "C": "#minecraft:candles",
+    "P": "minecraft:polished_deepslate"
   },
   "result": {
     "id": "soulfellow:soul_altar",

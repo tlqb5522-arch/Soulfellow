@@ -59,7 +59,7 @@ public class SoulfellowRenderer
         super.setupRotations(state, poseStack, bodyRot, entityScale);
         float swimAmount = state.swimAmount;
         if (swimAmount > 0.0F) {
-            float targetRotationX = -90.0F - state.xRot;
+            float targetRotationX = -90.0F; // nằm ngang cố định; đầu tự ngẩng theo HumanoidModel
             float rotationX = Mth.lerp(swimAmount, 0.0F, targetRotationX);
             poseStack.rotateAround(Axis.XP.rotationDegrees(rotationX), 0.0F, state.boundingBoxHeight / 2.0F / entityScale, 0.0F);
         }

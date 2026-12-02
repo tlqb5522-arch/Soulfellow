@@ -179,6 +179,7 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
     private PathNavigation waterNavigation;
     private boolean diving;          // đang lặn theo chủ / mục tiêu (không nổi lên)
     private boolean catchingBreath;  // hơi sắp hết: bơi lên, thở đầy mới thôi
+    private int swimPoseTicks;       // giữ tư thế bơi thêm một lúc sau khi ngừng, tránh bật tắt liên tục
     // A5b: đang ăn (CompanionEatGoal bật/tắt) thì không tự đổi vũ khí.
     private boolean eating;
     // A5b3: đang trốn trong hộp tự xây để hồi máu.
@@ -306,17 +307,32 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
         }
     }
 
-    // Tư thế bơi (nằm ngang) khi đang bơi dưới nước có chủ đích, như người chơi bơi nhanh.
+    // Tư thế bơi (nằm ngang) khi đang bơi đi dưới nước có chủ đích, như người chơi bơi nhanh.
+    // Tới gần chủ hoặc hết đường thì đứng lại gần như ngay; chỉ giữ thêm vài tick để khỏi giật lúc tính lại đường.
     @Override
     public void updateSwimming() {
         if (!this.level().isClientSide()) {
-            this.setSwimming(this.isEffectiveAi() && isSwimmingUnderwater());
+            Player owner = getOwnerPlayer();
+            boolean arrived = owner != null && owner.distanceToSqr(this) < 2.5 * 2.5;
+            boolean moving = !arrived && (!this.getNavigation().isDone() || this.getDeltaMovement().horizontalDistanceSqr() > 0.0025);
+            if (isSwimmingUnderwater() && moving) {
+                swimPoseTicks = 4;
+            } else if (swimPoseTicks > 0) {
+                swimPoseTicks--;
+            }
+            this.setSwimming(this.isEffectiveAi() && isSwimmingUnderwater() && swimPoseTicks > 0);
         }
     }
 
     @Override
     public boolean isPushedByFluid() {
         return !this.isSwimming();
+    }
+
+    // Như Drowned: hình bơi theo cờ bơi (game chỉ xét tư thế SWIMMING, mob không tự đổi tư thế).
+    @Override
+    public boolean isVisuallySwimming() {
+        return this.isSwimming() && !this.isPassenger();
     }
 
     @Override

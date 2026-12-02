@@ -2,17 +2,16 @@
   "type": "minecraft:crafting_shaped",
   "category": "misc",
   "pattern": [
-    "PBP",
-    " P ",
-    "DDD"
+    "PPP",
+    " B ",
+    "PPP"
   ],
   "key": {
     "B": "minecraft:bone_block",
-    "P": "minecraft:polished_deepslate",
-    "D": "minecraft:cobbled_deepslate"
+    "P": "minecraft:polished_deepslate"
   },
   "result": {
     "id": "soulfellow:soul_pedestal",
-    "count": 1
+    "count":1
   }
 }

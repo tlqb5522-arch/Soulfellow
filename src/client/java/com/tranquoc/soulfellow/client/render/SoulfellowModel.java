@@ -28,6 +28,11 @@ public class SoulfellowModel extends HumanoidModel<SoulfellowRenderState> {
     @Override
     public void setupAnim(SoulfellowRenderState state) {
         super.setupAnim(state);
+        // A8b: đang bơi (nằm ngang) thì đầu nhìn thẳng theo thân, không quay ngang (như người chơi bơi).
+        if (state.swimAmount > 0.0F) {
+            this.head.yRot = Mth.lerp(state.swimAmount, this.head.yRot, 0.0F);
+            this.head.zRot = Mth.lerp(state.swimAmount, this.head.zRot, 0.0F);
+        }
         float k = state.kneel; // 1 = quỳ hẳn, 0 = đứng; ở giữa là đang đứng dậy
         if (k <= 0.0F) {
             return;

@@ -29,9 +29,10 @@ public class CompanionBreathGoal extends Goal {
         return companion.isCatchingBreath() && companion.isEyeInFluid(FluidTags.WATER) && !companion.isDowned();
     }
 
+    // Đã bắt đầu đi lấy hơi thì giữ tới khi thở đầy, kể cả lúc đầu đã nhô khỏi mặt nước (tránh bật tắt liên tục).
     @Override
     public boolean canContinueToUse() {
-        return canUse();
+        return companion.isCatchingBreath() && companion.isInWater() && !companion.isDowned();
     }
 
     @Override
@@ -47,6 +48,15 @@ public class CompanionBreathGoal extends Goal {
 
     @Override
     public void tick() {
+        // Đầu đã ở trên mặt nước: đứng yên thở, không tìm đường nữa.
+        if (!companion.isEyeInFluid(FluidTags.WATER)) {
+            if (!companion.getNavigation().isDone()) {
+                companion.getNavigation().stop();
+            }
+            spot = null;
+            rescan = 0;
+            return;
+        }
         if (--rescan <= 0) {
             rescan = RESCAN;
             spot = findAirSpot(companion.level(), companion.blockPosition());

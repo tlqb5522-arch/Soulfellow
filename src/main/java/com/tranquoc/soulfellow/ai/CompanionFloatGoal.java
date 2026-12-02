@@ -28,8 +28,10 @@ public class CompanionFloatGoal extends net.minecraft.world.entity.ai.goal.Goal 
 
     @Override
     public void tick() {
-        // Đang bơi lên lấy hơi thì đạp liên tục; bình thường như game (80%).
-        if (companion.isCatchingBreath() || companion.getRandom().nextFloat() < 0.8F) {
+        // Đi lấy hơi mà đầu còn dưới nước: đạp mạnh lên. Đầu đã lên khỏi mặt nước: đạp nhẹ như game (80%) để giữ nổi.
+        // Đang bơi dưới nước thì bộ điều khiển bơi đã lo việc lên xuống, không đạp thêm.
+        boolean pushUp = companion.isCatchingBreath() && companion.isEyeInFluid(FluidTags.WATER) && !companion.isSwimmingUnderwater();
+        if (pushUp || companion.getRandom().nextFloat() < 0.8F) {
             companion.getJumpControl().jump();
         }
     }

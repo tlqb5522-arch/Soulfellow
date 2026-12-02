@@ -25,16 +25,23 @@ import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
-// A4c1: Bàn tế linh hồn — bệ đá đen hai tầng, trụ khắc phù văn phát sáng, chậu "hồ linh hồn" trên đỉnh,
-// bốn ngọn nến xương cháy lửa linh hồn ở bốn góc. Đặt Vòng liên kết vào chậu: vòng lơ lửng, xoay.
+// A4c1: Bàn tế linh hồn — nền đá hai bậc, trụ thô khắc phù văn, mặt bàn cao chứa "hồ linh hồn",
+// bốn cụm nến xương cháy lửa linh hồn ở bốn góc. Đặt Vòng liên kết vào chậu: vòng lơ lửng, xoay.
 // A4c2: Bàn tế tick phía server để chạy nghi lễ hồi sinh (SoulRitual).
 public class SoulAltarBlock extends Block implements EntityBlock {
+    // Khớp mô hình trùng tu: mặt bàn cao tới 21.5/16 (giống hàng rào cao hơn 1 khối).
     private static final VoxelShape SHAPE = Shapes.or(
-            Block.box(0, 0, 0, 16, 3, 16),
-            Block.box(2, 3, 2, 14, 5, 14),
-            Block.box(5, 5, 5, 11, 10, 11),
-            Block.box(3, 10, 3, 13, 14, 13));
-    private static final double[][] CANDLE_TIPS = {{2, 2}, {14, 2}, {2, 14}, {14, 14}};
+            Block.box(0, 0, 0, 16, 5, 16),
+            Block.box(2.5, 5, 2.5, 13.5, 16, 13.5),
+            Block.box(1, 16, 1, 15, 18.5, 15),
+            Block.box(0.5, 18.5, 0.5, 15.5, 21.5, 15.5));
+
+    // Đỉnh ngọn lửa của các cây nến đang cháy: {x, y, z} theo pixel (khớp soul_altar.json).
+    private static final double[][] CANDLE_TIPS = {
+            {0.2, 8.4, 0.2}, {15.8, 9.2, 0.2}, {15.8, 8.0, 15.8}, {0.2, 9.6, 15.8},
+            {1.85, 5.9, -0.05}, {16.05, 6.4, 1.85}, {14.15, 5.5, 16.05}, {-0.05, 6.9, 14.15}};
+    private static final double POOL_Y = 20.6 / 16.0;
+    private static final double ORB_Y = 23.5 / 16.0;
 
     public SoulAltarBlock(final Properties properties) {
         super(properties);
@@ -72,17 +79,33 @@ public class SoulAltarBlock extends Block implements EntityBlock {
         return InteractionResult.SUCCESS;
     }
 
-    // Lửa linh hồn lập lòe trên bốn ngọn nến; có vòng trên bàn thì hồn bốc lên từ chậu.
+    // Lửa nến lập lòe; hồ linh hồn luôn tỏa hơi lửa nhẹ và hạt hồn quanh viên hồn lơ lửng.
+    // Có vòng trên bàn thì hồn bốc lên dày hơn.
     @Override
     public void animateTick(final BlockState state, final Level level, final BlockPos pos, final RandomSource random) {
-        if (random.nextInt(4) == 0) {
+        double x = pos.getX();
+        double y = pos.getY();
+        double z = pos.getZ();
+        if (random.nextInt(3) == 0) {
             double[] tip = CANDLE_TIPS[random.nextInt(CANDLE_TIPS.length)];
-            level.addParticle(ParticleTypes.SOUL_FIRE_FLAME, pos.getX() + tip[0] / 16.0, pos.getY() + 9.8 / 16.0,
-                    pos.getZ() + tip[1] / 16.0, 0.0, 0.005, 0.0);
+            level.addParticle(ParticleTypes.SOUL_FIRE_FLAME, x + tip[0] / 16.0, y + tip[1] / 16.0, z + tip[2] / 16.0,
+                    0.0, 0.005, 0.0);
         }
-        if (level.getBlockEntity(pos) instanceof SoulAltarBlockEntity altar && !altar.isEmpty() && random.nextInt(3) == 0) {
-            level.addParticle(ParticleTypes.SOUL, pos.getX() + 0.3 + random.nextDouble() * 0.4, pos.getY() + 0.85,
-                    pos.getZ() + 0.3 + random.nextDouble() * 0.4, 0.0, 0.03, 0.0);
+        // Hơi lửa linh hồn bốc lên từ mặt hồ (kể cả khi bàn trống).
+        if (random.nextInt(2) == 0) {
+            level.addParticle(ParticleTypes.SOUL_FIRE_FLAME, x + 0.2 + random.nextDouble() * 0.6, y + POOL_Y,
+                    z + 0.2 + random.nextDouble() * 0.6, 0.0, 0.01 + random.nextDouble() * 0.01, 0.0);
+        }
+        // Đốm hồn trôi quanh viên hồn lơ lửng.
+        if (random.nextInt(6) == 0) {
+            double angle = random.nextDouble() * Math.PI * 2.0;
+            level.addParticle(ParticleTypes.SOUL, x + 0.5 + Math.cos(angle) * 0.25, y + ORB_Y,
+                    z + 0.5 + Math.sin(angle) * 0.25, 0.0, 0.015, 0.0);
+        }
+        boolean hasBracelet = level.getBlockEntity(pos) instanceof SoulAltarBlockEntity altar && !altar.isEmpty();
+        if (hasBracelet && random.nextInt(2) == 0) {
+            level.addParticle(ParticleTypes.SOUL, x + 0.3 + random.nextDouble() * 0.4, y + POOL_Y + 0.05,
+                    z + 0.3 + random.nextDouble() * 0.4, 0.0, 0.03, 0.0);
         }
     }
 

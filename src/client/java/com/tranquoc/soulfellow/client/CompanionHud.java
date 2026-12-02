@@ -17,12 +17,14 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
+import net.minecraft.tags.FluidTags;
 import net.minecraft.util.Mth;
 
 // A5d: thanh máu / đói / giáp của Companion trên màn hình chủ, vẽ bằng đúng biểu tượng của game.
 // - Bên phải màn hình, giữa theo chiều dọc (tránh bản đồ mini ở góc trên và biểu tượng hiệu ứng).
 // - Tối đa 3 Companion của mình ở gần (trong tầm client thấy), gần nhất lên trước.
-// - Mỗi Companion: dòng tên (kèm trạng thái), giáp (nếu có), tim (cả tim vàng hấp thụ), đùi gà.
+// - Mỗi Companion: dòng tên (kèm trạng thái), giáp (nếu có), tim (cả tim vàng hấp thụ), bong bóng hơi
+//   (A8b: như người chơi, chỉ hiện khi ở dưới nước hoặc hơi chưa đầy), đùi gà.
 // - Phím bật/tắt (mặc định J, đổi được trong Điều khiển).
 public final class CompanionHud {
     private static final Identifier ID = Soulfellow.id("companion_hud");
@@ -38,6 +40,9 @@ public final class CompanionHud {
     private static final Identifier ARMOR_EMPTY = Identifier.withDefaultNamespace("hud/armor_empty");
     private static final Identifier ARMOR_HALF = Identifier.withDefaultNamespace("hud/armor_half");
     private static final Identifier ARMOR_FULL = Identifier.withDefaultNamespace("hud/armor_full");
+    private static final Identifier AIR = Identifier.withDefaultNamespace("hud/air");
+    private static final Identifier AIR_BURSTING = Identifier.withDefaultNamespace("hud/air_bursting");
+    private static final Identifier AIR_EMPTY = Identifier.withDefaultNamespace("hud/air_empty");
 
     private static final int MAX_SHOWN = 3;
     private static final double RANGE = 64.0;
@@ -105,7 +110,17 @@ public final class CompanionHud {
 
     private static int height(SoulfellowEntity companion) {
         int heartRows = Math.max(1, Mth.ceil(heartSlots(companion) / 10.0F));
-        return LINE + (companion.getArmorValue() > 0 ? LINE : 0) + heartRows * LINE + LINE;
+        return LINE + (companion.getArmorValue() > 0 ? LINE : 0) + heartRows * LINE + (showsAir(companion) ? LINE : 0) + LINE;
+    }
+
+    // A8b: như thanh hơi người chơi — hiện khi đầu ở dưới nước hoặc hơi chưa đầy.
+    private static boolean showsAir(SoulfellowEntity companion) {
+        return companion.isEyeInFluid(FluidTags.WATER) || companion.getAirSupply() < companion.getMaxAirSupply();
+    }
+
+    // Như Gui.getCurrentAirSupplyBubble của game.
+    private static int bubbles(int air, int maxAir, int offset) {
+        return Mth.ceil((float) ((air + offset) * 10) / maxAir);
     }
 
     private static int extractCompanion(GuiGraphicsExtractor graphics, Font font, SoulfellowEntity companion, int right, int y) {
@@ -175,6 +190,28 @@ public final class CompanionHud {
             }
         }
         y += Math.max(1, Mth.ceil(slots / 10.0F)) * LINE;
+
+        // Bong bóng hơi: phía trên đùi gà, đầy từ phải sang trái như người chơi; bong bóng sắp mất thì vỡ.
+        if (showsAir(companion)) {
+            int maxAir = companion.getMaxAirSupply();
+            int air = Math.clamp(companion.getAirSupply(), 0, maxAir);
+            boolean underwater = companion.isEyeInFluid(FluidTags.WATER);
+            int full = bubbles(air, maxAir, -2);
+            int popping = bubbles(air, maxAir, 0);
+            for (int i = 1; i <= 10; i++) {
+                int x = right - (i - 1) * STEP - ICON;
+                Identifier sprite;
+                if (i <= full) {
+                    sprite = AIR;
+                } else if (i == popping && underwater) {
+                    sprite = AIR_BURSTING;
+                } else {
+                    sprite = AIR_EMPTY;
+                }
+                graphics.blitSprite(RenderPipelines.GUI_TEXTURED, sprite, x, y, ICON, ICON);
+            }
+            y += LINE;
+        }
 
         // Đùi gà: như người chơi, đầy từ phải sang trái.
         int food = companion.getSyncedFood();
