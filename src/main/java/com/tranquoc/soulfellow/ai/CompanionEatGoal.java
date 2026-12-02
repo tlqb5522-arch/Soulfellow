@@ -1,13 +1,12 @@
 package com.tranquoc.soulfellow.ai;
 
 import com.tranquoc.soulfellow.entity.SoulfellowEntity;
+import com.tranquoc.soulfellow.knowledge.ItemKnowledge;
 import java.util.EnumSet;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.SimpleContainer;
-import net.minecraft.world.effect.MobEffectCategory;
-import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
@@ -17,9 +16,6 @@ import net.minecraft.world.food.FoodConstants;
 import net.minecraft.world.food.FoodProperties;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.item.component.Consumable;
-import net.minecraft.world.item.consume_effects.ApplyStatusEffectsConsumeEffect;
-import net.minecraft.world.item.consume_effects.ConsumeEffect;
 
 // A5b: Companion tự ăn như người chơi.
 // - Đổi món ăn lên tay chính (vũ khí cất tạm vào đúng ô túi đó), ăn hết thời gian như người chơi, ăn xong cầm lại vũ khí.
@@ -236,35 +232,14 @@ public class CompanionEatGoal extends Goal {
         return -1;
     }
 
-    // Món ăn hằng ngày: có giá trị no, không gây hiệu ứng xấu, không phải đồ để dành.
+    // Món ăn hằng ngày: có giá trị no, không gây hiệu ứng xấu, không phải đồ để dành (A6a: theo ItemKnowledge).
     public static boolean isEverydayFood(ItemStack stack) {
-        if (stack.isEmpty() || !stack.has(DataComponents.FOOD)) {
-            return false;
-        }
-        if (stack.is(Items.ENCHANTED_GOLDEN_APPLE) // dành để hồi sinh (A4)
-                || stack.is(Items.GOLDEN_APPLE)    // để dành cấp cứu
-                || stack.is(Items.CHORUS_FRUIT)) { // chỉ ăn khi cần thoát thân
-            return false;
-        }
-        return !isHarmful(stack);
+        return ItemKnowledge.role(stack) == ItemKnowledge.Role.FOOD;
     }
 
     // Có hiệu ứng xấu khi ăn (Thịt thối, Mắt nhện, Cá nóc, Khoai tây độc, Thịt gà sống...).
     public static boolean isHarmful(ItemStack stack) {
-        Consumable consumable = stack.get(DataComponents.CONSUMABLE);
-        if (consumable == null) {
-            return false;
-        }
-        for (ConsumeEffect effect : consumable.onConsumeEffects()) {
-            if (effect instanceof ApplyStatusEffectsConsumeEffect apply) {
-                for (MobEffectInstance instance : apply.effects()) {
-                    if (instance.getEffect().value().getCategory() == MobEffectCategory.HARMFUL) {
-                        return true;
-                    }
-                }
-            }
-        }
-        return false;
+        return ItemKnowledge.hasHarmfulEffect(stack);
     }
 
     // Khoảng cách tới con địch gần nhất (mục tiêu của mình, hoặc con đang nhắm mình / chủ). Không có thì trả về vô cực.

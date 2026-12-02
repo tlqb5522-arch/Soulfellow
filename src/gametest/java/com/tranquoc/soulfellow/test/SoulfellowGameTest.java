@@ -19,6 +19,7 @@ import com.tranquoc.soulfellow.control.Stance;
 import com.tranquoc.soulfellow.personality.Trait;
 import com.tranquoc.soulfellow.entity.CompanionHunger;
 import com.tranquoc.soulfellow.entity.CompanionPickup;
+import com.tranquoc.soulfellow.knowledge.ItemKnowledge;
 import com.tranquoc.soulfellow.entity.SoulfellowEntity;
 import com.tranquoc.soulfellow.menu.SoulfellowMenu;
 import com.tranquoc.soulfellow.registry.CompanionRecord;
@@ -848,6 +849,54 @@ public class SoulfellowGameTest {
         helper.assertTrue(companion.getHunger().getFoodLevel() == 20, "Full food");
         helper.assertTrue(companion.getGeneration() == 2, "Generation goes up by one");
         helper.assertTrue(companion.getMainHandItem().isEmpty() && companion.getBag().isEmpty(), "Comes back empty-handed");
+        helper.succeed();
+    }
+
+    // ---------- A6a: hiểu biết vật phẩm ----------
+
+    private static void assertRole(GameTestHelper helper, net.minecraft.world.item.Item item, ItemKnowledge.Role expected) {
+        ItemKnowledge.Role actual = ItemKnowledge.role(new ItemStack(item));
+        helper.assertTrue(actual == expected, item + " should be " + expected + " but was " + actual);
+    }
+
+    @GameTest
+    public void itemKnowledgeKnowsEveryRole(GameTestHelper helper) {
+        assertRole(helper, Items.ENCHANTED_GOLDEN_APPLE, ItemKnowledge.Role.REVIVAL_ITEM);
+        assertRole(helper, Items.GOLDEN_APPLE, ItemKnowledge.Role.EMERGENCY_FOOD);
+        assertRole(helper, Items.CHORUS_FRUIT, ItemKnowledge.Role.EMERGENCY_FOOD);
+        assertRole(helper, Items.ROTTEN_FLESH, ItemKnowledge.Role.HARMFUL_FOOD);
+        assertRole(helper, Items.BREAD, ItemKnowledge.Role.FOOD);
+        assertRole(helper, Items.TNT, ItemKnowledge.Role.DANGEROUS);
+        assertRole(helper, Items.LAVA_BUCKET, ItemKnowledge.Role.DANGEROUS);
+        assertRole(helper, Items.ELYTRA, ItemKnowledge.Role.RESERVED);
+        assertRole(helper, Items.ENDER_PEARL, ItemKnowledge.Role.RESERVED);
+        assertRole(helper, Items.TOTEM_OF_UNDYING, ItemKnowledge.Role.RESERVED);
+        assertRole(helper, Items.DIAMOND_SWORD, ItemKnowledge.Role.WEAPON);
+        assertRole(helper, Items.SHIELD, ItemKnowledge.Role.WEAPON);
+        assertRole(helper, Items.IRON_CHESTPLATE, ItemKnowledge.Role.ARMOR);
+        assertRole(helper, Items.IRON_PICKAXE, ItemKnowledge.Role.TOOL);
+        assertRole(helper, Items.COBBLESTONE, ItemKnowledge.Role.FILLER_BLOCK);
+        assertRole(helper, Items.OAK_PLANKS, ItemKnowledge.Role.FILLER_BLOCK);
+        assertRole(helper, Items.POPPY, ItemKnowledge.Role.OTHER);
+        assertRole(helper, Items.CARVED_PUMPKIN, ItemKnowledge.Role.OTHER);
+        helper.assertTrue(ItemKnowledge.isForbiddenToUse(new ItemStack(Items.TNT)), "TNT is never used");
+        helper.assertFalse(CompanionPickup.wantsToPickUp(new ItemStack(Items.ELYTRA)), "Elytra is left for the owner");
+        helper.assertFalse(CompanionPickup.wantsToPickUp(new ItemStack(Items.ENDER_PEARL)), "Ender pearls are left for the owner");
+        helper.assertTrue(ItemKnowledge.describe(new ItemStack(Items.TNT)).contains("Mình không dùng"), "TNT refusal explains why");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void companionNeverWearsElytraByItself(GameTestHelper helper) {
+        helper.setBlock(1, 0, 1, Blocks.STONE);
+        SoulfellowEntity companion = helper.spawnWithNoFreeWill(ModEntities.SOULFELLOW, 1, 1, 1);
+        companion.getBag().setItem(0, new ItemStack(Items.ELYTRA));
+        companion.autoEquip();
+        helper.assertTrue(companion.getItemBySlot(EquipmentSlot.CHEST).isEmpty(), "Elytra is not worn");
+        helper.assertTrue(companion.getBag().getItem(0).is(Items.ELYTRA), "Elytra stays in the bag");
+        companion.getBag().setItem(1, new ItemStack(Items.IRON_CHESTPLATE));
+        companion.autoEquip();
+        helper.assertTrue(companion.getItemBySlot(EquipmentSlot.CHEST).is(Items.IRON_CHESTPLATE), "Real armor is still worn");
         helper.succeed();
     }
 }
