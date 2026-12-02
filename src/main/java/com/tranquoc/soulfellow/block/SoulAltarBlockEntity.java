@@ -12,15 +12,16 @@ import net.minecraft.world.level.storage.ValueInput;
 // Bàn tế linh hồn: giữa bàn đặt Vòng liên kết.
 // A4c2: giữ trạng thái nghi lễ đang chạy. Không lưu xuống đĩa: unload giữa chừng thì nghi lễ bắt đầu lại, không mất đồ.
 // Bước 2: soulTier = bậc của vòng đang chứa linh hồn trên bàn (0: không có). Chỉ gửi xuống client để hiện gợi ý trên bệ.
-// Thêm: conditionHint = điều kiện môi trường còn thiếu (Lửa trại, ban đêm, Neo hồi sinh...), hiện chữ trên Bàn tế.
+// Điều kiện môi trường còn thiếu được báo bằng chữ đỏ trên thanh công cụ (SoulRitual.notifyMissingCondition).
 public class SoulAltarBlockEntity extends SoulItemHolderBlockEntity {
     int checkCooldown;
     int ritualTicks = -1; // -1: không có nghi lễ
     int ritualTier;
     UUID ritualCompanion;
+    // Câu báo thiếu điều kiện đã gửi gần nhất và thời gian chờ nhắc lại (chỉ phía server, không lưu).
+    String lastHint = "";
+    int hintCooldown;
     private int soulTier;
-    // Điều kiện môi trường còn thiếu (câu báo của SoulRitual.missingCondition); "" = đủ. Gửi xuống client để hiện trên Bàn tế.
-    private String conditionHint = "";
 
     public SoulAltarBlockEntity(final BlockPos pos, final BlockState state) {
         super(ModBlocks.SOUL_ALTAR_ENTITY, pos, state);
@@ -41,18 +42,6 @@ public class SoulAltarBlockEntity extends SoulItemHolderBlockEntity {
         }
     }
 
-    public String getConditionHint() {
-        return conditionHint;
-    }
-
-    void setConditionHint(String hint) {
-        String value = hint == null ? "" : hint;
-        if (!this.conditionHint.equals(value)) {
-            this.conditionHint = value;
-            markUpdated();
-        }
-    }
-
     void resetRitual() {
         ritualTicks = -1;
         ritualTier = 0;
@@ -64,14 +53,12 @@ public class SoulAltarBlockEntity extends SoulItemHolderBlockEntity {
     protected void loadAdditional(final ValueInput input) {
         super.loadAdditional(input);
         this.soulTier = input.getIntOr("SoulTier", 0);
-        this.conditionHint = input.getStringOr("ConditionHint", "");
     }
 
     @Override
     public CompoundTag getUpdateTag(final HolderLookup.Provider registries) {
         CompoundTag tag = super.getUpdateTag(registries);
         tag.putInt("SoulTier", this.soulTier);
-        tag.putString("ConditionHint", this.conditionHint);
         return tag;
     }
 

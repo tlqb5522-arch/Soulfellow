@@ -1,6 +1,5 @@
 package com.tranquoc.soulfellow.client.render;
 
-// Chữ lơ lửng trên Bàn tế: điều kiện môi trường còn thiếu cho nghi lễ.
+// Trạng thái vẽ Bàn tế: hiện chỉ có vòng lơ lửng (dùng chung với Bệ), giữ lớp riêng để mở rộng sau.
 public class SoulAltarRenderState extends SoulItemHolderRenderState {
-    public String condition;       // null: không hiện
 }

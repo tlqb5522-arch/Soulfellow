@@ -8,6 +8,7 @@ import com.tranquoc.soulfellow.registry.ModComponents;
 import com.tranquoc.soulfellow.registry.RecordState;
 import java.util.UUID;
 import java.util.function.Predicate;
+import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponents;
@@ -48,6 +49,11 @@ public final class SoulRitual {
     public static final int RITUAL_TICKS = PHASE_TICKS * 3;
     public static final long TICKS_PER_DAY = 24000L;
     private static final int CHECK_INTERVAL = 10;
+    // Thông báo đỏ trên thanh công cụ khi thiếu điều kiện: nhắc lại mỗi 2 giây cho người chơi trong 8 khối.
+    private static final int HINT_REPEAT_TICKS = 40;
+    private static final double HINT_RANGE = 8.0;
+    // Mặt hồ linh hồn của mô hình Bàn tế (20.6/16 khối).
+    private static final double POOL_HEIGHT = 1.3;
     // Số bình minh linh hồn phải chờ sau nghi lễ (theo đồng hồ Thế giới chính: ngủ qua đêm thì tính luôn).
     private static final int[] REST_DAYS = {1, 2, 3, 4, 5, 6, 8};
 
@@ -293,9 +299,30 @@ public final class SoulRitual {
         CompanionRecord record = soulRecord(level, altar.getItem());
         int tier = record == null ? 0 : clampTier(BondBraceletItem.getTier(altar.getItem()));
         altar.setSoulTier(tier);
-        altar.setConditionHint(tier > 0 ? missingCondition(level, pos, tier) : null);
+        notifyMissingCondition(level, pos, altar, tier > 0 && !altar.isRitualRunning() ? missingCondition(level, pos, tier) : null);
         for (Role role : Role.values()) {
             setAwake(level, role.pedestalPos(pos), tier > 0 && pedestalReady(level, pos, tier, role));
+        }
+    }
+
+    // Gửi câu báo thiếu điều kiện (chữ đỏ, thanh công cụ) cho người chơi gần Bàn tế:
+    // ngay khi câu báo đổi, sau đó nhắc lại mỗi HINT_REPEAT_TICKS tick cho tới khi đủ điều kiện.
+    private static void notifyMissingCondition(ServerLevel level, BlockPos pos, SoulAltarBlockEntity altar, String hint) {
+        if (hint == null) {
+            altar.lastHint = "";
+            altar.hintCooldown = 0;
+            return;
+        }
+        boolean changed = !hint.equals(altar.lastHint);
+        altar.hintCooldown -= CHECK_INTERVAL;
+        if (!changed && altar.hintCooldown > 0) {
+            return;
+        }
+        altar.lastHint = hint;
+        altar.hintCooldown = HINT_REPEAT_TICKS;
+        Component message = Component.literal(hint).withStyle(ChatFormatting.RED);
+        for (Player player : level.getEntitiesOfClass(Player.class, new AABB(pos).inflate(HINT_RANGE))) {
+            player.sendOverlayMessage(message);
         }
     }
 
@@ -331,7 +358,7 @@ public final class SoulRitual {
     private static void abort(ServerLevel level, BlockPos pos, SoulAltarBlockEntity altar) {
         altar.resetRitual();
         Vec3 c = Vec3.atCenterOf(pos);
-        level.sendParticles(ParticleTypes.SMOKE, c.x, pos.getY() + 1.0, c.z, 12, 0.3, 0.2, 0.3, 0.01);
+        level.sendParticles(ParticleTypes.SMOKE, c.x, pos.getY() + POOL_HEIGHT, c.z, 12, 0.3, 0.2, 0.3, 0.01);
         level.playSound(null, pos, SoundEvents.FIRE_EXTINGUISH, SoundSource.BLOCKS, 0.8F, 0.8F);
     }
 
@@ -382,7 +409,7 @@ public final class SoulRitual {
 
     private static void playPhase(ServerLevel level, BlockPos pos, int tier, int t) {
         Vec3 c = Vec3.atCenterOf(pos);
-        double top = pos.getY() + 1.0;
+        double top = pos.getY() + POOL_HEIGHT;
 
         if (t < PHASE_TICKS) {
             // Màn 1: hồn từ 4 bệ trôi về Bàn tế.
