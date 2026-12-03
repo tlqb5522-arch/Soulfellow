@@ -29,6 +29,7 @@ import com.tranquoc.soulfellow.ai.RangedCombat;
 import com.tranquoc.soulfellow.ai.CompanionTargetRules;
 import com.tranquoc.soulfellow.ai.WeaponSwitcher;
 import com.tranquoc.soulfellow.ai.StayGoal;
+import com.tranquoc.soulfellow.ai.CompanionClimbGoal;
 import com.tranquoc.soulfellow.command.CompanionCommands;
 import com.tranquoc.soulfellow.item.BondBraceletItem;
 import com.tranquoc.soulfellow.control.Command;
@@ -53,6 +54,7 @@ import java.util.EnumSet;
 import java.util.List;
 import java.util.UUID;
 import java.util.stream.Collectors;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.component.DataComponents;
@@ -97,6 +99,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.entity.projectile.arrow.ThrownTrident;
 import net.minecraft.world.item.enchantment.EnchantmentEffectComponents;
 import net.minecraft.world.item.enchantment.EnchantmentHelper;
+import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.world.food.FoodConstants;
 import net.minecraft.world.level.Level;
@@ -210,6 +213,7 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
     private boolean registryChecked = false;
 
     private final CompanionController controller;
+    private CompanionClimbGoal climbGoal; // A8d: để /companion debug đọc lý do không leo
 
     public SoulfellowEntity(EntityType<? extends PathfinderMob> type, Level level) {
         super(type, level);
@@ -379,6 +383,9 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
         this.goalSelector.addGoal(1, new CompanionMeleeGoal(this, 1.2));
         this.goalSelector.addGoal(1, new CompanionRangedGoal(this, 1.0));
         this.goalSelector.addGoal(2, new StayGoal(this));
+        // A8d: chủ ở cao / thấp hơn mà đường bộ không tới được thì leo thang dây, dây leo, giàn giáo.
+        this.climbGoal = new CompanionClimbGoal(this);
+        this.goalSelector.addGoal(2, climbGoal);
         // Đánh xong, quanh đây hết quái: đi nhặt đồ rơi (chiến lợi phẩm, đồ dùng được).
         this.goalSelector.addGoal(2, new CompanionCollectLootGoal(this));
         this.goalSelector.addGoal(3, new CompanionFollowGoal(this, 1.0, 6.0F, 3.0F));
@@ -500,6 +507,9 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
             line.append(" | water");
         } else if (this.isInWaterOrRain()) {
             line.append(" | rain");
+        }
+        if (climbGoal != null && !climbGoal.debugReason().isEmpty() && !"gap<2".equals(climbGoal.debugReason())) {
+            line.append(" | climb:").append(climbGoal.debugReason());
         }
         if (RangedCombat.isTrident(this.getMainHandItem())) {
             String reason = RangedCombat.riptideBlockReason(this, this.getTarget(), false);
@@ -1296,8 +1306,37 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
     // - bình thường: chỉ nhảy độ cao không mất máu;
     // - đang đánh nhau hoặc chủ đang ở dưới: chấp nhận mất máu, nhưng tiếp đất còn ít nhất 3 tim.
     // Khoảng trống ra ngoài thế giới không có nền nên tìm đường tự chặn.
+    // A8d: có thang dây / dây leo / giàn giáo gần đó (và không đang đánh nhau) thì không nhảy xuống:
+    // chỉ bước xuống 1 khối, chỗ cao hơn thì để CompanionClimbGoal leo xuống.
+    private static final int LADDER_SCAN_RADIUS = 10;
+    private int ladderScanTick = -100;
+    private boolean ladderNearby;
+
+    public boolean hasClimbableNearby() {
+        if (this.tickCount - ladderScanTick >= 20) {
+            ladderScanTick = this.tickCount;
+            ladderNearby = false;
+            BlockPos base = this.blockPosition();
+            scan:
+            for (int dx = -LADDER_SCAN_RADIUS; dx <= LADDER_SCAN_RADIUS; dx++) {
+                for (int dz = -LADDER_SCAN_RADIUS; dz <= LADDER_SCAN_RADIUS; dz++) {
+                    for (int dy = -2; dy <= 2; dy++) {
+                        if (this.level().getBlockState(base.offset(dx, dy, dz)).is(BlockTags.CLIMBABLE)) {
+                            ladderNearby = true;
+                            break scan;
+                        }
+                    }
+                }
+            }
+        }
+        return ladderNearby;
+    }
+
     @Override
     public int getMaxFallDistance() {
+        if (this.getTarget() == null && hasClimbableNearby()) {
+            return 1;
+        }
         Player owner = getOwnerPlayer();
         boolean needsToDrop = this.getTarget() != null || (owner != null && owner.getY() < this.getY() - 3.0);
         if (!needsToDrop) {
