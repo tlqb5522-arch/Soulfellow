@@ -41,6 +41,7 @@ import com.tranquoc.soulfellow.personality.CoreTrait;
 import com.tranquoc.soulfellow.personality.Trait;
 import com.tranquoc.soulfellow.personality.TraitLevel;
 import com.tranquoc.soulfellow.personality.TraitRoller;
+import com.tranquoc.soulfellow.ai.CompanionAirPocketGoal;
 import com.tranquoc.soulfellow.personality.TraitView;
 import java.util.EnumMap;
 import com.tranquoc.soulfellow.registry.CompanionRegistry;
@@ -352,7 +353,9 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
     @Override
     protected void registerGoals() {
         // A4: đang gục thì giữ hết MOVE/LOOK/JUMP, mọi goal khác đứng im.
-        this.goalSelector.addGoal(-2, new DownedGoal(this));
+        this.goalSelector.addGoal(-3, new DownedGoal(this));
+        // A8c: bơi lên không kịp thì đặt Cửa dưới nước làm túi khí (ưu tiên hơn CompanionBreathGoal).
+        this.goalSelector.addGoal(-2, new CompanionAirPocketGoal(this));
         this.goalSelector.addGoal(0, new CompanionFloatGoal(this)); // A8b: như FloatGoal, trừ lúc lặn
         // A8b: hơi sắp hết thì bơi tới chỗ lấy hơi gần nhất.
         this.goalSelector.addGoal(-1, new CompanionBreathGoal(this));
