@@ -1309,7 +1309,8 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
         }
     }
 
-    private void tellOwner(Component text) {
+    // Com nói với chủ trong khung chat, dạng <Tên> câu nói.
+    public void tellOwner(Component text) {
         Player owner = getOwnerPlayer();
         if (owner != null) {
             owner.sendSystemMessage(Component.translatable("soulfellow.chat.say", this.getDisplayName(), text));
@@ -1606,6 +1607,12 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
 
     public Command getCommand() { return command; }
     public Stance getStance() { return stance; }
+
+    // Đổi lệnh Đi theo / Ở yên (lệnh chat dùng); dừng đường đang đi như khi Shift + chuột phải.
+    public void setCommand(Command command) {
+        this.command = command;
+        this.getNavigation().stop();
+    }
 
     public void setStance(Stance stance) {
         this.stance = stance;

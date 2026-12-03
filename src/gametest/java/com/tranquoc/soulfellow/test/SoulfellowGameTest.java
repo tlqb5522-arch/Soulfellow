@@ -33,6 +33,7 @@ import com.tranquoc.soulfellow.registry.CompanionRecord;
 import com.tranquoc.soulfellow.registry.CompanionRegistry;
 import com.tranquoc.soulfellow.registry.ModEntities;
 import com.tranquoc.soulfellow.registry.RecordState;
+import com.tranquoc.soulfellow.command.ChatCommands;
 import java.util.List;
 import java.util.UUID;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
@@ -1346,5 +1347,24 @@ public class SoulfellowGameTest {
             helper.assertTrue(companion.getAirSupply() >= 100, "Companion reached air, air " + companion.getAirSupply());
         });
     }
+    @GameTest
+    public void chatCommandParsing(GameTestHelper helper) {
+        assertIntent(helper, "Robin bơi nào", "Robin", ChatCommands.Intent.FOLLOW);
+        assertIntent(helper, "com leo lên đây đi", "Robin", ChatCommands.Intent.FOLLOW);
+        assertIntent(helper, "robin, đứng đó!", "Robin", ChatCommands.Intent.STAY);
+        assertIntent(helper, "Robin đừng đi theo", "Robin", ChatCommands.Intent.STAY);
+        assertIntent(helper, "Robin dung danh nua", "Robin", ChatCommands.Intent.DEFENSIVE);
+        assertIntent(helper, "ROBIN tấn công", "Robin", ChatCommands.Intent.AGGRESSIVE);
+        assertIntent(helper, "Robin đói không?", "Robin", ChatCommands.Intent.HUNGER);
+        assertIntent(helper, "Thảo ơi lại đây", "Thảo", ChatCommands.Intent.FOLLOW);
+        assertIntent(helper, "Robin hôm nay đẹp trời", "Robin", ChatCommands.Intent.UNKNOWN);
+        helper.assertTrue(ChatCommands.addressedPart(ChatCommands.normalize("hello Robin"), "Robin") == null,
+                "Name not at the start is not a command");
+        helper.succeed();
+    }
 
+    private static void assertIntent(GameTestHelper helper, String text, String name, ChatCommands.Intent expected) {
+        String rest = ChatCommands.addressedPart(ChatCommands.normalize(text), name);
+        helper.assertTrue(rest != null && ChatCommands.parse(rest) == expected, "\"" + text + "\" should be " + expected);
+    }
 }

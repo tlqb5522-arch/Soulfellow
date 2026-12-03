@@ -1,0 +1,146 @@
+package com.tranquoc.soulfellow.command;
+
+import com.tranquoc.soulfellow.control.Command;
+import com.tranquoc.soulfellow.control.Stance;
+import com.tranquoc.soulfellow.entity.SoulfellowEntity;
+import com.tranquoc.soulfellow.registry.CompanionRecord;
+import com.tranquoc.soulfellow.registry.CompanionRegistry;
+import com.tranquoc.soulfellow.registry.RecordState;
+import java.text.Normalizer;
+import java.util.Locale;
+import net.fabricmc.fabric.api.message.v1.ServerMessageEvents;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerPlayer;
+
+// Lệnh chat bản nhỏ: chủ gõ "<tên com> <câu>" trong khung chat, com làm theo và trả lời trong chat.
+// Câu nào cũng ánh xạ vào lệnh có sẵn (Đi theo / Ở yên / Thế trận) hoặc câu hỏi đói.
+// Gọi chung mọi com của mình bằng "com" hoặc "companion". Gõ có dấu hay không dấu đều được.
+// Bơi, leo thang đã tự làm khi đi theo, nên "com bơi nào", "com leo lên đây đi" là lệnh Đi theo.
+public final class ChatCommands {
+
+    public enum Intent { FOLLOW, STAY, AGGRESSIVE, DEFENSIVE, HUNGER, UNKNOWN }
+
+    // Tên gọi chung cho mọi com của chủ.
+    private static final String[] GENERIC_NAMES = {"com", "companion"};
+
+    // Viết không dấu, thường; so theo nguyên từ. Thứ tự kiểm tra: đói, phòng thủ, tấn công, ở yên, đi theo
+    // ("đừng đánh" phải bắt trước "đánh", "đừng đi" phải bắt trước "đi theo").
+    private static final String[] HUNGER = {"doi khong", "doi chua", "co doi", "an gi chua", "hungry"};
+    private static final String[] DEFENSIVE = {"phong thu", "dung danh", "defend", "defensive", "dont attack", "don t attack"};
+    private static final String[] AGGRESSIVE = {"tan cong", "danh di", "danh het", "attack", "aggressive", "fight"};
+    private static final String[] STAY = {"dung do", "dung yen", "dung day", "dung di", "o yen", "o lai", "o day",
+            "cho do", "cho day", "doi do", "doi day", "stay", "wait"};
+    private static final String[] FOLLOW = {"di theo", "theo minh", "theo to", "theo tao", "lai day", "den day", "qua day",
+            "xuong day", "len day", "boi nao", "boi theo", "leo len", "leo xuong", "follow", "come"};
+
+    private ChatCommands() {
+    }
+
+    public static void register() {
+        ServerMessageEvents.CHAT_MESSAGE.register((message, sender, boundChatType) ->
+                onChat(sender, message.signedContent()));
+    }
+
+    // Chạy trên luồng server (chuỗi tin chat của game đẩy về server rồi mới phát).
+    private static void onChat(ServerPlayer sender, String text) {
+        MinecraftServer server = sender.level().getServer();
+        CompanionRegistry registry = CompanionRegistry.get(server);
+        String said = normalize(text);
+        for (CompanionRecord record : registry.allRecords()) {
+            if (!sender.getUUID().equals(record.owner()) || record.state() == RecordState.DEAD) {
+                continue;
+            }
+            SoulfellowEntity companion = registry.findLoaded(server, record.companionId());
+            if (companion == null || companion.level() != sender.level() || companion.isQuarantined()) {
+                continue;
+            }
+            String rest = addressedPart(said, companion.getDisplayName().getString());
+            if (rest != null) {
+                apply(companion, parse(rest));
+            }
+        }
+    }
+
+    // Phần câu sau tên com; null nếu câu không gọi com này.
+    public static String addressedPart(String normalizedText, String companionName) {
+        String rest = stripName(normalizedText, normalize(companionName));
+        for (String generic : GENERIC_NAMES) {
+            if (rest == null) {
+                rest = stripName(normalizedText, generic);
+            }
+        }
+        return rest;
+    }
+
+    private static String stripName(String text, String name) {
+        if (name.isEmpty()) {
+            return null;
+        }
+        if (text.equals(name)) {
+            return "";
+        }
+        return text.startsWith(name + " ") ? text.substring(name.length() + 1) : null;
+    }
+
+    public static Intent parse(String normalizedRest) {
+        String padded = " " + normalizedRest + " ";
+        if (containsAny(padded, HUNGER)) return Intent.HUNGER;
+        if (containsAny(padded, DEFENSIVE)) return Intent.DEFENSIVE;
+        if (containsAny(padded, AGGRESSIVE)) return Intent.AGGRESSIVE;
+        if (containsAny(padded, STAY)) return Intent.STAY;
+        if (containsAny(padded, FOLLOW)) return Intent.FOLLOW;
+        return Intent.UNKNOWN;
+    }
+
+    private static boolean containsAny(String padded, String[] phrases) {
+        for (String phrase : phrases) {
+            if (padded.contains(" " + phrase + " ")) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    // Chữ thường, bỏ dấu tiếng Việt (đ → d), mọi ký tự khác chữ/số thành khoảng trắng.
+    public static String normalize(String text) {
+        String s = text.toLowerCase(Locale.ROOT).replace('đ', 'd');
+        s = Normalizer.normalize(s, Normalizer.Form.NFD).replaceAll("\\p{M}+", "");
+        return s.replaceAll("[^a-z0-9]+", " ").trim();
+    }
+
+    private static void apply(SoulfellowEntity companion, Intent intent) {
+        if (companion.isDowned()) {
+            companion.tellOwner(Component.translatable("soulfellow.chat.reply.downed"));
+            return;
+        }
+        switch (intent) {
+            case FOLLOW -> {
+                companion.setCommand(Command.FOLLOW);
+                companion.tellOwner(Component.translatable("soulfellow.chat.reply.follow"));
+            }
+            case STAY -> {
+                companion.setCommand(Command.STAY);
+                companion.tellOwner(Component.translatable("soulfellow.chat.reply.stay"));
+            }
+            case AGGRESSIVE -> {
+                companion.setStance(Stance.AGGRESSIVE);
+                companion.tellOwner(Component.translatable("soulfellow.chat.reply.aggressive"));
+            }
+            case DEFENSIVE -> {
+                companion.setStance(Stance.DEFENSIVE);
+                companion.tellOwner(Component.translatable("soulfellow.chat.reply.defensive"));
+            }
+            case HUNGER -> companion.tellOwner(Component.translatable(hungerKey(companion.getHunger().getFoodLevel())));
+            case UNKNOWN -> companion.tellOwner(Component.translatable("soulfellow.chat.reply.unknown"));
+        }
+    }
+
+    // Thanh đói 0–20 như người chơi.
+    private static String hungerKey(int food) {
+        if (food >= 18) return "soulfellow.chat.reply.hunger.full";
+        if (food >= 10) return "soulfellow.chat.reply.hunger.ok";
+        if (food >= 6) return "soulfellow.chat.reply.hunger.hungry";
+        return "soulfellow.chat.reply.hunger.starving";
+    }
+}

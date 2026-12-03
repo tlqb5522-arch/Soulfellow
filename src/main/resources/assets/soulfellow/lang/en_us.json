@@ -231,5 +231,15 @@
   "trait.soulfellow.talkative": "Talkative",
   "trait.soulfellow.quiet": "Quiet",
   "soulfellow.trait_level.less": "Less %s",
-  "soulfellow.trait_level.more": "More %s"
+  "soulfellow.trait_level.more": "More %s",
+  "soulfellow.chat.reply.follow": "Coming!",
+  "soulfellow.chat.reply.stay": "I'll wait here.",
+  "soulfellow.chat.reply.aggressive": "I'll take on monsters around here.",
+  "soulfellow.chat.reply.defensive": "I'll only fight to protect you.",
+  "soulfellow.chat.reply.hunger.full": "I'm full.",
+  "soulfellow.chat.reply.hunger.ok": "I'm fine for now.",
+  "soulfellow.chat.reply.hunger.hungry": "I'm getting hungry.",
+  "soulfellow.chat.reply.hunger.starving": "I'm starving...",
+  "soulfellow.chat.reply.downed": "I can't move, help me up!",
+  "soulfellow.chat.reply.unknown": "Hm? I didn't get that."
 }

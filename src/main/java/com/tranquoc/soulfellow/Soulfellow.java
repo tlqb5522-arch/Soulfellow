@@ -8,6 +8,7 @@ import com.tranquoc.soulfellow.registry.ModItems;
 import com.tranquoc.soulfellow.registry.ModMenus;
 import com.tranquoc.soulfellow.registry.ModBlocks;
 import com.tranquoc.soulfellow.network.ModNetworking;
+import com.tranquoc.soulfellow.command.ChatCommands;
 import com.tranquoc.soulfellow.command.CompanionCommands;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.api.ModInitializer;
@@ -31,6 +32,7 @@ public class Soulfellow implements ModInitializer {
 
 		CommandRegistrationCallback.EVENT.register(
 				(dispatcher, buildContext, selection) -> CompanionCommands.register(dispatcher));
+		ChatCommands.register();
 
 		ServerEntityEvents.ENTITY_UNLOAD.register((entity, level) -> {
 			if (entity instanceof SoulfellowEntity companion) {

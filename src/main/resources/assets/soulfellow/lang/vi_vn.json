@@ -191,5 +191,15 @@
   "trait.soulfellow.talkative": "Lắm mồm",
   "trait.soulfellow.quiet": "Ít nói",
   "soulfellow.trait_level.less": "Hơi %s",
-  "soulfellow.trait_level.more": "Rất %s"
+  "soulfellow.trait_level.more": "Rất %s",
+  "soulfellow.chat.reply.follow": "Mình theo đây!",
+  "soulfellow.chat.reply.stay": "Mình đứng đợi ở đây.",
+  "soulfellow.chat.reply.aggressive": "Mình sẽ đánh quái quanh đây.",
+  "soulfellow.chat.reply.defensive": "Mình chỉ đánh khi cần bảo vệ bạn.",
+  "soulfellow.chat.reply.hunger.full": "Mình no rồi.",
+  "soulfellow.chat.reply.hunger.ok": "Mình vẫn ổn.",
+  "soulfellow.chat.reply.hunger.hungry": "Mình hơi đói rồi.",
+  "soulfellow.chat.reply.hunger.starving": "Mình đói lả rồi...",
+  "soulfellow.chat.reply.downed": "Mình không cử động được, đỡ mình dậy với!",
+  "soulfellow.chat.reply.unknown": "Hả? Mình chưa hiểu."
 }
