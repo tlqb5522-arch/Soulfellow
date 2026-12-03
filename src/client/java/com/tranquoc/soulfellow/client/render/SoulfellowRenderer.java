@@ -5,7 +5,6 @@ import com.mojang.math.Axis;
 import com.tranquoc.soulfellow.entity.DefaultSkin;
 import com.tranquoc.soulfellow.entity.SoulfellowEntity;
 import net.minecraft.client.model.HumanoidModel;
-import net.minecraft.client.model.geom.ModelLayers;
 import net.minecraft.client.renderer.entity.ArmorModelSet;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.entity.HumanoidMobRenderer;
@@ -23,13 +22,14 @@ public class SoulfellowRenderer
         extends HumanoidMobRenderer<SoulfellowEntity, SoulfellowRenderState, HumanoidModel<SoulfellowRenderState>> {
 
     public SoulfellowRenderer(final EntityRendererProvider.Context context) {
-        super(context, new SoulfellowModel(context.bakeLayer(ModelLayers.PLAYER)), 0.5F);
+        super(context, new SoulfellowModel(context.bakeLayer(SoulfellowModelLayers.BODY)), 0.5F);
 
+        // Thân và giáp dùng lớp mô hình riêng có khớp khuỷu, gối (SoulfellowModelLayers).
         // Lớp vẽ giáp, làm giống AbstractZombieRenderer của game.
         // Vòng tay vẽ trước giáp, nên giáp ngực có tay áo sẽ che vòng.
         this.addLayer(new BondBraceletLayer(this));
         ArmorModelSet<HumanoidModel<SoulfellowRenderState>> armor =
-                ArmorModelSet.bake(ModelLayers.PLAYER_ARMOR, context.getModelSet(), SoulfellowModel::new);
+                ArmorModelSet.bake(SoulfellowModelLayers.ARMOR, context.getModelSet(), SoulfellowModel::new);
         this.addLayer(new HumanoidArmorLayer<>(this, armor, armor, context.getEquipmentRenderer()));
     }
 

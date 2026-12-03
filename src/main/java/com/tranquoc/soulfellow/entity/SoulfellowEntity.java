@@ -56,6 +56,7 @@ import java.util.UUID;
 import java.util.stream.Collectors;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.UUIDUtil;
+import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
@@ -143,13 +144,17 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
     public static final int STATUS_STAYING = 4;
     public static final int STATUS_DOWNED = 8;
     public static final int STATUS_SUMMONING = 16;
+    // Đang đứng dậy chậm (gọi ra bằng vòng tay): client dùng SUMMON_RISE_TICKS thay cho RISE_TICKS.
+    public static final int STATUS_SLOW_RISE = 32;
     private static final EntityDataAccessor<Integer> DATA_DOWNED_SECONDS =
             SynchedEntityData.defineId(SoulfellowEntity.class, EntityDataSerializers.INT);
     // A4: đang đứng dậy từ tư thế quỳ (lúc mới gọi ra bằng vòng tay, hoặc vừa được cứu): số tick còn lại.
     private static final EntityDataAccessor<Integer> DATA_RISE =
             SynchedEntityData.defineId(SoulfellowEntity.class, EntityDataSerializers.INT);
     public static final int RISE_TICKS = 20;
-    private static final int SUMMON_KNEEL_TICKS = 30;
+    // Gọi ra bằng vòng tay: quỳ 3 giây cho linh hồn tụ lại, rồi đứng dậy chậm trong 2 giây.
+    private static final int SUMMON_KNEEL_TICKS = 60;
+    public static final int SUMMON_RISE_TICKS = 40;
 
     private UUID companionId = UUID.randomUUID();
     private UUID ownerUuid;
@@ -630,12 +635,26 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
         this.entityData.set(DATA_RISE, riseTicks);
     }
 
-    // Lần đầu gọi ra bằng vòng tay: hiện ra trong tư thế quỳ, linh hồn xoáy quanh, rồi đứng dậy.
+    // Gọi ra bằng vòng tay (lần đầu, kết bạn, hết nghỉ sau nghi lễ): 5 giây.
+    // 1. Quỳ, đầu ngẩng (3 giây): vòng hồn trên đất, lửa linh hồn xoắn ba vòng bốc lên, ánh phù phép bay vào ngực.
+    // 2. Bùng sáng: lửa linh hồn, hồn, tia sáng tỏa ra; tiếng chuông thạch anh tím và chuông vọng; com phát sáng viền.
+    // 3. Đứng dậy chậm (2 giây), hồn bay lên quanh người; xong thì lóe sáng nhẹ.
     public void playSummonAnimation() {
-        startRise(SUMMON_KNEEL_TICKS + RISE_TICKS, RiseKind.SUMMON);
+        startRise(SUMMON_KNEEL_TICKS + SUMMON_RISE_TICKS, RiseKind.SUMMON);
         if (this.level() instanceof ServerLevel level) {
+            groundRing(level, ParticleTypes.SOUL, 1.4, 24);
             level.sendParticles(ParticleTypes.SOUL, this.getX(), this.getY() + 0.2, this.getZ(), 30, 0.5, 0.1, 0.5, 0.02);
-            this.playSound(SoundEvents.BEACON_ACTIVATE, 0.8F, 1.4F);
+            this.playSound(SoundEvents.BEACON_ACTIVATE, 0.8F, 1.2F);
+            this.playSound(SoundEvents.RESPAWN_ANCHOR_CHARGE, 0.7F, 0.8F);
+        }
+    }
+
+    // Vòng hạt đều quanh chân.
+    private void groundRing(ServerLevel level, ParticleOptions particle, double radius, int points) {
+        for (int i = 0; i < points; i++) {
+            double a = i * Math.PI * 2.0 / points;
+            level.sendParticles(particle, this.getX() + Math.cos(a) * radius, this.getY() + 0.1, this.getZ() + Math.sin(a) * radius,
+                    1, 0.0, 0.02, 0.0, 0.0);
         }
     }
 
@@ -658,21 +677,61 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
             tickSoulReturn(level);
             return;
         }
-        if (riseKind != RiseKind.SUMMON) {
+        if (riseKind == RiseKind.SUMMON) {
+            tickSummon(level);
+        }
+    }
+
+    private void tickSummon(ServerLevel level) {
+        double x = this.getX();
+        double y = this.getY();
+        double z = this.getZ();
+        int elapsed = SUMMON_KNEEL_TICKS + SUMMON_RISE_TICKS - riseTicks;
+        if (riseTicks > SUMMON_RISE_TICKS) {
+            // Pha 1: linh hồn tụ lại.
+            double progress = elapsed / (double) SUMMON_KNEEL_TICKS;
+            if (riseTicks % 2 == 0) {
+                // Lửa linh hồn xoắn ba vòng bốc lên, vòng xoắn hẹp dần.
+                double radius = 1.0 - 0.45 * progress;
+                double height = progress * 2.0;
+                for (int i = 0; i < 3; i++) {
+                    double a = elapsed * 0.35 + i * Math.PI * 2.0 / 3.0;
+                    level.sendParticles(ParticleTypes.SOUL_FIRE_FLAME, x + Math.cos(a) * radius, y + height,
+                            z + Math.sin(a) * radius, 1, 0.0, 0.0, 0.0, 0.0);
+                }
+            }
+            // Ánh phù phép từ xung quanh bay vào ngực (hạt ENCHANT tự bay về điểm phát).
+            for (int i = 0; i < 2; i++) {
+                double a = this.random.nextDouble() * Math.PI * 2.0;
+                level.sendParticles(ParticleTypes.ENCHANT, x, y + 1.0, z, 0,
+                        Math.cos(a) * 1.6, this.random.nextDouble() * 1.2 - 0.2, Math.sin(a) * 1.6, 1.0);
+            }
+            if (elapsed % 10 == 0) {
+                groundRing(level, ParticleTypes.SOUL, 1.4 - 0.6 * progress, 16);
+            }
+            if (elapsed == 20) {
+                this.playSound(SoundEvents.SOUL_ESCAPE.value(), 1.0F, 0.8F);
+            } else if (elapsed == 40) {
+                this.playSound(SoundEvents.AMETHYST_BLOCK_RESONATE, 1.0F, 1.0F);
+            }
             return;
         }
-        // Linh hồn xoáy lên quanh người trong lúc hiện ra.
-        if (riseTicks % 2 == 0) {
-            double angle = riseTicks * 0.5;
-            double height = (SUMMON_KNEEL_TICKS + RISE_TICKS - riseTicks) / (double) (SUMMON_KNEEL_TICKS + RISE_TICKS) * 1.8;
-            for (int i = 0; i < 2; i++) {
-                double a = angle + i * Math.PI;
-                level.sendParticles(ParticleTypes.SOUL_FIRE_FLAME, this.getX() + Math.cos(a) * 0.7, this.getY() + height,
-                        this.getZ() + Math.sin(a) * 0.7, 1, 0.0, 0.0, 0.0, 0.0);
-            }
+        if (riseTicks == SUMMON_RISE_TICKS) {
+            // Pha 2: bùng sáng, bắt đầu đứng dậy.
+            level.sendParticles(ParticleTypes.SOUL_FIRE_FLAME, x, y + 1.0, z, 40, 0.3, 0.5, 0.3, 0.08);
+            level.sendParticles(ParticleTypes.SOUL, x, y + 1.0, z, 25, 0.4, 0.6, 0.4, 0.04);
+            level.sendParticles(ParticleTypes.END_ROD, x, y + 1.2, z, 20, 0.2, 0.5, 0.2, 0.1);
+            this.playSound(SoundEvents.AMETHYST_BLOCK_CHIME, 1.0F, 1.0F);
+            this.playSound(SoundEvents.BELL_RESONATE, 0.6F, 1.2F);
+            this.addEffect(new MobEffectInstance(MobEffects.GLOWING, 50, 0, false, false));
+            return;
         }
-        if (riseTicks == RISE_TICKS) {
-            this.playSound(SoundEvents.AMETHYST_BLOCK_CHIME, 1.0F, 1.0F); // bắt đầu đứng dậy
+        // Pha 3: đứng dậy chậm, hồn bay lên quanh người.
+        if (riseTicks % 4 == 0) {
+            level.sendParticles(ParticleTypes.SOUL, x, y + 0.6, z, 2, 0.4, 0.4, 0.4, 0.02);
+        }
+        if (riseTicks == 0) {
+            level.sendParticles(ParticleTypes.END_ROD, x, y + 1.0, z, 10, 0.3, 0.5, 0.3, 0.05);
         }
     }
 
@@ -711,7 +770,7 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
         return hasStatus(STATUS_SUMMONING);
     }
 
-    // Dùng ở client cho mô hình: 1 = quỳ hẳn, 0 = đứng thẳng.
+    // Dùng ở client cho mô hình: 1 = quỳ hẳn, 0 = đứng thẳng. Đứng dậy theo đường cong êm (chậm lúc đầu và lúc cuối).
     public float getKneelAmount(float partialTicks) {
         if (hasStatus(STATUS_DOWNED)) {
             return 1.0F;
@@ -720,7 +779,9 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
         if (rise <= 0) {
             return 0.0F;
         }
-        return Mth.clamp((rise - partialTicks) / RISE_TICKS, 0.0F, 1.0F);
+        int length = hasStatus(STATUS_SLOW_RISE) ? SUMMON_RISE_TICKS : RISE_TICKS;
+        float t = Mth.clamp((rise - partialTicks) / length, 0.0F, 1.0F);
+        return t * t * (3.0F - 2.0F * t);
     }
 
     // Chủ ném thuốc Hồi máu tức thì (thuốc ném / thuốc lưu lại) trúng lúc đang gục: dậy ngay.
@@ -924,7 +985,8 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
         this.entityData.set(DATA_ABSORPTION, this.getAbsorptionAmount());
         int status = (eating ? STATUS_EATING : 0) | (sheltered ? STATUS_SHELTERED : 0)
                 | (command == Command.STAY ? STATUS_STAYING : 0) | (downedState.isDowned() ? STATUS_DOWNED : 0)
-                | (riseTicks > 0 && riseKind != RiseKind.REVIVE ? STATUS_SUMMONING : 0);
+                | (riseTicks > 0 && riseKind != RiseKind.REVIVE ? STATUS_SUMMONING : 0)
+                | (riseTicks > 0 && riseKind == RiseKind.SUMMON ? STATUS_SLOW_RISE : 0);
         this.entityData.set(DATA_STATUS, (byte) status);
         this.entityData.set(DATA_DOWNED_SECONDS, downedState.isDowned() ? downedState.secondsLeft() : 0);
     }

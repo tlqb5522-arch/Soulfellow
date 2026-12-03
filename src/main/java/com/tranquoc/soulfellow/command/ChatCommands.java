@@ -32,7 +32,7 @@ public final class ChatCommands {
     private static final String[] STAY = {"dung do", "dung yen", "dung day", "dung di", "o yen", "o lai", "o day",
             "cho do", "cho day", "doi do", "doi day", "stay", "wait"};
     private static final String[] FOLLOW = {"di theo", "theo minh", "theo to", "theo tao", "lai day", "den day", "qua day",
-            "xuong day", "len day", "boi nao", "boi theo", "leo len", "leo xuong", "follow", "come"};
+            "xuong day", "len day", "di nao", "di thoi", "theo nao", "boi nao", "boi theo", "leo len", "leo xuong", "follow", "come"};
 
     private ChatCommands() {
     }
@@ -42,7 +42,7 @@ public final class ChatCommands {
                 onChat(sender, message.signedContent()));
     }
 
-    // Chạy trên luồng server (chuỗi tin chat của game đẩy về server rồi mới phát).
+    // Chạy trên luồng server (chuỗi tin chat của game đẩy về server rồi mới phát), trước khi câu của chủ được phát.
     private static void onChat(ServerPlayer sender, String text) {
         MinecraftServer server = sender.level().getServer();
         CompanionRegistry registry = CompanionRegistry.get(server);
@@ -57,7 +57,13 @@ public final class ChatCommands {
             }
             String rest = addressedPart(said, companion.getDisplayName().getString());
             if (rest != null) {
-                apply(companion, parse(rest));
+                Intent intent = parse(rest);
+                // Sự kiện chạy trước khi game phát câu của chủ: xếp câu trả lời vào lượt sau để nó hiện bên dưới.
+                server.schedule(server.wrapRunnable(() -> {
+                    if (!companion.isRemoved()) {
+                        apply(companion, intent);
+                    }
+                }));
             }
         }
     }

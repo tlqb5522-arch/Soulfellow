@@ -35,7 +35,7 @@
   "soulfellow.hud.staying": "[Ở yên]",
   "soulfellow.chat.say": "<%1$s> %2$s",
   "soulfellow.chat.warden": "Có Warden gần đây! Mình lùi ra xa, bạn cũng nên tránh đi.",
-  "soulfellow.downed.alert": "<%1$s> gục ngã ở %2$s! Còn %3$s giây để cứu.",
+  "soulfellow.downed.alert": "%1$s gục ngã ở %2$s! Còn %3$s giây để cứu.",
   "soulfellow.downed.status": "%1$s đang gục ở %2$s — còn %3$s giây",
   "soulfellow.downed.owner_only": "Chỉ chủ mới cứu được %s.",
   "soulfellow.downed.time_added": "+%1$s giây (còn %2$s giây)",
@@ -43,7 +43,7 @@
   "soulfellow.downed.how_to_help": "Ngồi (Shift) và giữ chuột phải để đỡ %s dậy.",
   "soulfellow.downed.interrupted": "Bị ngắt!",
   "soulfellow.downed.helping": "Đang đỡ %1$s dậy... %2$s%%",
-  "soulfellow.downed.rescued": "<%s> đã được cứu!",
+  "soulfellow.downed.rescued": "%s đã được cứu!",
   "soulfellow.soul.returned": "Linh hồn của %1$s đã trở về Vòng liên kết. Đồ rơi ở %2$s, %3$s, %4$s.",
   "soulfellow.entity.frozen": "Soulfellow này được lưu bởi bản mod mới hơn nên đang bị đóng băng.",
   "soulfellow.entity.no_owner": "Soulfellow này chưa có chủ. Dùng Vòng liên kết để kết bạn.",
@@ -201,5 +201,6 @@
   "soulfellow.chat.reply.hunger.hungry": "Mình hơi đói rồi.",
   "soulfellow.chat.reply.hunger.starving": "Mình đói lả rồi...",
   "soulfellow.chat.reply.downed": "Mình không cử động được, đỡ mình dậy với!",
-  "soulfellow.chat.reply.unknown": "Hả? Mình chưa hiểu."
+  "soulfellow.chat.reply.unknown": "Hả? Mình chưa hiểu.",
+  "soulfellow.chat.call_help": "Mình gục rồi! Đỡ mình dậy với!"
 }

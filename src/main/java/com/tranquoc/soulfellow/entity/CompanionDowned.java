@@ -84,6 +84,8 @@ public class CompanionDowned {
         companion.setPose(Pose.SITTING);
         Player owner = companion.getOwnerPlayer();
         if (owner != null) {
+            // Câu ngắn gọi cứu (thoại khẩn cấp được phép), rồi dòng thông tin vị trí và thời gian.
+            companion.tellOwner(Component.translatable("soulfellow.chat.call_help"));
             owner.sendSystemMessage(Component.translatable("soulfellow.downed.alert", companion.getDisplayName(), where(), secondsLeft()));
         }
     }

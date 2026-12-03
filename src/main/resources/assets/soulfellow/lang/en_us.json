@@ -75,7 +75,7 @@
   "soulfellow.hud.staying": "[Staying]",
   "soulfellow.chat.say": "<%1$s> %2$s",
   "soulfellow.chat.warden": "There's a Warden nearby! I'm backing off, you should stay away too.",
-  "soulfellow.downed.alert": "<%1$s> is down at %2$s! %3$s seconds left to rescue.",
+  "soulfellow.downed.alert": "%1$s is down at %2$s! %3$s seconds left to rescue.",
   "soulfellow.downed.status": "%1$s is down at %2$s — %3$s seconds left",
   "soulfellow.downed.owner_only": "Only the owner can rescue %s.",
   "soulfellow.downed.time_added": "+%1$s seconds (%2$s seconds left)",
@@ -83,7 +83,7 @@
   "soulfellow.downed.how_to_help": "Sneak (Shift) and hold right-click to help %s up.",
   "soulfellow.downed.interrupted": "Interrupted!",
   "soulfellow.downed.helping": "Helping %1$s up... %2$s%%",
-  "soulfellow.downed.rescued": "<%s> has been rescued!",
+  "soulfellow.downed.rescued": "%s has been rescued!",
   "soulfellow.soul.returned": "%1$s's soul has returned to the Bond Bracelet. Items dropped at %2$s, %3$s, %4$s.",
   "soulfellow.entity.frozen": "This Soulfellow was saved by a newer mod version and is frozen.",
   "soulfellow.entity.no_owner": "This Soulfellow has no owner. Use a Bond Bracelet to befriend it.",
@@ -241,5 +241,6 @@
   "soulfellow.chat.reply.hunger.hungry": "I'm getting hungry.",
   "soulfellow.chat.reply.hunger.starving": "I'm starving...",
   "soulfellow.chat.reply.downed": "I can't move, help me up!",
-  "soulfellow.chat.reply.unknown": "Hm? I didn't get that."
+  "soulfellow.chat.reply.unknown": "Hm? I didn't get that.",
+  "soulfellow.chat.call_help": "I'm down! Help me up!"
 }
