@@ -768,7 +768,7 @@ public class SoulfellowGameTest {
             CompanionRecord record = registry(helper).getRecord(id);
             helper.assertTrue(record != null && record.state() == RecordState.RESTING, "Soul should be resting after the ritual");
             for (SoulRitual.Role role : SoulRitual.Role.values()) {
-                helper.assertTrue(pedestal(helper, role).isEmpty(), "Offering on " + role.title + " should be consumed");
+                helper.assertTrue(pedestal(helper, role).isEmpty(), "Offering on " + role.name() + " should be consumed");
             }
         });
     }
