@@ -807,8 +807,8 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
 
         Player owner = getOwnerPlayer();
         if (owner != null) {
-            owner.sendSystemMessage(Component.literal("Linh hồn của " + this.getDisplayName().getString()
-                    + " đã trở về Vòng liên kết. Đồ rơi ở " + this.getBlockX() + ", " + this.getBlockY() + ", " + this.getBlockZ() + "."));
+            owner.sendSystemMessage(Component.translatable("soulfellow.soul.returned", this.getDisplayName(),
+                    this.getBlockX(), this.getBlockY(), this.getBlockZ()));
             BondBraceletItem.updateSoulAppearance(owner, companionId, this.getDisplayName().getString(), true);
         }
         this.discard();
@@ -1292,7 +1292,7 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
     public void onEquippedItemBroken(ItemStack brokenItem, EquipmentSlot inSlot) {
         super.onEquippedItemBroken(brokenItem, inSlot);
         lowDurabilityWarned.remove(inSlot);
-        tellOwner("My " + brokenItem.getHoverName().getString() + " broke!");
+        tellOwner(Component.translatable("soulfellow.chat.item_broke", brokenItem.getHoverName()));
     }
 
     // Còn dưới 10% độ bền thì báo chủ một lần cho mỗi món.
@@ -1302,17 +1302,17 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
             boolean low = stack.isDamageableItem()
                     && stack.getMaxDamage() - stack.getDamageValue() <= Math.max(1, stack.getMaxDamage() / 10);
             if (low && lowDurabilityWarned.add(slot)) {
-                tellOwner("My " + stack.getHoverName().getString() + " is about to break!");
+                tellOwner(Component.translatable("soulfellow.chat.low_durability", stack.getHoverName()));
             } else if (!low) {
                 lowDurabilityWarned.remove(slot);
             }
         }
     }
 
-    private void tellOwner(String text) {
+    private void tellOwner(Component text) {
         Player owner = getOwnerPlayer();
         if (owner != null) {
-            owner.sendSystemMessage(Component.literal("<" + this.getDisplayName().getString() + "> " + text));
+            owner.sendSystemMessage(Component.translatable("soulfellow.chat.say", this.getDisplayName(), text));
         }
     }
 
@@ -1470,25 +1470,25 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
             return downedState.interact(player, hand); // cho ăn, cứu ngay, giữ chuột đỡ dậy
         }
         if (quarantined) {
-            player.sendOverlayMessage(Component.literal("This Soulfellow was saved by a newer mod version and is frozen."));
+            player.sendOverlayMessage(Component.translatable("soulfellow.entity.frozen"));
             return InteractionResult.SUCCESS;
         }
 
         if (ownerUuid == null) {
-            player.sendOverlayMessage(Component.literal("This Soulfellow has no owner. Use a Bond Bracelet to befriend it."));
+            player.sendOverlayMessage(Component.translatable("soulfellow.entity.no_owner"));
             return InteractionResult.SUCCESS;
         }
 
         if (!isOwnedBy(player)) {
-            player.sendOverlayMessage(Component.literal("This Soulfellow already has an owner."));
+            player.sendOverlayMessage(Component.translatable("soulfellow.entity.has_owner"));
             return InteractionResult.SUCCESS;
         }
 
         if (player.isShiftKeyDown()) {
             command = (command == Command.FOLLOW) ? Command.STAY : Command.FOLLOW;
             this.getNavigation().stop();
-            String text = (command == Command.FOLLOW) ? "Following you." : "Staying here.";
-            player.sendOverlayMessage(Component.literal(text));
+            player.sendOverlayMessage(Component.translatable(command == Command.FOLLOW
+                    ? "soulfellow.entity.following" : "soulfellow.entity.staying"));
         } else {
             player.openMenu(new SimpleMenuProvider(
                     (containerId, inventory, p) -> new SoulfellowMenu(containerId, inventory, this),

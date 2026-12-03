@@ -108,7 +108,7 @@ public final class CompanionCommands {
             }
         }
         if (count == 0) {
-            source.sendSuccess(() -> Component.literal("You have no companions."), false);
+            source.sendSuccess(() -> Component.translatable("soulfellow.command.no_companions"), false);
         }
         return count;
     }
@@ -143,19 +143,18 @@ public final class CompanionCommands {
         SoulfellowEntity companion = registry.findLoaded(server, record.companionId());
         if (companion == null) {
             BlockPos pos = record.lastPos();
-            source.sendFailure(Component.literal(String.format(
-                    "That companion is not loaded. Last seen at %d, %d, %d (%s). Go near it, then try again.",
-                    pos.getX(), pos.getY(), pos.getZ(), record.dimension().identifier())));
+            source.sendFailure(Component.translatable("soulfellow.command.not_loaded_last_seen",
+                    pos.getX(), pos.getY(), pos.getZ(), record.dimension().identifier().toString()));
             return 0;
         }
         if (companion.level() != player.level()) {
-            source.sendFailure(Component.literal("That companion is in another dimension ("
-                    + companion.level().dimension().identifier() + ")."));
+            source.sendFailure(Component.translatable("soulfellow.command.other_dimension",
+                    companion.level().dimension().identifier().toString()));
             return 0;
         }
         companion.getNavigation().stop();
         companion.teleportTo(player.getX(), player.getY(), player.getZ());
-        source.sendSuccess(() -> Component.literal(companion.getDisplayName().getString() + " was brought to you."), false);
+        source.sendSuccess(() -> Component.translatable("soulfellow.command.brought", companion.getDisplayName()), false);
         return 1;
     }
 
@@ -169,12 +168,13 @@ public final class CompanionCommands {
         }
         SoulfellowEntity companion = registry.findLoaded(server, record.companionId());
         if (companion == null) {
-            source.sendFailure(Component.literal("That companion is not loaded. Go closer and try again."));
+            source.sendFailure(Component.translatable("soulfellow.command.not_loaded"));
             return 0;
         }
         companion.setStance(stance);
-        String label = stance == Stance.AGGRESSIVE ? "aggressive" : "defensive";
-        source.sendSuccess(() -> Component.literal(companion.getDisplayName().getString() + " is now " + label + "."), false);
+        Component label = Component.translatable(stance == Stance.AGGRESSIVE
+                ? "soulfellow.stance.aggressive" : "soulfellow.stance.defensive");
+        source.sendSuccess(() -> Component.translatable("soulfellow.command.stance_set", companion.getDisplayName(), label), false);
         return 1;
     }
 
@@ -187,7 +187,7 @@ public final class CompanionCommands {
             DEBUG_PLAYERS.add(player.getUUID());
             on = true;
         }
-        source.sendSuccess(() -> Component.literal("Companion debug " + (on ? "on." : "off.")), false);
+        source.sendSuccess(() -> Component.translatable(on ? "soulfellow.command.debug_on" : "soulfellow.command.debug_off"), false);
         return 1;
     }
 
@@ -202,7 +202,7 @@ public final class CompanionCommands {
             String line = describeRecord(server, registry, r) + " | owner " + ownerName;
             source.sendSuccess(() -> Component.literal(line), false);
         }
-        source.sendSuccess(() -> Component.literal(all.size() + " record(s)."), false);
+        source.sendSuccess(() -> Component.translatable("soulfellow.command.record_count", all.size()), false);
         return all.size();
     }
 
@@ -215,20 +215,19 @@ public final class CompanionCommands {
         }
         SoulfellowEntity companion = registry.findLoaded(server, record.companionId());
         if (companion == null) {
-            source.sendFailure(Component.literal("That companion must be loaded to change its owner."));
+            source.sendFailure(Component.translatable("soulfellow.command.owner_needs_loaded"));
             return 0;
         }
         companion.bindTo(newOwner);
         registry.touch(companion);
-        source.sendSuccess(() -> Component.literal(companion.getDisplayName().getString()
-                + " now belongs to " + newOwner.getName().getString()
-                + ". They can link a bracelet by right-clicking it with an unbound Bond Bracelet."), true);
+        source.sendSuccess(() -> Component.translatable("soulfellow.command.new_owner",
+                companion.getDisplayName(), newOwner.getName()), true);
         return 1;
     }
 
     private static int purge(CommandSourceStack source) {
         int removed = CompanionRegistry.get(source.getServer()).removeDead();
-        source.sendSuccess(() -> Component.literal("Removed " + removed + " dead record(s)."), true);
+        source.sendSuccess(() -> Component.translatable("soulfellow.command.removed_dead", removed), true);
         return removed;
     }
 
@@ -249,11 +248,11 @@ public final class CompanionCommands {
             }
         }
         if (matches == 0) {
-            source.sendFailure(Component.literal("No companion found with id " + input + "."));
+            source.sendFailure(Component.translatable("soulfellow.command.not_found", input));
             return null;
         }
         if (matches > 1) {
-            source.sendFailure(Component.literal("More than one companion matches " + input + ". Type more characters."));
+            source.sendFailure(Component.translatable("soulfellow.command.ambiguous", input));
             return null;
         }
         return found;

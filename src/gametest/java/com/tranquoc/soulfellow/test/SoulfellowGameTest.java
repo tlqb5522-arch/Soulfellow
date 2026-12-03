@@ -889,7 +889,7 @@ public class SoulfellowGameTest {
         helper.assertTrue(ItemKnowledge.isForbiddenToUse(new ItemStack(Items.TNT)), "TNT is never used");
         helper.assertFalse(CompanionPickup.wantsToPickUp(new ItemStack(Items.ELYTRA)), "Elytra is left for the owner");
         helper.assertFalse(CompanionPickup.wantsToPickUp(new ItemStack(Items.ENDER_PEARL)), "Ender pearls are left for the owner");
-        helper.assertTrue(ItemKnowledge.describe(new ItemStack(Items.TNT)).contains("Mình không dùng"), "TNT refusal explains why");
+        helper.assertTrue(ItemKnowledge.describeKey(new ItemStack(Items.TNT)).equals("soulfellow.knowledge.dangerous"), "TNT refusal explains why");
         helper.succeed();
     }
 

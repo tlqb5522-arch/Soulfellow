@@ -130,19 +130,19 @@ public final class CompanionHud {
         Component name = companion.getDisplayName();
         int nameX = right - font.width(name);
         graphics.text(font, name, nameX, y, WHITE);
-        String status = null;
+        Component status = null;
         int statusColor = WHITE;
         if (companion.hasStatus(SoulfellowEntity.STATUS_DOWNED)) {
-            status = "[Gục " + companion.getSyncedDownedSeconds() + "s]";
+            status = Component.translatable("soulfellow.hud.downed", companion.getSyncedDownedSeconds());
             statusColor = RED;
         } else if (companion.hasStatus(SoulfellowEntity.STATUS_SHELTERED)) {
-            status = "[Trốn]";
+            status = Component.translatable("soulfellow.hud.hiding");
             statusColor = GRAY;
         } else if (companion.hasStatus(SoulfellowEntity.STATUS_EATING)) {
-            status = "[Ăn]";
+            status = Component.translatable("soulfellow.hud.eating");
             statusColor = YELLOW;
         } else if (companion.hasStatus(SoulfellowEntity.STATUS_STAYING)) {
-            status = "[Ở yên]";
+            status = Component.translatable("soulfellow.hud.staying");
             statusColor = AQUA;
         }
         if (status != null) {

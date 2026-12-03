@@ -43,7 +43,7 @@ public class SummonScreen extends Screen {
     private EditBox nameBox;
 
     public SummonScreen(boolean mainHand) {
-        super(Component.literal("Call your Companion"));
+        super(Component.translatable("soulfellow.summon.title"));
         this.mainHand = mainHand;
         this.skin = DefaultSkin.random(random);
     }
@@ -68,11 +68,11 @@ public class SummonScreen extends Screen {
         }
 
         // Giới tính (bắt buộc)
-        maleButton = this.addRenderableWidget(Button.builder(Component.literal("Male"), b -> selectGender(Gender.MALE))
+        maleButton = this.addRenderableWidget(Button.builder(Component.translatable("soulfellow.summon.male"), b -> selectGender(Gender.MALE))
                 .bounds(cx, top + 32, 55, 20).build());
-        femaleButton = this.addRenderableWidget(Button.builder(Component.literal("Female"), b -> selectGender(Gender.FEMALE))
+        femaleButton = this.addRenderableWidget(Button.builder(Component.translatable("soulfellow.summon.female"), b -> selectGender(Gender.FEMALE))
                 .bounds(cx + 58, top + 32, 55, 20).build());
-        this.addRenderableWidget(Button.builder(Component.literal("Random"),
+        this.addRenderableWidget(Button.builder(Component.translatable("soulfellow.summon.random"),
                         b -> selectGender(random.nextBoolean() ? Gender.MALE : Gender.FEMALE))
                 .bounds(cx + 116, top + 32, 54, 20).build());
 
@@ -81,23 +81,23 @@ public class SummonScreen extends Screen {
                 .bounds(cx, top + 58, 170, 20).build());
 
         // Tên
-        nameBox = new EditBox(this.font, cx, top + 96, 112, 20, Component.literal("Name"));
+        nameBox = new EditBox(this.font, cx, top + 96, 112, 20, Component.translatable("soulfellow.summon.name"));
         nameBox.setMaxLength(BondBraceletItem.MAX_NAME_LENGTH);
         nameBox.setValue(name);
         nameBox.setHint(Component.literal("Soulfellow"));
         nameBox.setResponder(value -> this.name = value);
         this.addRenderableWidget(nameBox);
-        this.addRenderableWidget(Button.builder(Component.literal("Random"), b -> randomName())
+        this.addRenderableWidget(Button.builder(Component.translatable("soulfellow.summon.random"), b -> randomName())
                 .bounds(cx + 116, top + 96, 54, 20).build());
 
         // Ngoại hình
-        this.addRenderableWidget(Button.builder(Component.literal("Reroll skin"), b -> rerollSkin())
+        this.addRenderableWidget(Button.builder(Component.translatable("soulfellow.summon.reroll_skin"), b -> rerollSkin())
                 .bounds(cx, top + 134, 170, 20).build());
 
         // Xác nhận / Hủy
-        confirmButton = this.addRenderableWidget(Button.builder(Component.literal("Confirm"), b -> confirm())
+        confirmButton = this.addRenderableWidget(Button.builder(Component.translatable("soulfellow.summon.confirm"), b -> confirm())
                 .bounds(cx, top + 170, 83, 20).build());
-        this.addRenderableWidget(Button.builder(Component.literal("Cancel"), b -> this.onClose())
+        this.addRenderableWidget(Button.builder(Component.translatable("soulfellow.summon.cancel"), b -> this.onClose())
                 .bounds(cx + 87, top + 170, 83, 20).build());
 
         updateLabels();
@@ -131,19 +131,26 @@ public class SummonScreen extends Screen {
     }
 
     private void updateLabels() {
-        maleButton.setMessage(Component.literal(gender == Gender.MALE ? "> Male <" : "Male"));
-        femaleButton.setMessage(Component.literal(gender == Gender.FEMALE ? "> Female <" : "Female"));
-        pronounButton.setMessage(Component.literal("Pronouns (VI): " + pronounLabel()));
+        maleButton.setMessage(genderLabel(Gender.MALE, "soulfellow.summon.male"));
+        femaleButton.setMessage(genderLabel(Gender.FEMALE, "soulfellow.summon.female"));
+        pronounButton.setMessage(Component.translatable("soulfellow.summon.pronouns", pronounLabel()));
         confirmButton.active = gender != null;
     }
 
-    private String pronounLabel() {
-        return switch (pronouns) {
-            case MINH_BAN -> "mình – bạn";
-            case TO_CAU -> "tớ – cậu";
-            case EM_ANH_CHI -> "em – anh/chị";
-            case ANH_CHI_EM -> gender == Gender.FEMALE ? "chị – em" : gender == Gender.MALE ? "anh – em" : "anh/chị – em";
+    // Nút giới tính đang chọn hiện dạng "> Nam <".
+    private Component genderLabel(Gender value, String key) {
+        Component label = Component.translatable(key);
+        return gender == value ? Component.translatable("soulfellow.summon.selected", label) : label;
+    }
+
+    private Component pronounLabel() {
+        String key = switch (pronouns) {
+            case MINH_BAN -> "minh_ban";
+            case TO_CAU -> "to_cau";
+            case EM_ANH_CHI -> "em_anh_chi";
+            case ANH_CHI_EM -> gender == Gender.FEMALE ? "anh_chi_em.female" : gender == Gender.MALE ? "anh_chi_em.male" : "anh_chi_em.any";
         };
+        return Component.translatable("soulfellow.summon.pronoun." + key);
     }
 
     private void confirm() {
@@ -165,9 +172,9 @@ public class SummonScreen extends Screen {
 
         // Tiêu đề và nhãn
         graphics.text(this.font, this.title, left + (PANEL_W - this.font.width(this.title)) / 2, top + 8, WHITE, true);
-        graphics.text(this.font, Component.literal("Gender (required)"), cx, top + 22, GRAY, false);
-        graphics.text(this.font, Component.literal("Name"), cx, top + 86, GRAY, false);
-        graphics.text(this.font, Component.literal("Appearance: " + skin.displayName()), cx, top + 124, GRAY, false);
+        graphics.text(this.font, Component.translatable("soulfellow.summon.gender_required"), cx, top + 22, GRAY, false);
+        graphics.text(this.font, Component.translatable("soulfellow.summon.name"), cx, top + 86, GRAY, false);
+        graphics.text(this.font, Component.translatable("soulfellow.summon.appearance", skin.displayName()), cx, top + 124, GRAY, false);
 
         // Nút, ô nhập
         super.extractRenderState(graphics, mouseX, mouseY, a);

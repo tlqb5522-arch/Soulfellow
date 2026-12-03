@@ -1,8 +1,10 @@
 package com.tranquoc.soulfellow.knowledge;
 
 import com.tranquoc.soulfellow.Soulfellow;
+import java.util.Locale;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.network.chat.Component;
 import net.minecraft.tags.ItemTags;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.effect.MobEffectCategory;
@@ -107,21 +109,13 @@ public final class ItemKnowledge {
     }
 
     // Câu giải thích công dụng, dùng khi từ chối và sau này cho thoại / LLM (để không tự bịa công dụng).
-    public static String describe(ItemStack stack) {
-        String name = stack.getHoverName().getString();
-        return switch (role(stack)) {
-            case REVIVAL_ITEM -> name + " cứu được bạn đồng hành đang gục ngay lập tức, nên mình để dành.";
-            case EMERGENCY_FOOD -> name + " chỉ dùng lúc nguy cấp, nên mình để dành.";
-            case HARMFUL_FOOD -> name + " ăn vào sẽ bị hiệu ứng xấu, mình không ăn đâu.";
-            case FOOD -> name + " là đồ ăn, ăn vào no và hồi máu.";
-            case DANGEROUS -> name + " gây nổ hoặc cháy, có thể phá công trình và làm bị thương người gần đó. Mình không dùng.";
-            case RESERVED -> name + " là đồ quý của bạn, mình không tự dùng.";
-            case WEAPON -> name + " là vũ khí.";
-            case ARMOR -> name + " là giáp, mặc vào chịu đòn tốt hơn.";
-            case TOOL -> name + " là công cụ.";
-            case FILLER_BLOCK -> name + " là khối thường, mình dùng để xây chỗ trốn hay bắc cầu.";
-            case OTHER -> name + " mình không cần, để lại cho bạn.";
-        };
+    // Khóa ngôn ngữ: soulfellow.knowledge.<vai trò viết thường>, tham số là tên món đồ.
+    public static String describeKey(ItemStack stack) {
+        return "soulfellow.knowledge." + role(stack).name().toLowerCase(Locale.ROOT);
+    }
+
+    public static Component describe(ItemStack stack) {
+        return Component.translatable(describeKey(stack), stack.getHoverName());
     }
 
     // ---------- Phân loại chi tiết ----------

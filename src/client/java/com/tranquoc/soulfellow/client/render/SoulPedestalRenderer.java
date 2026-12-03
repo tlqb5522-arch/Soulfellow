@@ -71,7 +71,7 @@ public class SoulPedestalRenderer extends SoulItemHolderRenderer<SoulPedestalBlo
                 state.role = role;
                 int tier = altar.getSoulTier();
                 if (tier > 0 && !state.awake) {
-                    state.hint = SoulRitual.offering(tier, role).hint();
+                    state.hint = SoulRitual.offering(tier, role).hint().getString();
                 }
                 return;
             }
@@ -90,7 +90,7 @@ public class SoulPedestalRenderer extends SoulItemHolderRenderer<SoulPedestalBlo
         poseStack.translate(0.5F, LABEL_HEIGHT, 0.5F);
         poseStack.mulPose(new Matrix4f().rotation(camera.orientation));
         poseStack.scale(TEXT_SCALE, -TEXT_SCALE, TEXT_SCALE);
-        submitLine(poseStack, submitNodeCollector, state.role.title, 0.0F, state.awake ? AWAKE_WHITE : SOUL_BLUE);
+        submitLine(poseStack, submitNodeCollector, state.role.title.getString(), 0.0F, state.awake ? AWAKE_WHITE : SOUL_BLUE);
         if (state.hint != null) {
             submitLine(poseStack, submitNodeCollector, "“" + state.hint + "”", 10.0F, HINT_COLOR);
         }

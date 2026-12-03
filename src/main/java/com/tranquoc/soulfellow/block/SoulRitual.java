@@ -59,19 +59,20 @@ public final class SoulRitual {
 
     // Bệ hiến tế đặt chéo ở 4 góc, cách Bàn tế 2 khối theo cả hai trục (giữa bệ và Bàn tế chừa 1 ô trống chéo).
     public enum Role {
-        THANH_TICH(1, -1, "Bệ Thánh tích"),   // Đông Bắc
-        SINH_MENH(1, 1, "Bệ Sinh mệnh"),      // Đông Nam
-        DAN_HON(-1, 1, "Bệ Dẫn hồn"),         // Tây Nam
-        CAN_CO(-1, -1, "Bệ Căn cơ");          // Tây Bắc
+        THANH_TICH(1, -1, "thanh_tich"),   // Đông Bắc
+        SINH_MENH(1, 1, "sinh_menh"),      // Đông Nam
+        DAN_HON(-1, 1, "dan_hon"),         // Tây Nam
+        CAN_CO(-1, -1, "can_co");          // Tây Bắc
 
         public final int dx;
         public final int dz;
-        public final String title;
+        // Tên bệ lấy từ tệp ngôn ngữ (soulfellow.ritual.pedestal.<id>).
+        public final Component title;
 
-        Role(int dx, int dz, String title) {
+        Role(int dx, int dz, String id) {
             this.dx = dx;
             this.dz = dz;
-            this.title = title;
+            this.title = Component.translatable("soulfellow.ritual.pedestal." + id);
         }
 
         public BlockPos pedestalPos(BlockPos altarPos) {
@@ -84,70 +85,75 @@ public final class SoulRitual {
         }
     }
 
-    public record Offering(Predicate<ItemStack> accepts, String hint) {
-        static Offering item(Item item, String hint) {
-            return new Offering(stack -> stack.is(item), hint);
+    // hint: câu đố lễ vật, lấy từ tệp ngôn ngữ (soulfellow.ritual.offering.<id>).
+    public record Offering(Predicate<ItemStack> accepts, Component hint) {
+        private static Component hintOf(String id) {
+            return Component.translatable("soulfellow.ritual.offering." + id);
         }
 
-        static Offering tag(TagKey<Item> tag, String hint) {
-            return new Offering(stack -> stack.is(tag), hint);
+        static Offering item(Item item, String id) {
+            return new Offering(stack -> stack.is(item), hintOf(id));
+        }
+
+        static Offering tag(TagKey<Item> tag, String id) {
+            return new Offering(stack -> stack.is(tag), hintOf(id));
         }
 
         // Chỉ thuốc uống (không tính thuốc ném / thuốc lưu hương).
-        static Offering potion(Holder<Potion> potion, String hint) {
+        static Offering potion(Holder<Potion> potion, String id) {
             return new Offering(stack -> {
                 if (!stack.is(Items.POTION)) {
                     return false;
                 }
                 PotionContents contents = stack.get(DataComponents.POTION_CONTENTS);
                 return contents != null && contents.is(potion);
-            }, hint);
+            }, hintOf(id));
         }
     }
 
     // Hàng: bậc 1..7. Cột: Thánh tích | Sinh mệnh | Dẫn hồn | Căn cơ.
     private static final Offering[][] OFFERINGS = {
             {
-                    Offering.item(Items.SOUL_TORCH, "Ngọn đuốc cháy lửa linh hồn"),
-                    Offering.item(Items.APPLE, "Trái rụng từ lá sồi"),
-                    Offering.tag(ItemTags.CANDLES, "Một ngọn nến bất kỳ"),
-                    Offering.tag(ItemTags.LOGS, "Một khúc gỗ")
+                    Offering.item(Items.SOUL_TORCH, "soul_torch"),
+                    Offering.item(Items.APPLE, "apple"),
+                    Offering.tag(ItemTags.CANDLES, "candle"),
+                    Offering.tag(ItemTags.LOGS, "log")
             },
             {
-                    Offering.item(Items.EMERALD, "Viên đá xanh dân làng mê"),
-                    Offering.item(Items.HONEY_BOTTLE, "Giọt ngọt từ tổ ong"),
-                    Offering.item(Items.SOUL_LANTERN, "Đèn lồng cháy lửa linh hồn"),
-                    Offering.item(Items.COPPER_INGOT, "Thỏi kim loại hóa xanh theo năm tháng")
+                    Offering.item(Items.EMERALD, "emerald"),
+                    Offering.item(Items.HONEY_BOTTLE, "honey_bottle"),
+                    Offering.item(Items.SOUL_LANTERN, "soul_lantern"),
+                    Offering.item(Items.COPPER_INGOT, "copper_ingot")
             },
             {
-                    Offering.item(Items.DIAMOND, "Viên đá quý nhất lòng đất"),
-                    Offering.item(Items.GOLDEN_CARROT, "Củ cà rốt dát vàng"),
-                    Offering.item(Items.COMPASS, "Vật luôn chỉ về một hướng"),
-                    Offering.item(Items.IRON_INGOT, "Thỏi kim loại của người Golem")
+                    Offering.item(Items.DIAMOND, "diamond"),
+                    Offering.item(Items.GOLDEN_CARROT, "golden_carrot"),
+                    Offering.item(Items.COMPASS, "compass"),
+                    Offering.item(Items.IRON_INGOT, "iron_ingot")
             },
             {
-                    Offering.item(Items.GHAST_TEAR, "Giọt lệ của bóng ma Nether"),
-                    Offering.item(Items.GOLDEN_APPLE, "Trái táo dát vàng"),
-                    Offering.item(Items.ENDER_EYE, "Con mắt dẫn lối tới Thành trì"),
-                    Offering.item(Items.GOLD_INGOT, "Thỏi kim loại Piglin mê")
+                    Offering.item(Items.GHAST_TEAR, "ghast_tear"),
+                    Offering.item(Items.GOLDEN_APPLE, "golden_apple"),
+                    Offering.item(Items.ENDER_EYE, "ender_eye"),
+                    Offering.item(Items.GOLD_INGOT, "gold_ingot")
             },
             {
-                    Offering.item(Items.HEART_OF_THE_SEA, "Trái tim ngủ dưới đáy biển"),
-                    Offering.potion(Potions.HEALING, "Liều thuốc hồi sinh lực"),
-                    Offering.item(Items.NAUTILUS_SHELL, "Vỏ ốc biển trôi dạt"),
-                    Offering.item(Items.EMERALD_BLOCK, "Khối đá xanh dân làng mê")
+                    Offering.item(Items.HEART_OF_THE_SEA, "heart_of_the_sea"),
+                    Offering.potion(Potions.HEALING, "healing_potion"),
+                    Offering.item(Items.NAUTILUS_SHELL, "nautilus_shell"),
+                    Offering.item(Items.EMERALD_BLOCK, "emerald_block")
             },
             {
-                    Offering.item(Items.TOTEM_OF_UNDYING, "Vật giữ mạng khỏi cái chết"),
-                    Offering.item(Items.ENCHANTED_GOLDEN_APPLE, "Trái táo được thần ban phép"),
-                    Offering.item(Items.ECHO_SHARD, "Mảnh vỡ của thành phố cổ"),
-                    Offering.item(Items.DIAMOND_BLOCK, "Khối đá quý nhất lòng đất")
+                    Offering.item(Items.TOTEM_OF_UNDYING, "totem_of_undying"),
+                    Offering.item(Items.ENCHANTED_GOLDEN_APPLE, "enchanted_golden_apple"),
+                    Offering.item(Items.ECHO_SHARD, "echo_shard"),
+                    Offering.item(Items.DIAMOND_BLOCK, "diamond_block")
             },
             {
-                    Offering.item(Items.NETHER_STAR, "Ngôi sao rơi từ Wither"),
-                    Offering.potion(Potions.STRONG_REGENERATION, "Liều thuốc hồi phục mạnh nhất"),
-                    Offering.item(Items.DRAGON_BREATH, "Hơi thở của Rồng Ender"),
-                    Offering.item(Items.NETHERITE_INGOT, "Thỏi kim loại từ nơi sâu thẳm rực lửa")
+                    Offering.item(Items.NETHER_STAR, "nether_star"),
+                    Offering.potion(Potions.STRONG_REGENERATION, "strong_regeneration_potion"),
+                    Offering.item(Items.DRAGON_BREATH, "dragon_breath"),
+                    Offering.item(Items.NETHERITE_INGOT, "netherite_ingot")
             }
     };
 
@@ -202,22 +208,22 @@ public final class SoulRitual {
         return true;
     }
 
-    // Điều kiện môi trường theo bậc. Đủ thì trả về null, thiếu thì trả về câu báo.
+    // Điều kiện môi trường theo bậc. Đủ thì trả về null, thiếu thì trả về khóa ngôn ngữ của câu báo.
     public static String missingCondition(Level level, BlockPos altarPos, int tier) {
         if (tier >= 2 && tier <= 3 && !hasLitCampfireBeside(level, altarPos)) {
-            return "Cần Lửa trại đang cháy cạnh Bàn tế";
+            return "soulfellow.ritual.need.campfire";
         }
         if (tier == 3 && !level.isDarkOutside()) {
-            return "Chỉ làm được vào ban đêm";
+            return "soulfellow.ritual.need.night";
         }
         if (tier == 5 && !hasChargedAnchorNearby(level, altarPos)) {
-            return "Cần Neo hồi sinh đã nạp gần Bàn tế";
+            return "soulfellow.ritual.need.respawn_anchor";
         }
         if (tier >= 6 && !(level.isDarkOutside() && isFullMoon(level))) {
-            return "Chỉ làm được vào đêm trăng tròn";
+            return "soulfellow.ritual.need.full_moon";
         }
         if (tier == 7 && !isInBeaconBeam(level, altarPos)) {
-            return "Bàn tế phải nằm trong cột sáng Đèn hiệu";
+            return "soulfellow.ritual.need.beacon";
         }
         return null;
     }
@@ -320,7 +326,7 @@ public final class SoulRitual {
         }
         altar.lastHint = hint;
         altar.hintCooldown = HINT_REPEAT_TICKS;
-        Component message = Component.literal(hint).withStyle(ChatFormatting.RED);
+        Component message = Component.translatable(hint).withStyle(ChatFormatting.RED);
         for (Player player : level.getEntitiesOfClass(Player.class, new AABB(pos).inflate(HINT_RANGE))) {
             player.sendOverlayMessage(message);
         }
@@ -394,11 +400,11 @@ public final class SoulRitual {
 
         level.playSound(null, pos, SoundEvents.BEACON_ACTIVATE, SoundSource.BLOCKS, 1.0F, 1.2F);
         int days = restDays(tier);
-        Component message = Component.literal(days == 0
-                ? "Nghi lễ hoàn tất. Linh hồn đã hồi phục, sẵn sàng trở về."
+        Component message = days == 0
+                ? Component.translatable("soulfellow.ritual.complete.ready")
                 : days == 1
-                ? "Nghi lễ hoàn tất. Linh hồn đang hồi phục trong vòng, bình minh tới sẽ trở về."
-                : "Nghi lễ hoàn tất. Linh hồn đang hồi phục trong vòng, sau " + days + " bình minh sẽ trở về.");
+                ? Component.translatable("soulfellow.ritual.complete.dawn")
+                : Component.translatable("soulfellow.ritual.complete.days", days);
         for (Player player : level.getEntitiesOfClass(Player.class, new AABB(pos).inflate(16.0))) {
             player.sendOverlayMessage(message);
         }

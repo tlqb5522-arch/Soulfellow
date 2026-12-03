@@ -84,8 +84,7 @@ public class CompanionDowned {
         companion.setPose(Pose.SITTING);
         Player owner = companion.getOwnerPlayer();
         if (owner != null) {
-            owner.sendSystemMessage(Component.literal("<" + companion.getDisplayName().getString() + "> gục ngã ở "
-                    + where() + "! Còn " + secondsLeft() + " giây để cứu."));
+            owner.sendSystemMessage(Component.translatable("soulfellow.downed.alert", companion.getDisplayName(), where(), secondsLeft()));
         }
     }
 
@@ -114,8 +113,7 @@ public class CompanionDowned {
         if (ticksLeft % 20 == 0 && reviver == null) {
             Player owner = companion.getOwnerPlayer();
             if (owner != null) {
-                owner.sendOverlayMessage(Component.literal(companion.getDisplayName().getString() + " đang gục ở "
-                        + where() + " — còn " + secondsLeft() + " giây"));
+                owner.sendOverlayMessage(Component.translatable("soulfellow.downed.status", companion.getDisplayName(), where(), secondsLeft()));
             }
         }
     }
@@ -145,7 +143,7 @@ public class CompanionDowned {
             return InteractionResult.SUCCESS;
         }
         if (!canRevive(player)) {
-            player.sendOverlayMessage(Component.literal("Chỉ chủ mới cứu được " + companion.getDisplayName().getString() + "."));
+            player.sendOverlayMessage(Component.translatable("soulfellow.downed.owner_only", companion.getDisplayName()));
             return InteractionResult.SUCCESS;
         }
         ItemStack held = player.getItemInHand(hand);
@@ -163,7 +161,7 @@ public class CompanionDowned {
             applyConsumable(level, held);
             ticksLeft = Math.min(MAX_SECONDS * 20, ticksLeft + 30 * 20);
             companion.useItemOf(player, hand, held);
-            player.sendOverlayMessage(Component.literal("+30 giây (còn " + secondsLeft() + " giây)"));
+            player.sendOverlayMessage(Component.translatable("soulfellow.downed.time_added", 30, secondsLeft()));
             return InteractionResult.SUCCESS;
         }
 
@@ -171,7 +169,7 @@ public class CompanionDowned {
         FoodProperties food = held.get(DataComponents.FOOD);
         if (food != null) {
             if (CompanionEatGoal.isHarmful(held)) {
-                player.sendOverlayMessage(Component.literal(companion.getDisplayName().getString() + " không ăn món này."));
+                player.sendOverlayMessage(Component.translatable("soulfellow.downed.wont_eat", companion.getDisplayName()));
                 return InteractionResult.SUCCESS;
             }
             int seconds = held.is(Items.GOLDEN_APPLE) ? 30 : held.is(Items.GOLDEN_CARROT) ? 20 : food.nutrition();
@@ -183,14 +181,13 @@ public class CompanionDowned {
             companion.getHunger().eat(food);
             ticksLeft = Math.min(MAX_SECONDS * 20, ticksLeft + seconds * 20);
             companion.useItemOf(player, hand, held);
-            player.sendOverlayMessage(Component.literal("+" + seconds + " giây (còn " + secondsLeft() + " giây)"));
+            player.sendOverlayMessage(Component.translatable("soulfellow.downed.time_added", seconds, secondsLeft()));
             return InteractionResult.SUCCESS;
         }
 
         // Đỡ dậy: ngồi và giữ chuột phải 3 giây (game gửi lại tương tác liên tục khi giữ chuột).
         if (!player.isShiftKeyDown()) {
-            player.sendOverlayMessage(Component.literal("Ngồi (Shift) và giữ chuột phải để đỡ "
-                    + companion.getDisplayName().getString() + " dậy."));
+            player.sendOverlayMessage(Component.translatable("soulfellow.downed.how_to_help", companion.getDisplayName()));
             return InteractionResult.SUCCESS;
         }
         long now = level.getGameTime();
@@ -201,7 +198,7 @@ public class CompanionDowned {
         reviveLast = now;
         if (player.hurtTime > 0 || player.distanceTo(companion) > REVIVE_RANGE) {
             reviver = null;
-            player.sendOverlayMessage(Component.literal("Bị ngắt!"));
+            player.sendOverlayMessage(Component.translatable("soulfellow.downed.interrupted"));
             return InteractionResult.SUCCESS;
         }
         long held3 = now - reviveStart;
@@ -209,7 +206,7 @@ public class CompanionDowned {
             revive(true);
         } else {
             int percent = (int) (held3 * 100 / REVIVE_HOLD_TICKS);
-            player.sendOverlayMessage(Component.literal("Đang đỡ " + companion.getDisplayName().getString() + " dậy... " + percent + "%"));
+            player.sendOverlayMessage(Component.translatable("soulfellow.downed.helping", companion.getDisplayName(), percent));
         }
         return InteractionResult.SUCCESS;
     }
@@ -278,7 +275,7 @@ public class CompanionDowned {
         }
         Player owner = companion.getOwnerPlayer();
         if (owner != null) {
-            owner.sendSystemMessage(Component.literal("<" + companion.getDisplayName().getString() + "> đã được cứu!"));
+            owner.sendSystemMessage(Component.translatable("soulfellow.downed.rescued", companion.getDisplayName()));
         }
     }
 
