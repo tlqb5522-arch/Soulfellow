@@ -3,12 +3,17 @@ package com.tranquoc.soulfellow.ai;
 import com.tranquoc.soulfellow.control.Command;
 import com.tranquoc.soulfellow.entity.CompanionPickup;
 import com.tranquoc.soulfellow.entity.SoulfellowEntity;
+import com.tranquoc.soulfellow.entity.BagKeeper;
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.EnumSet;
+import java.util.List;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.goal.Goal;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.pathfinder.Path;
 
 // Nhặt đồ rơi như người chơi: đánh xong, quanh đây không còn quái thì đi tới chỗ đồ rơi gần nhất (trong 8 block,
 // không xa chủ quá 16 block) để nhặt. Chỉ nhặt đồ Companion muốn (CompanionPickup) và túi còn chỗ.
@@ -19,6 +24,8 @@ public class CompanionCollectLootGoal extends Goal {
     private static final double ENEMY_SCAN = 8.0;
     private static final int CHECK_INTERVAL = 10;
     private static final int TIMEOUT = 120;
+    private static final int MAX_PATH_TESTS = 3;
+    private static final double SWAP_RANGE = 2.5;   // tới gần món đồ này thì nhường chỗ trong túi
 
     private final SoulfellowEntity companion;
     private ItemEntity item;
@@ -48,25 +55,34 @@ public class CompanionCollectLootGoal extends Goal {
         return item != null;
     }
 
+    // A9: bỏ đồ trong chỗ nguy hiểm, đồ do chính mình vừa bỏ, đồ không có đường bộ tới; túi đầy thì chỉ lấy đồ quý hơn
+    // món kém nhất trong túi (BagKeeper sẽ bỏ món đó khi tới nơi).
     private ItemEntity findItem() {
         Player owner = companion.getOwnerPlayer();
-        ItemEntity best = null;
-        double bestDist = Double.MAX_VALUE;
+        List<ItemEntity> candidates = new ArrayList<>();
         for (ItemEntity entity : companion.level().getEntitiesOfClass(ItemEntity.class, companion.getBoundingBox().inflate(SEARCH))) {
             if (!entity.isAlive() || entity.hasPickUpDelay() || !CompanionPickup.wantsToPickUp(entity.getItem())
-                    || !companion.getBag().canAddItem(entity.getItem())) {
+                    || companion.didDrop(entity.getUUID()) || CompanionPickup.isInHazard(entity)
+                    || !BagKeeper.canTake(companion.getBag(), entity.getItem())) {
                 continue;
             }
             if (owner != null && owner.distanceToSqr(entity) > OWNER_LEASH * OWNER_LEASH) {
                 continue;
             }
-            double dist = companion.distanceToSqr(entity);
-            if (dist < bestDist) {
-                bestDist = dist;
-                best = entity;
+            candidates.add(entity);
+        }
+        candidates.sort(Comparator.comparingDouble(companion::distanceToSqr));
+        int tested = 0;
+        for (ItemEntity entity : candidates) {
+            if (tested++ >= MAX_PATH_TESTS) {
+                break;
+            }
+            Path path = companion.getNavigation().createPath(entity, 0);
+            if (path != null && path.canReach()) {
+                return entity;
             }
         }
-        return best;
+        return null;
     }
 
     @Override
@@ -78,7 +94,8 @@ public class CompanionCollectLootGoal extends Goal {
     @Override
     public boolean canContinueToUse() {
         return item != null && item.isAlive() && ticks < TIMEOUT && companion.getTarget() == null
-                && !companion.isDowned() && companion.getBag().canAddItem(item.getItem());
+                && !companion.isDowned() && BagKeeper.canTake(companion.getBag(), item.getItem())
+                && !CompanionPickup.isInHazard(item);
     }
 
     @Override
@@ -88,6 +105,9 @@ public class CompanionCollectLootGoal extends Goal {
             companion.getNavigation().moveTo(item, 1.0);
         }
         companion.getLookControl().setLookAt(item, 30.0F, 30.0F);
+        if (companion.distanceToSqr(item) < SWAP_RANGE * SWAP_RANGE) {
+            BagKeeper.makeRoom(companion, item.getItem());
+        }
     }
 
     @Override

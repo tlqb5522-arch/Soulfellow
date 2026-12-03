@@ -2,10 +2,17 @@ package com.tranquoc.soulfellow.entity;
 
 import com.tranquoc.soulfellow.Soulfellow;
 import com.tranquoc.soulfellow.knowledge.ItemKnowledge;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.tags.BlockTags;
+import net.minecraft.tags.FluidTags;
 import net.minecraft.tags.TagKey;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
 
 // A5c: Companion chỉ nhặt đồ cần thiết (chủ chốt): khối để đặt, vũ khí, công cụ, giáp, thức ăn.
 // Rác (hoa, hạt giống, đồ trang trí...) và đồ quý (elytra, ngọc Ender...) để lại cho chủ.
@@ -43,5 +50,24 @@ public final class CompanionPickup {
         ItemKnowledge.Role role = ItemKnowledge.role(stack);
         return role == ItemKnowledge.Role.FOOD || role == ItemKnowledge.Role.EMERGENCY_FOOD
                 || role == ItemKnowledge.Role.REVIVAL_ITEM;
+    }
+
+    // A9: đồ nằm trong dung nham, lửa, xương rồng, khối magma, bụi dâu, hoa hồng héo, nhũ đá, lửa trại thì không đi nhặt
+    // (người chơi cũng không lao vào lấy; đồ trong lửa / dung nham sẽ cháy mất).
+    public static boolean isInHazard(ItemEntity entity) {
+        Level level = entity.level();
+        BlockPos pos = entity.blockPosition();
+        if (entity.isInLava()) {
+            return true;
+        }
+        for (BlockPos p : new BlockPos[] {pos, pos.below()}) {
+            BlockState state = level.getBlockState(p);
+            if (state.is(BlockTags.FIRE) || state.is(BlockTags.CAMPFIRES) || state.is(Blocks.CACTUS)
+                    || state.is(Blocks.MAGMA_BLOCK) || state.is(Blocks.SWEET_BERRY_BUSH) || state.is(Blocks.WITHER_ROSE)
+                    || state.is(Blocks.POINTED_DRIPSTONE) || level.getFluidState(p).is(FluidTags.LAVA)) {
+                return true;
+            }
+        }
+        return false;
     }
 }

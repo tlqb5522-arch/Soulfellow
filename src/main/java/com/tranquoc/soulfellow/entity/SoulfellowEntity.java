@@ -213,6 +213,8 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
     private boolean registryChecked = false;
 
     private final CompanionController controller;
+    // A9: các món do chính Companion bỏ ra (nhường chỗ trong túi) — không nhặt lại.
+    private final java.util.ArrayDeque<UUID> droppedByMe = new java.util.ArrayDeque<>();
     private CompanionClimbGoal climbGoal; // A8d: để /companion debug đọc lý do không leo
 
     public SoulfellowEntity(EntityType<? extends PathfinderMob> type, Level level) {
@@ -942,10 +944,22 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
 
     // Như người chơi chạm vào vật phẩm (vùng 1 block ngang, 0.5 dọc), chờ hết thời gian chờ nhặt.
     // Chỉ nhặt đồ cần thiết (CompanionPickup); túi đầy phần nào thì để lại phần đó.
+    public void rememberDropped(UUID itemId) {
+        droppedByMe.addLast(itemId);
+        while (droppedByMe.size() > 16) {
+            droppedByMe.removeFirst();
+        }
+    }
+
+    public boolean didDrop(UUID itemId) {
+        return droppedByMe.contains(itemId);
+    }
+
     private void pickUpNearbyItems(ServerLevel level) {
         for (ItemEntity entity : level.getEntitiesOfClass(ItemEntity.class, this.getBoundingBox().inflate(1.0, 0.5, 1.0))) {
             ItemStack stack = entity.getItem();
-            if (entity.isRemoved() || stack.isEmpty() || entity.hasPickUpDelay() || !CompanionPickup.wantsToPickUp(stack)) {
+            if (entity.isRemoved() || stack.isEmpty() || entity.hasPickUpDelay() || didDrop(entity.getUUID())
+                    || !CompanionPickup.wantsToPickUp(stack) || CompanionPickup.isInHazard(entity)) {
                 continue;
             }
             int before = stack.getCount();
