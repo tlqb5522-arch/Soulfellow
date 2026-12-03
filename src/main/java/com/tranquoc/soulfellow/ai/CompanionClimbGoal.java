@@ -29,7 +29,7 @@ public class CompanionClimbGoal extends Goal {
 
     private static final int CHECK_INTERVAL = 10;
     private static final int SEARCH_RADIUS = 10;
-    private static final int MAX_COLUMN = 40;
+    private static final int MAX_COLUMN = 512;   // chỉ để chặn vòng lặp vô hạn; cao hơn chiều cao thế giới nên coi như không giới hạn
     private static final double MIN_HEIGHT_GAP = 2.0;
     private static final double MAX_OWNER_DISTANCE = 32.0;
     private static final int GIVE_UP_TICKS = 500;
