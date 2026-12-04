@@ -10,7 +10,8 @@ Mod Fabric cho Minecraft Java **26.3**: bạn đồng hành linh hồn chơi nh�
 - Fabric API 0.167.0+26.3
 - Java 25
 
-The mod must be installed on both the client and the server. / Cần cài ở cả máy chơi lẫn server.
+- Singleplayer / LAN host: install on your client only. / Chơi đơn hoặc mở LAN: chỉ cần cài ở máy chơi.
+- Dedicated server: install on the server and on every player's client. / Server riêng: cài ở server và máy của mọi người chơi.
 
 ## Features / Tính năng
 
