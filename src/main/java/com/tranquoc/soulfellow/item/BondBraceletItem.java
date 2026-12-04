@@ -1,5 +1,6 @@
 package com.tranquoc.soulfellow.item;
 
+import com.tranquoc.soulfellow.config.SoulfellowConfig;
 import com.tranquoc.soulfellow.entity.CompanionBond;
 import com.tranquoc.soulfellow.entity.CompanionMemories;
 import com.tranquoc.soulfellow.entity.DefaultSkin;
@@ -380,7 +381,7 @@ public class BondBraceletItem extends Item {
         level.addFreshEntity(companion);
         registry.onEntityLoaded(companion);
         updateSoulAppearance(player, companion.getCompanionId(), soulName(record), false);
-        companion.gainAffinity(CompanionBond.Source.RESCUE, CompanionBond.RITUAL_REVIVE); // hảo cảm: được hồi sinh
+        companion.gainAffinity(CompanionBond.Source.RESCUE, SoulfellowConfig.get().bond.ritualRevive); // hảo cảm: được hồi sinh
         companion.remember(CompanionMemories.Kind.REVIVED, "");
         player.sendOverlayMessage(Component.translatable("soulfellow.bracelet.returned", companion.getDisplayName()));
     }

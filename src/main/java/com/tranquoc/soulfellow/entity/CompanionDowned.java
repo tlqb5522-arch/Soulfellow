@@ -1,5 +1,6 @@
 package com.tranquoc.soulfellow.entity;
 
+import com.tranquoc.soulfellow.config.SoulfellowConfig;
 import com.tranquoc.soulfellow.registry.ModAdvancements;
 import com.tranquoc.soulfellow.ai.CompanionEatGoal;
 import com.tranquoc.soulfellow.personality.SurvivalStyle;
@@ -282,7 +283,7 @@ public class CompanionDowned {
             ModAdvancements.award(owner, ModAdvancements.RESCUE);
             // Hảo cảm: được cứu khi gục (cứu ngay bằng Táo vàng phù phép / thuốc thì nhiều hơn).
             companion.gainAffinity(CompanionBond.Source.RESCUE,
-                    penalty ? CompanionBond.RESCUE : CompanionBond.INSTANT_REVIVE);
+                    penalty ? SoulfellowConfig.get().bond.rescue : SoulfellowConfig.get().bond.instantRevive);
             companion.remember(CompanionMemories.Kind.RESCUED, "");
             if (!penalty) {
                 ModAdvancements.award(owner, ModAdvancements.INSTANT_REVIVE);

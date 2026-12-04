@@ -2,6 +2,7 @@ package com.tranquoc.soulfellow.command;
 
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
+import com.tranquoc.soulfellow.config.SoulfellowConfig;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.brigadier.suggestion.SuggestionProvider;
@@ -80,7 +81,15 @@ public final class CompanionCommands {
                                                 StringArgumentType.getString(ctx, "id"), Stance.DEFENSIVE)))))
                 .then(Commands.literal("cape")
                         .then(Commands.argument("id", StringArgumentType.word()).suggests(OWN_IDS)
-                                .executes(ctx -> toggleCape(ctx.getSource(), StringArgumentType.getString(ctx, "id")))))
+                                .executes(ctx -> setCape(ctx.getSource(), StringArgumentType.getString(ctx, "id"), null))
+                                .then(Commands.literal("off")
+                                        .executes(ctx -> setCape(ctx.getSource(), StringArgumentType.getString(ctx, "id"), "")))
+                                .then(Commands.literal("owner")
+                                        .executes(ctx -> setCape(ctx.getSource(), StringArgumentType.getString(ctx, "id"), "owner")))
+                                .then(Commands.literal("file")
+                                        .then(Commands.argument("name", StringArgumentType.word())
+                                                .executes(ctx -> setCape(ctx.getSource(), StringArgumentType.getString(ctx, "id"),
+                                                        "file:" + StringArgumentType.getString(ctx, "name")))))))
                 .then(Commands.literal("debug")
                         .executes(ctx -> toggleDebug(ctx.getSource())))
                 .then(Commands.literal("admin")
@@ -95,6 +104,8 @@ public final class CompanionCommands {
                                                         EntityArgument.getPlayer(ctx, "player"))))))
                         .then(Commands.literal("purge")
                                 .executes(ctx -> purge(ctx.getSource())))
+                        .then(Commands.literal("reload")
+                                .executes(ctx -> reloadConfig(ctx.getSource())))
                         .then(Commands.literal("bond")
                                 .then(Commands.argument("id", StringArgumentType.word()).suggests(ALL_IDS)
                                         .then(Commands.argument("affinity", IntegerArgumentType.integer(0, SoulfellowEntity.MAX_AFFINITY))
@@ -188,8 +199,9 @@ public final class CompanionCommands {
         return 1;
     }
 
-    // Thử áo choàng (texture: assets/soulfellow/textures/entity/cape/cape.png).
-    private static int toggleCape(CommandSourceStack source, String input) throws CommandSyntaxException {
+    // Áo choàng: không ghi chế độ thì bật / tắt áo của chủ; "off"; "owner" (áo tài khoản của chủ);
+    // "file <tên>" (config/soulfellow/capes/<tên>.png trên máy mỗi người xem).
+    private static int setCape(CommandSourceStack source, String input, String mode) throws CommandSyntaxException {
         ServerPlayer player = source.getPlayerOrException();
         MinecraftServer server = source.getServer();
         CompanionRegistry registry = CompanionRegistry.get(server);
@@ -202,9 +214,18 @@ public final class CompanionCommands {
             source.sendFailure(Component.translatable("soulfellow.command.not_loaded"));
             return 0;
         }
-        companion.setShowCape(!companion.isShowCape());
-        source.sendSuccess(() -> Component.translatable(companion.isShowCape()
-                ? "soulfellow.command.cape_on" : "soulfellow.command.cape_off", companion.getDisplayName()), false);
+        if (mode == null) {
+            mode = companion.isShowCape() ? "" : "owner";
+        }
+        if (mode.startsWith("file:") && !mode.substring(5).matches("[a-z0-9_.-]{1,40}")) {
+            source.sendFailure(Component.translatable("soulfellow.command.cape_bad_name"));
+            return 0;
+        }
+        companion.setCapeMode(mode);
+        String key = mode.isEmpty() ? "soulfellow.command.cape_off"
+                : mode.equals("owner") ? "soulfellow.command.cape_owner" : "soulfellow.command.cape_file";
+        String file = mode.startsWith("file:") ? mode.substring(5) : "";
+        source.sendSuccess(() -> Component.translatable(key, companion.getDisplayName(), file), false);
         return 1;
     }
 
@@ -253,6 +274,16 @@ public final class CompanionCommands {
         source.sendSuccess(() -> Component.translatable("soulfellow.command.new_owner",
                 companion.getDisplayName(), newOwner.getName()), true);
         return 1;
+    }
+
+    // Đọc lại config/soulfellow.json.
+    private static int reloadConfig(CommandSourceStack source) {
+        if (SoulfellowConfig.load()) {
+            source.sendSuccess(() -> Component.translatable("soulfellow.command.reloaded"), true);
+            return 1;
+        }
+        source.sendFailure(Component.translatable("soulfellow.command.reload_failed"));
+        return 0;
     }
 
     // Đặt thẳng hảo cảm để thử lên bậc (bậc chỉ lên, không xuống).

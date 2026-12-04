@@ -241,7 +241,6 @@
   "advancements.soulfellow.bond_diamond.description": "Đưa mối gắn kết lên bậc Kim cương. Có thể có thêm một bạn đồng hành",
   "advancements.soulfellow.bond_netherite.title": "Gắn kết qua lửa",
   "advancements.soulfellow.bond_netherite.description": "Đưa mối gắn kết lên bậc Netherite",
-  "soulfellow.command.cape_on": "%s đã khoác áo choàng.",
   "soulfellow.command.cape_off": "%s đã cởi áo choàng.",
   "soulfellow.camp.reply.day": "Trời còn sáng mà, tối rồi mình cắm trại nhé.",
   "soulfellow.camp.reply.join": "Có lửa trại rồi kìa, ra ngồi thôi.",
@@ -295,5 +294,10 @@
   "soulfellow.bond.ready": "Chiếc vòng ấm lên rồi kìa. Mang ra Bàn rèn với Khuôn gắn kết và %2$s là lên bậc %1$s được đó.",
   "soulfellow.dimension.overworld": "Thế giới chính",
   "soulfellow.dimension.the_nether": "Nether",
-  "soulfellow.dimension.the_end": "The End"
+  "soulfellow.dimension.the_end": "The End",
+  "soulfellow.command.reloaded": "Đã đọc lại config/soulfellow.json.",
+  "soulfellow.command.reload_failed": "Không đọc được config/soulfellow.json (sai cú pháp?). Vẫn dùng cấu hình cũ, xem log.",
+  "soulfellow.command.cape_owner": "%s khoác áo choàng giống bạn (bạn không có áo thì không thấy gì).",
+  "soulfellow.command.cape_file": "%1$s khoác áo %2$s (file config/soulfellow/capes/%2$s.png trên máy mỗi người xem).",
+  "soulfellow.command.cape_bad_name": "Tên áo chỉ gồm chữ thường không dấu, số, dấu chấm, gạch dưới, gạch ngang."
 }

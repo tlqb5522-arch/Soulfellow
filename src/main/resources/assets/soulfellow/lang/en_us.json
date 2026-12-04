@@ -281,7 +281,6 @@
   "advancements.soulfellow.bond_diamond.description": "Raise a companion's bond to Diamond tier. Another companion can join you",
   "advancements.soulfellow.bond_netherite.title": "Bound Beyond Fire",
   "advancements.soulfellow.bond_netherite.description": "Raise a companion's bond to Netherite tier",
-  "soulfellow.command.cape_on": "%s put on a cape.",
   "soulfellow.command.cape_off": "%s took off the cape.",
   "soulfellow.camp.reply.day": "It's still light out. Let's make camp once it gets dark.",
   "soulfellow.camp.reply.join": "There's a campfire already. Let's sit down.",
@@ -335,5 +334,10 @@
   "soulfellow.bond.ready": "The bracelet feels warm. Take it to a Smithing Table with a Bond Template and %2$s to reach %1$s.",
   "soulfellow.dimension.overworld": "Overworld",
   "soulfellow.dimension.the_nether": "Nether",
-  "soulfellow.dimension.the_end": "The End"
+  "soulfellow.dimension.the_end": "The End",
+  "soulfellow.command.reloaded": "Reloaded config/soulfellow.json.",
+  "soulfellow.command.reload_failed": "Could not read config/soulfellow.json (syntax error?). Keeping the previous settings; see the log.",
+  "soulfellow.command.cape_owner": "%s now wears the same cape as you (nothing shows if you have no cape).",
+  "soulfellow.command.cape_file": "%1$s now wears cape %2$s (file config/soulfellow/capes/%2$s.png on each viewer's computer).",
+  "soulfellow.command.cape_bad_name": "Cape names may only use lowercase letters, digits, dots, underscores and dashes."
 }

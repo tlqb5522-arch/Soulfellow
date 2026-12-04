@@ -52,7 +52,8 @@ public class SoulfellowRenderer
         state.showBracelet = entity.isShowBracelet();
         state.kneel = entity.getKneelAmount(partialTicks);
         state.kneelHeadUp = entity.isKneelHeadUp();
-        state.showCape = entity.isShowCape();
+        state.capeTexture = CapeTextures.resolve(entity.getSyncedCape());
+        state.showCape = state.capeTexture != null;
         if (state.showCape) {
             CAPES.computeIfAbsent(entity, e -> new CapePhysics()).update(entity, state, partialTicks);
         }

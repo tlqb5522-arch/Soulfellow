@@ -2,6 +2,7 @@ package com.tranquoc.soulfellow.registry;
 
 import com.mojang.serialization.Codec;
 import com.tranquoc.soulfellow.Soulfellow;
+import com.tranquoc.soulfellow.config.SoulfellowConfig;
 import com.tranquoc.soulfellow.entity.CompanionBond;
 import com.tranquoc.soulfellow.entity.SoulfellowEntity;
 import java.util.ArrayList;
@@ -20,7 +21,6 @@ import net.minecraft.world.level.saveddata.SavedDataType;
 // Sổ đăng ký mọi Companion trong thế giới. Lưu ở data/soulfellow/companions.dat.
 public class CompanionRegistry extends SavedData {
 
-    public static final int MAX_COMPANIONS = 10;
 
     public static final Codec<CompanionRegistry> CODEC = CompanionRecord.CODEC.listOf()
             .xmap(CompanionRegistry::new, CompanionRegistry::recordList);
@@ -163,7 +163,7 @@ public class CompanionRegistry extends SavedData {
                 slots++;
             }
         }
-        return Math.min(MAX_COMPANIONS, slots);
+        return Math.min(SoulfellowConfig.get().bond.maxCompanions, slots);
     }
 
     // Còn chỗ cho thêm một Companion không.

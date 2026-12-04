@@ -1,0 +1,140 @@
+package com.tranquoc.soulfellow.config;
+
+import com.google.gson.Gson;
+import com.google.gson.GsonBuilder;
+import com.google.gson.JsonParseException;
+import com.tranquoc.soulfellow.Soulfellow;
+import java.io.IOException;
+import java.io.Reader;
+import java.io.Writer;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import net.fabricmc.loader.api.FabricLoader;
+
+// File cấu hình config/soulfellow.json (phía server; chơi đơn thì nằm ở thư mục config của máy chơi).
+// Mở game lần đầu thì tự tạo với giá trị mặc định; thiếu khóa thì điền mặc định và ghi lại; số sai thì kẹp về khoảng hợp lệ.
+// Đổi xong thì /companion admin reload (không cần khởi động lại).
+public final class SoulfellowConfig {
+    private static final Gson GSON = new GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create();
+    private static SoulfellowConfig instance = new SoulfellowConfig();
+
+    public String _readme = "Soulfellow config. Edit, then run /companion admin reload. Delete a key to restore its default.";
+    public Bond bond = new Bond();
+    public Camp camp = new Camp();
+
+    // Hảo cảm và bậc vòng.
+    public static final class Bond {
+        // Hảo cảm tối thiểu để mở từng bậc: Gỗ, Đồng, Sắt, Vàng, Ngọc lục bảo, Kim cương, Netherite (7 số tăng dần, 0..1000).
+        public int[] tierThresholds = {0, 50, 150, 300, 450, 650, 900};
+        // Số Companion tối đa mỗi người chơi (1 chỗ + mỗi Companion bậc Kim cương mở thêm 1).
+        public int maxCompanions = 10;
+        // Hệ số theo tính cách (Thân thiện, Cộc cằn, Nhút nhát, Dạn dĩ, Tham ăn, Kén ăn).
+        public boolean traitMultipliers = true;
+        // Lượng cộng gốc.
+        public int minutesPerTogetherPoint = 5;
+        public float together = 1.0F;
+        public float fightKill = 1.0F;
+        public float bossKill = 40.0F;
+        public float food = 2.0F;
+        public float giftSmall = 2.0F;
+        public float giftMedium = 5.0F;
+        public float giftLarge = 12.0F;
+        public float rescue = 15.0F;
+        public float instantRevive = 20.0F;
+        public float ritualRevive = 25.0F;
+        public float firstNether = 30.0F;
+        public float firstEnd = 40.0F;
+        public float story = 3.0F;
+        // Trần mỗi ngày game (0 = không giới hạn).
+        public int dailyCapFight = 15;
+        public int dailyCapFood = 15;
+        public int dailyCapGift = 25;
+        public int dailyCapStory = 6;
+    }
+
+    // Đêm cắm trại.
+    public static final class Camp {
+        public boolean enabled = true;
+        public boolean craftCushions = true;
+        public boolean shearSheep = true;
+        public int maxCookPerNight = 6;
+        public int cookedStock = 8;
+        public int maxStoriesPerNight = 2;
+        public int secondsBeforeFirstStory = 10;
+        public int secondsBetweenStories = 60;
+    }
+
+    public static SoulfellowConfig get() {
+        return instance;
+    }
+
+    public static Path path() {
+        return FabricLoader.getInstance().getConfigDir().resolve("soulfellow.json");
+    }
+
+    // Đọc file (tạo mới nếu chưa có). Trả về true nếu đọc được; lỗi cú pháp thì giữ cấu hình cũ và báo log.
+    public static boolean load() {
+        Path file = path();
+        SoulfellowConfig loaded = new SoulfellowConfig();
+        if (Files.exists(file)) {
+            try (Reader reader = Files.newBufferedReader(file, StandardCharsets.UTF_8)) {
+                SoulfellowConfig read = GSON.fromJson(reader, SoulfellowConfig.class);
+                if (read != null) {
+                    loaded = read;
+                }
+            } catch (IOException | JsonParseException e) {
+                Soulfellow.LOGGER.error("Could not read {}: {}. Keeping the previous settings.", file, e.getMessage());
+                return false;
+            }
+        }
+        loaded.sanitize();
+        instance = loaded;
+        save(file, loaded);
+        return true;
+    }
+
+    private static void save(Path file, SoulfellowConfig config) {
+        try {
+            Files.createDirectories(file.getParent());
+            try (Writer writer = Files.newBufferedWriter(file, StandardCharsets.UTF_8)) {
+                GSON.toJson(config, writer);
+            }
+        } catch (IOException e) {
+            Soulfellow.LOGGER.warn("Could not write {}: {}", file, e.getMessage());
+        }
+    }
+
+    // Điền phần thiếu, kẹp số về khoảng hợp lệ.
+    private void sanitize() {
+        if (bond == null) {
+            bond = new Bond();
+        }
+        if (camp == null) {
+            camp = new Camp();
+        }
+        Bond d = new Bond();
+        if (bond.tierThresholds == null || bond.tierThresholds.length != d.tierThresholds.length) {
+            bond.tierThresholds = d.tierThresholds;
+        }
+        bond.tierThresholds[0] = 0;
+        for (int i = 1; i < bond.tierThresholds.length; i++) {
+            bond.tierThresholds[i] = Math.max(bond.tierThresholds[i - 1], Math.min(1000, bond.tierThresholds[i]));
+        }
+        bond.maxCompanions = clamp(bond.maxCompanions, 1, 50);
+        bond.minutesPerTogetherPoint = clamp(bond.minutesPerTogetherPoint, 1, 600);
+        bond.dailyCapFight = Math.max(0, bond.dailyCapFight);
+        bond.dailyCapFood = Math.max(0, bond.dailyCapFood);
+        bond.dailyCapGift = Math.max(0, bond.dailyCapGift);
+        bond.dailyCapStory = Math.max(0, bond.dailyCapStory);
+        camp.maxCookPerNight = clamp(camp.maxCookPerNight, 0, 64);
+        camp.cookedStock = clamp(camp.cookedStock, 0, 1000);
+        camp.maxStoriesPerNight = clamp(camp.maxStoriesPerNight, 0, 20);
+        camp.secondsBeforeFirstStory = clamp(camp.secondsBeforeFirstStory, 0, 600);
+        camp.secondsBetweenStories = clamp(camp.secondsBetweenStories, 5, 3600);
+    }
+
+    private static int clamp(int value, int min, int max) {
+        return Math.max(min, Math.min(max, value));
+    }
+}

@@ -140,8 +140,8 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
     private static final EntityDataAccessor<Integer> DATA_BOND_TIER =
             SynchedEntityData.defineId(SoulfellowEntity.class, EntityDataSerializers.INT);
     // Áo choàng (thử nghiệm, bật bằng /companion cape), đồng bộ xuống client để vẽ.
-    private static final EntityDataAccessor<Boolean> DATA_SHOW_CAPE =
-            SynchedEntityData.defineId(SoulfellowEntity.class, EntityDataSerializers.BOOLEAN);
+    private static final EntityDataAccessor<String> DATA_CAPE =
+            SynchedEntityData.defineId(SoulfellowEntity.class, EntityDataSerializers.STRING);
     private static final EntityDataAccessor<Boolean> DATA_SHOW_BRACELET =
             SynchedEntityData.defineId(SoulfellowEntity.class, EntityDataSerializers.BOOLEAN);
     // A5d: dữ liệu cho HUD của chủ (thanh đói, hấp thụ, trạng thái, chủ là ai).
@@ -381,7 +381,7 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
         entityData.define(DATA_SKIN, DefaultSkin.STEVE.ordinal());
         entityData.define(DATA_BOND_TIER, 0);
         entityData.define(DATA_SHOW_BRACELET, true);
-        entityData.define(DATA_SHOW_CAPE, false);
+        entityData.define(DATA_CAPE, "");
         entityData.define(DATA_OWNER_HASH, 0);
         entityData.define(DATA_FOOD, 20);
         entityData.define(DATA_ABSORPTION, 0.0F);
@@ -528,6 +528,7 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
                 }
                 if (this.level() instanceof ServerLevel serverLevel) {
                     tickCamp(serverLevel);
+                    syncCape(); // chủ đổi (admin setowner) thì áo "owner" theo chủ mới
                 }
             }
         }
@@ -1731,12 +1732,38 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
         this.entityData.set(DATA_BOND_TIER, Math.max(0, Math.min(7, tier)));
     }
 
+    // Áo choàng: "" (không), "owner" (áo tài khoản của chủ, ai cũng thấy), "file:<tên>" (áo trong
+    // config/soulfellow/capes/<tên>.png trên máy người xem; máy không có file đó thì không thấy áo).
+    // Mod không kèm file áo nào. Client nhận "owner:<uuid chủ>" để tra áo của chủ.
+    private String capeMode = "";
+
+    public String getCapeMode() {
+        return capeMode;
+    }
+
+    public void setCapeMode(String mode) {
+        this.capeMode = mode == null ? "" : mode;
+        syncCape();
+    }
+
+    private void syncCape() {
+        String synced = "owner".equals(capeMode)
+                ? (ownerUuid == null ? "" : "owner:" + ownerUuid)
+                : capeMode;
+        this.entityData.set(DATA_CAPE, synced);
+    }
+
+    // Client: chuỗi áo đã đồng bộ ("", "owner:<uuid>", "file:<tên>").
+    public String getSyncedCape() {
+        return this.entityData.get(DATA_CAPE);
+    }
+
     public boolean isShowCape() {
-        return this.entityData.get(DATA_SHOW_CAPE);
+        return !capeMode.isEmpty();
     }
 
     public void setShowCape(boolean show) {
-        this.entityData.set(DATA_SHOW_CAPE, show);
+        setCapeMode(show ? "owner" : "");
     }
 
     public boolean isShowBracelet() {
@@ -1889,7 +1916,7 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
         }
         output.putInt("BondTier", getBondTier());
         output.putBoolean("ShowBracelet", isShowBracelet());
-        output.putBoolean("ShowCape", isShowCape());
+        output.putString("Cape", capeMode);
         hunger.addAdditionalSaveData(output);
         downedState.save(output);
         if (!thrownTrident.isEmpty()) {
@@ -1956,7 +1983,8 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
         // Có chủ thì ít nhất bậc 1 (sửa cả Companion cũ hoặc đã lỡ lưu bậc 0).
         setBondTier(ownerUuid != null ? Math.max(1, savedTier) : 0);
         setShowBracelet(input.getBooleanOr("ShowBracelet", true));
-        setShowCape(input.getBooleanOr("ShowCape", false));
+        // Bản cũ lưu ShowCape (true/false): đổi sang áo của chủ.
+        setCapeMode(input.getStringOr("Cape", input.getBooleanOr("ShowCape", false) ? "owner" : ""));
         hunger.readAdditionalSaveData(input);
         downedState.load(input);
 

@@ -1,5 +1,6 @@
 package com.tranquoc.soulfellow.ai;
 
+import com.tranquoc.soulfellow.config.SoulfellowConfig;
 import com.tranquoc.soulfellow.control.Command;
 import com.tranquoc.soulfellow.entity.BagKeeper;
 import com.tranquoc.soulfellow.entity.CompanionBond;
@@ -56,16 +57,9 @@ public class CompanionCampGoal extends Goal {
     private static final double OWNER_NEAR_FIRE = 6.0;     // chủ đứng trong khoảng này quanh lửa thì tính là đang cắm trại
     private static final double LEAVE_FIRE = 10.0;         // chủ ra xa hơn thì com đứng dậy đi theo
     private static final int SEARCH = 6;
-    private static final int FIRST_STORY = 200;            // ngồi 10 giây rồi mới kể
-    private static final int BETWEEN_STORIES = 1200;       // 1 phút giữa hai chuyện
     private static final int LINE_DELAY = 70;              // 3,5 giây mỗi câu
-    private static final int MAX_STORIES_PER_NIGHT = 2;
-    private static final float STORY_AFFINITY = 3.0F;
     private static final int COOK_INTERVAL = 40;
-    // Mỗi đêm nướng tối đa 6 món (2 lượt x 3 ô), và thôi nướng khi túi đã có từ 8 món ăn chín trở lên:
-    // đồ sống còn lại để dành cho lần cắm trại sau.
-    private static final int MAX_COOK_PER_NIGHT = 6;
-    private static final int COOKED_STOCK = 8;
+    // Giới hạn nướng mỗi đêm, số chuyện, bật / tắt: config/soulfellow.json (mục camp).
     private static final double CUSHION_NEAR_FIRE = 3.5;   // Đệm cách lửa trong khoảng này thì tính là chỗ ngồi
     private static final double SHEEP_RANGE = 24.0;        // đi xén Cừu trong khoảng này quanh lửa
     private static final double WOOL_RANGE = 10.0;         // nhặt Len rơi trong khoảng này
@@ -94,6 +88,10 @@ public class CompanionCampGoal extends Goal {
     private boolean saidCooking;
     private final Deque<Component> pendingLines = new ArrayDeque<>();
 
+    private static SoulfellowConfig.Camp camp() {
+        return SoulfellowConfig.get().camp;
+    }
+
     public CompanionCampGoal(SoulfellowEntity companion) {
         this.companion = companion;
         this.setFlags(EnumSet.of(Flag.MOVE, Flag.LOOK, Flag.JUMP));
@@ -109,7 +107,7 @@ public class CompanionCampGoal extends Goal {
         if (phase == Phase.SEATED || phase == Phase.WAIT) {
             // ví dụ "SEATED story 1/2 in 45s"
             return phase.name() + " story " + companion.getMemories().storiesOn(companion.currentDay()) + "/"
-                    + MAX_STORIES_PER_NIGHT + (pendingLines.isEmpty() ? " in " + Math.max(0, (storyAt - restTicks) / 20) + "s" : " telling");
+                    + camp().maxStoriesPerNight + (pendingLines.isEmpty() ? " in " + Math.max(0, (storyAt - restTicks) / 20) + "s" : " telling");
         }
         return phase.name();
     }
@@ -148,7 +146,7 @@ public class CompanionCampGoal extends Goal {
     // Còn đủ điều kiện ngồi bên lửa không (dùng cả lúc bắt đầu lẫn lúc đang ngồi).
     private boolean ready() {
         Player owner = companion.getOwnerPlayer();
-        return owner != null && owner.level() == companion.level() && !owner.isSpectator()
+        return camp().enabled && owner != null && owner.level() == companion.level() && !owner.isSpectator()
                 && companion.getCommand() == Command.FOLLOW && !companion.isDowned() && !companion.isQuarantined()
                 && companion.isNightTime() && companion.getTarget() == null && !companion.isInWater()
                 && !companion.isEating();
@@ -164,7 +162,7 @@ public class CompanionCampGoal extends Goal {
     @Override
     public void start() {
         restTicks = 0;
-        storyAt = FIRST_STORY;
+        storyAt = camp().secondsBeforeFirstStory * 20;
         lineTimer = 0;
         cookTimer = 0;
         saidCooking = false;
@@ -271,7 +269,7 @@ public class CompanionCampGoal extends Goal {
             seat = findSeat(fire, companion.getOwnerPlayer());
         }
         SimpleContainer bag = companion.getBag();
-        if (seat != null && CompanionCrafting.craftCushion(companion, level)) {
+        if (seat != null && camp().craftCushions && CompanionCrafting.craftCushion(companion, level)) {
             companion.setWantsWool(false);
             setPhase(Phase.TO_SPOT); // mang Đệm tới chỗ, đặt xuống rồi ngồi
             return;
@@ -283,7 +281,7 @@ public class CompanionCampGoal extends Goal {
             setPhase(Phase.FETCH);
             return;
         }
-        if (CompanionCrafting.findStack(bag, s -> s.is(Items.SHEARS)) != null) {
+        if (camp().shearSheep && CompanionCrafting.findStack(bag, s -> s.is(Items.SHEARS)) != null) {
             Sheep found = findSheep();
             if (found != null) {
                 sheep = found;
@@ -553,7 +551,7 @@ public class CompanionCampGoal extends Goal {
 
     // Đêm nay còn nướng thêm không: chưa đủ 6 món, và túi chưa có đủ 8 món chín.
     private boolean wantsToCook(ServerLevel level) {
-        if (companion.getMemories().cookedOn(companion.currentDay()) >= MAX_COOK_PER_NIGHT) {
+        if (companion.getMemories().cookedOn(companion.currentDay()) >= camp().maxCookPerNight) {
             return false;
         }
         int cooked = 0;
@@ -565,7 +563,7 @@ public class CompanionCampGoal extends Goal {
                 cooked += stack.getCount();
             }
         }
-        return cooked < COOKED_STOCK;
+        return cooked < camp().cookedStock;
     }
 
     // Còn đồ đang nướng trên lửa, hoặc còn đồ sống trong túi mà đêm nay còn định nướng.
@@ -641,8 +639,8 @@ public class CompanionCampGoal extends Goal {
                 companion.tellOwner(pendingLines.poll());
                 lineTimer = LINE_DELAY;
                 if (pendingLines.isEmpty()) {
-                    companion.gainAffinity(CompanionBond.Source.STORY, STORY_AFFINITY);
-                    storyAt = restTicks + BETWEEN_STORIES;
+                    companion.gainAffinity(CompanionBond.Source.STORY, SoulfellowConfig.get().bond.story);
+                    storyAt = restTicks + camp().secondsBetweenStories * 20;
                 }
             }
             return;
@@ -659,7 +657,7 @@ public class CompanionCampGoal extends Goal {
         long day = level.getOverworldClockTime() / 24000L;
         // Chủ phải đang ngồi nghỉ gần lửa (không chạy nhảy) mới kể.
         if (owner.isSprinting() || owner.distanceToSqr(Vec3.atCenterOf(fire)) > OWNER_NEAR_FIRE * OWNER_NEAR_FIRE
-                || companion.getMemories().storiesOn(day) >= MAX_STORIES_PER_NIGHT) {
+                || companion.getMemories().storiesOn(day) >= camp().maxStoriesPerNight) {
             storyAt = restTicks + 100; // đêm nay đã kể đủ 2 chuyện (tính theo ngày trong game)
             return;
         }

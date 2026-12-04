@@ -1,7 +1,6 @@
 package com.tranquoc.soulfellow.client.render;
 
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.tranquoc.soulfellow.Soulfellow;
 import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
@@ -18,9 +17,6 @@ import net.minecraft.world.item.equipment.Equippable;
 
 // Vẽ áo choàng như CapeLayer của người chơi: mặc Elytra thì không vẽ, mặc giáp ngực thì áo đẩy ra ngoài giáp.
 public class SoulfellowCapeLayer extends RenderLayer<SoulfellowRenderState, HumanoidModel<SoulfellowRenderState>> {
-    // Tạm thời một áo cho mọi Companion (thử nghiệm); sau này chọn trong tab Ngoại hình.
-    public static final Identifier TEXTURE = Soulfellow.id("textures/entity/cape/cape.png");
-
     private final SoulfellowCapeModel model;
     private final EquipmentAssetManager equipmentAssets;
 
@@ -50,7 +46,7 @@ public class SoulfellowCapeLayer extends RenderLayer<SoulfellowRenderState, Huma
         if (hasLayer(state.chestEquipment, EquipmentClientInfo.LayerType.HUMANOID)) {
             poseStack.translate(0.0F, -0.053125F, 0.06875F); // như CapeLayer của game
         }
-        submitNodeCollector.submitModel(this.model, state, poseStack, RenderTypes.entitySolid(TEXTURE),
+        submitNodeCollector.submitModel(this.model, state, poseStack, RenderTypes.entitySolid(state.capeTexture),
                 lightCoords, OverlayTexture.NO_OVERLAY, state.outlineColor);
         poseStack.popPose();
     }

@@ -1,6 +1,8 @@
 package com.tranquoc.soulfellow.client;
 
+import com.tranquoc.soulfellow.client.render.CapeTextures;
 import com.tranquoc.soulfellow.client.render.SoulfellowModelLayers;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import com.tranquoc.soulfellow.client.render.SoulfellowRenderer;
 import com.tranquoc.soulfellow.client.screen.SoulfellowScreen;
 import com.tranquoc.soulfellow.client.screen.SummonScreen;
@@ -22,6 +24,8 @@ public class SoulfellowClient implements ClientModInitializer {
 		// Lớp mô hình có khớp khuỷu, gối (thân và giáp); đăng ký trước renderer.
 		ModelLayerRegistry.registerModelLayer(SoulfellowModelLayers.BODY, SoulfellowModelLayers::createBodyLayer);
 		ModelLayerRegistry.registerModelLayer(SoulfellowModelLayers.CAPE, SoulfellowModelLayers::createCapeLayer);
+		// Áo choàng từ file: rời thế giới thì quên, lần sau vào đọc lại (đổi file áo không cần tắt game).
+		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> CapeTextures.clear());
 		ModelLayerRegistry.registerArmorModelLayers(SoulfellowModelLayers.ARMOR, SoulfellowModelLayers::createArmorLayers);
 		EntityRenderers.register(ModEntities.SOULFELLOW, SoulfellowRenderer::new);
 		MenuScreens.register(ModMenus.SOULFELLOW, SoulfellowScreen::new);
