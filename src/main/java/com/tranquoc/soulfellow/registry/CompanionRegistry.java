@@ -60,7 +60,7 @@ public class CompanionRegistry extends SavedData {
             records.put(id, CompanionRecord.createFrom(entity, state));
             liveEntities.put(id, entity.getUUID());
             this.setDirty();
-            Soulfellow.LOGGER.info("[Registry] Registered new companion {}", id);
+            Soulfellow.LOGGER.debug("[Registry] Registered new companion {}", id);
             return true;
         }
 
@@ -114,7 +114,7 @@ public class CompanionRegistry extends SavedData {
         record.updateFrom(entity, RecordState.SOUL);
         record.setSoul(soul);
         this.setDirty();
-        Soulfellow.LOGGER.info("[Registry] Soul of {} returned to the bracelet", id);
+        Soulfellow.LOGGER.debug("[Registry] Soul of {} returned to the bracelet", id);
     }
 
     // A4c2: nghi lễ xong — linh hồn chuyển từ SOUL sang RESTING, giữ nguyên dữ liệu linh hồn.
@@ -127,7 +127,7 @@ public class CompanionRegistry extends SavedData {
         record.setState(RecordState.RESTING);
         record.setRestUntil(restUntil);
         this.setDirty();
-        Soulfellow.LOGGER.info("[Registry] Soul of {} is resting until overworld clock {}", companionId, restUntil);
+        Soulfellow.LOGGER.debug("[Registry] Soul of {} is resting until overworld clock {}", companionId, restUntil);
         return true;
     }
 

@@ -57,6 +57,6 @@ public final class ModComponents {
     }
 
     public static void init() {
-        Soulfellow.LOGGER.info("Da dang ky component vong tay");
+        Soulfellow.LOGGER.debug("Registered bracelet components");
     }
 }

@@ -27,7 +27,7 @@ public final class ModItems {
     }
 
     public static void init() {
-        Soulfellow.LOGGER.info("Da dang ky item {} (co trong registry: {})",
+        Soulfellow.LOGGER.debug("Registered item {} (in registry: {})",
                 BuiltInRegistries.ITEM.getKey(BOND_BRACELET),
                 BuiltInRegistries.ITEM.containsKey(BOND_BRACELET_KEY));
         CreativeModeTabEvents.modifyOutputEvent(CreativeModeTabs.TOOLS_AND_UTILITIES)

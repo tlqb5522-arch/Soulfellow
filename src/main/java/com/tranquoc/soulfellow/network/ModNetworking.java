@@ -17,6 +17,6 @@ public final class ModNetworking {
         ServerPlayNetworking.registerGlobalReceiver(SummonRequestPayload.TYPE,
                 (payload, context) -> BondBraceletItem.handleSummonRequest(context.player(), payload));
 
-        Soulfellow.LOGGER.info("Da dang ky goi tin Soulfellow");
+        Soulfellow.LOGGER.debug("Registered Soulfellow packets");
     }
 }

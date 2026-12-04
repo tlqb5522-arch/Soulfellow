@@ -40,7 +40,7 @@ public class Soulfellow implements ModInitializer {
 			}
 		});
 
-		LOGGER.info("Soulfellow da khoi dong");
+		LOGGER.info("Soulfellow initialized");
 	}
 
 	public static Identifier id(String path) {

@@ -1,5 +1,6 @@
 package com.tranquoc.soulfellow.block;
 
+import com.tranquoc.soulfellow.registry.ModAdvancements;
 import com.tranquoc.soulfellow.Soulfellow;
 import com.tranquoc.soulfellow.item.BondBraceletItem;
 import com.tranquoc.soulfellow.registry.CompanionRecord;
@@ -408,7 +409,11 @@ public final class SoulRitual {
         for (Player player : level.getEntitiesOfClass(Player.class, new AABB(pos).inflate(16.0))) {
             player.sendOverlayMessage(message);
         }
-        Soulfellow.LOGGER.info("[Ritual] Companion {} revived at tier {}, resting {} dawn(s)", record.companionId(), tier, days);
+        Soulfellow.LOGGER.debug("[Ritual] Companion {} revived at tier {}, resting {} dawn(s)", record.companionId(), tier, days);
+        ModAdvancements.award(level.getServer(), record.owner(), ModAdvancements.RITUAL);
+        if (tier >= MAX_TIER) {
+            ModAdvancements.award(level.getServer(), record.owner(), ModAdvancements.RITUAL_MAX);
+        }
     }
 
     // ---------- Hiệu ứng 3 màn ----------

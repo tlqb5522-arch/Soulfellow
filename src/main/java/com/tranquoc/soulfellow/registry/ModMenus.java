@@ -17,6 +17,6 @@ public final class ModMenus {
     private ModMenus() {}
 
     public static void init() {
-        Soulfellow.LOGGER.info("Da dang ky menu Soulfellow");
+        Soulfellow.LOGGER.debug("Registered Soulfellow menu");
     }
 }

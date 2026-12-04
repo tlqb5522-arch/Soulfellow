@@ -29,6 +29,6 @@ public final class ModEntities {
     // Gọi một lần lúc mod khởi động.
     public static void init() {
         FabricDefaultAttributeRegistry.register(SOULFELLOW, SoulfellowEntity.createAttributes());
-        Soulfellow.LOGGER.info("Da dang ky entity Soulfellow");
+        Soulfellow.LOGGER.debug("Registered Soulfellow entity");
     }
 }

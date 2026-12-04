@@ -3,15 +3,16 @@
 	"id": "soulfellow",
 	"version": "${version}",
 	"name": "Soulfellow",
-	"description": "This is an example description! Tell everyone what your mod is about!",
+	"description": "A soul companion who plays like a real player: follows you, fights, eats, swims, climbs ladders, falls down and waits for you to help them up, and can be revived at the Soul Altar. Bạn đồng hành linh hồn chơi như người chơi thật.",
 	"authors": [
-		"Me!"
+		"AloneFriend"
 	],
 	"contact": {
-		"homepage": "https://fabricmc.net/",
-		"sources": "https://github.com/FabricMC/fabric-example-mod"
+		"homepage": "https://github.com/tlqb5522-arch/Soulfellow",
+		"sources": "https://github.com/tlqb5522-arch/Soulfellow",
+		"issues": "https://github.com/tlqb5522-arch/Soulfellow/issues"
 	},
-	"license": "CC0-1.0",
+	"license": "MIT",
 	"icon": "assets/soulfellow/icon.png",
 	"environment": "*",
 	"entrypoints": {
@@ -33,6 +34,6 @@
 		"fabricloader": ">=0.20.1",
 		"minecraft": "~26.3",
 		"java": ">=25",
-		"fabric-api": "*"
+		"fabric-api": ">=0.167.0"
 	}
 }

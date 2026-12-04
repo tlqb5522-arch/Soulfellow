@@ -17,7 +17,7 @@ public final class CompanionController {
     public void tick() {
         Activity next = mob.getNavigation().isInProgress() ? Activity.MOVING : Activity.IDLE;
         if (next != activity) {
-            Soulfellow.LOGGER.info("[Soulfellow] {} -> {}", activity, next);
+            Soulfellow.LOGGER.debug("[Soulfellow] {} -> {}", activity, next);
             activity = next;
         }
     }
