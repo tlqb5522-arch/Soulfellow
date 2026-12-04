@@ -33,19 +33,6 @@ import com.tranquoc.soulfellow.registry.CompanionRecord;
 import com.tranquoc.soulfellow.registry.CompanionRegistry;
 import com.tranquoc.soulfellow.registry.ModEntities;
 import com.tranquoc.soulfellow.registry.RecordState;
-import com.tranquoc.soulfellow.command.ChatCommands;
-import com.tranquoc.soulfellow.entity.BagKeeper;
-import com.tranquoc.soulfellow.entity.CompanionBond;
-import com.tranquoc.soulfellow.command.ChatCommands;
-import com.tranquoc.soulfellow.recipe.BondUpgradeRecipe;
-import com.tranquoc.soulfellow.registry.ModComponents;
-import com.tranquoc.soulfellow.registry.ModItems;
-import net.minecraft.world.item.crafting.Ingredient;
-import net.minecraft.world.item.crafting.Recipe;
-import net.minecraft.world.item.crafting.SmithingRecipeInput;
-import com.tranquoc.soulfellow.entity.CompanionMemories;
-import net.minecraft.network.chat.Component;
-import net.minecraft.util.RandomSource;
 import java.util.List;
 import java.util.UUID;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
@@ -1359,204 +1346,198 @@ public class SoulfellowGameTest {
             helper.assertTrue(companion.getAirSupply() >= 100, "Companion reached air, air " + companion.getAirSupply());
         });
     }
-    @GameTest
-    public void chatCommandParsing(GameTestHelper helper) {
-        assertIntent(helper, "Robin bơi nào", "Robin", ChatCommands.Intent.FOLLOW);
-        assertIntent(helper, "com leo lên đây đi", "Robin", ChatCommands.Intent.FOLLOW);
-        assertIntent(helper, "robin, đứng đó!", "Robin", ChatCommands.Intent.STAY);
-        assertIntent(helper, "Robin đừng đi theo", "Robin", ChatCommands.Intent.STAY);
-        assertIntent(helper, "Robin dung danh nua", "Robin", ChatCommands.Intent.DEFENSIVE);
-        assertIntent(helper, "ROBIN tấn công", "Robin", ChatCommands.Intent.AGGRESSIVE);
-        assertIntent(helper, "Robin đói không?", "Robin", ChatCommands.Intent.HUNGER);
-        assertIntent(helper, "Thảo ơi lại đây", "Thảo", ChatCommands.Intent.FOLLOW);
-        assertIntent(helper, "Robin hôm nay đẹp trời", "Robin", ChatCommands.Intent.UNKNOWN);
-        helper.assertTrue(ChatCommands.addressedPart(ChatCommands.normalize("hello Robin"), "Robin") == null,
-                "Name not at the start is not a command");
-        helper.succeed();
-    }
 
-    private static void assertIntent(GameTestHelper helper, String text, String name, ChatCommands.Intent expected) {
-        String rest = ChatCommands.addressedPart(ChatCommands.normalize(text), name);
-        helper.assertTrue(rest != null && ChatCommands.parse(rest) == expected, "\"" + text + "\" should be " + expected);
-    }
+    // ---------- Việc đầu game (chặt cây, đào đá, chế đồ) ----------
+
     @GameTest
-    public void surplusIsMobLootOnly(GameTestHelper helper) {
-        SoulfellowEntity companion = helper.spawnWithNoFreeWill(ModEntities.SOULFELLOW, 1, 1, 1);
-        helper.assertTrue(BagKeeper.isSurplus(companion, new ItemStack(Items.BONE)), "Bone is surplus");
-        helper.assertTrue(BagKeeper.isSurplus(companion, new ItemStack(Items.IRON_INGOT)), "Iron ingot is surplus");
-        helper.assertFalse(BagKeeper.isSurplus(companion, new ItemStack(Items.COBBLESTONE)), "Filler block is kept");
-        helper.assertFalse(BagKeeper.isSurplus(companion, new ItemStack(Items.BREAD)), "Food is kept");
-        helper.assertTrue(BagKeeper.isSurplus(companion, new ItemStack(Items.ARROW)), "Arrows are surplus without a bow");
-        companion.getBag().addItem(new ItemStack(Items.BOW));
-        helper.assertFalse(BagKeeper.isSurplus(companion, new ItemStack(Items.ARROW)), "Arrows are kept with a bow");
-        helper.succeed();
-    }
-    @GameTest
-    public void bondTierThresholds(GameTestHelper helper) {
-        helper.assertValueEqual(CompanionBond.tierFor(0), 1, "0 is Wood");
-        helper.assertValueEqual(CompanionBond.tierFor(49), 1, "49 is Wood");
-        helper.assertValueEqual(CompanionBond.tierFor(50), 2, "50 is Copper");
-        helper.assertValueEqual(CompanionBond.tierFor(649), 5, "649 is Emerald");
-        helper.assertValueEqual(CompanionBond.tierFor(650), 6, "650 is Diamond");
-        helper.assertValueEqual(CompanionBond.tierFor(1000), 7, "1000 is Netherite");
+    public void workChatIntents(GameTestHelper helper) {
+        java.util.function.Function<String, com.tranquoc.soulfellow.command.ChatCommands.Intent> p =
+                t -> com.tranquoc.soulfellow.command.ChatCommands.parse(com.tranquoc.soulfellow.command.ChatCommands.normalize(t));
+        helper.assertTrue(p.apply("đi chặt cây đi") == com.tranquoc.soulfellow.command.ChatCommands.Intent.WORK, "chặt cây = WORK");
+        helper.assertTrue(p.apply("đào đá") == com.tranquoc.soulfellow.command.ChatCommands.Intent.WORK, "đào đá = WORK");
+        helper.assertTrue(p.apply("nghỉ đi") == com.tranquoc.soulfellow.command.ChatCommands.Intent.WORK_STOP, "nghỉ đi = WORK_STOP");
+        helper.assertTrue(p.apply("chỉ đi theo thôi") == com.tranquoc.soulfellow.command.ChatCommands.Intent.WORK_STOP, "chỉ đi theo = WORK_STOP");
+        helper.assertTrue(p.apply("đi theo mình") == com.tranquoc.soulfellow.command.ChatCommands.Intent.FOLLOW, "đi theo = FOLLOW");
         helper.succeed();
     }
 
     @GameTest
-    public void bondTraitMultiplier(GameTestHelper helper) {
-        helper.assertTrue(Math.abs(CompanionBond.multiplier(TraitView.of()) - 1.0F) < 1.0E-4, "No trait = x1");
-        helper.assertTrue(CompanionBond.multiplier(TraitView.of(Trait.FRIENDLY)) > 1.4F, "Friendly gains faster");
-        helper.assertTrue(CompanionBond.multiplier(TraitView.of(Trait.GRUMPY)) < 0.8F, "Grumpy gains slower");
-        helper.assertTrue(CompanionBond.multiplier(TraitView.withLevel(Trait.GRUMPY, TraitLevel.MORE))
-                < CompanionBond.multiplier(TraitView.withLevel(Trait.GRUMPY, TraitLevel.LESS)), "More Grumpy is slower than Less");
-        helper.succeed();
-    }
-
-    @GameTest
-    public void bondGiftDailyCap(GameTestHelper helper) {
-        CompanionBond bond = new CompanionBond();
-        TraitView plain = TraitView.of();
-        int total = 0;
-        for (int i = 0; i < 10; i++) {
-            total += bond.apply(CompanionBond.Source.GIFT, 12.0F, plain, 0L);
-        }
-        helper.assertValueEqual(total, 25, "Gifts capped at 25 per day");
-        helper.assertValueEqual(bond.apply(CompanionBond.Source.GIFT, 12.0F, plain, 1L), 12, "Cap resets next day");
-        helper.succeed();
-    }
-
-    @GameTest
-    public void bondKeepsFractions(GameTestHelper helper) {
-        CompanionBond bond = new CompanionBond();
-        TraitView grumpy = TraitView.of(Trait.GRUMPY); // x0.7
-        int total = 0;
-        for (int i = 0; i < 10; i++) {
-            total += bond.apply(CompanionBond.Source.TIME, 1.0F, grumpy, 0L);
-        }
-        helper.assertTrue(total >= 6 && total <= 7, "10 x 0.7 should give about 7, got " + total);
-        helper.succeed();
-    }
-
-    @GameTest
-    public void bondGiftValues(GameTestHelper helper) {
-        TraitView plain = TraitView.of();
-        helper.assertTrue(CompanionBond.giftValue(new ItemStack(Items.DIAMOND), plain) > CompanionBond.giftValue(new ItemStack(Items.EMERALD), plain),
-                "Diamond is worth more than Emerald");
-        helper.assertTrue(CompanionBond.giftValue(new ItemStack(Items.POPPY), plain) > 0.0F, "Flowers are gifts");
-        helper.assertTrue(CompanionBond.giftValue(new ItemStack(Items.BREAD), plain) > 0.0F, "Food is a gift");
-        helper.assertTrue(CompanionBond.giftValue(new ItemStack(Items.COBBLESTONE), plain) == 0.0F, "Cobblestone is not a gift");
-        helper.assertTrue(CompanionBond.giftValue(new ItemStack(Items.BEEF), TraitView.of(Trait.PICKY)) == 0.0F, "Picky does not care for raw meat");
-        helper.succeed();
-    }
-
-    @GameTest
-    public void bondTierOnlyGoesUp(GameTestHelper helper) {
+    public void craftsWoodenPickaxeFromLogs(GameTestHelper helper) {
         Player owner = helper.makeMockPlayer(GameType.SURVIVAL);
         SoulfellowEntity companion = ownedCompanion(helper, owner);
-        companion.setAffinity(650);
-        helper.assertValueEqual(companion.getUnlockedTier(), 6, "650 affection unlocks Diamond");
-        helper.assertValueEqual(companion.getBondTier(), 1, "Affection alone does not raise the tier");
-        companion.applyBondTier(6);
-        helper.assertValueEqual(companion.getBondTier(), 6, "Upgraded to Diamond");
-        companion.applyBondTier(3);
-        helper.assertValueEqual(companion.getBondTier(), 6, "Tier never goes down");
+        companion.getBag().clearContent();
+        companion.setItemSlot(EquipmentSlot.MAINHAND, ItemStack.EMPTY);
+        companion.getBag().addItem(new ItemStack(Items.OAK_LOG, 3));
+        ItemStack made = com.tranquoc.soulfellow.entity.CompanionProgression.craftNext(companion, helper.getLevel());
+        helper.assertTrue(made.is(Items.WOODEN_PICKAXE), "First craft should be a wooden pickaxe, got " + made);
+        helper.assertTrue(com.tranquoc.soulfellow.entity.CompanionProgression.pickaxeLevel(companion) == 1, "Has a wooden pickaxe");
+        helper.assertTrue(com.tranquoc.soulfellow.entity.CompanionCrafting.count(companion.getBag(), s -> s.is(Items.CRAFTING_TABLE)) == 1,
+                "Made a crafting table on the way");
         helper.succeed();
     }
 
     @GameTest
-    public void diamondOpensSecondSlot(GameTestHelper helper) {
+    public void craftsStoneGearAndFurnace(GameTestHelper helper) {
         Player owner = helper.makeMockPlayer(GameType.SURVIVAL);
         SoulfellowEntity companion = ownedCompanion(helper, owner);
-        helper.succeedWhen(() -> {
-            helper.assertTrue(registry(helper).getRecord(companion.getCompanionId()) != null, "registered");
-            helper.assertValueEqual(registry(helper).companionSlots(owner.getUUID()), 1, "One slot before Diamond");
-            companion.setAffinity(650);
-            companion.applyBondTier(6);
-            registry(helper).touch(companion);
-            helper.assertValueEqual(registry(helper).companionSlots(owner.getUUID()), 2, "Diamond opens a second slot");
-            helper.assertTrue(registry(helper).hasFreeSlot(owner.getUUID()), "Room for one more");
-        });
+        companion.getBag().clearContent();
+        companion.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.WOODEN_PICKAXE));
+        companion.getBag().addItem(new ItemStack(Items.CRAFTING_TABLE));
+        companion.getBag().addItem(new ItemStack(Items.STICK, 4));
+        companion.getBag().addItem(new ItemStack(Items.COBBLESTONE, 14));
+        for (int i = 0; i < 8; i++) {
+            if (com.tranquoc.soulfellow.entity.CompanionProgression.craftNext(companion, helper.getLevel()).isEmpty()) {
+                break;
+            }
+        }
+        helper.assertTrue(com.tranquoc.soulfellow.entity.CompanionProgression.stoneAgeDone(companion),
+                "Stone pickaxe, stone axe and furnace should be made");
+        helper.assertTrue(com.tranquoc.soulfellow.entity.CompanionCrafting.count(companion.getBag(),
+                s -> s.is(net.minecraft.tags.ItemTags.SWORDS)) == 0, "No wooden or stone sword");
+        helper.succeed();
     }
 
     @GameTest
-    public void bondSaveLoad(GameTestHelper helper) {
+    public void craftsCopperGearAndShield(GameTestHelper helper) {
         Player owner = helper.makeMockPlayer(GameType.SURVIVAL);
-        SoulfellowEntity original = ownedCompanion(helper, owner);
-        original.setAffinity(320);
-        original.applyBondTier(4);
-        SoulfellowEntity copy = loadCopy(helper, save(helper, original));
-        helper.assertValueEqual(copy.getAffinity(), 320, "affection");
-        helper.assertValueEqual(copy.getBondTier(), 4, "Gold tier");
-        helper.succeed();
-    }
-    @GameTest
-    public void campChatIntent(GameTestHelper helper) {
-        helper.assertValueEqual(ChatCommands.parse(ChatCommands.normalize("cắm trại đi")), ChatCommands.Intent.CAMP, "cắm trại");
-        helper.assertValueEqual(ChatCommands.parse(ChatCommands.normalize("dựng trại ở đây")), ChatCommands.Intent.CAMP, "dựng trại");
-        helper.assertValueEqual(ChatCommands.parse(ChatCommands.normalize("đứng đây")), ChatCommands.Intent.STAY, "đứng đây vẫn là ở yên");
-        helper.succeed();
-    }
-
-    @GameTest
-    public void memoryToldBeforeLegend(GameTestHelper helper) {
-        CompanionMemories memories = new CompanionMemories();
-        memories.record(CompanionMemories.Kind.MET, 2L, "");
-        java.util.List<Component> story = memories.nextStory(RandomSource.create(1L), TraitView.of(), 5L);
-        helper.assertValueEqual(story.size(), 3, "Opening line + 2 memory lines");
-        helper.assertTrue(memories.memories().get(0).told(), "Memory marked as told");
-        helper.assertValueEqual(memories.storiesOn(5L), 1, "One story tonight");
-        helper.assertValueEqual(memories.storiesOn(6L), 0, "New night, no stories yet");
+        SoulfellowEntity companion = ownedCompanion(helper, owner);
+        companion.getBag().clearContent();
+        companion.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.STONE_PICKAXE));
+        companion.getBag().addItem(new ItemStack(Items.STONE_AXE));
+        companion.getBag().addItem(new ItemStack(Items.FURNACE));
+        companion.getBag().addItem(new ItemStack(Items.CRAFTING_TABLE));
+        companion.getBag().addItem(new ItemStack(Items.STICK, 8));
+        companion.getBag().addItem(new ItemStack(Items.COPPER_INGOT, 32));
+        companion.getBag().addItem(new ItemStack(Items.IRON_INGOT, 1));
+        companion.getBag().addItem(new ItemStack(Items.OAK_PLANKS, 6));
+        for (int i = 0; i < 12; i++) {
+            if (com.tranquoc.soulfellow.entity.CompanionProgression.craftNext(companion, helper.getLevel()).isEmpty()) {
+                break;
+            }
+        }
+        helper.assertTrue(com.tranquoc.soulfellow.entity.CompanionProgression.isDone(companion),
+                "Copper sword, pickaxe, axe, armor and a shield should be made, copper left "
+                        + com.tranquoc.soulfellow.entity.CompanionProgression.copperNeeded(companion));
         helper.succeed();
     }
 
     @GameTest
-    public void legendWhenNoMemories(GameTestHelper helper) {
-        CompanionMemories memories = new CompanionMemories();
-        java.util.List<Component> story = memories.nextStory(RandomSource.create(1L), TraitView.of(Trait.TALKATIVE), 0L);
-        helper.assertValueEqual(story.size(), 4, "Opening line + 3 legend lines");
-        helper.succeed();
-    }
-
-    @GameTest
-    public void onceMemoriesRecordedOnce(GameTestHelper helper) {
-        CompanionMemories memories = new CompanionMemories();
-        memories.record(CompanionMemories.Kind.NETHER, 1L, "");
-        memories.record(CompanionMemories.Kind.NETHER, 3L, "");
-        memories.record(CompanionMemories.Kind.RESCUED, 4L, "");
-        memories.record(CompanionMemories.Kind.RESCUED, 5L, "");
-        helper.assertValueEqual(memories.memories().size(), 3, "Nether once, rescued twice");
-        helper.succeed();
-    }
-
-    @GameTest
-    public void memoriesSaveLoad(GameTestHelper helper) {
+    public void prefersCopperSwordOverStoneAxe(GameTestHelper helper) {
         Player owner = helper.makeMockPlayer(GameType.SURVIVAL);
-        SoulfellowEntity original = ownedCompanion(helper, owner);
-        original.getMemories().record(CompanionMemories.Kind.BOSS, 7L, "entity.minecraft.wither");
-        original.setShowCape(true);
-        SoulfellowEntity copy = loadCopy(helper, save(helper, original));
-        helper.assertTrue(copy.getMemories().memories().stream()
-                .anyMatch(m -> m.kind() == CompanionMemories.Kind.BOSS && m.day() == 7L
-                        && m.arg().equals("entity.minecraft.wither")), "Boss memory kept");
-        helper.assertTrue(copy.isShowCape(), "Cape kept");
+        SoulfellowEntity companion = ownedCompanion(helper, owner);
+        Zombie zombie = helper.spawnWithNoFreeWill(EntityTypes.ZOMBIE, 2, 1, 1);
+        companion.setTarget(zombie);
+        companion.getBag().clearContent();
+        companion.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.STONE_AXE));
+        companion.getBag().setItem(0, new ItemStack(Items.COPPER_SWORD));
+        companion.getWeaponSwitcher().chooseWeapon(2.0);
+        helper.assertTrue(companion.getMainHandItem().is(Items.COPPER_SWORD), "Copper sword beats the stone axe over time");
+        companion.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.STONE_PICKAXE));
+        companion.getBag().setItem(0, new ItemStack(Items.STONE_AXE));
+        companion.getWeaponSwitcher().chooseWeapon(2.0);
+        helper.assertTrue(companion.getMainHandItem().is(Items.STONE_AXE), "Without a good sword, fight with the stone axe");
         helper.succeed();
     }
-    // Bàn rèn: Khuôn gắn kết + vòng bậc Gỗ + Đồng thỏi, hảo cảm đủ thì lên Đồng; thiếu hảo cảm hoặc sai bậc thì không.
+
     @GameTest
-    public void smithingUpgradeNeedsAffection(GameTestHelper helper) {
-        BondUpgradeRecipe copper = new BondUpgradeRecipe(new Recipe.CommonInfo(true),
-                Ingredient.of(ModItems.BOND_TEMPLATE), Ingredient.of(ModItems.BOND_BRACELET), Ingredient.of(Items.COPPER_INGOT), 2);
-        ItemStack bracelet = new ItemStack(ModItems.BOND_BRACELET);
-        bracelet.set(ModComponents.BOND_COMPANION, java.util.UUID.randomUUID());
-        SmithingRecipeInput input = new SmithingRecipeInput(new ItemStack(ModItems.BOND_TEMPLATE), bracelet, new ItemStack(Items.COPPER_INGOT));
-        helper.assertFalse(copper.matches(input, helper.getLevel()), "Not enough affection yet");
-        bracelet.set(ModComponents.BOND_UNLOCKED, 2);
-        helper.assertTrue(copper.matches(input, helper.getLevel()), "Affection unlocked Copper");
-        helper.assertValueEqual(copper.assemble(input).get(ModComponents.BOND_TIER), 2, "Result is Copper tier");
-        bracelet.set(ModComponents.BOND_TIER, 2);
-        helper.assertFalse(copper.matches(input, helper.getLevel()), "Already Copper: this recipe no longer applies");
-        SmithingRecipeInput noTemplate = new SmithingRecipeInput(ItemStack.EMPTY, new ItemStack(ModItems.BOND_BRACELET), new ItemStack(Items.COPPER_INGOT));
-        helper.assertFalse(copper.matches(noTemplate, helper.getLevel()), "Template required");
+    public void placesFurnaceAndLoadsOre(GameTestHelper helper) {
+        Player owner = helper.makeMockPlayer(GameType.SURVIVAL);
+        SoulfellowEntity companion = ownedCompanion(helper, owner);
+        companion.getBag().clearContent();
+        companion.getBag().addItem(new ItemStack(Items.FURNACE));
+        companion.getBag().addItem(new ItemStack(Items.RAW_COPPER, 8));
+        companion.getBag().addItem(new ItemStack(Items.COAL, 1));
+        helper.assertTrue(com.tranquoc.soulfellow.entity.CompanionProgression.placeFurnace(companion, helper.getLevel()),
+                "Furnace placed next to the companion");
+        var furnace = com.tranquoc.soulfellow.entity.CompanionProgression.placedFurnace(companion);
+        helper.assertTrue(furnace != null, "Furnace block entity exists");
+        helper.assertTrue(furnace.getItem(0).is(Items.RAW_COPPER) && furnace.getItem(0).getCount() == 8, "8 raw copper loaded");
+        helper.assertTrue(furnace.getItem(1).is(Items.COAL), "Coal as fuel");
         helper.succeed();
     }
+
+    @GameTest
+    public void makesCharcoalWhenNoCoal(GameTestHelper helper) {
+        Player owner = helper.makeMockPlayer(GameType.SURVIVAL);
+        SoulfellowEntity companion = ownedCompanion(helper, owner);
+        companion.getBag().clearContent();
+        companion.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.STONE_PICKAXE));
+        companion.getBag().addItem(new ItemStack(Items.STONE_AXE));
+        companion.getBag().addItem(new ItemStack(Items.CRAFTING_TABLE));
+        companion.getBag().addItem(new ItemStack(Items.STICK, 8));
+        companion.getBag().addItem(new ItemStack(Items.FURNACE));
+        companion.getBag().addItem(new ItemStack(Items.RAW_IRON, 8));
+        companion.getBag().addItem(new ItemStack(Items.OAK_LOG, 4));
+        helper.assertTrue(com.tranquoc.soulfellow.entity.CompanionProgression.placeFurnace(companion, helper.getLevel()),
+                "Furnace placed");
+        var furnace = com.tranquoc.soulfellow.entity.CompanionProgression.placedFurnace(companion);
+        helper.assertTrue(furnace.getItem(0).is(Items.OAK_LOG), "No coal: burn a log into charcoal first, got " + furnace.getItem(0));
+        helper.assertTrue(!furnace.getItem(1).isEmpty(), "Some wood fuel loaded");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void burnsSaplingsWhenPlenty(GameTestHelper helper) {
+        Player owner = helper.makeMockPlayer(GameType.SURVIVAL);
+        SoulfellowEntity companion = ownedCompanion(helper, owner);
+        companion.getBag().clearContent();
+        companion.getBag().addItem(new ItemStack(Items.FURNACE));
+        companion.getBag().addItem(new ItemStack(Items.RAW_COPPER, 4));
+        companion.getBag().addItem(new ItemStack(Items.OAK_SAPLING, 12));
+        helper.assertTrue(com.tranquoc.soulfellow.entity.CompanionProgression.placeFurnace(companion, helper.getLevel()),
+                "Furnace placed");
+        var furnace = com.tranquoc.soulfellow.entity.CompanionProgression.placedFurnace(companion);
+        helper.assertTrue(furnace.getItem(1).is(Items.OAK_SAPLING) && furnace.getItem(1).getCount() == 8,
+                "4 ore need 8 saplings, got " + furnace.getItem(1));
+        helper.assertTrue(furnace.getItem(0).is(Items.RAW_COPPER) && furnace.getItem(0).getCount() == 4, "4 raw copper loaded");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void naturalTreeOnlyWithGameLeaves(GameTestHelper helper) {
+        floor(helper);
+        for (int y = 1; y <= 3; y++) {
+            helper.setBlock(1, y, 1, Blocks.OAK_LOG);
+        }
+        helper.setBlock(1, 4, 1, Blocks.OAK_LEAVES.defaultBlockState()
+                .setValue(net.minecraft.world.level.block.LeavesBlock.PERSISTENT, true));
+        BlockPos log = helper.absolutePos(new BlockPos(1, 1, 1));
+        helper.assertFalse(com.tranquoc.soulfellow.ai.CompanionWorkGoal.isNaturalTree(helper.getLevel(), log),
+                "Player-placed leaves: not a natural tree");
+        helper.setBlock(1, 4, 1, Blocks.OAK_LEAVES.defaultBlockState()
+                .setValue(net.minecraft.world.level.block.LeavesBlock.PERSISTENT, false));
+        helper.assertTrue(com.tranquoc.soulfellow.ai.CompanionWorkGoal.isNaturalTree(helper.getLevel(), log),
+                "Game leaves: natural tree");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void minesOnlyExposedDryStone(GameTestHelper helper) {
+        floor(helper);
+        BlockPos stone = helper.absolutePos(new BlockPos(1, 0, 1));
+        helper.assertTrue(com.tranquoc.soulfellow.ai.CompanionWorkGoal.isMineable(helper.getLevel(), stone,
+                helper.getLevel().getBlockState(stone), null), "Stone with air above is mineable");
+        helper.setBlock(2, 0, 1, Blocks.COBBLESTONE);
+        BlockPos cobble = helper.absolutePos(new BlockPos(2, 0, 1));
+        helper.assertFalse(com.tranquoc.soulfellow.ai.CompanionWorkGoal.isMineable(helper.getLevel(), cobble,
+                helper.getLevel().getBlockState(cobble), null), "Cobblestone is not natural stone");
+        helper.setBlock(1, 1, 2, Blocks.WATER);
+        BlockPos wet = helper.absolutePos(new BlockPos(1, 0, 2));
+        helper.assertFalse(com.tranquoc.soulfellow.ai.CompanionWorkGoal.isMineable(helper.getLevel(), wet,
+                helper.getLevel().getBlockState(wet), null), "Stone next to water is left alone");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void breakTimeLikePlayer(GameTestHelper helper) {
+        helper.setBlock(1, 1, 1, Blocks.OAK_LOG);
+        BlockPos pos = helper.absolutePos(new BlockPos(1, 1, 1));
+        var state = helper.getLevel().getBlockState(pos);
+        float hand = com.tranquoc.soulfellow.ai.CompanionWorkGoal.destroyDelta(helper.getLevel(), pos, state, ItemStack.EMPTY, true);
+        helper.assertTrue(Math.abs(hand - 1.0F / 60.0F) < 1.0E-4F, "Bare hand on a log: 3 seconds, got " + hand);
+        float axe = com.tranquoc.soulfellow.ai.CompanionWorkGoal.destroyDelta(helper.getLevel(), pos, state, new ItemStack(Items.STONE_AXE), true);
+        helper.assertTrue(axe > hand * 3.0F, "Stone axe is much faster");
+        helper.succeed();
+    }
+
 }

@@ -191,7 +191,25 @@ public class WeaponSwitcher {
         if (score > 0.0 && target != null && target.is(EntityTypeTags.SENSITIVE_TO_IMPALING)) {
             score += 2.5 * RangedCombat.enchantLevel(companion.level(), stack, Enchantments.IMPALING);
         }
-        return score;
+        return score > 0.0 ? (1.0 + score) * attackSpeed(stack) : 0.0;
+    }
+
+    // Sát thương theo thời gian như người chơi (com chờ nạp đầy đòn theo tốc độ đánh): sát thương mỗi đòn × số đòn
+    // mỗi giây. Nhờ vậy Kiếm đồng (5 × 1,6) hơn Rìu đá (9 × 0,8); không có kiếm tốt thì Rìu đá vẫn hơn cuốc / tay.
+    static double dpsScore(ItemStack stack) {
+        double base = baseMeleeScore(stack);
+        return base > 0.0 ? (1.0 + base) * attackSpeed(stack) : 0.0;
+    }
+
+    // Tốc độ đánh khi cầm món này: 4 (gốc như người chơi) + phần cộng của món.
+    static double attackSpeed(ItemStack stack) {
+        double[] speed = {4.0};
+        stack.forEachModifier(EquipmentSlot.MAINHAND, (attribute, modifier) -> {
+            if (attribute.is(Attributes.ATTACK_SPEED)) {
+                speed[0] += modifier.amount();
+            }
+        });
+        return Math.max(0.1, speed[0]);
     }
 
     static double baseMeleeScore(ItemStack stack) {

@@ -299,5 +299,13 @@
   "soulfellow.command.reload_failed": "Không đọc được config/soulfellow.json (sai cú pháp?). Vẫn dùng cấu hình cũ, xem log.",
   "soulfellow.command.cape_owner": "%s khoác áo choàng giống bạn (bạn không có áo thì không thấy gì).",
   "soulfellow.command.cape_file": "%1$s khoác áo %2$s (file config/soulfellow/capes/%2$s.png trên máy mỗi người xem).",
-  "soulfellow.command.cape_bad_name": "Tên áo chỉ gồm chữ thường không dấu, số, dấu chấm, gạch dưới, gạch ngang."
+  "soulfellow.command.cape_bad_name": "Tên áo chỉ gồm chữ thường không dấu, số, dấu chấm, gạch dưới, gạch ngang.",
+  "soulfellow.work.ask": "Giờ mình làm gì đây? Đưa mình cái Rìu hay Cuốc chim thì mình đi chặt cây, đào đá ngay. Không đưa gì thì lát nữa mình tự lo từ tay không. Nói \"%s nghỉ đi\" nếu chỉ muốn mình đi theo.",
+  "soulfellow.work.start_tools": "Có đồ rồi! Mình đi chặt cây, đào đá đây.",
+  "soulfellow.work.start_bare": "Không có đồ à? Vậy mình đấm gỗ làm lại từ đầu nhé.",
+  "soulfellow.work.crafted": "Mình làm xong %s rồi!",
+  "soulfellow.work.done": "Đủ đồ rồi: Kiếm, Cuốc chim, Rìu đồng, cả bộ giáp đồng và Khiên. Thấy Sắt mình vẫn đào để dành nhé.",
+  "soulfellow.chat.reply.work": "Được, bạn ở gần thì mình đi kiếm đồ.",
+  "soulfellow.chat.reply.work_stop": "Ừ, mình nghỉ làm, chỉ đi theo bạn thôi.",
+  "soulfellow.work.smelting": "Mình đặt Lò nung ở đây nung quặng, vừa nung vừa làm tiếp nhé."
 }

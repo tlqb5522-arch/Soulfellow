@@ -35,14 +35,13 @@ public final class BagKeeper {
 
     // Đồ thừa: chiến lợi phẩm từ quái mà com không dùng. Mũi tên giữ lại nếu com có cung / nỏ.
     public static boolean isSurplus(SoulfellowEntity companion, ItemStack stack) {
-        if (stack.isEmpty() || !stack.is(CompanionPickup.MOB_LOOT)) {
+        if (stack.isEmpty() || !stack.is(CompanionPickup.MOB_LOOT) || ItemKnowledge.isUseful(stack)) {
             return false;
         }
-        // Mũi tên được ItemKnowledge tính là vũ khí, nên xét riêng trước: chỉ giữ khi có cung / nỏ để bắn.
-        if (stack.is(ItemTags.ARROWS)) {
-            return !hasRangedWeapon(companion);
+        if (companion.wantsForWork(stack)) {
+            return false; // Que, thỏi Đồng / Sắt đang dùng để chế đồ, tích trữ
         }
-        return !ItemKnowledge.isUseful(stack);
+        return !(stack.is(ItemTags.ARROWS) && hasRangedWeapon(companion));
     }
 
     public static int surplusCount(SoulfellowEntity companion) {

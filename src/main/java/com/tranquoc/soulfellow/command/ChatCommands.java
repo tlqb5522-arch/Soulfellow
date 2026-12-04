@@ -20,7 +20,7 @@ import net.minecraft.server.level.ServerPlayer;
 // Bơi, leo thang đã tự làm khi đi theo, nên "com bơi nào", "com leo lên đây đi" là lệnh Đi theo.
 public final class ChatCommands {
 
-    public enum Intent { FOLLOW, STAY, AGGRESSIVE, DEFENSIVE, HUNGER, CAMP, UNKNOWN }
+    public enum Intent { FOLLOW, STAY, AGGRESSIVE, DEFENSIVE, HUNGER, CAMP, WORK, WORK_STOP, UNKNOWN }
 
     // Tên gọi chung cho mọi com của chủ.
     private static final String[] GENERIC_NAMES = {"com", "companion"};
@@ -28,6 +28,10 @@ public final class ChatCommands {
     // Viết không dấu, thường; so theo nguyên từ. Thứ tự kiểm tra: đói, phòng thủ, tấn công, ở yên, đi theo
     // ("đừng đánh" phải bắt trước "đánh", "đừng đi" phải bắt trước "đi theo").
     private static final String[] CAMP = {"cam trai", "dung trai", "nhom lua", "dot lua", "camp", "campfire"};
+    private static final String[] WORK_STOP = {"thoi lam", "nghi di", "nghi ngoi", "dung lam", "khong can lam",
+            "chi di theo", "stop work", "stop working", "rest"};
+    private static final String[] WORK = {"lam viec", "di lam", "lam di", "chat cay", "dao da", "kiem go", "tu lam",
+            "tu lo", "work", "gather"};
     private static final String[] HUNGER = {"doi khong", "doi chua", "co doi", "an gi chua", "hungry"};
     private static final String[] DEFENSIVE = {"phong thu", "dung danh", "defend", "defensive", "dont attack", "don t attack"};
     private static final String[] AGGRESSIVE = {"tan cong", "danh di", "danh het", "attack", "aggressive", "fight"};
@@ -98,6 +102,8 @@ public final class ChatCommands {
         String padded = " " + normalizedRest + " ";
         if (containsAny(padded, HUNGER)) return Intent.HUNGER;
         if (containsAny(padded, CAMP)) return Intent.CAMP;
+        if (containsAny(padded, WORK_STOP)) return Intent.WORK_STOP;
+        if (containsAny(padded, WORK)) return Intent.WORK;
         if (containsAny(padded, DEFENSIVE)) return Intent.DEFENSIVE;
         if (containsAny(padded, AGGRESSIVE)) return Intent.AGGRESSIVE;
         if (containsAny(padded, STAY)) return Intent.STAY;
@@ -129,6 +135,7 @@ public final class ChatCommands {
         switch (intent) {
             case FOLLOW -> {
                 companion.setCommand(Command.FOLLOW);
+                companion.pauseWork(1200); // gọi đi theo giữa lúc làm: nghỉ việc 1 phút
                 companion.tellOwner(Component.translatable("soulfellow.chat.reply.follow"));
             }
             case STAY -> {
@@ -144,6 +151,15 @@ public final class ChatCommands {
                 companion.tellOwner(Component.translatable("soulfellow.chat.reply.defensive"));
             }
             case CAMP -> companion.startCamp();
+            case WORK -> {
+                companion.setCommand(Command.FOLLOW);
+                companion.setWorkMode(SoulfellowEntity.WorkMode.WORK);
+                companion.tellOwner(Component.translatable("soulfellow.chat.reply.work"));
+            }
+            case WORK_STOP -> {
+                companion.setWorkMode(SoulfellowEntity.WorkMode.OFF);
+                companion.tellOwner(Component.translatable("soulfellow.chat.reply.work_stop"));
+            }
             case HUNGER -> companion.tellOwner(Component.translatable(hungerKey(companion.getHunger().getFoodLevel())));
             case UNKNOWN -> companion.tellOwner(Component.translatable("soulfellow.chat.reply.unknown"));
         }

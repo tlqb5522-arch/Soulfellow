@@ -339,5 +339,13 @@
   "soulfellow.command.reload_failed": "Could not read config/soulfellow.json (syntax error?). Keeping the previous settings; see the log.",
   "soulfellow.command.cape_owner": "%s now wears the same cape as you (nothing shows if you have no cape).",
   "soulfellow.command.cape_file": "%1$s now wears cape %2$s (file config/soulfellow/capes/%2$s.png on each viewer's computer).",
-  "soulfellow.command.cape_bad_name": "Cape names may only use lowercase letters, digits, dots, underscores and dashes."
+  "soulfellow.command.cape_bad_name": "Cape names may only use lowercase letters, digits, dots, underscores and dashes.",
+  "soulfellow.work.ask": "What should I do now? Hand me an axe or a pickaxe and I'll go chop trees and mine stone right away. Give me nothing and I'll start from bare hands in a bit. Say \"%s rest\" if you just want me to follow.",
+  "soulfellow.work.start_tools": "Got the tools! Off to chop wood and mine stone.",
+  "soulfellow.work.start_bare": "No tools? Fine, I'll punch some wood and work my way up.",
+  "soulfellow.work.crafted": "Made a %s!",
+  "soulfellow.work.done": "All set: copper sword, pickaxe, axe, full copper armor and a shield. I'll keep stocking iron when I see it.",
+  "soulfellow.chat.reply.work": "On it, I'll gather while you're around.",
+  "soulfellow.chat.reply.work_stop": "Okay, no more work. I'll just follow you.",
+  "soulfellow.work.smelting": "I'll set a furnace down here and smelt the ore while I keep working."
 }

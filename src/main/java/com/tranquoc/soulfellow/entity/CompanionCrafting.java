@@ -35,11 +35,8 @@ public final class CompanionCrafting {
         if (count(bag, s -> s.is(Items.CRAFTING_TABLE)) > 0) {
             return true;
         }
-        BlockPos center = companion.blockPosition();
-        for (BlockPos pos : BlockPos.betweenClosed(center.offset(-5, -2, -5), center.offset(5, 2, 5))) {
-            if (level.getBlockState(pos).is(Blocks.CRAFTING_TABLE)) {
-                return true;
-            }
+        if (tableNearby(companion, level)) {
+            return true;
         }
         // Ván: dùng loại có sẵn >= 4, không thì xẻ 1 Khúc gỗ.
         for (int i = 0; i < bag.getContainerSize(); i++) {
@@ -60,6 +57,17 @@ public final class CompanionCrafting {
             stack.shrink(1);
             give(companion, planks);
             return makeTable(companion, level, planks.copyWithCount(1));
+        }
+        return false;
+    }
+
+    // Có Bàn chế tạo đặt trong 5 block quanh mình.
+    public static boolean tableNearby(SoulfellowEntity companion, ServerLevel level) {
+        BlockPos center = companion.blockPosition();
+        for (BlockPos pos : BlockPos.betweenClosed(center.offset(-5, -2, -5), center.offset(5, 2, 5))) {
+            if (level.getBlockState(pos).is(Blocks.CRAFTING_TABLE)) {
+                return true;
+            }
         }
         return false;
     }

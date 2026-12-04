@@ -22,6 +22,7 @@ public final class SoulfellowConfig {
     public String _readme = "Soulfellow config. Edit, then run /companion admin reload. Delete a key to restore its default.";
     public Bond bond = new Bond();
     public Camp camp = new Camp();
+    public Work work = new Work();
 
     // Hảo cảm và bậc vòng.
     public static final class Bond {
@@ -63,6 +64,15 @@ public final class SoulfellowConfig {
         public int maxStoriesPerNight = 2;
         public int secondsBeforeFirstStory = 10;
         public int secondsBetweenStories = 60;
+    }
+
+    // Việc đầu game sau khi gọi ra: chặt cây, đào đá, chế đồ gỗ → đồ đá.
+    public static final class Work {
+        public boolean enabled = true;
+        // Chủ trong khoảng này (block) thì com làm việc; xa hơn thì bỏ việc đi theo.
+        public int ownerRange = 24;
+        // Hỏi xong chờ chủ đưa rìu / cuốc bao nhiêu giây rồi tự làm từ tay không.
+        public int askSeconds = 30;
     }
 
     public static SoulfellowConfig get() {
@@ -113,6 +123,11 @@ public final class SoulfellowConfig {
         if (camp == null) {
             camp = new Camp();
         }
+        if (work == null) {
+            work = new Work();
+        }
+        work.ownerRange = clamp(work.ownerRange, 8, 64);
+        work.askSeconds = clamp(work.askSeconds, 5, 600);
         Bond d = new Bond();
         if (bond.tierThresholds == null || bond.tierThresholds.length != d.tierThresholds.length) {
             bond.tierThresholds = d.tierThresholds;

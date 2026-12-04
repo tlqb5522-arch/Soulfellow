@@ -64,6 +64,8 @@ import net.minecraft.world.level.block.CampfireBlock;
 import net.minecraft.tags.ItemTags;
 import net.minecraft.world.phys.AABB;
 import com.tranquoc.soulfellow.ai.CompanionCampGoal;
+import com.tranquoc.soulfellow.ai.CompanionWorkGoal;
+import com.tranquoc.soulfellow.config.SoulfellowConfig;
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
@@ -249,6 +251,17 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
     private final java.util.ArrayDeque<UUID> droppedByMe = new java.util.ArrayDeque<>();
     private CompanionClimbGoal climbGoal; // A8d: để /companion debug đọc lý do không leo
     private CompanionCampGoal campGoal;   // để /companion debug đọc bước cắm trại
+    private CompanionWorkGoal workGoal;   // để /companion debug đọc việc đang làm
+
+    // Việc đầu game (CompanionWorkGoal): mới gọi ra thì hỏi chủ; chủ đưa rìu / cuốc thì làm bằng đồ đó,
+    // không đưa gì thì hết giờ chờ tự làm từ tay không. Chủ bảo "nghỉ" thì chỉ đi theo.
+    public enum WorkMode { UNASKED, ASKED, WORK, OFF }
+    private WorkMode workMode = WorkMode.UNASKED;
+    private int askSecondsLeft;
+    private int toolsAtAsk;
+    private int workPauseTicks;          // chủ vừa gọi "đi theo": tạm nghỉ việc
+    private boolean workDoneAnnounced;
+    private BlockPos workFurnace;        // Lò nung com đặt xuống để nung quặng (đập mang theo khi xong)
 
     public SoulfellowEntity(EntityType<? extends PathfinderMob> type, Level level) {
         super(type, level);
@@ -429,6 +442,9 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
         // (goal đi theo chạy mãi khi có chủ, cùng mức thì không chen được).
         campGoal = new CompanionCampGoal(this);
         this.goalSelector.addGoal(2, campGoal);
+        // Làm việc khi chủ ở gần (chặt cây, đào đá, chế đồ). Sau cắm trại / nhặt đồ để các việc đó được xét trước.
+        workGoal = new CompanionWorkGoal(this);
+        this.goalSelector.addGoal(2, workGoal);
         this.goalSelector.addGoal(3, new CompanionFollowGoal(this, 1.0, 6.0F, 3.0F));
         this.goalSelector.addGoal(4, new LookAtPlayerGoal(this, Player.class, 8.0F));
         this.goalSelector.addGoal(5, new RandomLookAroundGoal(this));
@@ -526,6 +542,7 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
                 if (ownerUuid != null) {
                     bond.tickSecond(this, getOwnerPlayer()); // hảo cảm: ở cạnh chủ, cùng tới chiều mới
                 }
+                tickWorkAsk();
                 if (this.level() instanceof ServerLevel serverLevel) {
                     tickCamp(serverLevel);
                     syncCape(); // chủ đổi (admin setowner) thì áo "owner" theo chủ mới
@@ -561,6 +578,11 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
         }
         if (campGoal != null && !campGoal.debugReason().isEmpty()) {
             line.append(" | camp:").append(campGoal.debugReason());
+        }
+        if (workGoal != null && !workGoal.debugReason().isEmpty()) {
+            line.append(" | work:").append(workGoal.debugReason());
+        } else if (workMode != WorkMode.WORK) {
+            line.append(" | work:").append(workMode.name());
         }
         if (climbGoal != null && !climbGoal.debugReason().isEmpty() && !"gap<2".equals(climbGoal.debugReason())) {
             line.append(" | climb:").append(climbGoal.debugReason());
@@ -851,6 +873,90 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
 
     public void setWantsWool(boolean wants) {
         this.wantsWool = wants;
+    }
+
+    // ---------- Việc đầu game ----------
+
+    public WorkMode getWorkMode() { return workMode; }
+
+    public void setWorkMode(WorkMode mode) {
+        this.workMode = mode;
+        this.workPauseTicks = 0;
+        if (mode == WorkMode.WORK) {
+            workDoneAnnounced = false;
+        }
+    }
+
+    public boolean isWorkPaused() { return workPauseTicks > 0; }
+
+    public BlockPos getWorkFurnace() { return workFurnace; }
+
+    public void setWorkFurnace(BlockPos pos) { this.workFurnace = pos; }
+
+    public void pauseWork(int ticks) {
+        workPauseTicks = Math.max(workPauseTicks, ticks);
+    }
+
+    // Đủ đồ đá: báo chủ một lần (hỏng đồ thì CompanionWorkGoal tự làm lại, xong lại báo).
+    public void announceWorkDone() {
+        if (!workDoneAnnounced) {
+            workDoneAnnounced = true;
+            tellOwner(Component.translatable("soulfellow.work.done"));
+        }
+    }
+
+    // Đồ để chế công cụ (lúc đang làm việc) thì nhặt dù bình thường không nhặt: Khúc gỗ, Ván, Que, Đá cuội...
+    public boolean wantsForWork(ItemStack stack) {
+        return workMode == WorkMode.WORK && (stack.is(ItemTags.LOGS) || stack.is(ItemTags.PLANKS)
+                || stack.is(Items.STICK) || stack.is(ItemTags.STONE_TOOL_MATERIALS)
+                || stack.is(ItemTags.STONE_CRAFTING_MATERIALS) || stack.is(Items.CRAFTING_TABLE)
+                || stack.is(Items.FURNACE) || stack.is(ItemTags.COALS) || stack.is(Items.RAW_COPPER)
+                || stack.is(Items.RAW_IRON) || stack.is(Items.COPPER_INGOT) || stack.is(Items.IRON_INGOT)
+                || stack.is(ItemTags.SAPLINGS)); // Chồi cây: làm nhiên liệu (không trồng lại)
+    }
+
+    private int toolCount() {
+        int n = 0;
+        java.util.List<ItemStack> items = new java.util.ArrayList<>();
+        items.add(this.getMainHandItem());
+        items.add(this.getOffhandItem());
+        for (int i = 0; i < bag.getContainerSize(); i++) {
+            items.add(bag.getItem(i));
+        }
+        for (ItemStack stack : items) {
+            if (stack.is(ItemTags.AXES) || stack.is(ItemTags.PICKAXES)) {
+                n++;
+            }
+        }
+        return n;
+    }
+
+    // Mỗi giây: hỏi chủ sau khi gọi ra, chờ chủ đưa đồ hoặc hết giờ thì tự làm.
+    private void tickWorkAsk() {
+        if (workPauseTicks > 0) {
+            workPauseTicks = Math.max(0, workPauseTicks - 20);
+        }
+        SoulfellowConfig.Work cfg = SoulfellowConfig.get().work;
+        Player owner = getOwnerPlayer();
+        if (!cfg.enabled || owner == null || owner.level() != this.level() || isImmobilized() || isQuarantined()) {
+            return;
+        }
+        if (workMode == WorkMode.UNASKED) {
+            if (this.distanceToSqr(owner) <= 16.0 * 16.0) {
+                workMode = WorkMode.ASKED;
+                askSecondsLeft = cfg.askSeconds;
+                toolsAtAsk = toolCount();
+                tellOwner(Component.translatable("soulfellow.work.ask", this.getDisplayName()));
+            }
+        } else if (workMode == WorkMode.ASKED) {
+            if (toolCount() > toolsAtAsk) {
+                setWorkMode(WorkMode.WORK);
+                tellOwner(Component.translatable("soulfellow.work.start_tools"));
+            } else if (--askSecondsLeft <= 0) {
+                setWorkMode(WorkMode.WORK);
+                tellOwner(Component.translatable(toolsAtAsk > 0 ? "soulfellow.work.start_tools" : "soulfellow.work.start_bare"));
+            }
+        }
     }
 
     // Đồ để làm Đệm (lúc đang cần) thì nhặt dù bình thường không nhặt.
@@ -1279,7 +1385,7 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
             ItemStack stack = entity.getItem();
             boolean gift = isGiftFromOwner(entity);
             if (entity.isRemoved() || stack.isEmpty() || entity.hasPickUpDelay() || didDrop(entity.getUUID())
-                    || !(gift || CompanionPickup.wantsToPickUp(stack) || wantsForCamp(stack))
+                    || !(gift || CompanionPickup.wantsToPickUp(stack) || wantsForCamp(stack) || wantsForWork(stack))
                     || CompanionPickup.isInHazard(entity, true)) { // đã trong tầm tay: đồ trên Lửa trại vẫn lấy được
                 continue;
             }
@@ -1894,6 +2000,11 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
         output.putInt("Generation", generation);
         output.putString("Command", command.name());
         output.putString("Stance", stance.name());
+        output.putString("WorkMode", workMode == WorkMode.ASKED ? WorkMode.UNASKED.name() : workMode.name());
+        output.putBoolean("WorkDoneAnnounced", workDoneAnnounced);
+        if (workFurnace != null) {
+            output.store("WorkFurnace", BlockPos.CODEC, workFurnace);
+        }
         ContainerHelper.saveAllItems(output, bag.getItems());
 
         output.putBoolean("IdentityRolled", identityRolled);
@@ -1939,6 +2050,13 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
         generation = input.getIntOr("Generation", 1);
         command = Command.fromName(input.getStringOr("Command", "STAY"));
         stance = Stance.fromName(input.getStringOr("Stance", "AGGRESSIVE"));
+        try {
+            workMode = WorkMode.valueOf(input.getStringOr("WorkMode", WorkMode.UNASKED.name()));
+        } catch (IllegalArgumentException e) {
+            workMode = WorkMode.UNASKED;
+        }
+        workDoneAnnounced = input.getBooleanOr("WorkDoneAnnounced", false);
+        workFurnace = input.read("WorkFurnace", BlockPos.CODEC).orElse(null);
         bag.clearContent();
         ContainerHelper.loadAllItems(input, bag.getItems());
 
