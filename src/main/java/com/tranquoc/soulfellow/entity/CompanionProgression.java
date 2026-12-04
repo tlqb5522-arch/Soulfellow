@@ -43,7 +43,7 @@ import net.minecraft.world.phys.Vec3;
 // Công thức đọc từ RecipeManager (CompanionCrafting.result), nên đổi theo datapack vẫn đúng.
 public final class CompanionProgression {
 
-    public enum Job { NONE, WOOD, STONE, ORE, SMELT, FURNACE, TORCHES }
+    public enum Job { NONE, WOOD, STONE, ORE, SMELT, FURNACE, TORCHES, STAIRS }
 
     public static final int IRON_STOCK = 64;     // tích Sắt (quặng thô + thỏi) tới chừng này thì thôi đào
     public static final int COAL_STOCK = 16;
@@ -411,6 +411,15 @@ public final class CompanionProgression {
         }
         CompanionCrafting.give(companion, torches);
         return torches.copy();
+    }
+
+    // Lửa trại: 3 Que, 1 Than / Than củi, 3 Khúc gỗ đốt được. Cần Bàn chế tạo. Đã có trong túi thì thôi.
+    public static boolean craftCampfire(SoulfellowEntity companion, ServerLevel level) {
+        if (count(companion, s -> s.is(Items.CAMPFIRE)) > 0) {
+            return true;
+        }
+        return !craft(companion, level, " S SISMMM", 3, 3, s -> s.is(ItemTags.LOGS_THAT_BURN), COAL,
+                s -> s.is(Items.CAMPFIRE)).isEmpty();
     }
 
     // pattern: M = vật liệu chính, I = vật liệu phụ, S = Que, dấu cách = ô trống; đọc theo hàng.

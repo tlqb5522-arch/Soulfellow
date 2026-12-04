@@ -1,0 +1,206 @@
+package com.tranquoc.soulfellow.ai;
+
+import com.tranquoc.soulfellow.entity.SoulfellowEntity;
+import net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.SimpleContainer;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.component.SwingAnimation;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.SoundType;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.gamerules.GameRules;
+import net.minecraft.world.level.gameevent.GameEvent;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.CollisionContext;
+
+// Phá / đặt khối như người chơi, dùng chung cho việc làm (CompanionWorkGoal) và chòi trú đêm (CompanionShelterGoal).
+// Luật phá khối theo Thiết kế:
+//   - gamerule mobGriefing tắt thì com không phá khối nào;
+//   - phá "như chủ": hỏi sự kiện PlayerBlockBreakEvents.BEFORE của Fabric với chủ là người phá, nên mod khoanh đất
+//     (claim) chặn chủ ở đâu thì cũng chặn com ở đó; vùng bảo vệ quanh điểm hồi sinh, viền thế giới cũng vậy.
+// Đặt khối: chủ có quyền đặt ở đó (bảo vệ điểm hồi sinh, chế độ Phiêu lưu) và không vướng ai đang đứng.
+public final class BlockBreaking {
+    public static final double REACH = 4.5;   // tầm với khối như người chơi (tính từ mắt)
+
+    private BlockBreaking() {}
+
+    public static boolean mayBreak(SoulfellowEntity companion, ServerLevel level, BlockPos pos, BlockState state) {
+        if (!level.getGameRules().get(GameRules.MOB_GRIEFING)) {
+            return false;
+        }
+        Player owner = companion.getOwnerPlayer();
+        if (!(owner instanceof ServerPlayer player) || !player.mayBuild() || !level.mayInteract(player, pos)) {
+            return false;
+        }
+        BlockEntity blockEntity = state.hasBlockEntity() ? level.getBlockEntity(pos) : null;
+        return PlayerBlockBreakEvents.BEFORE.invoker().beforeBlockBreak(level, player, pos, state, blockEntity);
+    }
+
+    public static boolean mayPlace(SoulfellowEntity companion, ServerLevel level, BlockPos pos, BlockState toPlace) {
+        Player owner = companion.getOwnerPlayer();
+        if (!(owner instanceof ServerPlayer player) || !player.mayBuild() || !level.mayInteract(player, pos)) {
+            return false;
+        }
+        return level.getBlockState(pos).canBeReplaced() && level.getFluidState(pos).isEmpty()
+                && level.isUnobstructed(toPlace, pos, CollisionContext.empty()) && toPlace.canSurvive(level, pos);
+    }
+
+    // Đặt khối (đã lấy đồ khỏi túi trước), có tiếng, vung tay, sự kiện game như người chơi đặt.
+    public static void place(SoulfellowEntity companion, ServerLevel level, BlockPos pos, BlockState state) {
+        level.setBlock(pos, state, 3);
+        level.gameEvent(GameEvent.BLOCK_PLACE, pos, GameEvent.Context.of(companion, state));
+        SoundType sound = state.getSoundType();
+        level.playSound(null, pos, sound.getPlaceSound(), SoundSource.BLOCKS, (sound.getVolume() + 1.0F) / 2.0F,
+                sound.getPitch() * 0.8F);
+        companion.swing(InteractionHand.MAIN_HAND, SwingAnimation.DEFAULT, false);
+    }
+
+    // Lượng tiến độ mỗi tick, như Player.getDestroySpeed / BlockBehaviour.getDestroyProgress (không tính phù phép).
+    public static float destroyDelta(Level level, BlockPos pos, BlockState state, ItemStack tool, boolean onGround) {
+        float hardness = state.getDestroySpeed(level, pos);
+        if (hardness < 0.0F) {
+            return 0.0F;
+        }
+        if (hardness == 0.0F) {
+            return 1.0F;
+        }
+        boolean correct = !state.requiresCorrectToolForDrops() || tool.isCorrectToolForDrops(state);
+        float delta = tool.getDestroySpeed(state) / hardness / (correct ? 30.0F : 100.0F);
+        return onGround ? delta : delta / 5.0F;
+    }
+
+    // Một nhịp đập: nhìn, vung tay, tiếng gõ, vết nứt. Trả về tiến độ mới; đủ 1 thì gọi breakBlock.
+    public static float hit(SoulfellowEntity companion, ServerLevel level, BlockPos pos, BlockState state, float progress,
+                            int ticks) {
+        companion.getLookControl().setLookAt(Vec3.atCenterOf(pos));
+        if (ticks % 6 == 1) {
+            companion.swing(InteractionHand.MAIN_HAND, SwingAnimation.DEFAULT, false);
+        }
+        if (ticks % 4 == 1) {
+            SoundType sound = state.getSoundType();
+            level.playSound(null, pos, sound.getHitSound(), SoundSource.BLOCKS, (sound.getVolume() + 1.0F) / 8.0F,
+                    sound.getPitch() * 0.5F);
+        }
+        float next = progress + destroyDelta(level, pos, state, companion.getMainHandItem(), companion.onGround());
+        int stage = Math.min(9, (int) (next * 10.0F));
+        if (stage != Math.min(9, (int) (progress * 10.0F)) || progress == 0.0F) {
+            level.destroyBlockProgress(companion.getId(), pos, stage);
+        }
+        return next;
+    }
+
+    public static void clearCrack(SoulfellowEntity companion, ServerLevel level, BlockPos pos) {
+        if (pos != null) {
+            level.destroyBlockProgress(companion.getId(), pos, -1);
+        }
+    }
+
+    // Phá khối: rơi đồ nếu đúng công cụ, công cụ mòn, khối có kinh nghiệm (quặng) thì rơi kinh nghiệm như người chơi đào.
+    public static void breakBlock(SoulfellowEntity companion, ServerLevel level, BlockPos pos, BlockState state) {
+        clearCrack(companion, level, pos);
+        ItemStack tool = companion.getMainHandItem();
+        boolean correct = !state.requiresCorrectToolForDrops() || tool.isCorrectToolForDrops(state);
+        BlockEntity blockEntity = state.hasBlockEntity() ? level.getBlockEntity(pos) : null;
+        ItemStack toolCopy = tool.copy();
+        if (level.destroyBlock(pos, false, companion)) {
+            if (correct) {
+                Block.dropResources(state, level, pos, blockEntity, companion, toolCopy);
+            }
+            if (!tool.isEmpty()) {
+                tool.getItem().mineBlock(tool, level, state, pos, companion); // mòn công cụ như người chơi
+            }
+        }
+    }
+
+    // Với tới được và nhìn thấy (không đập xuyên tường).
+    public static boolean canHit(SoulfellowEntity companion, Level level, BlockPos pos) {
+        Vec3 eye = companion.getEyePosition();
+        Vec3 center = Vec3.atCenterOf(pos);
+        if (eye.distanceToSqr(center) > REACH * REACH) {
+            return false;
+        }
+        BlockHitResult hit = level.clip(new ClipContext(eye, center, ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, companion));
+        return hit.getType() == HitResult.Type.MISS || hit.getBlockPos().equals(pos);
+    }
+
+    // Với tới để đặt khối ở pos (chỉ tính khoảng cách, như người chơi đặt vào mặt khối bên cạnh).
+    public static boolean canReachToPlace(SoulfellowEntity companion, BlockPos pos) {
+        return companion.getEyePosition().distanceToSqr(Vec3.atCenterOf(pos)) <= REACH * REACH;
+    }
+
+    // ---------- Cầm đồ ----------
+
+    // Cầm công cụ đập nhanh nhất mà vẫn rơi đồ; không có công cụ hợp thì cất vũ khí, dùng tay không.
+    public static void equipFor(SoulfellowEntity companion, BlockState state) {
+        SimpleContainer bag = companion.getBag();
+        ItemStack held = companion.getMainHandItem();
+        float bestSpeed = usableSpeed(held, state);
+        int bestSlot = -1;
+        for (int i = 0; i < bag.getContainerSize(); i++) {
+            float speed = usableSpeed(bag.getItem(i), state);
+            if (speed > bestSpeed) {
+                bestSpeed = speed;
+                bestSlot = i;
+            }
+        }
+        if (bestSlot >= 0) {
+            swap(companion, bestSlot);
+        }
+    }
+
+    private static float usableSpeed(ItemStack stack, BlockState state) {
+        if (stack.isEmpty()) {
+            return 1.0F;
+        }
+        if (!stack.has(DataComponents.TOOL)) {
+            return 0.0F;
+        }
+        if (state.requiresCorrectToolForDrops() && !stack.isCorrectToolForDrops(state)) {
+            return 0.0F;
+        }
+        float speed = stack.getDestroySpeed(state);
+        return speed > 1.0F ? speed : 0.0F;
+    }
+
+    // Xong việc: cầm lại vũ khí đánh mạnh nhất theo thời gian (kiếm đồng trở lên, không thì Rìu đá).
+    public static void equipBestWeapon(SoulfellowEntity companion) {
+        SimpleContainer bag = companion.getBag();
+        double best = WeaponSwitcher.dpsScore(companion.getMainHandItem());
+        int bestSlot = -1;
+        for (int i = 0; i < bag.getContainerSize(); i++) {
+            double score = WeaponSwitcher.dpsScore(bag.getItem(i));
+            if (score > best) {
+                best = score;
+                bestSlot = i;
+            }
+        }
+        if (bestSlot >= 0) {
+            swap(companion, bestSlot);
+        }
+    }
+
+    public static void swap(SoulfellowEntity companion, int slot) {
+        SimpleContainer bag = companion.getBag();
+        ItemStack fromBag = bag.getItem(slot);
+        ItemStack held = companion.getMainHandItem();
+        if (companion.isUsingItem() && companion.getUsedItemHand() == InteractionHand.MAIN_HAND) {
+            companion.stopUsingItem();
+        }
+        companion.setItemSlot(EquipmentSlot.MAINHAND, fromBag);
+        bag.setItem(slot, held);
+        bag.setChanged();
+    }
+}

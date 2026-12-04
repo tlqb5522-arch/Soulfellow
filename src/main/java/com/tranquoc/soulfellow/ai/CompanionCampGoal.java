@@ -149,7 +149,7 @@ public class CompanionCampGoal extends Goal {
         return camp().enabled && owner != null && owner.level() == companion.level() && !owner.isSpectator()
                 && companion.getCommand() == Command.FOLLOW && !companion.isDowned() && !companion.isQuarantined()
                 && companion.isNightTime() && companion.getTarget() == null && !companion.isInWater()
-                && !companion.isEating();
+                && !companion.isEating() && !companion.isShelterDigging(); // trong chòi: đào bậc thang trước
     }
 
     @Override
@@ -656,7 +656,10 @@ public class CompanionCampGoal extends Goal {
         Player owner = companion.getOwnerPlayer();
         long day = level.getOverworldClockTime() / 24000L;
         // Chủ phải đang ngồi nghỉ gần lửa (không chạy nhảy) mới kể.
-        if (owner.isSprinting() || owner.distanceToSqr(Vec3.atCenterOf(fire)) > OWNER_NEAR_FIRE * OWNER_NEAR_FIRE
+        // Mới quen chưa đủ ngày (camp.minDaysForStories) thì chưa kể.
+        long met = companion.getMemories().metDay();
+        boolean newFriend = met >= 0 && day - met < camp().minDaysForStories;
+        if (newFriend || owner.isSprinting() || owner.distanceToSqr(Vec3.atCenterOf(fire)) > OWNER_NEAR_FIRE * OWNER_NEAR_FIRE
                 || companion.getMemories().storiesOn(day) >= camp().maxStoriesPerNight) {
             storyAt = restTicks + 100; // đêm nay đã kể đủ 2 chuyện (tính theo ngày trong game)
             return;

@@ -60,6 +60,11 @@ public final class CompanionMemories {
         memories.add(new Memory(kind, day, arg == null ? "" : arg, false));
     }
 
+    // Ngày gặp nhau (gọi ra lần đầu); -1 nếu không có (Companion từ bản cũ: coi như quen lâu rồi).
+    public long metDay() {
+        return memories.stream().filter(m -> m.kind() == Kind.MET).mapToLong(Memory::day).findFirst().orElse(-1L);
+    }
+
     public List<Memory> memories() {
         return List.copyOf(memories);
     }

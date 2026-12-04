@@ -65,6 +65,7 @@ import net.minecraft.tags.ItemTags;
 import net.minecraft.world.phys.AABB;
 import com.tranquoc.soulfellow.ai.CompanionCampGoal;
 import com.tranquoc.soulfellow.ai.CompanionWorkGoal;
+import com.tranquoc.soulfellow.ai.CompanionShelterGoal;
 import com.tranquoc.soulfellow.config.SoulfellowConfig;
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.core.particles.ParticleOptions;
@@ -252,6 +253,7 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
     private CompanionClimbGoal climbGoal; // A8d: để /companion debug đọc lý do không leo
     private CompanionCampGoal campGoal;   // để /companion debug đọc bước cắm trại
     private CompanionWorkGoal workGoal;   // để /companion debug đọc việc đang làm
+    private CompanionShelterGoal shelterGoal;
 
     // Việc đầu game (CompanionWorkGoal): mới gọi ra thì hỏi chủ; chủ đưa rìu / cuốc thì làm bằng đồ đó,
     // không đưa gì thì hết giờ chờ tự làm từ tay không. Chủ bảo "nghỉ" thì chỉ đi theo.
@@ -267,6 +269,14 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
     private boolean torchesStay;
     private BlockPos torchAnchor;
     private int torchHandCheck;
+    // Chòi trú đêm (CompanionShelterGoal) và bậc thang đào trong chòi (CompanionWorkGoal, việc STAIRS).
+    private BlockPos shelterCenter;      // ô giữa trong chòi, ngang chân
+    private net.minecraft.core.Direction shelterDoor = net.minecraft.core.Direction.NORTH;
+    private boolean shelterClosed;
+    private long shelterDay = -1L;       // ngày đã dựng (hoặc đã thử dựng) chòi, để mỗi đêm chỉ dựng một lần
+    private int stairStep;
+    private boolean stairsDone;
+    private boolean shelterRequested;
 
     public SoulfellowEntity(EntityType<? extends PathfinderMob> type, Level level) {
         super(type, level);
@@ -445,6 +455,9 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
         this.goalSelector.addGoal(2, new CompanionGiveLootGoal(this)); // trả đồ thừa cho chủ
         // Đêm cắm trại: ngồi bên lửa / lên Đệm, nướng đồ, kể chuyện. Phải ưu tiên hơn goal đi theo
         // (goal đi theo chạy mãi khi có chủ, cùng mức thì không chen được).
+        // Chòi trú đêm (chưa có giường): xét trước cắm trại và làm việc.
+        shelterGoal = new CompanionShelterGoal(this);
+        this.goalSelector.addGoal(2, shelterGoal);
         campGoal = new CompanionCampGoal(this);
         this.goalSelector.addGoal(2, campGoal);
         // Làm việc khi chủ ở gần (chặt cây, đào đá, chế đồ). Sau cắm trại / nhặt đồ để các việc đó được xét trước.
@@ -587,6 +600,12 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
         }
         if (campGoal != null && !campGoal.debugReason().isEmpty()) {
             line.append(" | camp:").append(campGoal.debugReason());
+        }
+        if (shelterGoal != null && !shelterGoal.debugReason().isEmpty()) {
+            line.append(" | shelter:").append(shelterGoal.debugReason());
+        }
+        if (shelterCenter != null && shelterClosed) {
+            line.append(" | stairs:").append(stairsDone ? "done" : String.valueOf(stairStep));
         }
         if (workGoal != null && !workGoal.debugReason().isEmpty()) {
             line.append(" | work:").append(workGoal.debugReason());
@@ -904,6 +923,63 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
 
     public java.util.List<BlockPos> getWorkTorches() { return workTorches; }
 
+    // ---------- Chòi trú đêm ----------
+
+    public BlockPos getShelterCenter() { return shelterCenter; }
+    public net.minecraft.core.Direction getShelterDoor() { return shelterDoor; }
+    public boolean isShelterClosed() { return shelterClosed; }
+    public long getShelterDay() { return shelterDay; }
+    public int getStairStep() { return stairStep; }
+    public void setStairStep(int step) { this.stairStep = step; }
+    public boolean isStairsDone() { return stairsDone; }
+    public void setStairsDone(boolean done) { this.stairsDone = done; }
+
+    public void startShelter(BlockPos center, net.minecraft.core.Direction door) {
+        this.shelterCenter = center.immutable();
+        this.shelterDoor = door;
+        this.shelterClosed = false;
+        this.shelterDay = currentDay();
+        this.stairStep = 0;
+        this.stairsDone = false;
+    }
+
+    public void closeShelter() {
+        this.shelterClosed = true;
+        this.shelterDay = currentDay();
+    }
+
+    public void clearShelter() {
+        this.shelterCenter = null;
+        this.shelterClosed = false;
+    }
+
+    // Đêm nay đã dựng / đã thử dựng (hỏng) thì thôi tự dựng nữa.
+    public void markShelterTried() {
+        this.shelterDay = currentDay();
+    }
+
+    public void requestShelter() {
+        if (shelterCenter != null && shelterClosed) {
+            tellOwner(Component.translatable("soulfellow.shelter.already"));
+            return;
+        }
+        shelterRequested = true;
+        tellOwner(Component.translatable("soulfellow.shelter.ok"));
+    }
+
+    public boolean isShelterRequested() { return shelterRequested; }
+    public void clearShelterRequest() { shelterRequested = false; }
+
+    public boolean hasShelterTonight() {
+        return shelterCenter != null && shelterClosed && isNightTime();
+    }
+
+    // Đang ở chòi ban đêm và còn đào bậc thang (Lửa trại, kể chuyện chờ đào xong).
+    public boolean isShelterDigging() {
+        return hasShelterTonight() && !stairsDone && workMode == WorkMode.WORK
+                && SoulfellowConfig.get().shelter.digStairs;
+    }
+
     public void addWorkTorch(BlockPos pos) {
         if (torchesStay) {
             return;
@@ -999,7 +1075,10 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
                 || stack.is(Items.FURNACE) || stack.is(ItemTags.COALS) || stack.is(Items.RAW_COPPER)
                 || stack.is(Items.RAW_IRON) || stack.is(Items.COPPER_INGOT) || stack.is(Items.IRON_INGOT)
                 || stack.is(ItemTags.SAPLINGS) // Chồi cây: làm nhiên liệu (không trồng lại)
-                || stack.is(Items.TORCH));
+                || stack.is(Items.TORCH) || stack.is(Items.CAMPFIRE)
+                // quặng quý gặp lúc đào bậc thang: giữ cho chủ (lấy trong túi)
+                || stack.is(Items.RAW_GOLD) || stack.is(Items.DIAMOND) || stack.is(Items.EMERALD)
+                || stack.is(Items.LAPIS_LAZULI) || stack.is(Items.REDSTONE));
     }
 
     private int toolCount() {
@@ -2092,6 +2171,14 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
         if (workFurnace != null) {
             output.store("WorkFurnace", BlockPos.CODEC, workFurnace);
         }
+        if (shelterCenter != null) {
+            output.store("ShelterCenter", BlockPos.CODEC, shelterCenter);
+            output.putString("ShelterDoor", shelterDoor.getSerializedName());
+            output.putBoolean("ShelterClosed", shelterClosed);
+            output.putInt("StairStep", stairStep);
+            output.putBoolean("StairsDone", stairsDone);
+        }
+        output.putLong("ShelterDay", shelterDay);
         ContainerHelper.saveAllItems(output, bag.getItems());
 
         output.putBoolean("IdentityRolled", identityRolled);
@@ -2144,6 +2231,13 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
         }
         workDoneAnnounced = input.getBooleanOr("WorkDoneAnnounced", false);
         workFurnace = input.read("WorkFurnace", BlockPos.CODEC).orElse(null);
+        shelterCenter = input.read("ShelterCenter", BlockPos.CODEC).orElse(null);
+        net.minecraft.core.Direction door = net.minecraft.core.Direction.byName(input.getStringOr("ShelterDoor", "north"));
+        shelterDoor = door != null && door.getAxis().isHorizontal() ? door : net.minecraft.core.Direction.NORTH;
+        shelterClosed = input.getBooleanOr("ShelterClosed", false);
+        stairStep = input.getIntOr("StairStep", 0);
+        stairsDone = input.getBooleanOr("StairsDone", false);
+        shelterDay = input.getLongOr("ShelterDay", -1L);
         bag.clearContent();
         ContainerHelper.loadAllItems(input, bag.getItems());
 

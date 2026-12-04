@@ -22,7 +22,6 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.SimpleContainer;
-import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.ai.goal.Goal;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
@@ -32,6 +31,7 @@ import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.FallingBlock;
 import net.minecraft.world.level.block.WallTorchBlock;
 import net.minecraft.world.level.gameevent.GameEvent;
 import net.minecraft.world.level.block.AbstractFurnaceBlock;
@@ -39,7 +39,6 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.AbstractFurnaceBlockEntity;
 import net.minecraft.world.level.block.LeavesBlock;
 import net.minecraft.world.level.block.SoundType;
-import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
@@ -59,7 +58,6 @@ import net.minecraft.world.phys.Vec3;
 // Có mục tiêu đánh nhau thì dừng ngay (đánh trước); chủ đi xa quá thì bỏ việc đi theo, chủ dừng lại thì làm tiếp.
 public class CompanionWorkGoal extends Goal {
     private static final int SEARCH_H = 12;
-    private static final double REACH = 4.5;             // tầm với khối như người chơi (tính từ mắt)
     private static final int GOTO_TIMEOUT = 200;
     private static final int COLLECT_TIMEOUT = 80;
     private static final int UNREACHABLE_RESET = 60;
@@ -165,8 +163,8 @@ public class CompanionWorkGoal extends Goal {
                 || companion.distanceToSqr(owner) > range * range) {
             return false;
         }
-        // Đêm cắm trại: nhường cho CompanionCampGoal.
-        return !(companion.isNightTime()
+        // Đêm cắm trại: nhường cho CompanionCampGoal (trừ lúc đang đào bậc thang trong chòi).
+        return companion.isShelterDigging() || !(companion.isNightTime()
                 && CompanionCampGoal.findLitCampfire(companion.level(), owner.blockPosition(), 6) != null);
     }
 
@@ -179,7 +177,9 @@ public class CompanionWorkGoal extends Goal {
     public void start() {
         ticks = 0;
         phase = Phase.GOTO;
-        equipFor(target);
+        if (target != null) {
+            BlockBreaking.equipFor(companion, companion.level().getBlockState(target));
+        }
         walkTo(target);
     }
 
@@ -187,7 +187,7 @@ public class CompanionWorkGoal extends Goal {
     public void stop() {
         clearCrack();
         companion.getNavigation().stop();
-        equipBestWeapon();
+        BlockBreaking.equipBestWeapon(companion);
         phase = null;
         target = null;
         collectItem = null;
@@ -215,7 +215,7 @@ public class CompanionWorkGoal extends Goal {
                     return;
                 }
                 companion.getLookControl().setLookAt(Vec3.atCenterOf(target));
-                if (canHit(level, target)) {
+                if (BlockBreaking.canHit(companion, level, target)) {
                     companion.getNavigation().stop();
                     if (job == Job.FURNACE && !serviceFurnace(level)) {
                         next(level); // lấy thỏi, bỏ thêm quặng; lò còn nung tiếp
@@ -239,12 +239,14 @@ public class CompanionWorkGoal extends Goal {
         progress = 0.0F;
         lastStage = -1;
         ticks = 0;
-        equipFor(target);
+        if (target != null) {
+            BlockBreaking.equipFor(companion, companion.level().getBlockState(target));
+        }
     }
 
     private void tickBreak(ServerLevel level) {
         BlockState state = level.getBlockState(target);
-        if (!stillValid(level, target) || !canHit(level, target)) {
+        if (!stillValid(level, target) || !BlockBreaking.canHit(companion, level, target)) {
             clearCrack();
             next(level);
             return;
@@ -265,7 +267,7 @@ public class CompanionWorkGoal extends Goal {
             lastStage = stage;
         }
         if (progress >= 1.0F) {
-            breakBlock(level, target, state);
+            BlockBreaking.breakBlock(companion, level, target, state);
             if (job == Job.FURNACE) {
                 companion.setWorkFurnace(null);
             } else if (job == Job.TORCHES) {
@@ -290,33 +292,9 @@ public class CompanionWorkGoal extends Goal {
 
     // Lượng tiến độ mỗi tick, như Player.getDestroySpeed / BlockBehaviour.getDestroyProgress (không tính phù phép).
     public static float destroyDelta(Level level, BlockPos pos, BlockState state, ItemStack tool, boolean onGround) {
-        float hardness = state.getDestroySpeed(level, pos);
-        if (hardness < 0.0F) {
-            return 0.0F;
-        }
-        if (hardness == 0.0F) {
-            return 1.0F;
-        }
-        boolean correct = !state.requiresCorrectToolForDrops() || tool.isCorrectToolForDrops(state);
-        float delta = tool.getDestroySpeed(state) / hardness / (correct ? 30.0F : 100.0F);
-        return onGround ? delta : delta / 5.0F;
+        return BlockBreaking.destroyDelta(level, pos, state, tool, onGround);
     }
 
-    private void breakBlock(ServerLevel level, BlockPos pos, BlockState state) {
-        clearCrack();
-        ItemStack tool = companion.getMainHandItem();
-        boolean correct = !state.requiresCorrectToolForDrops() || tool.isCorrectToolForDrops(state);
-        BlockEntity blockEntity = state.hasBlockEntity() ? level.getBlockEntity(pos) : null;
-        ItemStack toolCopy = tool.copy();
-        if (level.destroyBlock(pos, false, companion)) {
-            if (correct) {
-                Block.dropResources(state, level, pos, blockEntity, companion, toolCopy);
-            }
-            if (!tool.isEmpty()) {
-                tool.getItem().mineBlock(tool, level, state, pos, companion); // mòn công cụ như người chơi
-            }
-        }
-    }
 
     private void clearCrack() {
         if (lastStage >= 0 && target != null && companion.level() instanceof ServerLevel level) {
@@ -390,7 +368,9 @@ public class CompanionWorkGoal extends Goal {
         }
         phase = Phase.GOTO;
         ticks = 0;
-        equipFor(target);
+        if (target != null) {
+            BlockBreaking.equipFor(companion, companion.level().getBlockState(target));
+        }
         walkTo(target);
     }
 
@@ -408,6 +388,12 @@ public class CompanionWorkGoal extends Goal {
 
     // Việc tiếp theo; nung quặng làm ngay tại chỗ (đặt lò) rồi xét tiếp. ORE không thấy quặng thì để việc khác.
     private Job decide(ServerLevel level) {
+        if (companion.isShelterDigging()) {
+            Player owner = companion.getOwnerPlayer();
+            boolean wantOre = CompanionProgression.stoneAgeDone(companion) && (CompanionProgression.wantsCopper(companion)
+                    || CompanionProgression.wantsIron(companion) || CompanionProgression.wantsCoal(companion));
+            return wantOre && owner != null && findOre(level, owner) != null ? Job.ORE : Job.STAIRS;
+        }
         for (int i = 0; i < 3; i++) {
             Job next = CompanionProgression.nextJob(companion);
             if (next != Job.SMELT) {
@@ -459,6 +445,9 @@ public class CompanionWorkGoal extends Goal {
         if (kind == Job.ORE) {
             return findOre(level, owner);
         }
+        if (kind == Job.STAIRS) {
+            return nextStairTarget(level);
+        }
         BlockPos from = companion.blockPosition();
         double ownerRange = cfg().ownerRange;
         BlockPos best = null;
@@ -478,7 +467,8 @@ public class CompanionWorkGoal extends Goal {
             if (score >= bestScore) {
                 continue;
             }
-            boolean ok = kind == Job.WOOD ? isChoppable(level, pos, state) : isMineable(level, pos, state, owner);
+            boolean ok = (kind == Job.WOOD ? isChoppable(level, pos, state) : isMineable(level, pos, state, owner))
+                    && !inShelter(pos) && BlockBreaking.mayBreak(companion, level, pos, state);
             if (ok) {
                 best = pos.immutable();
                 bestScore = score;
@@ -508,7 +498,8 @@ public class CompanionWorkGoal extends Goal {
             // Đồng xếp trước (đang cần làm đồ), rồi Sắt, rồi Than.
             double score = eye.distanceToSqr(Vec3.atCenterOf(pos))
                     + (state.is(BlockTags.COPPER_ORES) ? 0.0 : state.is(BlockTags.IRON_ORES) ? 25.0 : 50.0);
-            if (score >= bestScore || !isMineable(level, pos, state, owner, ORE) || !sees(level, eye, pos)) {
+            if (score >= bestScore || !isMineable(level, pos, state, owner, ORE) || inShelter(pos)
+                    || !sees(level, eye, pos) || !BlockBreaking.mayBreak(companion, level, pos, state)) {
                 continue;
             }
             best = pos.immutable();
@@ -534,7 +525,8 @@ public class CompanionWorkGoal extends Goal {
                 continue;
             }
             double d = companion.distanceToSqr(Vec3.atCenterOf(pos));
-            if (d < bestDist && canHit(level, pos) && isNaturalTree(level, pos)) {
+            if (d < bestDist && BlockBreaking.canHit(companion, level, pos) && isNaturalTree(level, pos)
+                    && BlockBreaking.mayBreak(companion, level, pos, state)) {
                 best = pos.immutable();
                 bestDist = d;
             }
@@ -615,6 +607,12 @@ public class CompanionWorkGoal extends Goal {
         if (job == Job.TORCHES) {
             return isTorch(state) && companion.getWorkTorches().contains(pos);
         }
+        if (job == Job.STAIRS) {
+            return !state.isAir() && level instanceof ServerLevel server && pos.equals(nextStairTarget(server));
+        }
+        if (level instanceof ServerLevel server && !BlockBreaking.mayBreak(companion, server, pos, state)) {
+            return false;
+        }
         // Không đào thẳng xuống: khối ngay dưới chân mình thì thôi.
         BlockPos feet = companion.blockPosition();
         if (pos.getX() == feet.getX() && pos.getZ() == feet.getZ() && pos.getY() < feet.getY()) {
@@ -623,15 +621,118 @@ public class CompanionWorkGoal extends Goal {
         return isMineable(level, pos, state, companion.getOwnerPlayer(), job == Job.ORE ? ORE : NATURAL_STONE);
     }
 
-    // Với tới được và nhìn thấy (không đập xuyên tường).
-    private boolean canHit(Level level, BlockPos pos) {
-        Vec3 eye = companion.getEyePosition();
-        Vec3 center = Vec3.atCenterOf(pos);
-        if (eye.distanceToSqr(center) > REACH * REACH) {
-            return false;
+
+    // ---------- Bậc thang trong chòi ----------
+
+    // Nền và tường chòi: việc khác không đụng vào (bậc thang tự tính riêng).
+    private boolean inShelter(BlockPos pos) {
+        BlockPos center = companion.getShelterCenter();
+        return center != null && Math.abs(pos.getX() - center.getX()) <= 2 && Math.abs(pos.getZ() - center.getZ()) <= 2
+                && pos.getY() >= center.getY() - 1 && pos.getY() <= center.getY() + 2;
+    }
+
+    // Khối kế tiếp của bậc thang. Bậc k: cột cách ô đầu k khối theo hướng vào trong chòi, chân ở (sàn - 1 - k);
+    // mỗi bậc đào 3 khối (chân, đầu, trên đầu) như người chơi đào bậc thang đi xuống được.
+    // Gặp nước / dung nham, sỏi / cát treo trên đầu, hang trống bên dưới, khối không tự nhiên, quá sâu thì dừng.
+    private BlockPos nextStairTarget(ServerLevel level) {
+        BlockPos center = companion.getShelterCenter();
+        if (center == null || companion.isStairsDone()) {
+            return null;
         }
-        BlockHitResult hit = level.clip(new ClipContext(eye, center, ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, companion));
-        return hit.getType() == HitResult.Type.MISS || hit.getBlockPos().equals(pos);
+        if (CompanionProgression.pickaxeLevel(companion) < 1) {
+            stopStairs("no_pickaxe");
+            return null;
+        }
+        Direction door = companion.getShelterDoor();
+        int max = SoulfellowConfig.get().shelter.maxStairSteps;
+        Player owner = companion.getOwnerPlayer();
+        double range = Math.max(4.0, cfg().ownerRange - 3.0);
+        for (int guard = 0; guard < 4; guard++) {
+            int k = companion.getStairStep();
+            BlockPos column = CompanionShelterGoal.cell(center, door, 1 - k, -1);
+            BlockPos feet = new BlockPos(column.getX(), center.getY() - 1 - k, column.getZ());
+            if (k > max || feet.getY() <= level.getMinY() + 5
+                    || (owner != null && owner.distanceToSqr(Vec3.atCenterOf(feet)) > range * range)) {
+                stopStairs("deep");
+                return null;
+            }
+            String problem = stairProblem(level, feet);
+            if (problem != null) {
+                stopStairs(problem);
+                return null;
+            }
+            for (int dy = 2; dy >= 0; dy--) {
+                BlockPos pos = feet.above(dy);
+                if (!passable(level, pos)) {
+                    return pos;
+                }
+            }
+            if (passable(level, feet.below())) {
+                stopStairs("cave"); // bên dưới là hang trống
+                return null;
+            }
+            companion.setStairStep(k + 1);
+        }
+        return null;
+    }
+
+    private static boolean passable(Level level, BlockPos pos) {
+        return level.getBlockState(pos).getCollisionShape(level, pos).isEmpty();
+    }
+
+    private String stairProblem(ServerLevel level, BlockPos feet) {
+        if (level.getBlockState(feet.above(3)).getBlock() instanceof FallingBlock) {
+            return "gravel";
+        }
+        for (int dy = 0; dy <= 2; dy++) {
+            BlockPos pos = feet.above(dy);
+            BlockState state = level.getBlockState(pos);
+            for (Direction dir : Direction.values()) {
+                if (!level.getFluidState(pos.relative(dir)).isEmpty() || !level.getFluidState(pos).isEmpty()) {
+                    return "fluid";
+                }
+            }
+            if (passable(level, pos)) {
+                continue;
+            }
+            if (!isStairDiggable(state) || !BlockBreaking.mayBreak(companion, level, pos, state)) {
+                return "structure";
+            }
+            if (state.requiresCorrectToolForDrops() && !hasCorrectTool(state)) {
+                return "tool";
+            }
+        }
+        return null;
+    }
+
+    private boolean hasCorrectTool(BlockState state) {
+        if (companion.getMainHandItem().isCorrectToolForDrops(state)) {
+            return true;
+        }
+        SimpleContainer bag = companion.getBag();
+        for (int i = 0; i < bag.getContainerSize(); i++) {
+            if (bag.getItem(i).isCorrectToolForDrops(state)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    // Khối tự nhiên dưới đất: đá, đất, sỏi, đất sét, quặng các loại.
+    private static boolean isStairDiggable(BlockState state) {
+        return state.is(BlockTags.BASE_STONE_OVERWORLD) || state.is(BlockTags.DIRT) || state.is(Blocks.GRAVEL)
+                || state.is(Blocks.CLAY) || state.is(Blocks.CALCITE) || state.is(Blocks.DRIPSTONE_BLOCK)
+                || state.is(Blocks.SMOOTH_BASALT) || state.is(BlockTags.COPPER_ORES) || state.is(BlockTags.IRON_ORES)
+                || state.is(COAL_ORES) || state.is(BlockItemTags.GOLD_ORES.block())
+                || state.is(BlockItemTags.REDSTONE_ORES.block()) || state.is(BlockItemTags.LAPIS_ORES.block())
+                || state.is(BlockItemTags.DIAMOND_ORES.block()) || state.is(BlockItemTags.EMERALD_ORES.block());
+    }
+
+    private void stopStairs(String reason) {
+        if (!companion.isStairsDone()) {
+            companion.setStairsDone(true);
+            companion.tellOwner(Component.translatable("soulfellow.shelter.stairs_stop." + reason));
+        }
     }
 
     // ---------- Đuốc ----------
@@ -700,81 +801,9 @@ public class CompanionWorkGoal extends Goal {
 
     // ---------- Cầm đồ ----------
 
-    // Cầm công cụ đập nhanh nhất mà vẫn rơi đồ; chặt gỗ không có rìu thì cất vũ khí, đấm tay không.
-    private void equipFor(BlockPos pos) {
-        if (pos == null) {
-            return;
-        }
-        BlockState state = companion.level().getBlockState(pos);
-        SimpleContainer bag = companion.getBag();
-        ItemStack held = companion.getMainHandItem();
-        float bestSpeed = usableSpeed(held, state);
-        int bestSlot = -1;
-        for (int i = 0; i < bag.getContainerSize(); i++) {
-            float speed = usableSpeed(bag.getItem(i), state);
-            if (speed > bestSpeed) {
-                bestSpeed = speed;
-                bestSlot = i;
-            }
-        }
-        if (bestSlot >= 0) {
-            swap(bestSlot);
-        } else if (bestSpeed <= 1.0F && !held.isEmpty() && held.has(net.minecraft.core.component.DataComponents.TOOL)) {
-            int empty = emptySlot();
-            if (empty >= 0) {
-                swap(empty); // tay không, khỏi mòn kiếm
-            }
-        }
-    }
 
-    private static float usableSpeed(ItemStack stack, BlockState state) {
-        if (stack.isEmpty() || !stack.has(net.minecraft.core.component.DataComponents.TOOL)) {
-            return stack.isEmpty() ? 1.0F : 0.0F;
-        }
-        if (state.requiresCorrectToolForDrops() && !stack.isCorrectToolForDrops(state)) {
-            return 0.0F;
-        }
-        float speed = stack.getDestroySpeed(state);
-        return speed > 1.0F ? speed : 0.0F;
-    }
 
-    // Xong việc: cầm lại vũ khí đánh mạnh nhất theo thời gian (kiếm đồng trở lên, không thì Rìu đá).
-    private void equipBestWeapon() {
-        SimpleContainer bag = companion.getBag();
-        double best = WeaponSwitcher.dpsScore(companion.getMainHandItem());
-        int bestSlot = -1;
-        for (int i = 0; i < bag.getContainerSize(); i++) {
-            double score = WeaponSwitcher.dpsScore(bag.getItem(i));
-            if (score > best) {
-                best = score;
-                bestSlot = i;
-            }
-        }
-        if (bestSlot >= 0) {
-            swap(bestSlot);
-        }
-    }
 
-    private int emptySlot() {
-        SimpleContainer bag = companion.getBag();
-        for (int i = 0; i < bag.getContainerSize(); i++) {
-            if (bag.getItem(i).isEmpty()) {
-                return i;
-            }
-        }
-        return -1;
-    }
 
-    private void swap(int slot) {
-        SimpleContainer bag = companion.getBag();
-        ItemStack fromBag = bag.getItem(slot);
-        ItemStack held = companion.getMainHandItem();
-        if (companion.isUsingItem()) {
-            companion.stopUsingItem();
-        }
-        companion.setItemSlot(EquipmentSlot.MAINHAND, fromBag);
-        bag.setItem(slot, held);
-        bag.setChanged();
-    }
 
 }

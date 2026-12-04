@@ -23,6 +23,7 @@ public final class SoulfellowConfig {
     public Bond bond = new Bond();
     public Camp camp = new Camp();
     public Work work = new Work();
+    public Shelter shelter = new Shelter();
 
     // Hảo cảm và bậc vòng.
     public static final class Bond {
@@ -64,6 +65,8 @@ public final class SoulfellowConfig {
         public int maxStoriesPerNight = 2;
         public int secondsBeforeFirstStory = 10;
         public int secondsBetweenStories = 60;
+        // Quen nhau ít nhất chừng này ngày (trong game) thì com mới kể chuyện bên lửa.
+        public int minDaysForStories = 3;
     }
 
     // Việc đầu game sau khi gọi ra: chặt cây, đào đá, chế đồ gỗ → đồ đá.
@@ -75,6 +78,16 @@ public final class SoulfellowConfig {
         public int askSeconds = 30;
         // Cắm tới chừng này Đuốc ở một chỗ làm (hang nông) thì xong việc com nhổ lại; cắm nhiều hơn (hang sâu, rộng) thì để lại.
         public int torchesToCollect = 4;
+    }
+
+    // Chòi trú đêm (chưa có giường): chòi 3x3 bằng Đá cuội / Đất, Lửa trại, đào bậc thang tìm quặng.
+    public static final class Shelter {
+        public boolean enabled = true;
+        // Chủ đứng yên gần com chừng này giây lúc trời tối thì com tự dựng chòi.
+        public int ownerStillSeconds = 3;
+        public boolean digStairs = true;
+        // Đào bậc thang xuống tối đa chừng này bậc.
+        public int maxStairSteps = 16;
     }
 
     public static SoulfellowConfig get() {
@@ -128,6 +141,12 @@ public final class SoulfellowConfig {
         if (work == null) {
             work = new Work();
         }
+        if (shelter == null) {
+            shelter = new Shelter();
+        }
+        shelter.ownerStillSeconds = clamp(shelter.ownerStillSeconds, 1, 60);
+        shelter.maxStairSteps = clamp(shelter.maxStairSteps, 1, 64);
+        camp.minDaysForStories = clamp(camp.minDaysForStories, 0, 1000);
         work.ownerRange = clamp(work.ownerRange, 8, 64);
         work.askSeconds = clamp(work.askSeconds, 5, 600);
         work.torchesToCollect = clamp(work.torchesToCollect, 0, 64);

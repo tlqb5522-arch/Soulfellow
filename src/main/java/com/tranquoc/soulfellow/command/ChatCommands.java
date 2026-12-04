@@ -20,7 +20,7 @@ import net.minecraft.server.level.ServerPlayer;
 // Bơi, leo thang đã tự làm khi đi theo, nên "com bơi nào", "com leo lên đây đi" là lệnh Đi theo.
 public final class ChatCommands {
 
-    public enum Intent { FOLLOW, STAY, AGGRESSIVE, DEFENSIVE, HUNGER, CAMP, WORK, WORK_STOP, UNKNOWN }
+    public enum Intent { FOLLOW, STAY, AGGRESSIVE, DEFENSIVE, HUNGER, CAMP, SHELTER, WORK, WORK_STOP, UNKNOWN }
 
     // Tên gọi chung cho mọi com của chủ.
     private static final String[] GENERIC_NAMES = {"com", "companion"};
@@ -28,6 +28,8 @@ public final class ChatCommands {
     // Viết không dấu, thường; so theo nguyên từ. Thứ tự kiểm tra: đói, phòng thủ, tấn công, ở yên, đi theo
     // ("đừng đánh" phải bắt trước "đánh", "đừng đi" phải bắt trước "đi theo").
     private static final String[] CAMP = {"cam trai", "dung trai", "nhom lua", "dot lua", "camp", "campfire"};
+    private static final String[] SHELTER = {"tru dem", "dung choi", "lam choi", "xay choi", "choi tru", "cho tru",
+            "shelter"};
     private static final String[] WORK_STOP = {"thoi lam", "nghi di", "nghi ngoi", "dung lam", "khong can lam",
             "chi di theo", "stop work", "stop working", "rest"};
     private static final String[] WORK = {"lam viec", "di lam", "lam di", "chat cay", "dao da", "kiem go", "tu lam",
@@ -101,6 +103,7 @@ public final class ChatCommands {
     public static Intent parse(String normalizedRest) {
         String padded = " " + normalizedRest + " ";
         if (containsAny(padded, HUNGER)) return Intent.HUNGER;
+        if (containsAny(padded, SHELTER)) return Intent.SHELTER;
         if (containsAny(padded, CAMP)) return Intent.CAMP;
         if (containsAny(padded, WORK_STOP)) return Intent.WORK_STOP;
         if (containsAny(padded, WORK)) return Intent.WORK;
@@ -151,6 +154,10 @@ public final class ChatCommands {
                 companion.tellOwner(Component.translatable("soulfellow.chat.reply.defensive"));
             }
             case CAMP -> companion.startCamp();
+            case SHELTER -> {
+                companion.setCommand(Command.FOLLOW);
+                companion.requestShelter();
+            }
             case WORK -> {
                 companion.setCommand(Command.FOLLOW);
                 companion.setWorkMode(SoulfellowEntity.WorkMode.WORK);

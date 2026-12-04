@@ -347,5 +347,19 @@
   "soulfellow.work.done": "All set: copper sword, pickaxe, axe, full copper armor and a shield. I'll keep stocking iron when I see it.",
   "soulfellow.chat.reply.work": "On it, I'll gather while you're around.",
   "soulfellow.chat.reply.work_stop": "Okay, no more work. I'll just follow you.",
-  "soulfellow.work.smelting": "I'll set a furnace down here and smelt the ore while I keep working."
+  "soulfellow.work.smelting": "I'll set a furnace down here and smelt the ore while I keep working.",
+  "soulfellow.shelter.start": "It's getting dark and we've got no bed. Stay put, I'll throw up a little shelter around us.",
+  "soulfellow.shelter.ok": "Sure, I'll build a shelter right here.",
+  "soulfellow.shelter.already": "We already have a shelter for tonight.",
+  "soulfellow.shelter.no_site": "I can't build a shelter here. Let's try a flatter spot.",
+  "soulfellow.shelter.no_blocks": "I don't have enough blocks for a shelter and there's nothing to dig around here.",
+  "soulfellow.shelter.come_in": "Come inside so I can seal the door!",
+  "soulfellow.shelter.done": "Done, we're safe in here. I'll dig a staircase down and see if there's any ore.",
+  "soulfellow.shelter.stairs_stop.deep": "That's deep enough for tonight.",
+  "soulfellow.shelter.stairs_stop.cave": "There's an open cave right below. I'll stop digging here.",
+  "soulfellow.shelter.stairs_stop.fluid": "I hit water or lava, so I'm stopping the stairs here.",
+  "soulfellow.shelter.stairs_stop.gravel": "There's gravel or sand overhead. Better not dig under it.",
+  "soulfellow.shelter.stairs_stop.structure": "Something not natural is in the way. I'll leave it alone.",
+  "soulfellow.shelter.stairs_stop.tool": "This block needs a better pickaxe, so I'll stop here.",
+  "soulfellow.shelter.stairs_stop.no_pickaxe": "I don't have a pickaxe yet, so no digging tonight."
 }

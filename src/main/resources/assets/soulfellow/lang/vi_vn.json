@@ -307,5 +307,19 @@
   "soulfellow.work.done": "Đủ đồ rồi: Kiếm, Cuốc chim, Rìu đồng, cả bộ giáp đồng và Khiên. Thấy Sắt mình vẫn đào để dành nhé.",
   "soulfellow.chat.reply.work": "Được, bạn ở gần thì mình đi kiếm đồ.",
   "soulfellow.chat.reply.work_stop": "Ừ, mình nghỉ làm, chỉ đi theo bạn thôi.",
-  "soulfellow.work.smelting": "Mình đặt Lò nung ở đây nung quặng, vừa nung vừa làm tiếp nhé."
+  "soulfellow.work.smelting": "Mình đặt Lò nung ở đây nung quặng, vừa nung vừa làm tiếp nhé.",
+  "soulfellow.shelter.start": "Trời tối rồi mà chưa có giường. Bạn đứng yên đó, mình dựng chòi nhỏ cho hai đứa.",
+  "soulfellow.shelter.ok": "Được, mình dựng chòi ngay đây.",
+  "soulfellow.shelter.already": "Đêm nay mình có chòi rồi mà.",
+  "soulfellow.shelter.no_site": "Chỗ này khó dựng chòi quá. Mình tìm chỗ bằng phẳng hơn nhé.",
+  "soulfellow.shelter.no_blocks": "Mình không đủ khối để dựng chòi, quanh đây cũng không có gì để đào.",
+  "soulfellow.shelter.come_in": "Vào trong đi, mình bịt cửa lại!",
+  "soulfellow.shelter.done": "Xong rồi, trong này an toàn. Mình đào bậc thang xuống xem có quặng không nhé.",
+  "soulfellow.shelter.stairs_stop.deep": "Đêm nay đào tới đây là đủ sâu rồi.",
+  "soulfellow.shelter.stairs_stop.cave": "Ngay dưới là hang trống, mình dừng đào ở đây.",
+  "soulfellow.shelter.stairs_stop.fluid": "Gặp nước hay dung nham rồi, mình dừng bậc thang ở đây.",
+  "soulfellow.shelter.stairs_stop.gravel": "Trên đầu có Sỏi hay Cát, đào xuống dưới nguy hiểm lắm.",
+  "soulfellow.shelter.stairs_stop.structure": "Có thứ không phải tự nhiên chắn đường, mình không đụng vào.",
+  "soulfellow.shelter.stairs_stop.tool": "Khối này cần cuốc tốt hơn, mình dừng ở đây.",
+  "soulfellow.shelter.stairs_stop.no_pickaxe": "Mình chưa có cuốc, đêm nay không đào được."
 }

@@ -1508,6 +1508,44 @@ public class SoulfellowGameTest {
     }
 
     @GameTest
+    public void shelterPlanLeavesDoor(GameTestHelper helper) {
+        BlockPos center = helper.absolutePos(new BlockPos(5, 1, 5));
+        var door = net.minecraft.core.Direction.EAST;
+        List<BlockPos> plan = com.tranquoc.soulfellow.ai.CompanionShelterGoal.plan(center, door);
+        helper.assertTrue(plan.size() == 39, "30 wall blocks + 9 roof blocks, got " + plan.size());
+        BlockPos doorPos = com.tranquoc.soulfellow.ai.CompanionShelterGoal.doorLower(center, door);
+        helper.assertFalse(plan.contains(doorPos) || plan.contains(doorPos.above()), "Door is left open until the owner is in");
+        helper.assertTrue(doorPos.equals(center.east(2)), "Door is in the wall facing the owner");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void shelterChatIntent(GameTestHelper helper) {
+        java.util.function.Function<String, com.tranquoc.soulfellow.command.ChatCommands.Intent> p =
+                t -> com.tranquoc.soulfellow.command.ChatCommands.parse(com.tranquoc.soulfellow.command.ChatCommands.normalize(t));
+        helper.assertTrue(p.apply("trú đêm thôi") == com.tranquoc.soulfellow.command.ChatCommands.Intent.SHELTER, "trú đêm");
+        helper.assertTrue(p.apply("dựng chòi đi") == com.tranquoc.soulfellow.command.ChatCommands.Intent.SHELTER, "dựng chòi");
+        helper.assertTrue(p.apply("cắm trại") == com.tranquoc.soulfellow.command.ChatCommands.Intent.CAMP, "cắm trại vẫn là CAMP");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void craftsCampfire(GameTestHelper helper) {
+        Player owner = helper.makeMockPlayer(GameType.SURVIVAL);
+        SoulfellowEntity companion = ownedCompanion(helper, owner);
+        companion.getBag().clearContent();
+        companion.getBag().addItem(new ItemStack(Items.CRAFTING_TABLE));
+        companion.getBag().addItem(new ItemStack(Items.OAK_LOG, 3));
+        companion.getBag().addItem(new ItemStack(Items.STICK, 3));
+        companion.getBag().addItem(new ItemStack(Items.COAL, 1));
+        helper.assertTrue(com.tranquoc.soulfellow.entity.CompanionProgression.craftCampfire(companion, helper.getLevel()),
+                "3 sticks + coal + 3 logs = campfire");
+        helper.assertTrue(com.tranquoc.soulfellow.entity.CompanionCrafting.count(companion.getBag(), s -> s.is(Items.CAMPFIRE)) == 1,
+                "Campfire in the bag");
+        helper.succeed();
+    }
+
+    @GameTest
     public void naturalTreeOnlyWithGameLeaves(GameTestHelper helper) {
         floor(helper);
         for (int y = 1; y <= 3; y++) {
