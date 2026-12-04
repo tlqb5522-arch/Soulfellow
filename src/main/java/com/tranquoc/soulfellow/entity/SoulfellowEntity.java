@@ -6,6 +6,7 @@ import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.entity.MoverType;
 import com.tranquoc.soulfellow.ai.CompanionCreeperPriorityGoal;
 import com.tranquoc.soulfellow.ai.CompanionCollectLootGoal;
+import com.tranquoc.soulfellow.ai.CompanionGiveLootGoal;
 import com.tranquoc.soulfellow.ai.CompanionBreathGoal;
 import com.tranquoc.soulfellow.ai.CompanionDoorGoal;
 import com.tranquoc.soulfellow.ai.CompanionFloatGoal;
@@ -395,6 +396,7 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
         this.goalSelector.addGoal(2, climbGoal);
         // Đánh xong, quanh đây hết quái: đi nhặt đồ rơi (chiến lợi phẩm, đồ dùng được).
         this.goalSelector.addGoal(2, new CompanionCollectLootGoal(this));
+        this.goalSelector.addGoal(2, new CompanionGiveLootGoal(this)); // trả đồ thừa cho chủ
         this.goalSelector.addGoal(3, new CompanionFollowGoal(this, 1.0, 6.0F, 3.0F));
         this.goalSelector.addGoal(4, new LookAtPlayerGoal(this, Player.class, 8.0F));
         this.goalSelector.addGoal(5, new RandomLookAroundGoal(this));
@@ -1008,7 +1010,7 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
     // Chỉ nhặt đồ cần thiết (CompanionPickup); túi đầy phần nào thì để lại phần đó.
     public void rememberDropped(UUID itemId) {
         droppedByMe.addLast(itemId);
-        while (droppedByMe.size() > 16) {
+        while (droppedByMe.size() > 64) { // đủ nhớ cả túi đồ thừa vừa đưa chủ (27 ô)
             droppedByMe.removeFirst();
         }
     }

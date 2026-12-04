@@ -4,7 +4,9 @@ import com.tranquoc.soulfellow.knowledge.ItemKnowledge;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.tags.ItemTags;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.ProjectileWeaponItem;
 
 // A9: giữ túi đồ gọn như người chơi. Túi đầy mà gặp đồ quý hơn thì bỏ món kém giá trị nhất ra (rơi tại chỗ),
 // không bao giờ bỏ đồ sinh tồn / vũ khí để nhặt đồ rác. Món vừa bỏ được ghi nhớ để không nhặt lại.
@@ -27,6 +29,69 @@ public final class BagKeeper {
             case FILLER_BLOCK -> 20;
             default -> stack.is(CompanionPickup.MOB_LOOT) ? 10 : 0;
         };
+    }
+
+    // ---------- Đồ thừa trả cho chủ (CompanionGiveLootGoal) ----------
+
+    // Đồ thừa: chiến lợi phẩm từ quái mà com không dùng. Mũi tên giữ lại nếu com có cung / nỏ.
+    public static boolean isSurplus(SoulfellowEntity companion, ItemStack stack) {
+        if (stack.isEmpty() || !stack.is(CompanionPickup.MOB_LOOT)) {
+            return false;
+        }
+        // Mũi tên được ItemKnowledge tính là vũ khí, nên xét riêng trước: chỉ giữ khi có cung / nỏ để bắn.
+        if (stack.is(ItemTags.ARROWS)) {
+            return !hasRangedWeapon(companion);
+        }
+        return !ItemKnowledge.isUseful(stack);
+    }
+
+    public static int surplusCount(SoulfellowEntity companion) {
+        SimpleContainer bag = companion.getBag();
+        int count = 0;
+        for (int i = 0; i < bag.getContainerSize(); i++) {
+            ItemStack stack = bag.getItem(i);
+            if (isSurplus(companion, stack)) {
+                count += stack.getCount();
+            }
+        }
+        return count;
+    }
+
+    // Ô đồ thừa đưa trước (chồng lớn nhất trước); -1 nếu hết.
+    public static int findSurplusSlot(SoulfellowEntity companion) {
+        SimpleContainer bag = companion.getBag();
+        int best = -1;
+        for (int i = 0; i < bag.getContainerSize(); i++) {
+            ItemStack stack = bag.getItem(i);
+            if (isSurplus(companion, stack) && (best < 0 || stack.getCount() > bag.getItem(best).getCount())) {
+                best = i;
+            }
+        }
+        return best;
+    }
+
+    public static int freeSlots(SimpleContainer bag) {
+        int free = 0;
+        for (int i = 0; i < bag.getContainerSize(); i++) {
+            if (bag.getItem(i).isEmpty()) {
+                free++;
+            }
+        }
+        return free;
+    }
+
+    private static boolean hasRangedWeapon(SoulfellowEntity companion) {
+        if (companion.getMainHandItem().getItem() instanceof ProjectileWeaponItem
+                || companion.getOffhandItem().getItem() instanceof ProjectileWeaponItem) {
+            return true;
+        }
+        SimpleContainer bag = companion.getBag();
+        for (int i = 0; i < bag.getContainerSize(); i++) {
+            if (bag.getItem(i).getItem() instanceof ProjectileWeaponItem) {
+                return true;
+            }
+        }
+        return false;
     }
 
     public static boolean hasRoom(SimpleContainer bag, ItemStack incoming) {

@@ -45,10 +45,14 @@ public final class SoulfellowModelLayers {
     private static final int WIDTH = 4;     // chỉ dùng tay rộng
     private static final int DEPTH = 4;
 
-    private static final Set<Direction> NO_BOTTOM = EnumSet.complementOf(EnumSet.of(Direction.DOWN));
+    // Trục y của mô hình hướng xuống, nên nhãn mặt của ModelPart.Cube ngược với nhìn thấy:
+    // Direction.DOWN là mặt TRÊN (ô UV u+d, v), Direction.UP là mặt DƯỚI (ô UV u+d+w, v).
+    private static final Direction TOP_FACE = Direction.DOWN;
+    private static final Direction BOTTOM_FACE = Direction.UP;
+    private static final Set<Direction> NO_BOTTOM = EnumSet.complementOf(EnumSet.of(BOTTOM_FACE));
     private static final Set<Direction> SIDES = EnumSet.of(Direction.NORTH, Direction.SOUTH, Direction.EAST, Direction.WEST);
-    private static final Set<Direction> SIDES_AND_TOP = EnumSet.of(Direction.NORTH, Direction.SOUTH, Direction.EAST, Direction.WEST, Direction.UP);
-    private static final Set<Direction> BOTTOM = EnumSet.of(Direction.DOWN);
+    private static final Set<Direction> SIDES_AND_TOP = EnumSet.of(Direction.NORTH, Direction.SOUTH, Direction.EAST, Direction.WEST, TOP_FACE);
+    private static final Set<Direction> BOTTOM = EnumSet.of(BOTTOM_FACE);
 
     private SoulfellowModelLayers() {
     }
@@ -104,13 +108,14 @@ public final class SoulfellowModelLayers {
     // (mặt trên lấp chỗ hở ở khớp khi gập), còn mặt đáy là một khối dẹt dùng đúng ô đáy (u, v) của cả chi.
     // Phần phình (grow, của lớp ngoài và giáp) theo chiều dọc chỉ đặt ở đầu xa khớp: hai nửa gặp nhau đúng ở khớp,
     // không chồng lên nhau, nên không có hai mặt trùng chỗ gây nhấp nháy (z-fighting).
+    // Giáp (grow > 0) không có mặt trên ở khớp: ô UV đó của giáp có màu, sẽ thành một tấm thừa lòi ra ở khuỷu, gối.
     private static PartDefinition limb(PartDefinition parent, String name, String lowerName, int u, int v,
                                        float x0, float y0, float grow, boolean mirror, PartPose pose) {
         PartDefinition upper = parent.addOrReplaceChild(name,
                 new Cubes().add(upperCube(u, v, x0, y0, grow, mirror, NO_BOTTOM)), pose);
         upper.addOrReplaceChild(lowerName,
                 new Cubes()
-                        .add(lowerCube(u, v + HALF, x0, grow, mirror, SIDES_AND_TOP))
+                        .add(lowerCube(u, v + HALF, x0, grow, mirror, grow > 0.0F ? SIDES : SIDES_AND_TOP))
                         .add(bottomCube(u, v, x0, grow, mirror)),
                 PartPose.offset(0.0F, y0 + HALF, 0.0F));
         return upper;

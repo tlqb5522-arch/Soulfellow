@@ -1,0 +1,35 @@
+{
+  "parent": "soulfellow:companion/root",
+  "display": {
+    "icon": {
+      "id": "soulfellow:bond_bracelet"
+    },
+    "title": {
+      "translate": "advancements.soulfellow.bracelet.title"
+    },
+    "description": {
+      "translate": "advancements.soulfellow.bracelet.description"
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "has_bracelet": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "soulfellow:bond_bracelet"
+          }
+        ]
+      }
+    }
+  },
+  "requirements": [
+    [
+      "has_bracelet"
+    ]
+  ]
+}

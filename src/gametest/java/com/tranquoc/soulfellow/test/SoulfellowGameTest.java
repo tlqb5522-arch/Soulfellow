@@ -34,6 +34,7 @@ import com.tranquoc.soulfellow.registry.CompanionRegistry;
 import com.tranquoc.soulfellow.registry.ModEntities;
 import com.tranquoc.soulfellow.registry.RecordState;
 import com.tranquoc.soulfellow.command.ChatCommands;
+import com.tranquoc.soulfellow.entity.BagKeeper;
 import java.util.List;
 import java.util.UUID;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
@@ -1366,5 +1367,17 @@ public class SoulfellowGameTest {
     private static void assertIntent(GameTestHelper helper, String text, String name, ChatCommands.Intent expected) {
         String rest = ChatCommands.addressedPart(ChatCommands.normalize(text), name);
         helper.assertTrue(rest != null && ChatCommands.parse(rest) == expected, "\"" + text + "\" should be " + expected);
+    }
+    @GameTest
+    public void surplusIsMobLootOnly(GameTestHelper helper) {
+        SoulfellowEntity companion = helper.spawnWithNoFreeWill(ModEntities.SOULFELLOW, 1, 1, 1);
+        helper.assertTrue(BagKeeper.isSurplus(companion, new ItemStack(Items.BONE)), "Bone is surplus");
+        helper.assertTrue(BagKeeper.isSurplus(companion, new ItemStack(Items.IRON_INGOT)), "Iron ingot is surplus");
+        helper.assertFalse(BagKeeper.isSurplus(companion, new ItemStack(Items.COBBLESTONE)), "Filler block is kept");
+        helper.assertFalse(BagKeeper.isSurplus(companion, new ItemStack(Items.BREAD)), "Food is kept");
+        helper.assertTrue(BagKeeper.isSurplus(companion, new ItemStack(Items.ARROW)), "Arrows are surplus without a bow");
+        companion.getBag().addItem(new ItemStack(Items.BOW));
+        helper.assertFalse(BagKeeper.isSurplus(companion, new ItemStack(Items.ARROW)), "Arrows are kept with a bow");
+        helper.succeed();
     }
 }

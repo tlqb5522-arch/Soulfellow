@@ -1,0 +1,28 @@
+{
+  "parent": "soulfellow:companion/bracelet",
+  "display": {
+    "icon": {
+      "id": "minecraft:totem_of_undying"
+    },
+    "title": {
+      "translate": "advancements.soulfellow.first_companion.title"
+    },
+    "description": {
+      "translate": "advancements.soulfellow.first_companion.description"
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "summoned": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "requirements": [
+    [
+      "summoned"
+    ]
+  ]
+}
