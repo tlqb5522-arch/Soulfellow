@@ -73,6 +73,8 @@ public final class SoulfellowConfig {
         public int ownerRange = 24;
         // Hỏi xong chờ chủ đưa rìu / cuốc bao nhiêu giây rồi tự làm từ tay không.
         public int askSeconds = 30;
+        // Cắm tới chừng này Đuốc ở một chỗ làm (hang nông) thì xong việc com nhổ lại; cắm nhiều hơn (hang sâu, rộng) thì để lại.
+        public int torchesToCollect = 4;
     }
 
     public static SoulfellowConfig get() {
@@ -128,6 +130,7 @@ public final class SoulfellowConfig {
         }
         work.ownerRange = clamp(work.ownerRange, 8, 64);
         work.askSeconds = clamp(work.askSeconds, 5, 600);
+        work.torchesToCollect = clamp(work.torchesToCollect, 0, 64);
         Bond d = new Bond();
         if (bond.tierThresholds == null || bond.tierThresholds.length != d.tierThresholds.length) {
             bond.tierThresholds = d.tierThresholds;

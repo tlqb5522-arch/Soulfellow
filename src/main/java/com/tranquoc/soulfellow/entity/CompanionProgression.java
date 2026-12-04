@@ -43,10 +43,11 @@ import net.minecraft.world.phys.Vec3;
 // Công thức đọc từ RecipeManager (CompanionCrafting.result), nên đổi theo datapack vẫn đúng.
 public final class CompanionProgression {
 
-    public enum Job { NONE, WOOD, STONE, ORE, SMELT, FURNACE }
+    public enum Job { NONE, WOOD, STONE, ORE, SMELT, FURNACE, TORCHES }
 
     public static final int IRON_STOCK = 64;     // tích Sắt (quặng thô + thỏi) tới chừng này thì thôi đào
     public static final int COAL_STOCK = 16;
+    public static final int TORCH_STOCK = 32;    // có Than / Than củi là làm Đuốc tới chừng này
     private static final int SMELT_BATCH = 16;   // mỗi lần nung tối đa chừng này quặng (đỡ tốn nhiên liệu Ván)
 
     private static final BlockState LOG = Blocks.OAK_LOG.defaultBlockState();
@@ -328,6 +329,10 @@ public final class CompanionProgression {
     // Làm món kế tiếp làm được ngay, theo thứ tự người chơi hay làm. Trả về món vừa làm (để báo chủ), hoặc trống.
     public static ItemStack craftNext(SoulfellowEntity companion, ServerLevel level) {
         ItemStack made;
+        // Đuốc trước hết: có Than / Than củi là làm ngay (trước cả khi đem than đi nung).
+        if (!(made = craftTorches(companion, level)).isEmpty()) {
+            return made;
+        }
         if (pickaxeLevel(companion) < 1
                 && !(made = craft(companion, level, "MMM S  S ", 3, 3, PLANK, null, s -> s.is(ItemTags.PICKAXES))).isEmpty()) {
             return made;
@@ -377,6 +382,35 @@ public final class CompanionProgression {
             return made;
         }
         return ItemStack.EMPTY;
+    }
+
+    public static int torchCount(SoulfellowEntity companion) {
+        int n = count(companion, s -> s.is(Items.TORCH));
+        return companion.getOffhandItem().is(Items.TORCH) ? n + companion.getOffhandItem().getCount() : n;
+    }
+
+    // 1 Than / Than củi trên 1 Que → 4 Đuốc (công thức 1x2, làm trong túi). Que dùng Que sẵn có hoặc Ván dư,
+    // không đụng phần gỗ để làm đồ.
+    private static ItemStack craftTorches(SoulfellowEntity companion, ServerLevel level) {
+        if (torchCount(companion) >= TORCH_STOCK || count(companion, COAL) == 0) {
+            return ItemStack.EMPTY;
+        }
+        boolean stickSpare = count(companion, STICK) > sticksNeeded(companion);
+        if (!stickSpare) {
+            int spare = woodAvailable(companion) - planksForTools(companion);
+            if (spare < 2 || !makeSticks(companion, level, count(companion, STICK) + 1)) {
+                return ItemStack.EMPTY;
+            }
+        }
+        ItemStack coal = CompanionCrafting.findStack(companion.getBag(), COAL).copyWithCount(1);
+        ItemStack torches = CompanionCrafting.result(level, 1, 2, List.of(coal, new ItemStack(Items.STICK)));
+        if (!torches.is(Items.TORCH)
+                || !CompanionCrafting.take(companion.getBag(), s -> ItemStack.isSameItemSameComponents(s, coal), 1)
+                || !CompanionCrafting.take(companion.getBag(), STICK, 1)) {
+            return ItemStack.EMPTY;
+        }
+        CompanionCrafting.give(companion, torches);
+        return torches.copy();
     }
 
     // pattern: M = vật liệu chính, I = vật liệu phụ, S = Que, dấu cách = ô trống; đọc theo hàng.

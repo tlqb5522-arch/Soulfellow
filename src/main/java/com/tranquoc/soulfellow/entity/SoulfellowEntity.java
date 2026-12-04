@@ -262,6 +262,11 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
     private int workPauseTicks;          // chủ vừa gọi "đi theo": tạm nghỉ việc
     private boolean workDoneAnnounced;
     private BlockPos workFurnace;        // Lò nung com đặt xuống để nung quặng (đập mang theo khi xong)
+    // Đuốc com cắm lúc làm việc: hang nông thì nhổ lại; cắm quá torchesToCollect cây (hang sâu, rộng) thì để lại.
+    private final java.util.List<BlockPos> workTorches = new java.util.ArrayList<>();
+    private boolean torchesStay;
+    private BlockPos torchAnchor;
+    private int torchHandCheck;
 
     public SoulfellowEntity(EntityType<? extends PathfinderMob> type, Level level) {
         super(type, level);
@@ -525,6 +530,9 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
                     autoEquip();
                 }
             }
+            if (this.isAlive() && this.level() instanceof ServerLevel) {
+                tickTorchHand();
+            }
             syncHudData();
             controller.tick();
             shieldControl.tick();
@@ -543,6 +551,7 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
                     bond.tickSecond(this, getOwnerPlayer()); // hảo cảm: ở cạnh chủ, cùng tới chiều mới
                 }
                 tickWorkAsk();
+                tickTorchMemory();
                 if (this.level() instanceof ServerLevel serverLevel) {
                     tickCamp(serverLevel);
                     syncCape(); // chủ đổi (admin setowner) thì áo "owner" theo chủ mới
@@ -893,6 +902,83 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
 
     public void setWorkFurnace(BlockPos pos) { this.workFurnace = pos; }
 
+    public java.util.List<BlockPos> getWorkTorches() { return workTorches; }
+
+    public void addWorkTorch(BlockPos pos) {
+        if (torchesStay) {
+            return;
+        }
+        workTorches.add(pos.immutable());
+        if (workTorches.size() > SoulfellowConfig.get().work.torchesToCollect) {
+            workTorches.clear(); // hang sâu, rộng: để đuốc lại cho chủ
+            torchesStay = true;
+            torchAnchor = pos.immutable();
+        }
+    }
+
+    public void removeWorkTorch(BlockPos pos) {
+        workTorches.remove(pos);
+    }
+
+    // Đi xa chỗ đã để đuốc lại thì chỗ làm mới lại tính từ đầu; đi quá xa đuốc chưa nhổ thì thôi không quay về.
+    private void tickTorchMemory() {
+        if (torchesStay && torchAnchor != null && this.distanceToSqr(Vec3.atCenterOf(torchAnchor)) > 48.0 * 48.0) {
+            torchesStay = false;
+            torchAnchor = null;
+        }
+        workTorches.removeIf(pos -> this.distanceToSqr(Vec3.atCenterOf(pos)) > 64.0 * 64.0);
+    }
+
+    // Tay trái: Khiên; chỗ tối (và không đánh nhau, không dưới nước) thì đổi sang cầm Đuốc. Có mod ánh sáng động
+    // (LambDynamicLights...) thì com sáng như người chơi cầm đuốc. Gặp địch là đổi lại Khiên ngay.
+    private void tickTorchHand() {
+        ItemStack off = this.getOffhandItem();
+        boolean holding = off.is(Items.TORCH);
+        if (holding && (this.getTarget() != null || this.isInWater() || isDowned())) {
+            offhandFromBag(s -> s.has(DataComponents.BLOCKS_ATTACKS));
+            return;
+        }
+        if (--torchHandCheck > 0) {
+            return;
+        }
+        torchHandCheck = 10;
+        int light = this.level().getMaxLocalRawBrightness(this.blockPosition());
+        if (!holding && light <= 6 && this.getTarget() == null && !this.isInWater() && !isDowned()
+                && !this.isUsingItem() && ownerUuid != null) {
+            offhandFromBag(s -> s.is(Items.TORCH));
+        } else if (holding && light >= 10) {
+            offhandFromBag(s -> s.has(DataComponents.BLOCKS_ATTACKS));
+        }
+    }
+
+    // Đổi món tay trái với món đầu tiên trong túi khớp điều kiện; không có thì cất món tay trái vào ô trống.
+    private void offhandFromBag(java.util.function.Predicate<ItemStack> match) {
+        ItemStack off = this.getOffhandItem();
+        int slot = -1;
+        int empty = -1;
+        for (int i = 0; i < bag.getContainerSize(); i++) {
+            ItemStack stack = bag.getItem(i);
+            if (slot < 0 && !stack.isEmpty() && match.test(stack)) {
+                slot = i;
+            }
+            if (empty < 0 && stack.isEmpty()) {
+                empty = i;
+            }
+        }
+        if (slot < 0) {
+            if (!off.is(Items.TORCH) || empty < 0) {
+                return;
+            }
+            slot = empty; // không có khiên: cất đuốc, tay trái để trống
+        }
+        if (this.isUsingItem() && this.getUsedItemHand() == InteractionHand.OFF_HAND) {
+            this.stopUsingItem();
+        }
+        this.setItemSlot(EquipmentSlot.OFFHAND, bag.getItem(slot));
+        bag.setItem(slot, off);
+        bag.setChanged();
+    }
+
     public void pauseWork(int ticks) {
         workPauseTicks = Math.max(workPauseTicks, ticks);
     }
@@ -912,7 +998,8 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
                 || stack.is(ItemTags.STONE_CRAFTING_MATERIALS) || stack.is(Items.CRAFTING_TABLE)
                 || stack.is(Items.FURNACE) || stack.is(ItemTags.COALS) || stack.is(Items.RAW_COPPER)
                 || stack.is(Items.RAW_IRON) || stack.is(Items.COPPER_INGOT) || stack.is(Items.IRON_INGOT)
-                || stack.is(ItemTags.SAPLINGS)); // Chồi cây: làm nhiên liệu (không trồng lại)
+                || stack.is(ItemTags.SAPLINGS) // Chồi cây: làm nhiên liệu (không trồng lại)
+                || stack.is(Items.TORCH));
     }
 
     private int toolCount() {

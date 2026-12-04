@@ -1494,6 +1494,20 @@ public class SoulfellowGameTest {
     }
 
     @GameTest
+    public void makesTorchesFirstWhenCoal(GameTestHelper helper) {
+        Player owner = helper.makeMockPlayer(GameType.SURVIVAL);
+        SoulfellowEntity companion = ownedCompanion(helper, owner);
+        companion.getBag().clearContent();
+        companion.setItemSlot(EquipmentSlot.MAINHAND, ItemStack.EMPTY);
+        companion.getBag().addItem(new ItemStack(Items.CRAFTING_TABLE));
+        companion.getBag().addItem(new ItemStack(Items.OAK_PLANKS, 20));
+        companion.getBag().addItem(new ItemStack(Items.CHARCOAL, 1));
+        ItemStack made = com.tranquoc.soulfellow.entity.CompanionProgression.craftNext(companion, helper.getLevel());
+        helper.assertTrue(made.is(Items.TORCH) && made.getCount() == 4, "Charcoal + stick = 4 torches first, got " + made);
+        helper.succeed();
+    }
+
+    @GameTest
     public void naturalTreeOnlyWithGameLeaves(GameTestHelper helper) {
         floor(helper);
         for (int y = 1; y <= 3; y++) {

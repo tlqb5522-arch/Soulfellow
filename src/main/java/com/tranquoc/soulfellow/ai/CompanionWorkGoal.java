@@ -3,6 +3,7 @@ package com.tranquoc.soulfellow.ai;
 import com.tranquoc.soulfellow.config.SoulfellowConfig;
 import com.tranquoc.soulfellow.control.Command;
 import com.tranquoc.soulfellow.entity.BagKeeper;
+import com.tranquoc.soulfellow.entity.CompanionCrafting;
 import com.tranquoc.soulfellow.entity.CompanionPickup;
 import com.tranquoc.soulfellow.entity.CompanionProgression;
 import com.tranquoc.soulfellow.entity.CompanionProgression.Job;
@@ -29,6 +30,10 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.SwingAnimation;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.LightLayer;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.WallTorchBlock;
+import net.minecraft.world.level.gameevent.GameEvent;
 import net.minecraft.world.level.block.AbstractFurnaceBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.AbstractFurnaceBlockEntity;
@@ -107,17 +112,28 @@ public class CompanionWorkGoal extends Goal {
             skipItems.clear();
         }
         double start = Math.max(4.0, cfg().ownerRange - 4.0);
-        // Chủ đi xa lò đang nung: được chạy xa hơn chút để về lấy lò.
-        boolean rescue = companion.getWorkFurnace() != null && CompanionProgression.ownerLeavingFurnace(companion)
-                && CompanionProgression.furnaceNeedsService(companion);
-        if (!ready(rescue ? RESCUE_RANGE : start) || !(companion.level() instanceof ServerLevel level)) {
-            if (debugReason.isEmpty() || phase == null) {
-                debugReason = companion.getWorkMode() == SoulfellowEntity.WorkMode.WORK ? "wait" : "";
-            }
+        boolean ownerNear = ready(start);
+        // Chủ đi xa: chỉ quay về lấy Lò nung / nhổ Đuốc (trong tầm RESCUE_RANGE), không làm việc khác.
+        if ((!ownerNear && !ready(RESCUE_RANGE)) || !(companion.level() instanceof ServerLevel level)) {
+            debugReason = companion.getWorkMode() == SoulfellowEntity.WorkMode.WORK ? "wait" : "";
             return false;
         }
         craftAll(level);
-        job = decide(level);
+        if (ownerNear) {
+            job = decide(level);
+            target = job == Job.NONE ? null : find(level, job);
+        } else {
+            job = CompanionProgression.furnaceNeedsService(companion) ? Job.FURNACE : Job.NONE;
+            target = job == Job.NONE ? null : find(level, job);
+        }
+        if (target == null && (job == Job.NONE || job == Job.ORE || job == Job.WOOD || job == Job.STONE)) {
+            // Hết việc ở chỗ này (hoặc không thấy gì để làm): nhổ Đuốc đã cắm nếu hang nông.
+            BlockPos torch = nearestTorch(level);
+            if (torch != null) {
+                job = Job.TORCHES;
+                target = torch;
+            }
+        }
         if (job == Job.NONE) {
             debugReason = CompanionProgression.isDone(companion) ? "done" : "need?";
             if (CompanionProgression.isDone(companion)) {
@@ -125,7 +141,6 @@ public class CompanionWorkGoal extends Goal {
             }
             return false;
         }
-        target = find(level, job);
         if (target == null) {
             debugReason = switch (job) {
                 case WOOD -> "no tree";
@@ -157,7 +172,7 @@ public class CompanionWorkGoal extends Goal {
 
     @Override
     public boolean canContinueToUse() {
-        return phase != null && ready(job == Job.FURNACE ? RESCUE_RANGE : cfg().ownerRange);
+        return phase != null && ready(job == Job.FURNACE || job == Job.TORCHES ? RESCUE_RANGE : cfg().ownerRange);
     }
 
     @Override
@@ -190,6 +205,9 @@ public class CompanionWorkGoal extends Goal {
             return;
         }
         ticks++;
+        if (ticks % 20 == 0 && job != Job.TORCHES) {
+            placeTorchIfDark(level);
+        }
         switch (phase) {
             case GOTO -> {
                 if (!stillValid(level, target)) {
@@ -250,6 +268,8 @@ public class CompanionWorkGoal extends Goal {
             breakBlock(level, target, state);
             if (job == Job.FURNACE) {
                 companion.setWorkFurnace(null);
+            } else if (job == Job.TORCHES) {
+                companion.removeWorkTorch(target);
             }
             lastBroken = target;
             target = null;
@@ -354,8 +374,16 @@ public class CompanionWorkGoal extends Goal {
     private void next(ServerLevel level) {
         clearCrack();
         craftAll(level);
-        job = decide(level);
+        boolean ownerNear = ready(Math.max(4.0, cfg().ownerRange - 4.0));
+        job = ownerNear ? decide(level) : CompanionProgression.furnaceNeedsService(companion) ? Job.FURNACE : Job.NONE;
         target = job == Job.NONE ? null : find(level, job);
+        if (target == null && job != Job.FURNACE) {
+            BlockPos torch = nearestTorch(level);
+            if (torch != null) {
+                job = Job.TORCHES;
+                target = torch;
+            }
+        }
         if (target == null) {
             phase = null; // canContinueToUse trả false, goal dừng
             return;
@@ -372,7 +400,9 @@ public class CompanionWorkGoal extends Goal {
             if (made.isEmpty()) {
                 return;
             }
-            companion.tellOwner(CompanionProgression.craftedMessage(made));
+            if (!made.is(net.minecraft.world.item.Items.TORCH)) {
+                companion.tellOwner(CompanionProgression.craftedMessage(made));
+            }
         }
     }
 
@@ -582,6 +612,9 @@ public class CompanionWorkGoal extends Goal {
         if (job == Job.FURNACE) {
             return state.getBlock() instanceof AbstractFurnaceBlock && pos.equals(companion.getWorkFurnace());
         }
+        if (job == Job.TORCHES) {
+            return isTorch(state) && companion.getWorkTorches().contains(pos);
+        }
         // Không đào thẳng xuống: khối ngay dưới chân mình thì thôi.
         BlockPos feet = companion.blockPosition();
         if (pos.getX() == feet.getX() && pos.getZ() == feet.getZ() && pos.getY() < feet.getY()) {
@@ -599,6 +632,70 @@ public class CompanionWorkGoal extends Goal {
         }
         BlockHitResult hit = level.clip(new ClipContext(eye, center, ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, companion));
         return hit.getType() == HitResult.Type.MISS || hit.getBlockPos().equals(pos);
+    }
+
+    // ---------- Đuốc ----------
+
+    private static boolean isTorch(BlockState state) {
+        return state.is(Blocks.TORCH) || state.is(Blocks.WALL_TORCH);
+    }
+
+    // Đuốc mình đã cắm gần nhất còn trên tường / đất (bỏ khỏi danh sách cây đã mất).
+    private BlockPos nearestTorch(Level level) {
+        companion.getWorkTorches().removeIf(pos -> level.isLoaded(pos) && !isTorch(level.getBlockState(pos)));
+        BlockPos best = null;
+        double bestDist = Double.MAX_VALUE;
+        for (BlockPos pos : companion.getWorkTorches()) {
+            if (unreachable.contains(pos) || !level.isLoaded(pos)) {
+                continue;
+            }
+            double d = companion.distanceToSqr(Vec3.atCenterOf(pos));
+            if (d < bestDist) {
+                bestDist = d;
+                best = pos;
+            }
+        }
+        return best;
+    }
+
+    // Đang làm việc mà chỗ đứng tối (trong hang / dưới mái che: ánh trời yếu; chưa có đuốc gần) thì cắm một cây
+    // ngay dưới chân, không được thì cắm lên vách cạnh mình, như người chơi soi đường.
+    private void placeTorchIfDark(ServerLevel level) {
+        BlockPos feet = companion.blockPosition();
+        if (CompanionProgression.torchCount(companion) <= 0
+                || level.getBrightness(LightLayer.SKY, feet) >= 8 || level.getBrightness(LightLayer.BLOCK, feet) > 4
+                || !level.getBlockState(feet).isAir() || !level.getFluidState(feet).isEmpty()) {
+            return;
+        }
+        BlockState state = Blocks.TORCH.defaultBlockState();
+        if (!state.canSurvive(level, feet)) {
+            state = null;
+            for (Direction dir : Direction.Plane.HORIZONTAL) {
+                BlockState wall = Blocks.WALL_TORCH.defaultBlockState().setValue(WallTorchBlock.FACING, dir.getOpposite());
+                if (wall.canSurvive(level, feet)) {
+                    state = wall;
+                    break;
+                }
+            }
+            if (state == null) {
+                return;
+            }
+        }
+        boolean fromBag = CompanionCrafting.take(companion.getBag(), s -> s.is(net.minecraft.world.item.Items.TORCH), 1);
+        if (!fromBag) {
+            ItemStack off = companion.getOffhandItem();
+            if (!off.is(net.minecraft.world.item.Items.TORCH)) {
+                return;
+            }
+            off.shrink(1);
+        }
+        level.setBlock(feet, state, 3);
+        level.gameEvent(GameEvent.BLOCK_PLACE, feet, GameEvent.Context.of(companion, state));
+        SoundType sound = state.getSoundType();
+        level.playSound(null, feet, sound.getPlaceSound(), SoundSource.BLOCKS, (sound.getVolume() + 1.0F) / 2.0F,
+                sound.getPitch() * 0.8F);
+        companion.swing(InteractionHand.OFF_HAND, SwingAnimation.DEFAULT, false);
+        companion.addWorkTorch(feet);
     }
 
     // ---------- Cầm đồ ----------
