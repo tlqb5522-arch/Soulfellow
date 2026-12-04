@@ -140,7 +140,7 @@
   "soulfellow.entity.following": "Đang đi theo bạn.",
   "soulfellow.entity.staying": "Ở yên tại đây.",
   "soulfellow.bracelet.resting": "Linh hồn của %1$s đang nghỉ, %2$s.",
-  "soulfellow.bracelet.status": "Bậc gắn kết %1$s. Bạn đồng hành của bạn đang %2$s, ở %3$s, %4$s, %5$s (%6$s).",
+  "soulfellow.bracelet.status": "%1$s · %2$s · %3$s %4$s %5$s%6$s",
   "soulfellow.bracelet.where.nearby": "ở gần",
   "soulfellow.bracelet.where.frozen": "bị đóng băng",
   "soulfellow.bracelet.where.far": "ở xa",
@@ -285,5 +285,15 @@
   "soulfellow.story.legend.5.2": "Đôi khi mình mơ thấy một ngôi làng ven biển, một lò rèn, giọng ai đó gọi... nhưng tỉnh dậy là quên hết.",
   "soulfellow.story.legend.5.3": "Thôi kệ. Cái tên bạn đặt cho mình bây giờ, mình thích hơn.",
   "soulfellow.camp.need_wool": "Không có Đệm để ngồi rồi. Bạn cho mình 3 Len cùng màu để làm một cái nhé (hoặc đưa mình cái Kéo, mình đi xén Cừu).",
-  "soulfellow.camp.offer_cushion": "Mình đặt thêm một cái Đệm cho bạn nè, ngồi đi."
+  "soulfellow.camp.offer_cushion": "Mình đặt thêm một cái Đệm cho bạn nè, ngồi đi.",
+  "item.soulfellow.bond_template": "Khuôn gắn kết",
+  "item.soulfellow.bond_template.desc": "Nâng bậc Vòng liên kết",
+  "item.soulfellow.bond_template.applies_to": "Dùng cho:",
+  "item.soulfellow.bond_template.ingredients": "Nguyên liệu:",
+  "item.soulfellow.bond_template.ingredients_list": "Kim loại của bậc tiếp theo",
+  "soulfellow.bracelet.tooltip.upgrade": "Có thể nâng lên bậc %s: Khuôn gắn kết + %s ở Bàn rèn",
+  "soulfellow.bond.ready": "Chiếc vòng ấm lên rồi kìa. Mang ra Bàn rèn với Khuôn gắn kết và %2$s là lên bậc %1$s được đó.",
+  "soulfellow.dimension.overworld": "Thế giới chính",
+  "soulfellow.dimension.the_nether": "Nether",
+  "soulfellow.dimension.the_end": "The End"
 }

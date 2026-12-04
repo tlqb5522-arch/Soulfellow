@@ -33,6 +33,16 @@ public final class ModComponents {
                     .build()
     );
 
+    // Bậc mà hảo cảm đã cho phép nâng tới (Companion ghi lên vòng của chủ). Bàn rèn chỉ cho nâng tới bậc này.
+    public static final DataComponentType<Integer> BOND_UNLOCKED = Registry.register(
+            BuiltInRegistries.DATA_COMPONENT_TYPE,
+            Soulfellow.id("bond_unlocked"),
+            DataComponentType.<Integer>builder()
+                    .persistent(ExtraCodecs.intRange(MIN_TIER, MAX_TIER))
+                    .networkSynchronized(ByteBufCodecs.VAR_INT)
+                    .build()
+    );
+
     // A4c3: linh hồn đang nghỉ sau nghi lễ. Số giây còn lại và tổng số giây nghỉ (để vẽ thanh như độ bền).
     // Server cập nhật mỗi giây khi vòng nằm trong túi; hết giờ thì bỏ cả hai.
     public static final DataComponentType<Integer> REST_LEFT = Registry.register(

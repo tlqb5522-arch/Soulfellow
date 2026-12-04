@@ -2,6 +2,7 @@ package com.tranquoc.soulfellow.registry;
 
 import com.tranquoc.soulfellow.Soulfellow;
 import com.tranquoc.soulfellow.item.BondBraceletItem;
+import com.tranquoc.soulfellow.item.BondTemplateItem;
 import net.fabricmc.fabric.api.creativetab.v1.CreativeModeTabEvents;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -23,6 +24,16 @@ public final class ModItems {
                     .component(ModComponents.BOND_TIER, ModComponents.MIN_TIER))
     );
 
+    public static final ResourceKey<Item> BOND_TEMPLATE_KEY =
+            ResourceKey.create(Registries.ITEM, Soulfellow.id("bond_template"));
+
+    // Khuôn gắn kết: ô khuôn của Bàn rèn khi nâng bậc vòng.
+    public static final Item BOND_TEMPLATE = Registry.register(
+            BuiltInRegistries.ITEM,
+            BOND_TEMPLATE_KEY,
+            new BondTemplateItem(new Item.Properties().setId(BOND_TEMPLATE_KEY))
+    );
+
     private ModItems() {
     }
 
@@ -31,6 +42,9 @@ public final class ModItems {
                 BuiltInRegistries.ITEM.getKey(BOND_BRACELET),
                 BuiltInRegistries.ITEM.containsKey(BOND_BRACELET_KEY));
         CreativeModeTabEvents.modifyOutputEvent(CreativeModeTabs.TOOLS_AND_UTILITIES)
-                .register(output -> output.accept(BOND_BRACELET));
+                .register(output -> {
+                    output.accept(BOND_BRACELET);
+                    output.accept(BOND_TEMPLATE);
+                });
     }
 }

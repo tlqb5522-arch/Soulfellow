@@ -180,7 +180,7 @@
   "soulfellow.entity.following": "Following you.",
   "soulfellow.entity.staying": "Staying here.",
   "soulfellow.bracelet.resting": "%1$s's soul is resting, %2$s.",
-  "soulfellow.bracelet.status": "Bond tier %1$s. Your companion is %2$s at %3$s, %4$s, %5$s (%6$s).",
+  "soulfellow.bracelet.status": "%1$s · %2$s · %3$s %4$s %5$s%6$s",
   "soulfellow.bracelet.where.nearby": "nearby",
   "soulfellow.bracelet.where.frozen": "frozen",
   "soulfellow.bracelet.where.far": "far away",
@@ -325,5 +325,15 @@
   "soulfellow.story.legend.5.2": "Sometimes I dream of a seaside village, a forge, someone's voice calling... and then I wake up and it's gone.",
   "soulfellow.story.legend.5.3": "Oh well. I like the name you gave me better.",
   "soulfellow.camp.need_wool": "There's no cushion to sit on. Could you give me 3 wool of the same color so I can make one? (Or some shears, and I'll go shear a sheep.)",
-  "soulfellow.camp.offer_cushion": "I put down a cushion for you too. Have a seat."
+  "soulfellow.camp.offer_cushion": "I put down a cushion for you too. Have a seat.",
+  "item.soulfellow.bond_template": "Bond Template",
+  "item.soulfellow.bond_template.desc": "Bond Bracelet Upgrade",
+  "item.soulfellow.bond_template.applies_to": "Applies to:",
+  "item.soulfellow.bond_template.ingredients": "Ingredients:",
+  "item.soulfellow.bond_template.ingredients_list": "Metal of the next tier",
+  "soulfellow.bracelet.tooltip.upgrade": "Can be upgraded to %s: Bond Template + %s at a Smithing Table",
+  "soulfellow.bond.ready": "The bracelet feels warm. Take it to a Smithing Table with a Bond Template and %2$s to reach %1$s.",
+  "soulfellow.dimension.overworld": "Overworld",
+  "soulfellow.dimension.the_nether": "Nether",
+  "soulfellow.dimension.the_end": "The End"
 }

@@ -4,6 +4,7 @@ import com.tranquoc.soulfellow.entity.CompanionBond;
 import com.tranquoc.soulfellow.entity.SoulfellowEntity;
 import com.tranquoc.soulfellow.registry.CompanionRegistry;
 import com.tranquoc.soulfellow.registry.ModComponents;
+import com.tranquoc.soulfellow.registry.ModRecipes;
 import com.tranquoc.soulfellow.registry.ModEntities;
 import com.tranquoc.soulfellow.registry.ModItems;
 import com.tranquoc.soulfellow.registry.ModMenus;
@@ -27,6 +28,7 @@ public class Soulfellow implements ModInitializer {
 	public void onInitialize() {
 		ModComponents.init();
 		ModItems.init();
+		ModRecipes.init();
 		ModBlocks.init();
 		ModEntities.init();
 		ModMenus.init();

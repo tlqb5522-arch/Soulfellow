@@ -37,6 +37,12 @@ import com.tranquoc.soulfellow.command.ChatCommands;
 import com.tranquoc.soulfellow.entity.BagKeeper;
 import com.tranquoc.soulfellow.entity.CompanionBond;
 import com.tranquoc.soulfellow.command.ChatCommands;
+import com.tranquoc.soulfellow.recipe.BondUpgradeRecipe;
+import com.tranquoc.soulfellow.registry.ModComponents;
+import com.tranquoc.soulfellow.registry.ModItems;
+import net.minecraft.world.item.crafting.Ingredient;
+import net.minecraft.world.item.crafting.Recipe;
+import net.minecraft.world.item.crafting.SmithingRecipeInput;
 import com.tranquoc.soulfellow.entity.CompanionMemories;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.RandomSource;
@@ -1448,8 +1454,11 @@ public class SoulfellowGameTest {
         Player owner = helper.makeMockPlayer(GameType.SURVIVAL);
         SoulfellowEntity companion = ownedCompanion(helper, owner);
         companion.setAffinity(650);
-        helper.assertValueEqual(companion.getBondTier(), 6, "650 affection = Diamond");
-        companion.setAffinity(10);
+        helper.assertValueEqual(companion.getUnlockedTier(), 6, "650 affection unlocks Diamond");
+        helper.assertValueEqual(companion.getBondTier(), 1, "Affection alone does not raise the tier");
+        companion.applyBondTier(6);
+        helper.assertValueEqual(companion.getBondTier(), 6, "Upgraded to Diamond");
+        companion.applyBondTier(3);
         helper.assertValueEqual(companion.getBondTier(), 6, "Tier never goes down");
         helper.succeed();
     }
@@ -1462,6 +1471,7 @@ public class SoulfellowGameTest {
             helper.assertTrue(registry(helper).getRecord(companion.getCompanionId()) != null, "registered");
             helper.assertValueEqual(registry(helper).companionSlots(owner.getUUID()), 1, "One slot before Diamond");
             companion.setAffinity(650);
+            companion.applyBondTier(6);
             registry(helper).touch(companion);
             helper.assertValueEqual(registry(helper).companionSlots(owner.getUUID()), 2, "Diamond opens a second slot");
             helper.assertTrue(registry(helper).hasFreeSlot(owner.getUUID()), "Room for one more");
@@ -1473,6 +1483,7 @@ public class SoulfellowGameTest {
         Player owner = helper.makeMockPlayer(GameType.SURVIVAL);
         SoulfellowEntity original = ownedCompanion(helper, owner);
         original.setAffinity(320);
+        original.applyBondTier(4);
         SoulfellowEntity copy = loadCopy(helper, save(helper, original));
         helper.assertValueEqual(copy.getAffinity(), 320, "affection");
         helper.assertValueEqual(copy.getBondTier(), 4, "Gold tier");
@@ -1528,6 +1539,24 @@ public class SoulfellowGameTest {
                 .anyMatch(m -> m.kind() == CompanionMemories.Kind.BOSS && m.day() == 7L
                         && m.arg().equals("entity.minecraft.wither")), "Boss memory kept");
         helper.assertTrue(copy.isShowCape(), "Cape kept");
+        helper.succeed();
+    }
+    // Bàn rèn: Khuôn gắn kết + vòng bậc Gỗ + Đồng thỏi, hảo cảm đủ thì lên Đồng; thiếu hảo cảm hoặc sai bậc thì không.
+    @GameTest
+    public void smithingUpgradeNeedsAffection(GameTestHelper helper) {
+        BondUpgradeRecipe copper = new BondUpgradeRecipe(new Recipe.CommonInfo(true),
+                Ingredient.of(ModItems.BOND_TEMPLATE), Ingredient.of(ModItems.BOND_BRACELET), Ingredient.of(Items.COPPER_INGOT), 2);
+        ItemStack bracelet = new ItemStack(ModItems.BOND_BRACELET);
+        bracelet.set(ModComponents.BOND_COMPANION, java.util.UUID.randomUUID());
+        SmithingRecipeInput input = new SmithingRecipeInput(new ItemStack(ModItems.BOND_TEMPLATE), bracelet, new ItemStack(Items.COPPER_INGOT));
+        helper.assertFalse(copper.matches(input, helper.getLevel()), "Not enough affection yet");
+        bracelet.set(ModComponents.BOND_UNLOCKED, 2);
+        helper.assertTrue(copper.matches(input, helper.getLevel()), "Affection unlocked Copper");
+        helper.assertValueEqual(copper.assemble(input).get(ModComponents.BOND_TIER), 2, "Result is Copper tier");
+        bracelet.set(ModComponents.BOND_TIER, 2);
+        helper.assertFalse(copper.matches(input, helper.getLevel()), "Already Copper: this recipe no longer applies");
+        SmithingRecipeInput noTemplate = new SmithingRecipeInput(ItemStack.EMPTY, new ItemStack(ModItems.BOND_BRACELET), new ItemStack(Items.COPPER_INGOT));
+        helper.assertFalse(copper.matches(noTemplate, helper.getLevel()), "Template required");
         helper.succeed();
     }
 }

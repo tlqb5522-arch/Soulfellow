@@ -40,6 +40,7 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 
@@ -72,6 +73,36 @@ public class BondBraceletItem extends Item {
 
     public static Component tierName(int tier) {
         return Component.translatable("soulfellow.tier." + Math.max(ModComponents.MIN_TIER, Math.min(ModComponents.MAX_TIER, tier)));
+    }
+
+    // Kim loại để nâng lên từng bậc ở Bàn rèn (cùng với Khuôn gắn kết). Chỉ số = bậc đích.
+    private static final net.minecraft.world.item.Item[] UPGRADE_MATERIALS = {
+            null, null, Items.COPPER_INGOT, Items.IRON_INGOT, Items.GOLD_INGOT,
+            Items.EMERALD, Items.DIAMOND, Items.NETHERITE_INGOT
+    };
+
+    public static Component upgradeMaterial(int tier) {
+        if (tier < 2 || tier >= UPGRADE_MATERIALS.length) {
+            return Component.empty();
+        }
+        return UPGRADE_MATERIALS[tier].getName(new ItemStack(UPGRADE_MATERIALS[tier]));
+    }
+
+    public static int getUnlocked(ItemStack stack) {
+        return stack.getOrDefault(ModComponents.BOND_UNLOCKED, ModComponents.MIN_TIER);
+    }
+
+    // Hảo cảm mở bậc mới: ghi lên mọi vòng gắn với Companion đó trong túi chủ (Bàn rèn đọc giá trị này).
+    public static void updateUnlocked(Player player, UUID companionId, int unlocked) {
+        Inventory inventory = player.getInventory();
+        int value = Math.max(ModComponents.MIN_TIER, Math.min(ModComponents.MAX_TIER, unlocked));
+        for (int i = 0; i < inventory.getContainerSize(); i++) {
+            ItemStack stack = inventory.getItem(i);
+            if (stack.getItem() instanceof BondBraceletItem && companionId.equals(getBoundCompanion(stack))
+                    && getUnlocked(stack) != value) {
+                stack.set(ModComponents.BOND_UNLOCKED, value);
+            }
+        }
     }
 
     // Companion lên bậc: đổi mọi vòng gắn với Companion đó trong túi chủ.
@@ -146,9 +177,14 @@ public class BondBraceletItem extends Item {
             default -> "far";
         };
         BlockPos pos = record.lastPos();
+        // Gọn cho vừa thanh action bar: "Netherite · ở gần · -4 -61 -11"; chỉ ghi chiều không gian khi khác chỗ chủ.
+        Component dimension = record.dimension().equals(player.level().dimension())
+                ? Component.empty()
+                : Component.literal(" · ").append(Component.translatableWithFallback("soulfellow.dimension."
+                        + record.dimension().identifier().getPath(), record.dimension().identifier().getPath()));
         player.sendOverlayMessage(Component.translatable("soulfellow.bracelet.status",
                 tierName(getTier(stack)), Component.translatable("soulfellow.bracelet.where." + where),
-                pos.getX(), pos.getY(), pos.getZ(), record.dimension().identifier().toString()));
+                pos.getX(), pos.getY(), pos.getZ(), dimension));
         return InteractionResult.SUCCESS;
     }
 
@@ -221,10 +257,24 @@ public class BondBraceletItem extends Item {
             return;
         }
         CompanionRecord record = CompanionRegistry.get(level.getServer()).getRecord(bound);
-        // Bậc vòng theo Companion (lên bậc lúc vòng không ở trong túi chủ thì đồng bộ ở đây).
+        // Đồng bộ bậc giữa vòng của chủ và Companion (mỗi giây):
+        // vòng vừa nâng ở Bàn rèn thì Companion lên bậc theo; Companion bậc cao hơn (vòng cũ) thì vòng theo Companion.
         if (record != null && owner instanceof Player player && player.getUUID().equals(record.owner())
-                && record.bondTier() > getTier(itemStack)) {
-            itemStack.set(ModComponents.BOND_TIER, Math.min(ModComponents.MAX_TIER, record.bondTier()));
+                && level.getGameTime() % 20L == 0L) {
+            SoulfellowEntity loaded = CompanionRegistry.get(level.getServer()).findLoaded(level.getServer(), bound);
+            if (loaded != null) {
+                if (getTier(itemStack) > loaded.getBondTier()) {
+                    loaded.applyBondTier(getTier(itemStack));
+                } else if (loaded.getBondTier() > getTier(itemStack)) {
+                    itemStack.set(ModComponents.BOND_TIER, Math.min(ModComponents.MAX_TIER, loaded.getBondTier()));
+                }
+                int unlocked = Math.max(ModComponents.MIN_TIER, loaded.getUnlockedTier());
+                if (getUnlocked(itemStack) != unlocked) {
+                    itemStack.set(ModComponents.BOND_UNLOCKED, unlocked);
+                }
+            } else if (record.bondTier() > getTier(itemStack)) {
+                itemStack.set(ModComponents.BOND_TIER, Math.min(ModComponents.MAX_TIER, record.bondTier()));
+            }
         }
         if (record != null && record.state() == RecordState.RESTING) {
             refreshRestAppearance(itemStack, record, level.getOverworldClockTime());
@@ -267,6 +317,10 @@ public class BondBraceletItem extends Item {
             int tier = getTier(itemStack);
             builder.accept(Component.translatable("soulfellow.bracelet.tooltip.tier", tierName(tier))
                     .withStyle(TIER_COLORS[Math.max(0, Math.min(TIER_COLORS.length, tier) - 1)]));
+            if (tier < ModComponents.MAX_TIER && getUnlocked(itemStack) > tier) {
+                builder.accept(Component.translatable("soulfellow.bracelet.tooltip.upgrade",
+                        tierName(tier + 1), upgradeMaterial(tier + 1)).withStyle(ChatFormatting.LIGHT_PURPLE));
+            }
         }
         int left = itemStack.getOrDefault(ModComponents.REST_LEFT, 0);
         if (left > 0) {

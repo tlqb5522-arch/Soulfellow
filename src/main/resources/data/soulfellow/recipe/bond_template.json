@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    " A ",
+    "SLS",
+    " A "
+  ],
+  "key": {
+    "A": "minecraft:amethyst_shard",
+    "S": "minecraft:string",
+    "L": "minecraft:lapis_lazuli"
+  },
+  "result": {
+    "id": "soulfellow:bond_template",
+    "count": 1
+  }
+}

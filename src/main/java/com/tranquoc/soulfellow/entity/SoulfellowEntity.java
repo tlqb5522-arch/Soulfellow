@@ -1,6 +1,7 @@
 package com.tranquoc.soulfellow.entity;
 
 import com.tranquoc.soulfellow.registry.ModAdvancements;
+import com.tranquoc.soulfellow.registry.ModComponents;
 import com.tranquoc.soulfellow.Soulfellow;
 import com.tranquoc.soulfellow.personality.SurvivalStyle;
 import net.minecraft.world.phys.Vec3;
@@ -237,6 +238,7 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
     private CoreTrait coreTrait = CoreTrait.NONE;
     private int affinity = 0;
     private final CompanionBond bond = new CompanionBond(); // hảo cảm: trần ngày, thời gian bên chủ, mốc
+    private int announcedUnlock;            // bậc cao nhất đã báo chủ "mang vòng ra Bàn rèn"
 
     private int loadedDataVersion = DATA_VERSION;
     private boolean quarantined = false;
@@ -1876,6 +1878,7 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
                 .collect(Collectors.joining(",")));
         output.putString("CoreTrait", coreTrait.name());
         output.putInt("Affinity", affinity);
+        output.putInt("AnnouncedUnlock", announcedUnlock);
         bond.save(output);
         memories.save(output);
         if (campPos != null) {
@@ -1934,6 +1937,7 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
         String core = input.getStringOr("CoreTrait", "");
         coreTrait = core.isEmpty() ? CoreTrait.fromLegacy(traits) : CoreTrait.fromName(core);
         affinity = Math.max(0, Math.min(MAX_AFFINITY, input.getIntOr("Affinity", 0)));
+        announcedUnlock = input.getIntOr("AnnouncedUnlock", 0);
         bond.load(input);
         memories.load(input);
         long camp = input.getLongOr("CampPos", Long.MIN_VALUE);
@@ -2004,7 +2008,7 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
         checkTierUp(serverLevel);
     }
 
-    // Lệnh quản trị /companion admin bond: đặt thẳng hảo cảm (chỉ lên bậc, không hạ).
+    // Lệnh quản trị /companion admin bond: đặt thẳng hảo cảm (mở bậc để nâng ở Bàn rèn; không hạ bậc).
     public void setAffinity(int value) {
         affinity = Math.max(0, Math.min(MAX_AFFINITY, value));
         if (this.level() instanceof ServerLevel serverLevel) {
@@ -2012,13 +2016,36 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
         }
     }
 
-    // Lên bậc: đổi vòng trên tay Companion và vòng trong túi chủ, hiệu ứng, câu thoại, thành tựu.
+    // Bậc mà hảo cảm hiện tại cho phép nâng tới (nâng thật ở Bàn rèn: Khuôn gắn kết + vòng + kim loại).
+    public int getUnlockedTier() {
+        return ownerUuid == null ? 0 : CompanionBond.tierFor(affinity);
+    }
+
+    // Hảo cảm vừa đủ cho bậc mới: báo chủ (mỗi bậc một lần) và ghi lên vòng của chủ để Bàn rèn cho nâng.
     private void checkTierUp(ServerLevel level) {
-        int target = CompanionBond.tierFor(affinity);
-        if (ownerUuid == null || target <= getBondTier()) {
+        int unlocked = getUnlockedTier();
+        Player owner = getOwnerPlayer();
+        if (owner != null) {
+            BondBraceletItem.updateUnlocked(owner, companionId, unlocked);
+        }
+        if (ownerUuid == null || unlocked <= getBondTier() || unlocked <= announcedUnlock) {
             return;
         }
-        setBondTier(target);
+        announcedUnlock = unlocked;
+        level.sendParticles(ParticleTypes.SOUL_FIRE_FLAME, this.getX(), this.getY() + 1.0, this.getZ(),
+                15, 0.3, 0.6, 0.3, 0.02);
+        level.playSound(null, this.getX(), this.getY(), this.getZ(), SoundEvents.AMETHYST_BLOCK_CHIME,
+                SoundSource.NEUTRAL, 1.0F, 1.3F);
+        tellOwner(Component.translatable("soulfellow.bond.ready", BondBraceletItem.tierName(getBondTier() + 1),
+                BondBraceletItem.upgradeMaterial(getBondTier() + 1)));
+    }
+
+    // Lên bậc (sau khi chủ nâng vòng ở Bàn rèn): đổi vòng trên tay Companion, hiệu ứng, câu thoại, thành tựu.
+    public void applyBondTier(int target) {
+        if (ownerUuid == null || target <= getBondTier() || !(this.level() instanceof ServerLevel level)) {
+            return;
+        }
+        setBondTier(Math.min(ModComponents.MAX_TIER, target));
         touchRegistry();
         remember(CompanionMemories.Kind.TIER, Integer.toString(target));
         level.sendParticles(ParticleTypes.SOUL_FIRE_FLAME, this.getX(), this.getY() + 1.0, this.getZ(),

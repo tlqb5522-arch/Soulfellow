@@ -1,0 +1,7 @@
+{
+  "type": "soulfellow:bond_upgrade",
+  "template": "soulfellow:bond_template",
+  "base": "soulfellow:bond_bracelet",
+  "addition": "minecraft:copper_ingot",
+  "tier": 2
+}
