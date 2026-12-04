@@ -55,6 +55,12 @@ public final class CompanionPickup {
     // A9: đồ nằm trong dung nham, lửa, xương rồng, khối magma, bụi dâu, hoa hồng héo, nhũ đá, lửa trại thì không đi nhặt
     // (người chơi cũng không lao vào lấy; đồ trong lửa / dung nham sẽ cháy mất).
     public static boolean isInHazard(ItemEntity entity) {
+        return isInHazard(entity, false);
+    }
+
+    // allowCampfire: đồ nằm trên Lửa trại vẫn nhặt được khi đứng cạnh (như người chơi: đồ chín còn kẹt trên mặt lửa,
+    // đứng sát lửa là hút được, không cần bước lên lửa).
+    public static boolean isInHazard(ItemEntity entity, boolean allowCampfire) {
         Level level = entity.level();
         BlockPos pos = entity.blockPosition();
         if (entity.isInLava()) {
@@ -62,7 +68,7 @@ public final class CompanionPickup {
         }
         for (BlockPos p : new BlockPos[] {pos, pos.below()}) {
             BlockState state = level.getBlockState(p);
-            if (state.is(BlockTags.FIRE) || state.is(BlockTags.CAMPFIRES) || state.is(Blocks.CACTUS)
+            if (state.is(BlockTags.FIRE) || (!allowCampfire && state.is(BlockTags.CAMPFIRES)) || state.is(Blocks.CACTUS)
                     || state.is(Blocks.MAGMA_BLOCK) || state.is(Blocks.SWEET_BERRY_BUSH) || state.is(Blocks.WITHER_ROSE)
                     || state.is(Blocks.POINTED_DRIPSTONE) || level.getFluidState(p).is(FluidTags.LAVA)) {
                 return true;

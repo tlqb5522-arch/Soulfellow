@@ -1,0 +1,28 @@
+{
+  "parent": "soulfellow:companion/bond_iron",
+  "display": {
+    "icon": {
+      "id": "minecraft:diamond"
+    },
+    "title": {
+      "translate": "advancements.soulfellow.bond_diamond.title"
+    },
+    "description": {
+      "translate": "advancements.soulfellow.bond_diamond.description"
+    },
+    "frame": "goal",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "reached": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "requirements": [
+    [
+      "reached"
+    ]
+  ]
+}

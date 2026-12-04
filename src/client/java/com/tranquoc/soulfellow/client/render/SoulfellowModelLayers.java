@@ -30,6 +30,13 @@ public final class SoulfellowModelLayers {
             new ModelLayerLocation(Soulfellow.id("soulfellow"), "leggings"),
             new ModelLayerLocation(Soulfellow.id("soulfellow"), "boots"));
 
+    public static final ModelLayerLocation CAPE = new ModelLayerLocation(Soulfellow.id("soulfellow"), "cape");
+
+    // Áo choàng chia CAPE_SEGMENTS đoạn nối nhau (mỗi đoạn là con của đoạn trên) để gập mềm như vải.
+    public static final int CAPE_SEGMENTS = 4;
+    public static final String CAPE_PART = "cape_";
+    private static final int CAPE_SEGMENT_HEIGHT = 16 / CAPE_SEGMENTS;
+
     // Tên phần con mới (mô hình gắn vào lúc dựng).
     public static final String RIGHT_FOREARM = "right_forearm";
     public static final String LEFT_FOREARM = "left_forearm";
@@ -60,6 +67,10 @@ public final class SoulfellowModelLayers {
     // ---------- Thân (64x64, như PlayerModel.createMesh tay rộng) ----------
 
     public static LayerDefinition createBodyLayer() {
+        return LayerDefinition.create(createBodyLayerMesh(), 64, 64);
+    }
+
+    private static MeshDefinition createBodyLayerMesh() {
         MeshDefinition mesh = PlayerModel.createMesh(CubeDeformation.NONE, false);
         PartDefinition root = mesh.getRoot();
 
@@ -72,7 +83,34 @@ public final class SoulfellowModelLayers {
         overlay(rightLeg, "right_pants", RIGHT_SHIN, 0, 32, -2.0F, 0.0F);
         PartDefinition leftLeg = limb(root, "left_leg", LEFT_SHIN, 16, 48, -2.0F, 0.0F, 0.0F, false, PartPose.offset(1.9F, 12.0F, 0.0F));
         overlay(leftLeg, "left_pants", LEFT_SHIN, 0, 48, -2.0F, 0.0F);
-        return LayerDefinition.create(mesh, 64, 64);
+        return mesh;
+    }
+
+    // ---------- Áo choàng (64x32, bố cục ô UV như áo choàng người chơi) ----------
+
+    // Giữ nguyên khung xương của thân (để tư thế quỳ, đổ người đúng như mô hình chính) nhưng bỏ hết khối,
+    // rồi treo áo choàng vào lưng. Như PlayerCapeModel: áo xoay 180 độ quanh trục dọc để mặt (1, 1) của texture quay ra ngoài.
+    // Đoạn thứ i dùng ô (0, 4i): bốn mặt bên lấy đúng hàng 1 + 4i của hình áo; chỉ đoạn đầu có mặt trên,
+    // mặt đáy là khối dẹt dùng đúng ô đáy (11, 0) của cả áo. Trục xoay ở giữa bề dày áo cho chỗ gập khít hơn.
+    public static LayerDefinition createCapeLayer() {
+        MeshDefinition mesh = createBodyLayerMesh();
+        PartDefinition root = mesh.getRoot().clearRecursively();
+        PartDefinition parent = root.getChild("body");
+        for (int i = 0; i < CAPE_SEGMENTS; i++) {
+            Set<Direction> faces = i == 0 ? SIDES_AND_TOP : SIDES;
+            Cubes cubes = new Cubes().add(new CubeDefinition(null, 0, CAPE_SEGMENT_HEIGHT * i,
+                    -5.0F, 0.0F, -0.5F, 10, CAPE_SEGMENT_HEIGHT, 1,
+                    CubeDeformation.NONE, false, 1.0F, 1.0F, faces));
+            if (i == CAPE_SEGMENTS - 1) {
+                cubes.add(new CubeDefinition(null, 0, 0, -5.0F, CAPE_SEGMENT_HEIGHT, -0.5F, 10, 0, 1,
+                        CubeDeformation.NONE, false, 1.0F, 1.0F, BOTTOM));
+            }
+            PartPose pose = i == 0
+                    ? PartPose.offsetAndRotation(0.0F, 0.0F, 2.5F, 0.0F, (float) Math.PI, 0.0F)
+                    : PartPose.offset(0.0F, CAPE_SEGMENT_HEIGHT, 0.0F);
+            parent = parent.addOrReplaceChild(CAPE_PART + i, cubes, pose);
+        }
+        return LayerDefinition.create(mesh, 64, 32);
     }
 
     // ---------- Giáp (64x32, như HumanoidModel.createArmorMeshSet) ----------

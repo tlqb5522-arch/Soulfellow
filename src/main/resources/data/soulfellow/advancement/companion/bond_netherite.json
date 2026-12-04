@@ -1,0 +1,28 @@
+{
+  "parent": "soulfellow:companion/bond_diamond",
+  "display": {
+    "icon": {
+      "id": "minecraft:netherite_ingot"
+    },
+    "title": {
+      "translate": "advancements.soulfellow.bond_netherite.title"
+    },
+    "description": {
+      "translate": "advancements.soulfellow.bond_netherite.description"
+    },
+    "frame": "challenge",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "reached": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "requirements": [
+    [
+      "reached"
+    ]
+  ]
+}

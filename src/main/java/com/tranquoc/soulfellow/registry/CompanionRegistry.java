@@ -2,6 +2,7 @@ package com.tranquoc.soulfellow.registry;
 
 import com.mojang.serialization.Codec;
 import com.tranquoc.soulfellow.Soulfellow;
+import com.tranquoc.soulfellow.entity.CompanionBond;
 import com.tranquoc.soulfellow.entity.SoulfellowEntity;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -18,6 +19,8 @@ import net.minecraft.world.level.saveddata.SavedDataType;
 
 // Sổ đăng ký mọi Companion trong thế giới. Lưu ở data/soulfellow/companions.dat.
 public class CompanionRegistry extends SavedData {
+
+    public static final int MAX_COMPANIONS = 10;
 
     public static final Codec<CompanionRegistry> CODEC = CompanionRecord.CODEC.listOf()
             .xmap(CompanionRegistry::new, CompanionRegistry::recordList);
@@ -149,6 +152,23 @@ public class CompanionRegistry extends SavedData {
             }
         }
         return count;
+    }
+
+    // Số chỗ Companion của một người chơi: 1 chỗ, mỗi Companion đạt bậc Kim cương mở thêm 1 (tối đa 10).
+    public int companionSlots(UUID owner) {
+        int slots = 1;
+        for (CompanionRecord record : records.values()) {
+            if (owner.equals(record.owner()) && record.state() != RecordState.DEAD
+                    && record.bondTier() >= CompanionBond.DIAMOND_TIER) {
+                slots++;
+            }
+        }
+        return Math.min(MAX_COMPANIONS, slots);
+    }
+
+    // Còn chỗ cho thêm một Companion không.
+    public boolean hasFreeSlot(UUID owner) {
+        return countActiveCompanions(owner) < companionSlots(owner);
     }
 
     // Tìm Companion đang có mặt trong thế giới (ở bất kỳ dimension nào). Không có thì trả về null.

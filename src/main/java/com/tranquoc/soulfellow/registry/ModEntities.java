@@ -7,6 +7,7 @@ import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.entity.Avatar;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MobCategory;
 
@@ -21,6 +22,7 @@ public final class ModEntities {
             EntityType.Builder.of(SoulfellowEntity::new, MobCategory.MISC)
                     .sized(0.6F, 1.8F)          // kích thước như người chơi
                     .eyeHeight(1.62F)           // tầm mắt như người chơi
+                    .vehicleAttachment(Avatar.DEFAULT_VEHICLE_ATTACHMENT) // ngồi xe / Đệm thấp xuống như người chơi
                     .clientTrackingRange(10)
                     .build(SOULFELLOW_KEY));
 

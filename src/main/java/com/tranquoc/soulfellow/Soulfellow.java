@@ -1,5 +1,6 @@
 package com.tranquoc.soulfellow;
 
+import com.tranquoc.soulfellow.entity.CompanionBond;
 import com.tranquoc.soulfellow.entity.SoulfellowEntity;
 import com.tranquoc.soulfellow.registry.CompanionRegistry;
 import com.tranquoc.soulfellow.registry.ModComponents;
@@ -13,6 +14,7 @@ import com.tranquoc.soulfellow.command.CompanionCommands;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents;
+import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
 import net.minecraft.resources.Identifier;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -39,6 +41,9 @@ public class Soulfellow implements ModInitializer {
 				CompanionRegistry.get(level.getServer()).onEntityUnloaded(companion);
 			}
 		});
+
+		// Hảo cảm: cùng chủ hạ quái / trùm.
+		ServerLivingEntityEvents.AFTER_DEATH.register(CompanionBond::onDeath);
 
 		LOGGER.info("Soulfellow initialized");
 	}

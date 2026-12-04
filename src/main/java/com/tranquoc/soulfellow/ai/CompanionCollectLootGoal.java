@@ -61,7 +61,8 @@ public class CompanionCollectLootGoal extends Goal {
         Player owner = companion.getOwnerPlayer();
         List<ItemEntity> candidates = new ArrayList<>();
         for (ItemEntity entity : companion.level().getEntitiesOfClass(ItemEntity.class, companion.getBoundingBox().inflate(SEARCH))) {
-            if (!entity.isAlive() || entity.hasPickUpDelay() || !CompanionPickup.wantsToPickUp(entity.getItem())
+            if (!entity.isAlive() || entity.hasPickUpDelay()
+                    || !(CompanionPickup.wantsToPickUp(entity.getItem()) || companion.isGiftFromOwner(entity))
                     || companion.didDrop(entity.getUUID()) || CompanionPickup.isInHazard(entity)
                     || !BagKeeper.canTake(companion.getBag(), entity.getItem())) {
                 continue;

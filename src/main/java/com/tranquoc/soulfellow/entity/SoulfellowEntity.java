@@ -1,5 +1,6 @@
 package com.tranquoc.soulfellow.entity;
 
+import com.tranquoc.soulfellow.registry.ModAdvancements;
 import com.tranquoc.soulfellow.Soulfellow;
 import com.tranquoc.soulfellow.personality.SurvivalStyle;
 import net.minecraft.world.phys.Vec3;
@@ -56,6 +57,12 @@ import java.util.List;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.CampfireBlock;
+import net.minecraft.tags.ItemTags;
+import net.minecraft.world.phys.AABB;
+import com.tranquoc.soulfellow.ai.CompanionCampGoal;
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
@@ -67,6 +74,7 @@ import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.ContainerHelper;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.item.component.SwingAnimation;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.util.Mth;
@@ -96,6 +104,7 @@ import net.minecraft.world.entity.ai.goal.LookAtPlayerGoal;
 import net.minecraft.world.entity.ai.goal.RandomLookAroundGoal;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.food.FoodProperties;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.entity.projectile.arrow.ThrownTrident;
@@ -129,6 +138,9 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
     // Bậc vòng tay (0 = chưa gắn kết) và tuỳ chọn hiện vòng, đồng bộ xuống client để vẽ.
     private static final EntityDataAccessor<Integer> DATA_BOND_TIER =
             SynchedEntityData.defineId(SoulfellowEntity.class, EntityDataSerializers.INT);
+    // Áo choàng (thử nghiệm, bật bằng /companion cape), đồng bộ xuống client để vẽ.
+    private static final EntityDataAccessor<Boolean> DATA_SHOW_CAPE =
+            SynchedEntityData.defineId(SoulfellowEntity.class, EntityDataSerializers.BOOLEAN);
     private static final EntityDataAccessor<Boolean> DATA_SHOW_BRACELET =
             SynchedEntityData.defineId(SoulfellowEntity.class, EntityDataSerializers.BOOLEAN);
     // A5d: dữ liệu cho HUD của chủ (thanh đói, hấp thụ, trạng thái, chủ là ai).
@@ -147,6 +159,9 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
     public static final int STATUS_SUMMONING = 16;
     // Đang đứng dậy chậm (gọi ra bằng vòng tay): client dùng SUMMON_RISE_TICKS thay cho RISE_TICKS.
     public static final int STATUS_SLOW_RISE = 32;
+    // Ngồi nghỉ bên Lửa trại (CompanionCampGoal): client vẽ tư thế quỳ một gối, đầu ngẩng.
+    public static final int STATUS_RESTING = 64;
+    private static final int REST_POSE_TICKS = 20;
     private static final EntityDataAccessor<Integer> DATA_DOWNED_SECONDS =
             SynchedEntityData.defineId(SoulfellowEntity.class, EntityDataSerializers.INT);
     // A4: đang đứng dậy từ tư thế quỳ (lúc mới gọi ra bằng vòng tay, hoặc vừa được cứu): số tick còn lại.
@@ -192,6 +207,14 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
     private int swimPoseTicks;       // giữ tư thế bơi thêm một lúc sau khi ngừng, tránh bật tắt liên tục
     // A5b: đang ăn (CompanionEatGoal bật/tắt) thì không tự đổi vũ khí.
     private boolean eating;
+    private boolean resting;                // ngồi đất bên Lửa trại (tư thế quỳ)
+    private boolean campSeated;             // đang ngồi trong đêm cắm trại (đất hoặc Đệm), không lưu
+    private boolean wantsWool;              // đang cần Len làm Đệm: nhặt cả Len / Phiến len / Đệm, không lưu
+    private final java.util.Set<UUID> campCushions = new java.util.LinkedHashSet<>(); // Đệm com tự đặt (thu lại khi trời sáng / chủ đi khỏi)
+    private int restPose;                   // client: 0..REST_POSE_TICKS, chuyển dần sang tư thế ngồi
+    private int restPoseO;
+    private BlockPos campPos;               // Lửa trại com tự dựng (dập đi khi trời sáng / chủ đi khỏi)
+    private final CompanionMemories memories = new CompanionMemories();
     // A5b3: đang trốn trong hộp tự xây để hồi máu.
     private boolean sheltered;
     private boolean fortified; // A5b4: đang cố thủ trong hộp (không lưu: tải lại thì thôi)
@@ -213,6 +236,7 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
     private final EnumMap<Trait, TraitLevel> traitLevels = new EnumMap<>(Trait.class);
     private CoreTrait coreTrait = CoreTrait.NONE;
     private int affinity = 0;
+    private final CompanionBond bond = new CompanionBond(); // hảo cảm: trần ngày, thời gian bên chủ, mốc
 
     private int loadedDataVersion = DATA_VERSION;
     private boolean quarantined = false;
@@ -222,6 +246,7 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
     // A9: các món do chính Companion bỏ ra (nhường chỗ trong túi) — không nhặt lại.
     private final java.util.ArrayDeque<UUID> droppedByMe = new java.util.ArrayDeque<>();
     private CompanionClimbGoal climbGoal; // A8d: để /companion debug đọc lý do không leo
+    private CompanionCampGoal campGoal;   // để /companion debug đọc bước cắm trại
 
     public SoulfellowEntity(EntityType<? extends PathfinderMob> type, Level level) {
         super(type, level);
@@ -354,6 +379,7 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
         entityData.define(DATA_SKIN, DefaultSkin.STEVE.ordinal());
         entityData.define(DATA_BOND_TIER, 0);
         entityData.define(DATA_SHOW_BRACELET, true);
+        entityData.define(DATA_SHOW_CAPE, false);
         entityData.define(DATA_OWNER_HASH, 0);
         entityData.define(DATA_FOOD, 20);
         entityData.define(DATA_ABSORPTION, 0.0F);
@@ -397,6 +423,10 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
         // Đánh xong, quanh đây hết quái: đi nhặt đồ rơi (chiến lợi phẩm, đồ dùng được).
         this.goalSelector.addGoal(2, new CompanionCollectLootGoal(this));
         this.goalSelector.addGoal(2, new CompanionGiveLootGoal(this)); // trả đồ thừa cho chủ
+        // Đêm cắm trại: ngồi bên lửa / lên Đệm, nướng đồ, kể chuyện. Phải ưu tiên hơn goal đi theo
+        // (goal đi theo chạy mãi khi có chủ, cùng mức thì không chen được).
+        campGoal = new CompanionCampGoal(this);
+        this.goalSelector.addGoal(2, campGoal);
         this.goalSelector.addGoal(3, new CompanionFollowGoal(this, 1.0, 6.0F, 3.0F));
         this.goalSelector.addGoal(4, new LookAtPlayerGoal(this, Player.class, 8.0F));
         this.goalSelector.addGoal(5, new RandomLookAroundGoal(this));
@@ -414,6 +444,9 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
     public void tick() {
         if (!this.level().isClientSide()) {
             tickSwimming(); // A8b
+        } else {
+            restPoseO = restPose;
+            restPose = Mth.clamp(restPose + (hasStatus(STATUS_RESTING) ? 1 : -1), 0, REST_POSE_TICKS);
         }
         if (this.level() instanceof ServerLevel serverLevel) {
             CompanionRegistry registry = CompanionRegistry.get(serverLevel.getServer());
@@ -488,6 +521,12 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
             }
             if (this.tickCount % 20 == 0) {
                 checkLowDurability();
+                if (ownerUuid != null) {
+                    bond.tickSecond(this, getOwnerPlayer()); // hảo cảm: ở cạnh chủ, cùng tới chiều mới
+                }
+                if (this.level() instanceof ServerLevel serverLevel) {
+                    tickCamp(serverLevel);
+                }
             }
         }
     }
@@ -516,6 +555,9 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
             line.append(" | water");
         } else if (this.isInWaterOrRain()) {
             line.append(" | rain");
+        }
+        if (campGoal != null && !campGoal.debugReason().isEmpty()) {
+            line.append(" | camp:").append(campGoal.debugReason());
         }
         if (climbGoal != null && !climbGoal.debugReason().isEmpty() && !"gap<2".equals(climbGoal.debugReason())) {
             line.append(" | climb:").append(climbGoal.debugReason());
@@ -769,7 +811,7 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
 
     // Dùng ở client cho mô hình: lúc mới gọi ra thì quỳ nhưng đầu ngẩng (khác lúc gục, đầu cúi).
     public boolean isKneelHeadUp() {
-        return hasStatus(STATUS_SUMMONING);
+        return hasStatus(STATUS_SUMMONING) || restPose > 0;
     }
 
     // Dùng ở client cho mô hình: 1 = quỳ hẳn, 0 = đứng thẳng. Đứng dậy theo đường cong êm (chậm lúc đầu và lúc cuối).
@@ -777,13 +819,222 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
         if (hasStatus(STATUS_DOWNED)) {
             return 1.0F;
         }
+        float rest = Mth.lerp(partialTicks, restPoseO, restPose) / REST_POSE_TICKS;
+        rest = rest * rest * (3.0F - 2.0F * rest);
         int rise = this.entityData.get(DATA_RISE);
         if (rise <= 0) {
-            return 0.0F;
+            return rest;
         }
         int length = hasStatus(STATUS_SLOW_RISE) ? SUMMON_RISE_TICKS : RISE_TICKS;
         float t = Mth.clamp((rise - partialTicks) / length, 0.0F, 1.0F);
-        return t * t * (3.0F - 2.0F * t);
+        return Math.max(rest, t * t * (3.0F - 2.0F * t));
+    }
+
+    // ---------- Đêm cắm trại ----------
+
+    public boolean isResting() { return resting; }
+
+    public void setResting(boolean resting) {
+        this.resting = resting;
+    }
+
+    public void setCampSeated(boolean seated) {
+        this.campSeated = seated;
+    }
+
+    public void addCampCushion(UUID cushion) {
+        this.campCushions.add(cushion);
+    }
+
+    public void setWantsWool(boolean wants) {
+        this.wantsWool = wants;
+    }
+
+    // Đồ để làm Đệm (lúc đang cần) thì nhặt dù bình thường không nhặt.
+    private boolean wantsForCamp(ItemStack stack) {
+        return wantsWool && (stack.is(ItemTags.WOOL) || stack.is(ItemTags.WOOL_SLABS) || stack.is(ItemTags.CUSHIONS));
+    }
+
+    public CompanionMemories getMemories() { return memories; }
+
+    // Ngày trong game (đồng hồ Thế giới chính), dùng cho kỷ niệm và trần hảo cảm.
+    public long currentDay() {
+        return this.level() instanceof ServerLevel serverLevel ? serverLevel.getOverworldClockTime() / 24000L : 0L;
+    }
+
+    public void remember(CompanionMemories.Kind kind, String arg) {
+        if (ownerUuid != null && !this.level().isClientSide()) {
+            memories.record(kind, currentDay(), arg);
+        }
+    }
+
+    // Chủ bảo "cắm trại": có lửa sẵn thì ra ngồi; không thì tự dựng Lửa trại (lấy trong túi, hoặc tự làm
+    // từ 3 Khúc gỗ, 3 Que, 1 Than / Than củi khi có Bàn chế tạo trong túi hoặc ở gần, như người chơi).
+    public void startCamp() {
+        if (!(this.level() instanceof ServerLevel level)) {
+            return;
+        }
+        Player owner = getOwnerPlayer();
+        if (owner == null) {
+            return;
+        }
+        if (!isNightTime()) {
+            tellOwner(Component.translatable("soulfellow.camp.reply.day"));
+            return;
+        }
+        if (CompanionCampGoal.findLitCampfire(level, owner.blockPosition(), 8) != null) {
+            this.command = Command.FOLLOW;
+            tellOwner(Component.translatable("soulfellow.camp.reply.join"));
+            return;
+        }
+        BlockPos spot = findCampSpot(level, owner);
+        if (spot == null) {
+            tellOwner(Component.translatable("soulfellow.camp.reply.no_spot"));
+            return;
+        }
+        if (!takeCampfire(level)) {
+            tellOwner(Component.translatable("soulfellow.camp.reply.no_materials"));
+            return;
+        }
+        level.setBlock(spot, Blocks.CAMPFIRE.defaultBlockState()
+                .setValue(CampfireBlock.FACING, Direction.fromYRot(owner.getYRot()).getOpposite()), 3);
+        level.playSound(null, spot, SoundEvents.WOOD_PLACE, SoundSource.BLOCKS, 1.0F, 0.9F);
+        this.swing(InteractionHand.MAIN_HAND, SwingAnimation.DEFAULT, false);
+        this.getLookControl().setLookAt(spot.getX() + 0.5, spot.getY(), spot.getZ() + 0.5);
+        this.campPos = spot;
+        this.command = Command.FOLLOW;
+        tellOwner(Component.translatable("soulfellow.camp.reply.placed"));
+    }
+
+    // Chỗ đặt lửa: trong 4 block quanh com, cách chủ 2–4 block, nền chắc, không có ai đứng.
+    private BlockPos findCampSpot(ServerLevel level, Player owner) {
+        BlockPos best = null;
+        double bestDist = Double.MAX_VALUE;
+        BlockPos center = this.blockPosition();
+        for (BlockPos pos : BlockPos.betweenClosed(center.offset(-4, -1, -4), center.offset(4, 1, 4))) {
+            double toOwner = pos.distSqr(owner.blockPosition());
+            if (toOwner < 4.0 || toOwner > 16.0 || !CompanionCampGoal.standable(level, pos)
+                    || !level.getBlockState(pos).canBeReplaced()
+                    || !level.getEntities((Entity) null, new AABB(pos)).isEmpty()) {
+                continue;
+            }
+            double d = pos.distSqr(center);
+            if (d < bestDist) {
+                bestDist = d;
+                best = pos.immutable();
+            }
+        }
+        return best;
+    }
+
+    // Lấy Lửa trại trong túi, hoặc tự làm nếu đủ nguyên liệu và có Bàn chế tạo.
+    private boolean takeCampfire(ServerLevel level) {
+        for (int i = 0; i < bag.getContainerSize(); i++) {
+            if (bag.getItem(i).is(Items.CAMPFIRE)) {
+                bag.getItem(i).shrink(1);
+                bag.setChanged();
+                return true;
+            }
+        }
+        boolean table = countInBag(s -> s.is(Items.CRAFTING_TABLE)) > 0;
+        if (!table) {
+            for (BlockPos pos : BlockPos.betweenClosed(this.blockPosition().offset(-5, -2, -5), this.blockPosition().offset(5, 2, 5))) {
+                if (level.getBlockState(pos).is(Blocks.CRAFTING_TABLE)) {
+                    table = true;
+                    break;
+                }
+            }
+        }
+        java.util.function.Predicate<ItemStack> log = s -> s.is(ItemTags.LOGS_THAT_BURN);
+        java.util.function.Predicate<ItemStack> stick = s -> s.is(Items.STICK);
+        java.util.function.Predicate<ItemStack> coal = s -> s.is(Items.COAL) || s.is(Items.CHARCOAL);
+        if (!table || countInBag(log) < 3 || countInBag(stick) < 3 || countInBag(coal) < 1) {
+            return false;
+        }
+        takeFromBag(log, 3);
+        takeFromBag(stick, 3);
+        takeFromBag(coal, 1);
+        return true;
+    }
+
+    private int countInBag(java.util.function.Predicate<ItemStack> match) {
+        int count = 0;
+        for (int i = 0; i < bag.getContainerSize(); i++) {
+            if (match.test(bag.getItem(i))) {
+                count += bag.getItem(i).getCount();
+            }
+        }
+        return count;
+    }
+
+    private void takeFromBag(java.util.function.Predicate<ItemStack> match, int amount) {
+        for (int i = 0; i < bag.getContainerSize() && amount > 0; i++) {
+            ItemStack stack = bag.getItem(i);
+            if (match.test(stack)) {
+                int take = Math.min(amount, stack.getCount());
+                stack.shrink(take);
+                amount -= take;
+            }
+        }
+        bag.setChanged();
+    }
+
+    // Mỗi giây: Lửa trại com tự dựng thì dập (phá lấy lại Than củi như người chơi) khi trời sáng hoặc chủ đi khỏi.
+    // Mỗi giây: các Đệm com tự đặt (của nó và Đệm đặt thêm cho chủ) thì thu lại vào túi (như người chơi đánh vỡ Đệm)
+    // khi trời sáng hoặc chủ đi khỏi. Đang có người ngồi thì chờ; ở xa thì thôi.
+    private void tickCampCushion(ServerLevel level) {
+        if (campCushions.isEmpty()) {
+            return;
+        }
+        Player owner = getOwnerPlayer();
+        java.util.Iterator<UUID> it = campCushions.iterator();
+        while (it.hasNext()) {
+            if (!(level.getEntity(it.next()) instanceof net.minecraft.world.entity.decoration.Cushion cushion) || !cushion.isAlive()) {
+                it.remove(); // bị phá / ở chỗ chưa tải
+                continue;
+            }
+            boolean ownerLeft = owner == null || owner.level() != level || owner.distanceToSqr(cushion) > 12.0 * 12.0;
+            if ((isNightTime() && !ownerLeft) || cushion.isVehicle()) {
+                continue; // còn cắm trại, hoặc đang có người ngồi: lát nữa thu
+            }
+            if (this.distanceToSqr(cushion) <= 5.0 * 5.0) {
+                this.getLookControl().setLookAt(cushion);
+                this.swing(InteractionHand.MAIN_HAND, SwingAnimation.DEFAULT, false);
+                ItemStack item = cushion.getPickResult();
+                level.playSound(null, cushion.getX(), cushion.getY(), cushion.getZ(), SoundEvents.WOOL_BREAK, SoundSource.NEUTRAL, 1.0F, 1.0F);
+                cushion.discard();
+                CompanionCrafting.give(this, item);
+            }
+            it.remove();
+        }
+    }
+
+    private void tickCamp(ServerLevel level) {
+        // Đang ngồi Đệm mà không còn cắm trại (vừa vào lại thế giới, bị gọi đi...) thì đứng dậy.
+        if (!campSeated && this.getVehicle() instanceof net.minecraft.world.entity.decoration.Cushion) {
+            this.stopRiding();
+        }
+        tickCampCushion(level);
+        if (campPos == null) {
+            return;
+        }
+        if (!level.getBlockState(campPos).is(BlockTags.CAMPFIRES)) {
+            campPos = null; // chủ đã phá / dập
+            return;
+        }
+        Player owner = getOwnerPlayer();
+        boolean ownerLeft = owner == null || owner.level() != level
+                || owner.distanceToSqr(Vec3.atCenterOf(campPos)) > 12.0 * 12.0;
+        if (isNightTime() && !ownerLeft) {
+            return;
+        }
+        if (this.distanceToSqr(Vec3.atCenterOf(campPos)) <= 5.0 * 5.0) {
+            this.getLookControl().setLookAt(campPos.getX() + 0.5, campPos.getY(), campPos.getZ() + 0.5);
+            this.swing(InteractionHand.MAIN_HAND, SwingAnimation.DEFAULT, false);
+            level.destroyBlock(campPos, true, this);
+            tellOwner(Component.translatable("soulfellow.camp.packed"));
+        }
+        campPos = null; // ở xa thì thôi (không quay lại tìm)
     }
 
     // Chủ ném thuốc Hồi máu tức thì (thuốc ném / thuốc lưu lại) trúng lúc đang gục: dậy ngay.
@@ -988,7 +1239,8 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
         int status = (eating ? STATUS_EATING : 0) | (sheltered ? STATUS_SHELTERED : 0)
                 | (command == Command.STAY ? STATUS_STAYING : 0) | (downedState.isDowned() ? STATUS_DOWNED : 0)
                 | (riseTicks > 0 && riseKind != RiseKind.REVIVE ? STATUS_SUMMONING : 0)
-                | (riseTicks > 0 && riseKind == RiseKind.SUMMON ? STATUS_SLOW_RISE : 0);
+                | (riseTicks > 0 && riseKind == RiseKind.SUMMON ? STATUS_SLOW_RISE : 0)
+                | (resting ? STATUS_RESTING : 0);
         this.entityData.set(DATA_STATUS, (byte) status);
         this.entityData.set(DATA_DOWNED_SECONDS, downedState.isDowned() ? downedState.secondsLeft() : 0);
     }
@@ -1022,10 +1274,13 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
     private void pickUpNearbyItems(ServerLevel level) {
         for (ItemEntity entity : level.getEntitiesOfClass(ItemEntity.class, this.getBoundingBox().inflate(1.0, 0.5, 1.0))) {
             ItemStack stack = entity.getItem();
+            boolean gift = isGiftFromOwner(entity);
             if (entity.isRemoved() || stack.isEmpty() || entity.hasPickUpDelay() || didDrop(entity.getUUID())
-                    || !CompanionPickup.wantsToPickUp(stack) || CompanionPickup.isInHazard(entity)) {
+                    || !(gift || CompanionPickup.wantsToPickUp(stack) || wantsForCamp(stack))
+                    || CompanionPickup.isInHazard(entity, true)) { // đã trong tầm tay: đồ trên Lửa trại vẫn lấy được
                 continue;
             }
+            ItemStack received = stack.copy();
             int before = stack.getCount();
             ItemStack left = bag.addItem(stack.copy());
             int taken = before - left.getCount();
@@ -1034,6 +1289,9 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
             }
             this.take(entity, taken);
             this.onItemPickup(entity);
+            if (gift) {
+                receiveGift(received);
+            }
             stack.shrink(taken);
             if (stack.isEmpty()) {
                 entity.discard();
@@ -1471,6 +1729,14 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
         this.entityData.set(DATA_BOND_TIER, Math.max(0, Math.min(7, tier)));
     }
 
+    public boolean isShowCape() {
+        return this.entityData.get(DATA_SHOW_CAPE);
+    }
+
+    public void setShowCape(boolean show) {
+        this.entityData.set(DATA_SHOW_CAPE, show);
+    }
+
     public boolean isShowBracelet() {
         return this.entityData.get(DATA_SHOW_BRACELET);
     }
@@ -1575,6 +1841,8 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
         this.ownerUuid = player.getUUID();
         if (firstBond) {
             playSummonAnimation(); // lần đầu gọi ra / kết bạn bằng vòng tay
+            ModAdvancements.award(player, ModAdvancements.FIRST_COMPANION);
+            memories.record(CompanionMemories.Kind.MET, currentDay(), "");
         }
         this.command = Command.FOLLOW;
         this.getNavigation().stop();
@@ -1608,8 +1876,17 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
                 .collect(Collectors.joining(",")));
         output.putString("CoreTrait", coreTrait.name());
         output.putInt("Affinity", affinity);
+        bond.save(output);
+        memories.save(output);
+        if (campPos != null) {
+            output.putLong("CampPos", campPos.asLong());
+        }
+        if (!campCushions.isEmpty()) {
+            output.putString("CampCushion", String.join(",", campCushions.stream().map(UUID::toString).toList()));
+        }
         output.putInt("BondTier", getBondTier());
         output.putBoolean("ShowBracelet", isShowBracelet());
+        output.putBoolean("ShowCape", isShowCape());
         hunger.addAdditionalSaveData(output);
         downedState.save(output);
         if (!thrownTrident.isEmpty()) {
@@ -1657,10 +1934,25 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
         String core = input.getStringOr("CoreTrait", "");
         coreTrait = core.isEmpty() ? CoreTrait.fromLegacy(traits) : CoreTrait.fromName(core);
         affinity = Math.max(0, Math.min(MAX_AFFINITY, input.getIntOr("Affinity", 0)));
+        bond.load(input);
+        memories.load(input);
+        long camp = input.getLongOr("CampPos", Long.MIN_VALUE);
+        campPos = camp == Long.MIN_VALUE ? null : BlockPos.of(camp);
+        campCushions.clear();
+        for (String cushionId : input.getStringOr("CampCushion", "").split(",")) {
+            try {
+                if (!cushionId.isEmpty()) {
+                    campCushions.add(UUID.fromString(cushionId));
+                }
+            } catch (IllegalArgumentException ignored) {
+                // mã hỏng thì bỏ
+            }
+        }
         int savedTier = input.getIntOr("BondTier", 0);
         // Có chủ thì ít nhất bậc 1 (sửa cả Companion cũ hoặc đã lỡ lưu bậc 0).
         setBondTier(ownerUuid != null ? Math.max(1, savedTier) : 0);
         setShowBracelet(input.getBooleanOr("ShowBracelet", true));
+        setShowCape(input.getBooleanOr("ShowCape", false));
         hunger.readAdditionalSaveData(input);
         downedState.load(input);
 
@@ -1696,6 +1988,91 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
     public PronounPair getPronouns() { return pronouns; }
     public List<Trait> getTraits() { return List.copyOf(traits); }
     public int getAffinity() { return affinity; }
+
+    // ---------- Hảo cảm và bậc vòng ----------
+
+    // Cộng hảo cảm với chủ (đã nhân tính cách, chặn trần ngày). Đủ ngưỡng thì lên bậc.
+    public void gainAffinity(CompanionBond.Source source, float base) {
+        if (ownerUuid == null || quarantined || !(this.level() instanceof ServerLevel serverLevel)) {
+            return;
+        }
+        int amount = bond.apply(source, base, this, serverLevel.getOverworldClockTime() / 24000L);
+        if (amount <= 0) {
+            return;
+        }
+        affinity = Math.min(MAX_AFFINITY, affinity + amount);
+        checkTierUp(serverLevel);
+    }
+
+    // Lệnh quản trị /companion admin bond: đặt thẳng hảo cảm (chỉ lên bậc, không hạ).
+    public void setAffinity(int value) {
+        affinity = Math.max(0, Math.min(MAX_AFFINITY, value));
+        if (this.level() instanceof ServerLevel serverLevel) {
+            checkTierUp(serverLevel);
+        }
+    }
+
+    // Lên bậc: đổi vòng trên tay Companion và vòng trong túi chủ, hiệu ứng, câu thoại, thành tựu.
+    private void checkTierUp(ServerLevel level) {
+        int target = CompanionBond.tierFor(affinity);
+        if (ownerUuid == null || target <= getBondTier()) {
+            return;
+        }
+        setBondTier(target);
+        touchRegistry();
+        remember(CompanionMemories.Kind.TIER, Integer.toString(target));
+        level.sendParticles(ParticleTypes.SOUL_FIRE_FLAME, this.getX(), this.getY() + 1.0, this.getZ(),
+                30 + target * 5, 0.4, 0.8, 0.4, 0.03);
+        level.sendParticles(ParticleTypes.HAPPY_VILLAGER, this.getX(), this.getY() + 1.2, this.getZ(),
+                10, 0.5, 0.5, 0.5, 0.0);
+        level.playSound(null, this.getX(), this.getY(), this.getZ(), SoundEvents.AMETHYST_BLOCK_CHIME,
+                SoundSource.NEUTRAL, 1.5F, 1.0F);
+        level.playSound(null, this.getX(), this.getY(), this.getZ(), SoundEvents.PLAYER_LEVELUP,
+                SoundSource.NEUTRAL, 0.7F, 1.2F);
+        Player owner = getOwnerPlayer();
+        if (owner == null) {
+            return;
+        }
+        BondBraceletItem.updateTier(owner, companionId, target);
+        tellOwner(Component.translatable("soulfellow.bond.tier_up",
+                Component.translatable("soulfellow.tier." + target)));
+        if (target >= 3) {
+            ModAdvancements.award(owner, ModAdvancements.BOND_IRON);
+        }
+        if (target >= CompanionBond.DIAMOND_TIER) {
+            ModAdvancements.award(owner, ModAdvancements.BOND_DIAMOND);
+            if (target == CompanionBond.DIAMOND_TIER) {
+                owner.sendSystemMessage(Component.translatable("soulfellow.bond.new_slot"));
+            }
+        }
+        if (target >= CompanionBond.MAX_TIER) {
+            ModAdvancements.award(owner, ModAdvancements.BOND_NETHERITE);
+        }
+    }
+
+    // Đồ chủ ném ra (người ném là chủ, đang đứng gần) và là quà / đồ ăn.
+    // Đứng gần để không tính đồ chủ rơi lúc chết (chủ đã hồi sinh ở xa).
+    public boolean isGiftFromOwner(ItemEntity entity) {
+        return ownerUuid != null && entity.getOwner() instanceof Player thrower
+                && ownerUuid.equals(thrower.getUUID()) && thrower.isAlive()
+                && thrower.distanceToSqr(entity) <= 8.0 * 8.0 && CompanionBond.isGift(entity.getItem());
+    }
+
+    // Nhận quà: món đầu tiên trong chồng mới tính (ném cả chồng không được gấp 64 lần).
+    private void receiveGift(ItemStack stack) {
+        float value = CompanionBond.giftValue(stack, this);
+        if (value <= 0.0F) {
+            return;
+        }
+        boolean food = CompanionPickup.isFood(stack) && !stack.is(CompanionBond.GIFTS_LARGE)
+                && !stack.is(CompanionBond.GIFTS_MEDIUM) && !stack.is(CompanionBond.GIFTS_SMALL);
+        int before = affinity;
+        gainAffinity(food ? CompanionBond.Source.FOOD : CompanionBond.Source.GIFT, value);
+        if (affinity > before && this.level() instanceof ServerLevel serverLevel) {
+            serverLevel.sendParticles(ParticleTypes.HEART, this.getX(), this.getY() + 2.0, this.getZ(),
+                    1, 0.2, 0.1, 0.2, 0.0);
+        }
+    }
 
     public Player getOwnerPlayer() {
         return ownerUuid == null ? null : this.level().getPlayerByUUID(ownerUuid);

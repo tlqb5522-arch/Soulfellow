@@ -1,5 +1,6 @@
 package com.tranquoc.soulfellow.command;
 
+import com.tranquoc.soulfellow.registry.ModAdvancements;
 import com.tranquoc.soulfellow.control.Command;
 import com.tranquoc.soulfellow.control.Stance;
 import com.tranquoc.soulfellow.entity.SoulfellowEntity;
@@ -19,13 +20,14 @@ import net.minecraft.server.level.ServerPlayer;
 // Bơi, leo thang đã tự làm khi đi theo, nên "com bơi nào", "com leo lên đây đi" là lệnh Đi theo.
 public final class ChatCommands {
 
-    public enum Intent { FOLLOW, STAY, AGGRESSIVE, DEFENSIVE, HUNGER, UNKNOWN }
+    public enum Intent { FOLLOW, STAY, AGGRESSIVE, DEFENSIVE, HUNGER, CAMP, UNKNOWN }
 
     // Tên gọi chung cho mọi com của chủ.
     private static final String[] GENERIC_NAMES = {"com", "companion"};
 
     // Viết không dấu, thường; so theo nguyên từ. Thứ tự kiểm tra: đói, phòng thủ, tấn công, ở yên, đi theo
     // ("đừng đánh" phải bắt trước "đánh", "đừng đi" phải bắt trước "đi theo").
+    private static final String[] CAMP = {"cam trai", "dung trai", "nhom lua", "dot lua", "camp", "campfire"};
     private static final String[] HUNGER = {"doi khong", "doi chua", "co doi", "an gi chua", "hungry"};
     private static final String[] DEFENSIVE = {"phong thu", "dung danh", "defend", "defensive", "dont attack", "don t attack"};
     private static final String[] AGGRESSIVE = {"tan cong", "danh di", "danh het", "attack", "aggressive", "fight"};
@@ -62,6 +64,9 @@ public final class ChatCommands {
                 server.schedule(server.wrapRunnable(() -> {
                     if (!companion.isRemoved()) {
                         apply(companion, intent);
+                        if (intent != Intent.UNKNOWN) {
+                            ModAdvancements.award(sender, ModAdvancements.TALK);
+                        }
                     }
                 }));
             }
@@ -92,6 +97,7 @@ public final class ChatCommands {
     public static Intent parse(String normalizedRest) {
         String padded = " " + normalizedRest + " ";
         if (containsAny(padded, HUNGER)) return Intent.HUNGER;
+        if (containsAny(padded, CAMP)) return Intent.CAMP;
         if (containsAny(padded, DEFENSIVE)) return Intent.DEFENSIVE;
         if (containsAny(padded, AGGRESSIVE)) return Intent.AGGRESSIVE;
         if (containsAny(padded, STAY)) return Intent.STAY;
@@ -137,6 +143,7 @@ public final class ChatCommands {
                 companion.setStance(Stance.DEFENSIVE);
                 companion.tellOwner(Component.translatable("soulfellow.chat.reply.defensive"));
             }
+            case CAMP -> companion.startCamp();
             case HUNGER -> companion.tellOwner(Component.translatable(hungerKey(companion.getHunger().getFoodLevel())));
             case UNKNOWN -> companion.tellOwner(Component.translatable("soulfellow.chat.reply.unknown"));
         }

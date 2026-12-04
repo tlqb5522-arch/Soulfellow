@@ -21,6 +21,7 @@ public class SoulfellowClient implements ClientModInitializer {
 	public void onInitializeClient() {
 		// Lớp mô hình có khớp khuỷu, gối (thân và giáp); đăng ký trước renderer.
 		ModelLayerRegistry.registerModelLayer(SoulfellowModelLayers.BODY, SoulfellowModelLayers::createBodyLayer);
+		ModelLayerRegistry.registerModelLayer(SoulfellowModelLayers.CAPE, SoulfellowModelLayers::createCapeLayer);
 		ModelLayerRegistry.registerArmorModelLayers(SoulfellowModelLayers.ARMOR, SoulfellowModelLayers::createArmorLayers);
 		EntityRenderers.register(ModEntities.SOULFELLOW, SoulfellowRenderer::new);
 		MenuScreens.register(ModMenus.SOULFELLOW, SoulfellowScreen::new);

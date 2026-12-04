@@ -35,6 +35,11 @@ import com.tranquoc.soulfellow.registry.ModEntities;
 import com.tranquoc.soulfellow.registry.RecordState;
 import com.tranquoc.soulfellow.command.ChatCommands;
 import com.tranquoc.soulfellow.entity.BagKeeper;
+import com.tranquoc.soulfellow.entity.CompanionBond;
+import com.tranquoc.soulfellow.command.ChatCommands;
+import com.tranquoc.soulfellow.entity.CompanionMemories;
+import net.minecraft.network.chat.Component;
+import net.minecraft.util.RandomSource;
 import java.util.List;
 import java.util.UUID;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
@@ -1378,6 +1383,151 @@ public class SoulfellowGameTest {
         helper.assertTrue(BagKeeper.isSurplus(companion, new ItemStack(Items.ARROW)), "Arrows are surplus without a bow");
         companion.getBag().addItem(new ItemStack(Items.BOW));
         helper.assertFalse(BagKeeper.isSurplus(companion, new ItemStack(Items.ARROW)), "Arrows are kept with a bow");
+        helper.succeed();
+    }
+    @GameTest
+    public void bondTierThresholds(GameTestHelper helper) {
+        helper.assertValueEqual(CompanionBond.tierFor(0), 1, "0 is Wood");
+        helper.assertValueEqual(CompanionBond.tierFor(49), 1, "49 is Wood");
+        helper.assertValueEqual(CompanionBond.tierFor(50), 2, "50 is Copper");
+        helper.assertValueEqual(CompanionBond.tierFor(649), 5, "649 is Emerald");
+        helper.assertValueEqual(CompanionBond.tierFor(650), 6, "650 is Diamond");
+        helper.assertValueEqual(CompanionBond.tierFor(1000), 7, "1000 is Netherite");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void bondTraitMultiplier(GameTestHelper helper) {
+        helper.assertTrue(Math.abs(CompanionBond.multiplier(TraitView.of()) - 1.0F) < 1.0E-4, "No trait = x1");
+        helper.assertTrue(CompanionBond.multiplier(TraitView.of(Trait.FRIENDLY)) > 1.4F, "Friendly gains faster");
+        helper.assertTrue(CompanionBond.multiplier(TraitView.of(Trait.GRUMPY)) < 0.8F, "Grumpy gains slower");
+        helper.assertTrue(CompanionBond.multiplier(TraitView.withLevel(Trait.GRUMPY, TraitLevel.MORE))
+                < CompanionBond.multiplier(TraitView.withLevel(Trait.GRUMPY, TraitLevel.LESS)), "More Grumpy is slower than Less");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void bondGiftDailyCap(GameTestHelper helper) {
+        CompanionBond bond = new CompanionBond();
+        TraitView plain = TraitView.of();
+        int total = 0;
+        for (int i = 0; i < 10; i++) {
+            total += bond.apply(CompanionBond.Source.GIFT, 12.0F, plain, 0L);
+        }
+        helper.assertValueEqual(total, 25, "Gifts capped at 25 per day");
+        helper.assertValueEqual(bond.apply(CompanionBond.Source.GIFT, 12.0F, plain, 1L), 12, "Cap resets next day");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void bondKeepsFractions(GameTestHelper helper) {
+        CompanionBond bond = new CompanionBond();
+        TraitView grumpy = TraitView.of(Trait.GRUMPY); // x0.7
+        int total = 0;
+        for (int i = 0; i < 10; i++) {
+            total += bond.apply(CompanionBond.Source.TIME, 1.0F, grumpy, 0L);
+        }
+        helper.assertTrue(total >= 6 && total <= 7, "10 x 0.7 should give about 7, got " + total);
+        helper.succeed();
+    }
+
+    @GameTest
+    public void bondGiftValues(GameTestHelper helper) {
+        TraitView plain = TraitView.of();
+        helper.assertTrue(CompanionBond.giftValue(new ItemStack(Items.DIAMOND), plain) > CompanionBond.giftValue(new ItemStack(Items.EMERALD), plain),
+                "Diamond is worth more than Emerald");
+        helper.assertTrue(CompanionBond.giftValue(new ItemStack(Items.POPPY), plain) > 0.0F, "Flowers are gifts");
+        helper.assertTrue(CompanionBond.giftValue(new ItemStack(Items.BREAD), plain) > 0.0F, "Food is a gift");
+        helper.assertTrue(CompanionBond.giftValue(new ItemStack(Items.COBBLESTONE), plain) == 0.0F, "Cobblestone is not a gift");
+        helper.assertTrue(CompanionBond.giftValue(new ItemStack(Items.BEEF), TraitView.of(Trait.PICKY)) == 0.0F, "Picky does not care for raw meat");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void bondTierOnlyGoesUp(GameTestHelper helper) {
+        Player owner = helper.makeMockPlayer(GameType.SURVIVAL);
+        SoulfellowEntity companion = ownedCompanion(helper, owner);
+        companion.setAffinity(650);
+        helper.assertValueEqual(companion.getBondTier(), 6, "650 affection = Diamond");
+        companion.setAffinity(10);
+        helper.assertValueEqual(companion.getBondTier(), 6, "Tier never goes down");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void diamondOpensSecondSlot(GameTestHelper helper) {
+        Player owner = helper.makeMockPlayer(GameType.SURVIVAL);
+        SoulfellowEntity companion = ownedCompanion(helper, owner);
+        helper.succeedWhen(() -> {
+            helper.assertTrue(registry(helper).getRecord(companion.getCompanionId()) != null, "registered");
+            helper.assertValueEqual(registry(helper).companionSlots(owner.getUUID()), 1, "One slot before Diamond");
+            companion.setAffinity(650);
+            registry(helper).touch(companion);
+            helper.assertValueEqual(registry(helper).companionSlots(owner.getUUID()), 2, "Diamond opens a second slot");
+            helper.assertTrue(registry(helper).hasFreeSlot(owner.getUUID()), "Room for one more");
+        });
+    }
+
+    @GameTest
+    public void bondSaveLoad(GameTestHelper helper) {
+        Player owner = helper.makeMockPlayer(GameType.SURVIVAL);
+        SoulfellowEntity original = ownedCompanion(helper, owner);
+        original.setAffinity(320);
+        SoulfellowEntity copy = loadCopy(helper, save(helper, original));
+        helper.assertValueEqual(copy.getAffinity(), 320, "affection");
+        helper.assertValueEqual(copy.getBondTier(), 4, "Gold tier");
+        helper.succeed();
+    }
+    @GameTest
+    public void campChatIntent(GameTestHelper helper) {
+        helper.assertValueEqual(ChatCommands.parse(ChatCommands.normalize("cắm trại đi")), ChatCommands.Intent.CAMP, "cắm trại");
+        helper.assertValueEqual(ChatCommands.parse(ChatCommands.normalize("dựng trại ở đây")), ChatCommands.Intent.CAMP, "dựng trại");
+        helper.assertValueEqual(ChatCommands.parse(ChatCommands.normalize("đứng đây")), ChatCommands.Intent.STAY, "đứng đây vẫn là ở yên");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void memoryToldBeforeLegend(GameTestHelper helper) {
+        CompanionMemories memories = new CompanionMemories();
+        memories.record(CompanionMemories.Kind.MET, 2L, "");
+        java.util.List<Component> story = memories.nextStory(RandomSource.create(1L), TraitView.of(), 5L);
+        helper.assertValueEqual(story.size(), 3, "Opening line + 2 memory lines");
+        helper.assertTrue(memories.memories().get(0).told(), "Memory marked as told");
+        helper.assertValueEqual(memories.storiesOn(5L), 1, "One story tonight");
+        helper.assertValueEqual(memories.storiesOn(6L), 0, "New night, no stories yet");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void legendWhenNoMemories(GameTestHelper helper) {
+        CompanionMemories memories = new CompanionMemories();
+        java.util.List<Component> story = memories.nextStory(RandomSource.create(1L), TraitView.of(Trait.TALKATIVE), 0L);
+        helper.assertValueEqual(story.size(), 4, "Opening line + 3 legend lines");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void onceMemoriesRecordedOnce(GameTestHelper helper) {
+        CompanionMemories memories = new CompanionMemories();
+        memories.record(CompanionMemories.Kind.NETHER, 1L, "");
+        memories.record(CompanionMemories.Kind.NETHER, 3L, "");
+        memories.record(CompanionMemories.Kind.RESCUED, 4L, "");
+        memories.record(CompanionMemories.Kind.RESCUED, 5L, "");
+        helper.assertValueEqual(memories.memories().size(), 3, "Nether once, rescued twice");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void memoriesSaveLoad(GameTestHelper helper) {
+        Player owner = helper.makeMockPlayer(GameType.SURVIVAL);
+        SoulfellowEntity original = ownedCompanion(helper, owner);
+        original.getMemories().record(CompanionMemories.Kind.BOSS, 7L, "entity.minecraft.wither");
+        original.setShowCape(true);
+        SoulfellowEntity copy = loadCopy(helper, save(helper, original));
+        helper.assertTrue(copy.getMemories().memories().stream()
+                .anyMatch(m -> m.kind() == CompanionMemories.Kind.BOSS && m.day() == 7L
+                        && m.arg().equals("entity.minecraft.wither")), "Boss memory kept");
+        helper.assertTrue(copy.isShowCape(), "Cape kept");
         helper.succeed();
     }
 }

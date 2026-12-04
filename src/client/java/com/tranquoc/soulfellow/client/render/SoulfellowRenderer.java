@@ -17,6 +17,8 @@ import net.minecraft.world.item.CrossbowItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.ItemUseAnimation;
 import net.minecraft.world.item.Items;
+import java.util.Map;
+import java.util.WeakHashMap;
 
 public class SoulfellowRenderer
         extends HumanoidMobRenderer<SoulfellowEntity, SoulfellowRenderState, HumanoidModel<SoulfellowRenderState>> {
@@ -28,10 +30,14 @@ public class SoulfellowRenderer
         // Lớp vẽ giáp, làm giống AbstractZombieRenderer của game.
         // Vòng tay vẽ trước giáp, nên giáp ngực có tay áo sẽ che vòng.
         this.addLayer(new BondBraceletLayer(this));
+        this.addLayer(new SoulfellowCapeLayer(this, context));
         ArmorModelSet<HumanoidModel<SoulfellowRenderState>> armor =
                 ArmorModelSet.bake(SoulfellowModelLayers.ARMOR, context.getModelSet(), SoulfellowModel::new);
         this.addLayer(new HumanoidArmorLayer<>(this, armor, armor, context.getEquipmentRenderer()));
     }
+
+    // Trạng thái áo choàng của từng Companion (mất khi Companion bị gỡ khỏi thế giới).
+    private static final Map<SoulfellowEntity, CapePhysics> CAPES = new WeakHashMap<>();
 
     @Override
     public SoulfellowRenderState createRenderState() {
@@ -46,6 +52,10 @@ public class SoulfellowRenderer
         state.showBracelet = entity.isShowBracelet();
         state.kneel = entity.getKneelAmount(partialTicks);
         state.kneelHeadUp = entity.isKneelHeadUp();
+        state.showCape = entity.isShowCape();
+        if (state.showCape) {
+            CAPES.computeIfAbsent(entity, e -> new CapePhysics()).update(entity, state, partialTicks);
+        }
     }
 
     @Override

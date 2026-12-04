@@ -1,6 +1,7 @@
 package com.tranquoc.soulfellow.command;
 
 import com.mojang.brigadier.CommandDispatcher;
+import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.brigadier.suggestion.SuggestionProvider;
@@ -77,6 +78,9 @@ public final class CompanionCommands {
                                 .then(Commands.literal("defensive")
                                         .executes(ctx -> setStance(ctx.getSource(),
                                                 StringArgumentType.getString(ctx, "id"), Stance.DEFENSIVE)))))
+                .then(Commands.literal("cape")
+                        .then(Commands.argument("id", StringArgumentType.word()).suggests(OWN_IDS)
+                                .executes(ctx -> toggleCape(ctx.getSource(), StringArgumentType.getString(ctx, "id")))))
                 .then(Commands.literal("debug")
                         .executes(ctx -> toggleDebug(ctx.getSource())))
                 .then(Commands.literal("admin")
@@ -90,7 +94,13 @@ public final class CompanionCommands {
                                                         StringArgumentType.getString(ctx, "id"),
                                                         EntityArgument.getPlayer(ctx, "player"))))))
                         .then(Commands.literal("purge")
-                                .executes(ctx -> purge(ctx.getSource())))));
+                                .executes(ctx -> purge(ctx.getSource())))
+                        .then(Commands.literal("bond")
+                                .then(Commands.argument("id", StringArgumentType.word()).suggests(ALL_IDS)
+                                        .then(Commands.argument("affinity", IntegerArgumentType.integer(0, SoulfellowEntity.MAX_AFFINITY))
+                                                .executes(ctx -> setBond(ctx.getSource(),
+                                                        StringArgumentType.getString(ctx, "id"),
+                                                        IntegerArgumentType.getInteger(ctx, "affinity"))))))));
     }
 
     // ---------- Lệnh cho người chơi ----------
@@ -178,6 +188,26 @@ public final class CompanionCommands {
         return 1;
     }
 
+    // Thử áo choàng (texture: assets/soulfellow/textures/entity/cape/cape.png).
+    private static int toggleCape(CommandSourceStack source, String input) throws CommandSyntaxException {
+        ServerPlayer player = source.getPlayerOrException();
+        MinecraftServer server = source.getServer();
+        CompanionRegistry registry = CompanionRegistry.get(server);
+        CompanionRecord record = resolve(source, registry, input, player.getUUID());
+        if (record == null) {
+            return 0;
+        }
+        SoulfellowEntity companion = registry.findLoaded(server, record.companionId());
+        if (companion == null) {
+            source.sendFailure(Component.translatable("soulfellow.command.not_loaded"));
+            return 0;
+        }
+        companion.setShowCape(!companion.isShowCape());
+        source.sendSuccess(() -> Component.translatable(companion.isShowCape()
+                ? "soulfellow.command.cape_on" : "soulfellow.command.cape_off", companion.getDisplayName()), false);
+        return 1;
+    }
+
     private static int toggleDebug(CommandSourceStack source) throws CommandSyntaxException {
         ServerPlayer player = source.getPlayerOrException();
         boolean on;
@@ -222,6 +252,25 @@ public final class CompanionCommands {
         registry.touch(companion);
         source.sendSuccess(() -> Component.translatable("soulfellow.command.new_owner",
                 companion.getDisplayName(), newOwner.getName()), true);
+        return 1;
+    }
+
+    // Đặt thẳng hảo cảm để thử lên bậc (bậc chỉ lên, không xuống).
+    private static int setBond(CommandSourceStack source, String input, int value) {
+        MinecraftServer server = source.getServer();
+        CompanionRegistry registry = CompanionRegistry.get(server);
+        CompanionRecord record = resolve(source, registry, input, null);
+        if (record == null) {
+            return 0;
+        }
+        SoulfellowEntity companion = registry.findLoaded(server, record.companionId());
+        if (companion == null) {
+            source.sendFailure(Component.translatable("soulfellow.command.not_loaded"));
+            return 0;
+        }
+        companion.setAffinity(value);
+        source.sendSuccess(() -> Component.translatable("soulfellow.command.bond_set",
+                companion.getDisplayName(), companion.getAffinity(), companion.getBondTier()), true);
         return 1;
     }
 
