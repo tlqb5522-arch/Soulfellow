@@ -198,6 +198,8 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
     private final ThrowableControl throwableControl = new ThrowableControl(this);
     // Beta 1: chống rơi bằng Xô nước, Xô tuyết bột, khối đệm, Cầu gió; dập lửa bằng xô; múc nước.
     private final com.tranquoc.soulfellow.ai.CompanionClutch clutch = new com.tranquoc.soulfellow.ai.CompanionClutch(this);
+    // Beta 1: cầm Vật tổ bất tử lên tay phụ khi nguy.
+    private final com.tranquoc.soulfellow.ai.TotemControl totemControl = new com.tranquoc.soulfellow.ai.TotemControl(this);
     // A2c: đinh ba đang bay (Loyalty). Đinh ba về tới nơi thì game xóa nó; Companion cầm lại bản lưu này.
     private ItemStack thrownTrident = ItemStack.EMPTY;
     private ThrownTrident thrownTridentEntity;
@@ -450,6 +452,8 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
         this.goalSelector.addGoal(0, new CompanionDoorGoal(this)); // A8a: tự mở / đóng cửa
         // A3i: đang cháy thì tìm nước, rơi vào lava thì leo lên bờ.
         this.goalSelector.addGoal(0, new CompanionExtinguishGoal(this));
+        // Beta 1: Hộ vệ chắn tên cho chủ; chủ ngồi núp sát com thì com giơ khiên che cả hai.
+        this.goalSelector.addGoal(0, new com.tranquoc.soulfellow.ai.CompanionCoverGoal(this));
         // A3a: tránh creeper đang rít — ưu tiên trên mọi goal di chuyển khác.
         this.goalSelector.addGoal(-1, new CompanionAvoidCreeperGoal(this));
         // A6c: gặp Warden thì lùi xa, không đánh.
@@ -543,6 +547,9 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
             updateUseItemSlowdown();
             if (!downedState.isDowned() && this.level() instanceof ServerLevel clutchLevel) {
                 clutch.tickFalling(clutchLevel); // trước khi di chuyển: kịp đổ nước / đặt khối trước khi chạm đất
+                if (ownerUuid != null && !eating) {
+                    totemControl.tick(clutchLevel); // trước khi bị đánh / chạm đất trong tick này
+                }
             }
         }
 
@@ -608,6 +615,14 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
                 if (this.level() instanceof ServerLevel breadLevel && this.getTarget() == null && !downedState.isDowned()) {
                     if (!CompanionCrafting.craftStrawBeds(this, breadLevel)) {
                         CompanionCrafting.makeBread(this, breadLevel, SoulfellowConfig.get().camp.cookedStock);
+                    }
+                    // Beta 1: Khiên vỡ thì làm lại ngay khi còn Sắt (cả com Hộ vệ không làm việc ban ngày).
+                    if (this.getOffhandItem().isEmpty() && this.tickCount % 100 == 0) {
+                        ItemStack shield = CompanionProgression.craftShieldIfMissing(this, breadLevel);
+                        if (!shield.isEmpty()) {
+                            tellOwner(CompanionProgression.craftedMessage(shield));
+                            autoEquip();
+                        }
                     }
                 }
                 tickWorkAsk();
@@ -1271,6 +1286,9 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
     // (LambDynamicLights...) thì com sáng như người chơi cầm đuốc. Gặp địch là đổi lại Khiên ngay.
     private void tickTorchHand() {
         ItemStack off = this.getOffhandItem();
+        if (off.is(Items.TOTEM_OF_UNDYING)) {
+            return; // Beta 1: đang cầm Vật tổ lúc nguy (TotemControl), không đổi sang Đuốc
+        }
         boolean holding = off.is(Items.TORCH);
         if (holding && (this.getTarget() != null || this.isInWater() || isDowned())) {
             offhandFromBag(s -> s.has(DataComponents.BLOCKS_ATTACKS));
@@ -1290,7 +1308,7 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
     }
 
     // Đổi món tay trái với món đầu tiên trong túi khớp điều kiện; không có thì cất món tay trái vào ô trống.
-    private void offhandFromBag(java.util.function.Predicate<ItemStack> match) {
+    public void offhandFromBag(java.util.function.Predicate<ItemStack> match) {
         ItemStack off = this.getOffhandItem();
         int slot = -1;
         int empty = -1;
@@ -2180,6 +2198,7 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
 
     public ShieldControl getShieldControl() { return shieldControl; }
     public com.tranquoc.soulfellow.ai.CompanionClutch getClutch() { return clutch; }
+    public com.tranquoc.soulfellow.ai.TotemControl getTotemControl() { return totemControl; }
     public WeaponSwitcher getWeaponSwitcher() { return weaponSwitcher; }
 
     @Override

@@ -170,6 +170,14 @@ public final class CompanionProgression {
         return false;
     }
 
+    // Beta 1: Khiên vỡ thì làm lại (mọi com, kể cả Hộ vệ không làm việc ban ngày): 1 thỏi Sắt + 6 Ván, cần Bàn chế tạo.
+    public static ItemStack craftShieldIfMissing(SoulfellowEntity companion, ServerLevel level) {
+        if (hasShield(companion) || count(companion, IRON) < 1) {
+            return ItemStack.EMPTY;
+        }
+        return craft(companion, level, "MIMMMM M ", 3, 3, PLANK, IRON, s -> s.has(DataComponents.BLOCKS_ATTACKS));
+    }
+
     // Xô rỗng, Xô nước hoặc Xô tuyết bột.
     public static boolean hasBucket(SoulfellowEntity companion) {
         for (ItemStack stack : allItems(companion)) {

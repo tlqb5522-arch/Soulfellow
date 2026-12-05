@@ -21,6 +21,7 @@ public final class BagKeeper {
     public static int value(ItemStack stack) {
         return switch (ItemKnowledge.role(stack)) {
             case REVIVAL_ITEM -> 100;
+            case RESERVED -> 95; // Beta 1: Vật tổ, Cánh cứng, Ngọc Ender...: đồ quý, không bao giờ bỏ để nhặt đồ khác
             case EMERGENCY_FOOD -> 90;
             case WEAPON -> 80;
             case ARMOR -> 70;

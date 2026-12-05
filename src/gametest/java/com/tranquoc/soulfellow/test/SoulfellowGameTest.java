@@ -2066,4 +2066,38 @@ public class SoulfellowGameTest {
                 Enchantments.FEATHER_FALLING) == 2, "Wears the Feather Falling boots");
         helper.succeed();
     }
+
+    // ---------- Beta 1: Vật tổ, Khiên ----------
+
+    @GameTest
+    public void totemSavesFromLethalHit(GameTestHelper helper) {
+        Player owner = helper.makeMockPlayer(GameType.SURVIVAL);
+        SoulfellowEntity c = ownedCompanion(helper, owner);
+        c.getBag().clearContent();
+        c.setItemSlot(EquipmentSlot.OFFHAND, new ItemStack(Items.SHIELD));
+        c.getBag().addItem(new ItemStack(Items.TOTEM_OF_UNDYING));
+        c.setHealth(4.0F);
+        c.getTotemControl().tick(helper.getLevel());
+        helper.assertTrue(c.getOffhandItem().is(Items.TOTEM_OF_UNDYING), "Low health: totem goes to the off hand");
+        helper.assertTrue(com.tranquoc.soulfellow.entity.CompanionCrafting.count(c.getBag(), s -> s.is(Items.SHIELD)) == 1,
+                "Shield is put in the bag");
+        c.hurtServer(helper.getLevel(), helper.getLevel().damageSources().generic(), 50.0F);
+        helper.assertTrue(c.isAlive() && !c.isDowned() && !c.getOffhandItem().is(Items.TOTEM_OF_UNDYING),
+                "Totem used up like a player's: alive, not downed");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void remakesBrokenShield(GameTestHelper helper) {
+        Player owner = helper.makeMockPlayer(GameType.SURVIVAL);
+        SoulfellowEntity c = ownedCompanion(helper, owner);
+        c.getBag().clearContent();
+        c.setItemSlot(EquipmentSlot.OFFHAND, ItemStack.EMPTY);
+        c.getBag().addItem(new ItemStack(Items.CRAFTING_TABLE));
+        c.getBag().addItem(new ItemStack(Items.IRON_INGOT));
+        c.getBag().addItem(new ItemStack(Items.OAK_PLANKS, 6));
+        ItemStack made = com.tranquoc.soulfellow.entity.CompanionProgression.craftShieldIfMissing(c, helper.getLevel());
+        helper.assertTrue(made.has(net.minecraft.core.component.DataComponents.BLOCKS_ATTACKS), "Makes a new shield from 1 iron and 6 planks");
+        helper.succeed();
+    }
 }

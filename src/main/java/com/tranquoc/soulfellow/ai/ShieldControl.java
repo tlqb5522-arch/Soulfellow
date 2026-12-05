@@ -50,6 +50,16 @@ public class ShieldControl {
         this.companion = companion;
     }
 
+    // Beta 1: che cho chủ (CompanionCoverGoal) báo mỗi tick "giơ khiên về phía con này" (kẻ đang ngắm bắn chủ,
+    // hoặc quái khi chủ ngồi núp sau mình). Đỡ như đỡ tên: luôn giơ, không nhịn để chém.
+    private Entity coverSource;
+    private int coverTick = -100;
+
+    public void coverFrom(Entity source) {
+        this.coverSource = source;
+        this.coverTick = companion.tickCount;
+    }
+
     // A3b: goal tránh creeper báo "đứng lại đỡ vụ nổ của con này" (gọi mỗi tick).
     public void braceAgainst(Creeper creeper) {
         this.braceTarget = creeper;
@@ -184,6 +194,12 @@ public class ShieldControl {
             return Threat.EXPLOSION;
         }
         braceTarget = null;
+
+        if (coverSource != null && coverSource.isAlive() && companion.tickCount - coverTick <= 1) {
+            threatSource = coverSource;
+            return Threat.PROJECTILE;
+        }
+        coverSource = null;
 
         // Tên, cầu lửa... đang bay về phía mình (không tính của chủ và của Companion).
         double range = CombatStyle.projectileWatchRange(companion);
