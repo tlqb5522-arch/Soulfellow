@@ -22,7 +22,7 @@ import net.minecraft.server.level.ServerPlayer;
 public final class ChatCommands {
 
     public enum Intent { FOLLOW, STAY, AGGRESSIVE, DEFENSIVE, HUNGER, CAMP, SHELTER, WORK, WORK_STOP,
-        ROLE_MINER, ROLE_BUILDER, ROLE_NONE, ROLE_AUTO, UNKNOWN }
+        ROLE_MINER, ROLE_BUILDER, ROLE_GUARD, ROLE_AUTO, UNKNOWN }
 
     // Tên gọi chung cho mọi com của chủ.
     private static final String[] GENERIC_NAMES = {"com", "companion"};
@@ -39,7 +39,8 @@ public final class ChatCommands {
     // Vai trò (có tác dụng khi có từ 2 com): "<tên> làm thợ mỏ", "com tự chia việc".
     private static final String[] ROLE_MINER = {"tho mo", "miner"};
     private static final String[] ROLE_BUILDER = {"tho xay", "builder"};
-    private static final String[] ROLE_NONE = {"bo vai tro", "khong vai tro", "no role"};
+    // Không còn "không vai trò": bỏ vai trò = làm Hộ vệ.
+    private static final String[] ROLE_GUARD = {"ho ve", "guard role", "be a guard", "bo vai tro", "khong vai tro", "no role"};
     private static final String[] ROLE_AUTO = {"tu chia", "chia viec", "chia vai tro", "auto role"};
     private static final String[] HUNGER = {"doi khong", "doi chua", "co doi", "an gi chua", "hungry"};
     private static final String[] DEFENSIVE = {"phong thu", "dung danh", "defend", "defensive", "dont attack", "don t attack"};
@@ -111,7 +112,7 @@ public final class ChatCommands {
         String padded = " " + normalizedRest + " ";
         if (containsAny(padded, HUNGER)) return Intent.HUNGER;
         if (containsAny(padded, ROLE_AUTO)) return Intent.ROLE_AUTO;
-        if (containsAny(padded, ROLE_NONE)) return Intent.ROLE_NONE;
+        if (containsAny(padded, ROLE_GUARD)) return Intent.ROLE_GUARD;
         if (containsAny(padded, ROLE_MINER)) return Intent.ROLE_MINER;
         if (containsAny(padded, ROLE_BUILDER)) return Intent.ROLE_BUILDER;
         if (containsAny(padded, SHELTER)) return Intent.SHELTER;
@@ -180,7 +181,7 @@ public final class ChatCommands {
             }
             case ROLE_MINER -> assignRole(companion, CompanionRole.MINER, true);
             case ROLE_BUILDER -> assignRole(companion, CompanionRole.BUILDER, true);
-            case ROLE_NONE -> assignRole(companion, CompanionRole.NONE, true);
+            case ROLE_GUARD -> assignRole(companion, CompanionRole.GUARD, true);
             case ROLE_AUTO -> assignRole(companion, companion.getRole(), false);
             case HUNGER -> companion.tellOwner(Component.translatable(hungerKey(companion.getHunger().getFoodLevel())));
             case UNKNOWN -> companion.tellOwner(Component.translatable("soulfellow.chat.reply.unknown"));

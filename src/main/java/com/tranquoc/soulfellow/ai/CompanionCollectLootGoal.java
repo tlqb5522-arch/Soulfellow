@@ -62,7 +62,8 @@ public class CompanionCollectLootGoal extends Goal {
         List<ItemEntity> candidates = new ArrayList<>();
         for (ItemEntity entity : companion.level().getEntitiesOfClass(ItemEntity.class, companion.getBoundingBox().inflate(SEARCH))) {
             if (!entity.isAlive() || entity.hasPickUpDelay()
-                    || !(CompanionPickup.wantsToPickUp(entity.getItem()) || companion.isGiftFromOwner(entity))
+                    || !(CompanionPickup.wantsToPickUp(entity.getItem()) || companion.isGiftFromOwner(entity)
+                            || companion.wantsForCamp(entity.getItem())) // Que, Hạt giống, Hoa từ cây cỏ vừa đập
                     || companion.didDrop(entity.getUUID()) || CompanionPickup.isInHazard(entity)
                     || !BagKeeper.canTake(companion.getBag(), entity.getItem())) {
                 continue;

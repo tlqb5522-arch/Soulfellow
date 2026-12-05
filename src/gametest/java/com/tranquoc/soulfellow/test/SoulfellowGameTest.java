@@ -1625,7 +1625,8 @@ public class SoulfellowGameTest {
         helper.assertTrue(p.apply("làm thợ mỏ nhé") == com.tranquoc.soulfellow.command.ChatCommands.Intent.ROLE_MINER, "thợ mỏ");
         helper.assertTrue(p.apply("làm thợ xây đi") == com.tranquoc.soulfellow.command.ChatCommands.Intent.ROLE_BUILDER, "thợ xây");
         helper.assertTrue(p.apply("tự chia việc đi") == com.tranquoc.soulfellow.command.ChatCommands.Intent.ROLE_AUTO, "tự chia");
-        helper.assertTrue(p.apply("bỏ vai trò") == com.tranquoc.soulfellow.command.ChatCommands.Intent.ROLE_NONE, "bỏ vai trò");
+        helper.assertTrue(p.apply("làm hộ vệ") == com.tranquoc.soulfellow.command.ChatCommands.Intent.ROLE_GUARD, "hộ vệ");
+        helper.assertTrue(p.apply("bỏ vai trò") == com.tranquoc.soulfellow.command.ChatCommands.Intent.ROLE_GUARD, "bỏ vai trò = Hộ vệ");
         helper.assertTrue(p.apply("làm việc đi") == com.tranquoc.soulfellow.command.ChatCommands.Intent.WORK, "làm việc vẫn là WORK");
         helper.assertTrue(p.apply("dựng chòi đi") == com.tranquoc.soulfellow.command.ChatCommands.Intent.SHELTER, "dựng chòi vẫn là SHELTER");
         helper.succeed();
@@ -1640,7 +1641,8 @@ public class SoulfellowGameTest {
         var split = com.tranquoc.soulfellow.ai.CompanionRoles.autoSplit(traits, List.of(none, none), false, false);
         helper.assertTrue(split.equals(List.of(miner, builder)), "Diligent + Sharp-eyed mines, Handy + Tidy builds, got " + split);
         split = com.tranquoc.soulfellow.ai.CompanionRoles.autoSplit(traits, List.of(none, none), true, false);
-        helper.assertTrue(split.equals(List.of(miner, none)), "Owner already chose a Builder, got " + split);
+        helper.assertTrue(split.equals(List.of(miner, com.tranquoc.soulfellow.entity.CompanionRole.GUARD)),
+                "Owner already chose a Builder: the other becomes a Guard, got " + split);
         split = com.tranquoc.soulfellow.ai.CompanionRoles.autoSplit(List.of(TraitView.of(), TraitView.of()),
                 List.of(builder, none), false, false);
         helper.assertTrue(split.equals(List.of(builder, miner)), "Current Builder keeps the role, got " + split);
@@ -1676,11 +1678,13 @@ public class SoulfellowGameTest {
     public void thirdCompanionOnlyFollows(GameTestHelper helper) {
         Player owner = helper.makeMockPlayer(GameType.SURVIVAL);
         List<SoulfellowEntity> t = team(helper, owner, 3);
-        helper.assertTrue(countRole(t, com.tranquoc.soulfellow.entity.CompanionRole.NONE) == 1, "Third companion has no role");
+        helper.assertTrue(countRole(t, com.tranquoc.soulfellow.entity.CompanionRole.GUARD) == 1, "Third companion is a Guard");
+        helper.assertTrue(countRole(t, com.tranquoc.soulfellow.entity.CompanionRole.NONE) == 0, "Nobody is left without a role");
         for (SoulfellowEntity c : t) {
-            if (c.getRole() == com.tranquoc.soulfellow.entity.CompanionRole.NONE) {
+            if (c.getRole() == com.tranquoc.soulfellow.entity.CompanionRole.GUARD) {
                 helper.assertTrue(!c.worksInTeam() && !c.hasBuildDuty() && !c.hasMineDuty(),
-                        "No role: only follows, guards, picks up");
+                        "Guard: follows, guards, picks up; no daytime work");
+                helper.assertTrue(c.getShownRole() == com.tranquoc.soulfellow.entity.CompanionRole.GUARD, "[Guard] by the name");
             }
         }
         helper.succeed();
@@ -1825,6 +1829,84 @@ public class SoulfellowGameTest {
                 helper.getLevel().getBlockState(ore), null), "Ore showing only from below (ceiling) is mined like a player");
         helper.assertFalse(com.tranquoc.soulfellow.ai.CompanionWorkGoal.isMineable(helper.getLevel(), stone,
                 helper.getLevel().getBlockState(stone), null), "Plain stone ceiling is left alone");
+        helper.succeed();
+    }
+
+    // ---------- Thợ mỏ chia thỏi ----------
+
+    @GameTest
+    public void minerSharesSpareIngots(GameTestHelper helper) {
+        Player owner = helper.makeMockPlayer(GameType.SURVIVAL);
+        List<SoulfellowEntity> t = team(helper, owner, 2);
+        SoulfellowEntity miner = t.get(0);
+        SoulfellowEntity builder = t.get(1);
+        miner.setRole(com.tranquoc.soulfellow.entity.CompanionRole.MINER, true);
+        builder.setRole(com.tranquoc.soulfellow.entity.CompanionRole.BUILDER, true);
+        miner.getBag().clearContent();
+        builder.getBag().clearContent();
+        int own = com.tranquoc.soulfellow.entity.CompanionProgression.copperNeeded(miner);
+        miner.getBag().addItem(new ItemStack(Items.COPPER_INGOT, own + 5));
+        miner.getBag().addItem(new ItemStack(Items.IRON_INGOT, 3));
+        helper.assertTrue(com.tranquoc.soulfellow.ai.CompanionShareGoal.copperToGive(miner, builder) == 5,
+                "Miner keeps what its own gear needs and shares the rest");
+        helper.assertTrue(com.tranquoc.soulfellow.ai.CompanionShareGoal.ironToGive(miner, builder) == 1,
+                "One iron for the Builder's shield");
+        builder.getBag().addItem(new ItemStack(Items.IRON_INGOT));
+        helper.assertTrue(com.tranquoc.soulfellow.ai.CompanionShareGoal.ironToGive(miner, builder) == 0,
+                "Builder already has iron: none");
+        helper.succeed();
+    }
+
+    // ---------- Đặt khối lên cỏ, hoa ----------
+
+    @GameTest
+    public void placesOverGrassAndFlowers(GameTestHelper helper) {
+        floor(helper);
+        // Hoa, cỏ chỉ sống trên đất: nền đá thì đặt khối bên cạnh là hoa vỡ mất (game cập nhật khối láng giềng).
+        helper.setBlock(1, 0, 1, Blocks.GRASS_BLOCK);
+        helper.setBlock(2, 0, 1, Blocks.GRASS_BLOCK);
+        helper.setBlock(1, 1, 1, Blocks.POPPY);
+        helper.setBlock(2, 1, 1, Blocks.SHORT_GRASS);
+        helper.setBlock(3, 1, 1, Blocks.STONE);
+        var level = helper.getLevel();
+        BlockPos flower = helper.absolutePos(new BlockPos(1, 1, 1));
+        BlockPos grass = helper.absolutePos(new BlockPos(2, 1, 1));
+        BlockPos stone = helper.absolutePos(new BlockPos(3, 1, 1));
+        helper.assertTrue(com.tranquoc.soulfellow.ai.BlockBreaking.isPlant(level, flower, level.getBlockState(flower)),
+                "Poppy is a plant to knock off first");
+        helper.assertTrue(com.tranquoc.soulfellow.ai.BlockBreaking.isPlant(level, grass, level.getBlockState(grass)),
+                "Short grass is knocked off too (drops seeds), not built over");
+        helper.assertTrue(com.tranquoc.soulfellow.ai.BlockBreaking.freeToPlace(level, flower), "Can build where a flower grows");
+        helper.assertTrue(com.tranquoc.soulfellow.ai.BlockBreaking.freeToPlace(level, grass), "Can build over grass");
+        helper.assertFalse(com.tranquoc.soulfellow.ai.BlockBreaking.freeToPlace(level, stone), "Not over stone");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void teamSharesBlocksAndSpareTools(GameTestHelper helper) {
+        Player owner = helper.makeMockPlayer(GameType.SURVIVAL);
+        List<SoulfellowEntity> t = team(helper, owner, 2);
+        SoulfellowEntity miner = t.get(0);
+        SoulfellowEntity builder = t.get(1);
+        miner.setRole(com.tranquoc.soulfellow.entity.CompanionRole.MINER, true);
+        builder.setRole(com.tranquoc.soulfellow.entity.CompanionRole.BUILDER, true);
+        miner.getBag().clearContent();
+        builder.getBag().clearContent();
+        miner.setItemSlot(net.minecraft.world.entity.EquipmentSlot.MAINHAND, ItemStack.EMPTY);
+        builder.setItemSlot(net.minecraft.world.entity.EquipmentSlot.MAINHAND, ItemStack.EMPTY);
+        miner.getBag().addItem(new ItemStack(Items.COBBLESTONE, 40));
+        var offer = com.tranquoc.soulfellow.ai.CompanionShareGoal.offerTo(miner, builder);
+        helper.assertTrue(offer != null && offer.amount() == 40 - com.tranquoc.soulfellow.ai.CompanionShareGoal.BLOCK_KEEP,
+                "Miner keeps 16 cobblestone and passes the rest to the Builder");
+        miner.getBag().clearContent();
+        miner.getBag().addItem(new ItemStack(Items.IRON_PICKAXE));
+        miner.getBag().addItem(new ItemStack(Items.STONE_PICKAXE));
+        offer = com.tranquoc.soulfellow.ai.CompanionShareGoal.offerTo(miner, builder);
+        helper.assertTrue(offer != null && miner.getBag().getItem(offer.slot()).is(Items.STONE_PICKAXE),
+                "Spare stone pickaxe goes to the companion without one; the iron one is kept");
+        builder.getBag().addItem(new ItemStack(Items.DIAMOND_PICKAXE));
+        helper.assertTrue(com.tranquoc.soulfellow.ai.CompanionShareGoal.offerTo(miner, builder) == null,
+                "Receiver already has a better pickaxe: nothing to give");
         helper.succeed();
     }
 

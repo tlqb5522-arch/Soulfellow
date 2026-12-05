@@ -102,6 +102,8 @@ public final class SoulfellowConfig {
         public boolean autoAssign = true;
         // Thợ xây gom sẵn chừng này khối (Đá cuội...) để dựng chòi.
         public int builderBlockStock = 48;
+        // Thợ xây chờ Thợ mỏ chia thỏi Đồng / Sắt chừng này phút (thời gian chơi); quá thì tự đi đào quặng.
+        public int shareWaitMinutes = 10;
     }
 
     public static SoulfellowConfig get() {
@@ -163,6 +165,7 @@ public final class SoulfellowConfig {
         }
         roles.teamRange = clamp(roles.teamRange, 8, 128);
         roles.builderBlockStock = clamp(roles.builderBlockStock, 0, 640);
+        roles.shareWaitMinutes = clamp(roles.shareWaitMinutes, 0, 600);
         shelter.ownerStillSeconds = clamp(shelter.ownerStillSeconds, 1, 60);
         shelter.maxStairSteps = clamp(shelter.maxStairSteps, 1, 64);
         camp.minDaysForStories = clamp(camp.minDaysForStories, 0, 1000);

@@ -15,7 +15,7 @@ import net.minecraft.world.entity.player.Player;
 
 // Chia việc khi một chủ có từ 2 com trở lên cùng đi theo (nhóm = các com Đi theo của cùng chủ trong roles.teamRange).
 //   - Chỉ có 1 com: com đó làm hết (dựng chòi, đào bậc thang, làm việc ban ngày).
-//   - Từ 2 com: com chủ chưa giao vai trò thì tự chia theo tính cách: một Thợ xây, một Thợ mỏ, còn lại không vai trò.
+//   - Từ 2 com: com chủ chưa giao vai trò thì tự chia theo tính cách: một Thợ xây, một Thợ mỏ, còn lại là Hộ vệ.
 //     Chủ giao bằng /companion role hoặc chat ("<tên> làm thợ mỏ") thì giữ theo chủ.
 //   - Việc ban đêm: dựng chòi là của Thợ xây (người đầu tiên nếu có nhiều), đào bậc thang là của Thợ mỏ.
 //     Thiếu vai trò thì com khác làm thay: com đang làm thay giữ việc, chưa ai làm thì com gần chủ nhất.
@@ -85,7 +85,7 @@ public final class CompanionRoles {
     private static SoulfellowEntity fallback(List<SoulfellowEntity> team, boolean build, SoulfellowEntity exclude, Player owner) {
         List<SoulfellowEntity> candidates = new ArrayList<>();
         for (SoulfellowEntity member : team) {
-            if (member != exclude && member.getRole() == CompanionRole.NONE) {
+            if (member != exclude && member.getRole() != CompanionRole.BUILDER && member.getRole() != CompanionRole.MINER) {
                 candidates.add(member);
             }
         }
@@ -150,13 +150,13 @@ public final class CompanionRoles {
     }
 
     // Chia cho các com tự chia (theo thứ tự danh sách): Thợ xây là com hợp xây nhất so với đào, rồi Thợ mỏ là com
-    // hợp đào nhất trong số còn lại; còn lại không vai trò. Bằng điểm thì com đứng trước.
+    // hợp đào nhất trong số còn lại; còn lại là Hộ vệ. Bằng điểm thì com đứng trước.
     public static List<CompanionRole> autoSplit(List<TraitView> traits, List<CompanionRole> current,
                                                 boolean builderTaken, boolean minerTaken) {
         List<CompanionRole> result = new ArrayList<>();
         List<Integer> remaining = new ArrayList<>();
         for (int i = 0; i < traits.size(); i++) {
-            result.add(CompanionRole.NONE);
+            result.add(CompanionRole.GUARD); // không ai không có vai trò: com thừa làm Hộ vệ
             remaining.add(i);
         }
         if (!builderTaken && !remaining.isEmpty()) {
@@ -200,6 +200,16 @@ public final class CompanionRoles {
         return t.strength(Trait.DILIGENT) + t.strength(Trait.SHARP_EYED)
                 + 0.5F * (t.strength(Trait.BRAVE) + t.strength(Trait.HARDY) + t.strength(Trait.CURIOUS))
                 - t.strength(Trait.LAZY) - 0.5F * (t.strength(Trait.NEAR_SIGHTED) + t.strength(Trait.COWARDLY));
+    }
+
+    // Trong nhóm có com mang vai trò này không.
+    public static boolean teamHasRole(SoulfellowEntity companion, CompanionRole role) {
+        for (SoulfellowEntity member : team(companion)) {
+            if (member != companion && member.getRole() == role) {
+                return true;
+            }
+        }
+        return false;
     }
 
     // ---------- Chòi chung ----------

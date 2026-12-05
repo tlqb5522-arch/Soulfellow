@@ -633,7 +633,8 @@ public final class CompanionProgression {
             if (owner != null && (pos.equals(owner.blockPosition()) || pos.equals(owner.blockPosition().above()))) {
                 continue;
             }
-            if (!level.getBlockState(pos).isAir() || !level.getFluidState(pos).isEmpty()
+            // Trống, hoặc cỏ / hoa (đặt Lò nung thì cỏ mất, hoa đập đi trước như người chơi).
+            if (!com.tranquoc.soulfellow.ai.BlockBreaking.freeToPlace(level, pos)
                     || !level.getBlockState(pos.below()).isFaceSturdy(level, pos.below(), Direction.UP)) {
                 continue;
             }

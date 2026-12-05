@@ -20,15 +20,18 @@ import net.minecraft.world.level.block.state.properties.BedPart;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
-// Ngủ Giường rơm trong chòi, như người chơi đêm đầu chưa có Len:
+// Ngủ Giường rơm khi ra ngoài (trong chòi, hoặc cạnh Lửa trại khi cắm trại), như người chơi đêm đầu chưa có Len:
 //   - com làm Giường rơm từ 3 Kiện rơm (ra 4 cái, CompanionCrafting.craftStrawBeds), mang theo trong túi;
 //   - chòi bịt cửa xong, com dựng chòi đặt 1 giường cho chủ và 1 giường cho mình (CompanionShelterGoal gọi placeBeds),
 //     chỗ đặt tránh dãy bậc thang (b = -1) và Lửa trại ở góc;
+//   - cắm trại bên Lửa trại: com có phần dựng chòi đặt 1 giường cho chủ, 1 cho mình quanh lửa (placeBedsNearFire),
+//     vẫn ngồi kể chuyện, chủ lên giường thì com mới đi ngủ;
 //   - com đào bậc thang xong (nếu có việc đó) thì nằm lên giường của mình; đêm có bỏ qua hay không là do chủ ngủ;
 //   - dậy khi trời sáng, chủ rời chòi, có quái hay bị đánh. Ở Thế giới chính Giường rơm ngủ dậy là tự mất (luật của game,
 //     AbstractBedBlock.onStopSleeping), nên sáng ra không phải nhổ giường.
 public class CompanionSleepGoal extends Goal {
     private static final double LEAVE_SHELTER = 6.0;  // chủ ra xa chòi chừng này thì dậy đi theo
+    private static final double LEAVE_CAMP = 10.0;    // cắm trại: chủ ra xa giường chừng này thì dậy đi theo
     private static final int GOTO_TIMEOUT = 200;
 
     private final SoulfellowEntity companion;
@@ -53,6 +56,9 @@ public class CompanionSleepGoal extends Goal {
     // Chòi vừa bịt cửa: đặt giường cho chủ vào chỗ trống đầu tiên, rồi giường cho mình vào chỗ còn lại (nếu còn giường).
     // Chủ đang đứng ở chỗ nào thì bỏ chỗ đó. Trả về true nếu đã đặt được giường cho chủ.
     public static boolean placeBeds(SoulfellowEntity companion, ServerLevel level, BlockPos center, Direction door) {
+        if (!canSleepHere(level, center)) {
+            return false; // Nether / End: Giường rơm bấm vào là mất, không ngủ được (luật của game)
+        }
         CompanionCrafting.craftStrawBeds(companion, level);
         boolean ownerBed = false;
         for (BlockPos[] slot : bedSlots(center, door)) {
@@ -80,7 +86,7 @@ public class CompanionSleepGoal extends Goal {
                 .setValue(AbstractBedBlock.FACING, facing).setValue(AbstractBedBlock.PART, BedPart.FOOT);
         BlockState headState = footState.setValue(AbstractBedBlock.PART, BedPart.HEAD);
         for (BlockPos pos : new BlockPos[] {foot, head}) {
-            if (!level.getBlockState(pos).canBeReplaced() || !level.getFluidState(pos).isEmpty()
+            if (!BlockBreaking.freeToPlace(level, pos)
                     || !level.getBlockState(pos.below()).isFaceSturdy(level, pos.below(), Direction.UP)
                     || !level.getEntitiesOfClass(Player.class, new AABB(pos)).isEmpty()) {
                 return false; // chủ đang đứng đó / không có nền: thôi chỗ này (com đứng đó thì lát nằm lên)
@@ -91,9 +97,89 @@ public class CompanionSleepGoal extends Goal {
             return false;
         }
         // Như AbstractBedBlock.setPlacedBy: đặt chân rồi đặt đầu theo hướng giường.
+        BlockBreaking.clearForPlace(companion, level, head); // cây cỏ chỗ đầu giường: đập đi trước
         BlockBreaking.place(companion, level, foot, footState);
         level.setBlockAndUpdate(head, headState);
         return true;
+    }
+
+    // Cắm trại bên Lửa trại (không có chòi): đặt giường cho chủ (gần chủ nhất) rồi cho mình, quanh lửa cách 2–3 khối,
+    // trong tầm tay, trên nền chắc. Trả về true nếu đặt được giường cho chủ.
+    public static boolean placeBedsNearFire(SoulfellowEntity companion, ServerLevel level, BlockPos fire, Player owner) {
+        if (!canSleepHere(level, fire)) {
+            return false;
+        }
+        CompanionCrafting.craftStrawBeds(companion, level);
+        BlockPos[] ownerSlot = bestCampSlot(companion, level, fire, owner.position(), null);
+        if (ownerSlot == null || !placeBed(companion, level, ownerSlot, facingOf(ownerSlot))) {
+            return false;
+        }
+        companion.tellOwner(Component.translatable("soulfellow.sleep.bed_ready"));
+        BlockPos[] mine = bestCampSlot(companion, level, fire, companion.position(), ownerSlot);
+        if (mine != null && placeBed(companion, level, mine, facingOf(mine))) {
+            companion.setBedPos(mine[1]);
+        }
+        return true;
+    }
+
+    private static Direction facingOf(BlockPos[] slot) {
+        for (Direction dir : Direction.Plane.HORIZONTAL) {
+            if (slot[0].relative(dir).equals(slot[1])) {
+                return dir;
+            }
+        }
+        return Direction.NORTH;
+    }
+
+    // Chỗ giường [chân, đầu] quanh lửa gần điểm near nhất; tránh lửa (cách ≥ 2) và tránh giường đã đặt (taken).
+    private static BlockPos[] bestCampSlot(SoulfellowEntity companion, Level level, BlockPos fire, Vec3 near, BlockPos[] taken) {
+        BlockPos[] best = null;
+        double bestDist = Double.MAX_VALUE;
+        for (BlockPos foot : BlockPos.betweenClosed(fire.offset(-3, -1, -3), fire.offset(3, 1, 3))) {
+            for (Direction dir : Direction.Plane.HORIZONTAL) {
+                BlockPos head = foot.relative(dir);
+                if (tooClose(foot, fire) || tooClose(head, fire) || overlaps(foot, head, taken)
+                        || !BlockBreaking.canReachToPlace(companion, foot) || !BlockBreaking.canReachToPlace(companion, head)
+                        || !freeSpot(level, foot) || !freeSpot(level, head)) {
+                    continue;
+                }
+                double d = near.distanceToSqr(Vec3.atCenterOf(head));
+                if (d < bestDist) {
+                    bestDist = d;
+                    best = new BlockPos[] {foot.immutable(), head.immutable()};
+                }
+            }
+        }
+        return best;
+    }
+
+    private static boolean tooClose(BlockPos pos, BlockPos fire) {
+        return Math.abs(pos.getX() - fire.getX()) <= 1 && Math.abs(pos.getZ() - fire.getZ()) <= 1
+                && Math.abs(pos.getY() - fire.getY()) <= 1;
+    }
+
+    private static boolean overlaps(BlockPos foot, BlockPos head, BlockPos[] taken) {
+        if (taken == null) {
+            return false;
+        }
+        for (BlockPos t : taken) {
+            if (t.closerThan(foot, 1.5) || t.closerThan(head, 1.5)) {
+                return true; // để một khe giữa hai giường cho dễ trèo lên
+            }
+        }
+        return false;
+    }
+
+    private static boolean freeSpot(Level level, BlockPos pos) {
+        return BlockBreaking.freeToPlace(level, pos) && BlockBreaking.freeToPlace(level, pos.above())
+                && level.getBlockState(pos.below()).isFaceSturdy(level, pos.below(), Direction.UP)
+                && level.getEntitiesOfClass(Player.class, new AABB(pos)).isEmpty();
+    }
+
+    // Luật Giường rơm ở chỗ này cho ngủ không (Thế giới chính: khi trời tối; Nether / End: không bao giờ).
+    public static boolean canSleepHere(Level level, BlockPos pos) {
+        AbstractBedBlock bed = (AbstractBedBlock) Blocks.STRAW_BED;
+        return !bed.getBedRule(level, pos).destroyOnUse() && bed.getBedRule(level, pos).canSleep(level);
     }
 
     // Đầu giường còn nguyên, chưa ai nằm.
@@ -120,19 +206,34 @@ public class CompanionSleepGoal extends Goal {
             }
             return false;
         }
-        return ready() && !companion.isShelterDigging(); // còn đào bậc thang thì đào xong mới ngủ
+        if (!companion.isSleeping() && !canSleepHere(companion.level(), bed)) {
+            companion.setBedPos(null);
+            return false;
+        }
+        // Trong chòi: đào bậc thang xong là ngủ. Cắm trại: chủ lên giường thì mới ngủ (trước đó ngồi bên lửa kể chuyện).
+        return ready() && !companion.isShelterDigging() && (companion.hasShelterTonight() || ownerAsleep());
     }
 
+    private boolean ownerAsleep() {
+        Player owner = companion.getOwnerPlayer();
+        return owner != null && owner.isSleeping();
+    }
+
+    // Ngủ ngoài trời theo nghĩa của game: trời tối là được (luật Giường rơm), có chòi hay không đều được.
     private boolean stillNight() {
-        return companion.isNightTime() && companion.hasShelterTonight();
+        return companion.isNightTime();
     }
 
     private boolean ready() {
         Player owner = companion.getOwnerPlayer();
+        if (owner == null || owner.level() != companion.level() || companion.getBedPos() == null) {
+            return false;
+        }
         BlockPos center = companion.getShelterCenter();
-        return owner != null && owner.level() == companion.level() && center != null
-                && owner.distanceToSqr(Vec3.atCenterOf(center)) <= LEAVE_SHELTER * LEAVE_SHELTER
-                && companion.getCommand() == Command.FOLLOW && !companion.isDowned() && !companion.isQuarantined()
+        boolean ownerNear = companion.hasShelterTonight() && center != null
+                ? owner.distanceToSqr(Vec3.atCenterOf(center)) <= LEAVE_SHELTER * LEAVE_SHELTER
+                : owner.distanceToSqr(Vec3.atCenterOf(companion.getBedPos())) <= LEAVE_CAMP * LEAVE_CAMP;
+        return ownerNear && companion.getCommand() == Command.FOLLOW && !companion.isDowned() && !companion.isQuarantined()
                 && companion.getTarget() == null && !companion.isInWater() && !companion.isPassenger();
     }
 

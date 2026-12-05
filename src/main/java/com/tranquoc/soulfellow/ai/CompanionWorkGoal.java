@@ -458,7 +458,14 @@ public class CompanionWorkGoal extends Goal {
         boolean wantBlocks = CompanionProgression.pickaxeLevel(companion) >= 1
                 && CompanionCrafting.count(companion.getBag(), CompanionShelterGoal.BUILD_BLOCK)
                         < SoulfellowConfig.get().roles.builderBlockStock;
-        return wantBlocks ? Job.STONE : Job.NONE;
+        if (wantBlocks) {
+            return Job.STONE;
+        }
+        // Còn thiếu Đồng / Sắt: chờ Thợ mỏ chia (CompanionShareGoal); không có Thợ mỏ hoặc chờ quá lâu thì tự đào.
+        if (next == Job.ORE && (!CompanionRoles.teamHasRole(companion, CompanionRole.MINER) || companion.shareWaitExpired())) {
+            return Job.ORE;
+        }
+        return Job.NONE;
     }
 
     // Tới lò: lấy thỏi; còn quặng thì bỏ thêm và để lò nung tiếp (trả false); xong hẳn / chủ đi xa thì
@@ -574,8 +581,8 @@ public class CompanionWorkGoal extends Goal {
     // Thợ xây (khi có nhiều com) không đi tìm quặng.
     private BlockPos oreNearby(ServerLevel level) {
         Player owner = companion.getOwnerPlayer();
-        if (owner == null || companion.getActiveRole() == CompanionRole.BUILDER
-                || CompanionProgression.pickaxeLevel(companion) < 1) {
+        if (owner == null || CompanionProgression.pickaxeLevel(companion) < 1
+                || (companion.getActiveRole() == CompanionRole.BUILDER && roleFilter(Job.ORE) != Job.ORE)) {
             return null;
         }
         BlockPos ore = findOre(level, owner);
@@ -883,7 +890,7 @@ public class CompanionWorkGoal extends Goal {
                 for (int dz = -2; dz <= 2; dz++) {
                     BlockPos pos = feet.offset(dx, dy, dz);
                     double d = companion.distanceToSqr(Vec3.atCenterOf(pos));
-                    if (d >= bestDist || !level.getBlockState(pos).isAir() || !level.getFluidState(pos).isEmpty()
+                    if (d >= bestDist || !BlockBreaking.freeToPlace(level, pos)
                             || !BlockBreaking.canReachToPlace(companion, pos) || !isDark(level, pos)) {
                         continue;
                     }

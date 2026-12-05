@@ -130,8 +130,15 @@ public class CompanionShelterGoal extends Goal {
         return list;
     }
 
+    // Ô tường / mái còn trống (kể cả cỏ, hoa: đập đi trước rồi đặt).
     private static boolean needsBlock(Level level, BlockPos pos) {
-        return level.getBlockState(pos).canBeReplaced();
+        BlockState state = level.getBlockState(pos);
+        return state.canBeReplaced() || BlockBreaking.isPlant(level, pos, state);
+    }
+
+    private static boolean passableForSite(Level level, BlockPos pos) {
+        BlockState state = level.getBlockState(pos);
+        return state.canBeReplaced() || BlockBreaking.isPlant(level, pos, state);
     }
 
     // Chỗ dựng được: 9 ô trong trống (chân, đầu), nền chắc. Trả về hướng cửa hợp (phía có lối vào trống), null nếu không.
@@ -139,7 +146,7 @@ public class CompanionShelterGoal extends Goal {
         for (int a = -1; a <= 1; a++) {
             for (int b = -1; b <= 1; b++) {
                 BlockPos pos = center.offset(a, 0, b);
-                if (!level.getBlockState(pos).canBeReplaced() || !level.getBlockState(pos.above()).canBeReplaced()
+                if (!passableForSite(level, pos) || !passableForSite(level, pos.above())
                         || !level.getFluidState(pos).isEmpty()
                         || !level.getBlockState(pos.below()).isFaceSturdy(level, pos.below(), Direction.UP)) {
                     return null;
@@ -677,7 +684,7 @@ public class CompanionShelterGoal extends Goal {
         }
         BlockPos high = pos.above();
         BlockState torch = CompanionWorkGoal.wallTorch(level, high);
-        if (torch != null && level.getBlockState(high).isAir() && BlockBreaking.mayPlace(companion, level, high, torch)
+        if (torch != null && BlockBreaking.freeToPlace(level, high) && BlockBreaking.mayPlace(companion, level, high, torch)
                 && CompanionCrafting.take(companion.getBag(), s -> s.is(Items.TORCH), 1)) {
             BlockBreaking.place(companion, level, high, torch);
         }

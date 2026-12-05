@@ -99,9 +99,9 @@ public final class CompanionCommands {
                                 .then(Commands.literal("builder")
                                         .executes(ctx -> setRole(ctx.getSource(), StringArgumentType.getString(ctx, "id"),
                                                 CompanionRole.BUILDER, true)))
-                                .then(Commands.literal("none")
+                                .then(Commands.literal("guard")
                                         .executes(ctx -> setRole(ctx.getSource(), StringArgumentType.getString(ctx, "id"),
-                                                CompanionRole.NONE, true)))
+                                                CompanionRole.GUARD, true)))
                                 .then(Commands.literal("auto")
                                         .executes(ctx -> setRole(ctx.getSource(), StringArgumentType.getString(ctx, "id"),
                                                 null, false)))))

@@ -369,11 +369,15 @@
   "soulfellow.role.none": "No role",
   "soulfellow.role.miner": "Miner",
   "soulfellow.role.builder": "Builder",
+  "soulfellow.role.guard": "Guard",
+  "soulfellow.role.auto.guard": "The jobs are covered, so I'll be a Guard: I'll stick close, take on anything after you and keep watch at night.",
   "soulfellow.role.auto.builder": "There are more of us now. I'll be the Builder: shelters at night, gathering Cobblestone by day.",
   "soulfellow.role.auto.miner": "There are more of us now. I'll be the Miner: stone and ore by day, a staircase down at night.",
   "soulfellow.role.auto.none": "The jobs are covered, so I'll follow you, keep watch and pick things up.",
   "soulfellow.role.reply.set": "Sure, I'll be the %s.",
   "soulfellow.role.reply.alone": "Sure, I'll be the %s once there are more of us. For now I'll do everything.",
   "soulfellow.role.reply.none": "Sure, I'll just follow you, keep watch and pick things up.",
-  "soulfellow.role.reply.auto": "Sure, we'll split the jobs among ourselves."
+  "soulfellow.role.reply.auto": "Sure, we'll split the jobs among ourselves.",
+  "soulfellow.share.give": "Here, passing %s to %s.",
+  "soulfellow.work.no_griefing": "The world rules won't let me break blocks (mob_griefing is off), so I can't chop, mine or build a shelter."
 }

@@ -66,6 +66,8 @@ import net.minecraft.world.phys.AABB;
 import com.tranquoc.soulfellow.ai.CompanionCampGoal;
 import com.tranquoc.soulfellow.ai.CompanionWorkGoal;
 import com.tranquoc.soulfellow.ai.CompanionRoles;
+import com.tranquoc.soulfellow.ai.CompanionGuardPostGoal;
+import com.tranquoc.soulfellow.ai.CompanionShareGoal;
 import com.tranquoc.soulfellow.ai.CompanionShelterGoal;
 import com.tranquoc.soulfellow.ai.CompanionSleepGoal;
 import com.tranquoc.soulfellow.config.SoulfellowConfig;
@@ -284,6 +286,8 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
     private boolean shelterRequested;
     private boolean shelterGuest;        // ở chung chòi com khác dựng (nhiều com cùng chủ)
     private BlockPos bedPos;             // đầu Giường rơm của com đêm nay (CompanionSleepGoal), không lưu
+    private long shareWaitStart = -1L;   // Thợ xây bắt đầu chờ Thợ mỏ chia thỏi (game time), không lưu
+    private long griefWarnDay = Long.MIN_VALUE;
     // Vai trò khi có từ 2 com cùng chủ (ai/CompanionRoles). teamSize, buildDuty, mineDuty tính lại mỗi giây, không lưu.
     private CompanionRole role = CompanionRole.NONE;
     private boolean roleManual;          // chủ giao (không tự chia lại)
@@ -467,6 +471,8 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
         // Đánh xong, quanh đây hết quái: đi nhặt đồ rơi (chiến lợi phẩm, đồ dùng được).
         this.goalSelector.addGoal(2, new CompanionCollectLootGoal(this));
         this.goalSelector.addGoal(2, new CompanionGiveLootGoal(this)); // trả đồ thừa cho chủ
+        // Chia đồ trong nhóm (Đá cuội, công cụ thừa, thỏi dư): mức 1 để chen được lúc đang làm việc (chỉ khi yên, vài giây).
+        this.goalSelector.addGoal(1, new CompanionShareGoal(this));
         // Đêm cắm trại: ngồi bên lửa / lên Đệm, nướng đồ, kể chuyện. Phải ưu tiên hơn goal đi theo
         // (goal đi theo chạy mãi khi có chủ, cùng mức thì không chen được).
         // Chòi trú đêm (chưa có giường): xét trước cắm trại và làm việc.
@@ -474,6 +480,8 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
         this.goalSelector.addGoal(2, shelterGoal);
         // Ngủ Giường rơm trong chòi: xét trước cắm trại (cùng mức ưu tiên, goal thêm trước được xét trước).
         this.goalSelector.addGoal(2, new CompanionSleepGoal(this));
+        // Hộ vệ đứng canh trong chòi ban đêm (không ngồi bên lửa).
+        this.goalSelector.addGoal(2, new CompanionGuardPostGoal(this));
         campGoal = new CompanionCampGoal(this);
         this.goalSelector.addGoal(2, campGoal);
         // Làm việc khi chủ ở gần (chặt cây, đào đá, chế đồ). Sau cắm trại / nhặt đồ để các việc đó được xét trước.
@@ -580,6 +588,7 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
                     bond.tickSecond(this, getOwnerPlayer()); // hảo cảm: ở cạnh chủ, cùng tới chiều mới
                 }
                 CompanionRoles.update(this);
+                tickGuardOwner();
                 if (this.level() instanceof ServerLevel breadLevel && this.getTarget() == null && !downedState.isDowned()) {
                     if (!CompanionCrafting.craftStrawBeds(this, breadLevel)) {
                         CompanionCrafting.makeBread(this, breadLevel, SoulfellowConfig.get().camp.cookedStock);
@@ -986,6 +995,28 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
 
     public boolean isShelterGuest() { return shelterGuest; }
 
+    // Thợ xây chờ Thợ mỏ chia thỏi: hết roles.shareWaitMinutes mà chưa được chia thì tự đi đào quặng.
+    public boolean shareWaitExpired() {
+        long now = this.level().getGameTime();
+        if (shareWaitStart < 0L) {
+            shareWaitStart = now;
+        }
+        return now - shareWaitStart >= SoulfellowConfig.get().roles.shareWaitMinutes * 1200L;
+    }
+
+    public void resetShareWait() {
+        shareWaitStart = this.level().getGameTime();
+    }
+
+    // Gamerule mob_griefing tắt: com không phá khối được; báo chủ mỗi ngày một lần.
+    public void warnNoGriefing() {
+        long day = currentDay();
+        if (day != griefWarnDay) {
+            griefWarnDay = day;
+            tellOwner(Component.translatable("soulfellow.work.no_griefing"));
+        }
+    }
+
     public BlockPos getBedPos() { return bedPos; }
     public void setBedPos(BlockPos pos) { this.bedPos = pos == null ? null : pos.immutable(); }
 
@@ -1053,7 +1084,7 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
 
     // Có làm việc ban ngày không: 1 com thì có; nhiều com thì com có vai trò mới làm, com không vai trò đi theo, canh, nhặt đồ.
     public boolean worksInTeam() {
-        return teamSize < 2 || role != CompanionRole.NONE;
+        return teamSize < 2 || role == CompanionRole.MINER || role == CompanionRole.BUILDER;
     }
 
     // Vai trò ghi cạnh tên (client đọc).
@@ -1073,6 +1104,31 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
         this.role = role;
         this.roleManual = manual;
         syncRole();
+    }
+
+    // Hộ vệ: chưa đánh ai thì nhắm quái đang nhắm vào chủ (trong 12 khối quanh chủ), như người chơi che cho bạn.
+    private void tickGuardOwner() {
+        if (getActiveRole() != CompanionRole.GUARD || this.getTarget() != null || isDowned() || isQuarantined()
+                || command != Command.FOLLOW) {
+            return;
+        }
+        Player owner = getOwnerPlayer();
+        if (owner == null || owner.level() != this.level()) {
+            return;
+        }
+        Mob threat = null;
+        double best = Double.MAX_VALUE;
+        for (Mob mob : this.level().getEntitiesOfClass(Mob.class, owner.getBoundingBox().inflate(12.0),
+                m -> m instanceof net.minecraft.world.entity.monster.Enemy && m.isAlive() && m.getTarget() == owner)) {
+            double d = mob.distanceToSqr(owner);
+            if (d < best) {
+                best = d;
+                threat = mob;
+            }
+        }
+        if (threat != null) {
+            this.setTarget(threat);
+        }
     }
 
     // Tự chia đổi vai trò: báo chủ khi đang có từ 2 com.
@@ -1234,10 +1290,25 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
     }
 
     // Đồ để làm Đệm (lúc đang cần) thì nhặt dù bình thường không nhặt.
-    private boolean wantsForCamp(ItemStack stack) {
+    public boolean wantsForCamp(ItemStack stack) {
         return (wantsWool && (stack.is(ItemTags.WOOL) || stack.is(ItemTags.WOOL_SLABS) || stack.is(ItemTags.CUSHIONS)))
                 || stack.is(Items.HAY_BLOCK) || stack.is(Items.WHEAT) // Bánh mì khi hết đồ ăn, Giường rơm
-                || stack.is(Items.STRAW_BED);
+                || stack.is(Items.STRAW_BED)
+                || stack.is(Items.WHEAT_SEEDS) // cỏ đập ra: để dành trồng lúa mì
+                // Hoa, cây cỏ đập ra: giữ để trang trí / làm thuốc nhuộm sau này, chỉ khi túi còn nhiều chỗ.
+                || (isPlantItem(stack) && BagKeeper.freeSlots(bag) >= PLANT_FREE_SLOTS);
+    }
+
+    private static final int PLANT_FREE_SLOTS = 9;
+
+    // Vật phẩm là cây cỏ đặt xuống được (Hoa, Cỏ, Dương xỉ, Nấm...): khối tiếng cỏ, không che khuất, không phải lá, chồi cây.
+    private static boolean isPlantItem(ItemStack stack) {
+        if (!(stack.getItem() instanceof net.minecraft.world.item.BlockItem blockItem)) {
+            return false;
+        }
+        net.minecraft.world.level.block.state.BlockState state = blockItem.getBlock().defaultBlockState();
+        return state.getSoundType() == net.minecraft.world.level.block.SoundType.GRASS && !state.canOcclude()
+                && !state.is(net.minecraft.tags.BlockTags.LEAVES) && !stack.is(ItemTags.SAPLINGS);
     }
 
     public CompanionMemories getMemories() { return memories; }
@@ -2354,6 +2425,9 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
         shelterGuest = shelterCenter != null && input.getBooleanOr("ShelterGuest", false);
         role = CompanionRole.byName(input.getStringOr("Role", CompanionRole.NONE.name()));
         roleManual = input.getBooleanOr("RoleManual", false);
+        if (role == CompanionRole.NONE && roleManual) {
+            role = CompanionRole.GUARD; // bản cũ chủ giao "không vai trò": nay là Hộ vệ
+        }
         bag.clearContent();
         ContainerHelper.loadAllItems(input, bag.getItems());
 

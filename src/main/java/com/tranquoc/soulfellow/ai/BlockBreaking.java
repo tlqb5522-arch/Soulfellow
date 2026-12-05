@@ -4,6 +4,8 @@ import com.tranquoc.soulfellow.entity.SoulfellowEntity;
 import net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.tags.BlockTags;
+import net.minecraft.tags.ItemTags;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -40,6 +42,7 @@ public final class BlockBreaking {
 
     public static boolean mayBreak(SoulfellowEntity companion, ServerLevel level, BlockPos pos, BlockState state) {
         if (!level.getGameRules().get(GameRules.MOB_GRIEFING)) {
+            companion.warnNoGriefing(); // báo chủ mỗi ngày một lần, để chủ không tưởng com hỏng
             return false;
         }
         Player owner = companion.getOwnerPlayer();
@@ -55,12 +58,44 @@ public final class BlockBreaking {
         if (!(owner instanceof ServerPlayer player) || !player.mayBuild() || !level.mayInteract(player, pos)) {
             return false;
         }
-        return level.getBlockState(pos).canBeReplaced() && level.getFluidState(pos).isEmpty()
+        BlockState here = level.getBlockState(pos);
+        if (isPlant(level, pos, here) && !mayBreak(companion, level, pos, here)) {
+            return false; // cây cỏ phải đập đi trước, như người chơi
+        }
+        return freeToPlace(level, pos)
                 && level.isUnobstructed(toPlace, pos, CollisionContext.empty()) && toPlace.canSurvive(level, pos);
+    }
+
+    // Ô đặt khối được: trống, khối "thay được" của game (tuyết mỏng, dây leo...), hoặc cây cỏ (đập đi trước rồi đặt).
+    // Không có nước.
+    public static boolean freeToPlace(Level level, BlockPos pos) {
+        BlockState state = level.getBlockState(pos);
+        return level.getFluidState(pos).isEmpty() && (state.isAir() || state.canBeReplaced() || isPlant(level, pos, state));
+    }
+
+    // Cây cỏ vỡ ngay bằng tay, không chắn đường: Cỏ, Cỏ cao, Dương xỉ, Bụi cây khô, Hoa, Nấm...
+    // (vỡ ngay, không va chạm, tiếng cỏ hoặc khối "thay được"). Không tính Chồi cây, cây trồng, lửa.
+    public static boolean isPlant(Level level, BlockPos pos, BlockState state) {
+        if (state.isAir() || state.hasBlockEntity() || !state.getFluidState().isEmpty()
+                || state.getDestroySpeed(level, pos) != 0.0F || !state.getCollisionShape(level, pos).isEmpty()
+                || state.is(BlockTags.FIRE) || state.getBlock().asItem().getDefaultInstance().is(ItemTags.SAPLINGS)) {
+            return false; // cây trồng (Lúa mì...) có tiếng riêng, không "thay được" nên không bị tính
+        }
+        return state.canBeReplaced() || state.getSoundType() == SoundType.GRASS;
+    }
+
+    // Trước khi đặt: có cây cỏ thì đập đi như người chơi (Bụi cây khô ra Que, Cỏ ra Hạt giống lúa mì, Hoa rơi ra),
+    // không đặt đè cho mất đồ.
+    public static void clearForPlace(SoulfellowEntity companion, ServerLevel level, BlockPos pos) {
+        BlockState state = level.getBlockState(pos);
+        if (isPlant(level, pos, state) && mayBreak(companion, level, pos, state)) {
+            breakBlock(companion, level, pos, state);
+        }
     }
 
     // Đặt khối (đã lấy đồ khỏi túi trước), có tiếng, vung tay, sự kiện game như người chơi đặt.
     public static void place(SoulfellowEntity companion, ServerLevel level, BlockPos pos, BlockState state) {
+        clearForPlace(companion, level, pos);
         level.setBlock(pos, state, 3);
         level.gameEvent(GameEvent.BLOCK_PLACE, pos, GameEvent.Context.of(companion, state));
         SoundType sound = state.getSoundType();

@@ -81,6 +81,7 @@ public class CompanionCampGoal extends Goal {
     private int replan;
     private int checkCooldown;
     private long askedDay = -1L;        // đã xin Len đêm nay chưa
+    private long bedDay = -1L;          // đã đặt Giường rơm quanh lửa đêm nay chưa
     private int restTicks;
     private int storyAt;
     private int lineTimer;
@@ -150,7 +151,11 @@ public class CompanionCampGoal extends Goal {
                 && companion.getCommand() == Command.FOLLOW && !companion.isDowned() && !companion.isQuarantined()
                 && companion.isNightTime() && companion.getTarget() == null && !companion.isInWater()
                 && !companion.isEating() && !companion.isShelterDigging() // trong chòi: đào bậc thang trước
-                && companion.getBedPos() == null && !companion.isSleeping(); // có Giường rơm thì ngủ (CompanionSleepGoal)
+                && !companion.isSleeping()
+                && !(companion.getActiveRole() == com.tranquoc.soulfellow.entity.CompanionRole.GUARD
+                        && companion.hasShelterTonight()) // Hộ vệ đứng canh trong chòi (CompanionGuardPostGoal)
+                // có Giường rơm: trong chòi thì ngủ luôn; cắm trại thì ngồi kể chuyện tới khi chủ lên giường (CompanionSleepGoal)
+                && !(companion.getBedPos() != null && (companion.hasShelterTonight() || owner.isSleeping()));
     }
 
     @Override
@@ -242,6 +247,9 @@ public class CompanionCampGoal extends Goal {
                     return; // chưa về tới lửa (vừa đi xén cừu / nhặt len) thì chưa nướng, chưa kể
                 }
                 restTicks++;
+                if (restTicks == 40) {
+                    tryCampBeds(level);
+                }
                 if (++cookTimer >= COOK_INTERVAL) {
                     cookTimer = 0;
                     if (phase == Phase.SEATED && !offeredSeat) {
@@ -252,6 +260,19 @@ public class CompanionCampGoal extends Goal {
                 tellStories();
             }
         }
+    }
+
+    // Cắm trại ngoài trời (không trong chòi): com có phần dựng chòi đặt Giường rơm cho chủ và cho mình quanh lửa,
+    // mỗi đêm một lần, khi đã ngồi xuống bên lửa (trong tầm tay).
+    private void tryCampBeds(ServerLevel level) {
+        Player owner = companion.getOwnerPlayer();
+        long day = companion.currentDay();
+        if (owner == null || bedDay == day || companion.hasShelterTonight() || !companion.hasBuildDuty()
+                || companion.getBedPos() != null) {
+            return;
+        }
+        bedDay = day;
+        CompanionSleepGoal.placeBedsNearFire(companion, level, fire, owner);
     }
 
     // ---------- Tìm / làm Đệm ----------

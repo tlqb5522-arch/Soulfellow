@@ -329,11 +329,15 @@
   "soulfellow.role.none": "Không vai trò",
   "soulfellow.role.miner": "Thợ mỏ",
   "soulfellow.role.builder": "Thợ xây",
+  "soulfellow.role.guard": "Hộ vệ",
+  "soulfellow.role.auto.guard": "Việc đã có người lo, mình làm Hộ vệ nhé: đi sát bạn, đánh con nào nhắm vào bạn, tối đứng canh cửa.",
   "soulfellow.role.auto.builder": "Có thêm bạn rồi, mình làm Thợ xây: tối dựng chòi cho cả nhóm, ban ngày gom Đá cuội.",
   "soulfellow.role.auto.miner": "Có thêm bạn rồi, mình làm Thợ mỏ: ban ngày đào đá, tìm quặng, tối đào bậc thang trong chòi.",
   "soulfellow.role.auto.none": "Việc đã có người lo, mình đi theo bạn, canh chừng và nhặt đồ nhé.",
   "soulfellow.role.reply.set": "Được, mình làm %s.",
   "soulfellow.role.reply.alone": "Được, mình làm %s khi có thêm bạn. Giờ chỉ có mình thì mình lo hết mọi việc.",
   "soulfellow.role.reply.none": "Được, mình chỉ đi theo, canh chừng và nhặt đồ.",
-  "soulfellow.role.reply.auto": "Được, để cả nhóm tự chia việc."
+  "soulfellow.role.reply.auto": "Được, để cả nhóm tự chia việc.",
+  "soulfellow.share.give": "Mình đưa %s cho %s nhé.",
+  "soulfellow.work.no_griefing": "Luật thế giới không cho mình phá khối (mob_griefing đang tắt), nên mình không chặt cây, đào đá hay dựng chòi được."
 }
