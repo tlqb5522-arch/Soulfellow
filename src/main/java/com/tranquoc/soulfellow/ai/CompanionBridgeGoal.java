@@ -262,6 +262,7 @@ public class CompanionBridgeGoal extends Goal {
         companion.getMoveControl().setWantedPosition(exit.getX() + 0.5, exit.getY(), exit.getZ() + 0.5, 0.6);
         if (companion.blockPosition().equals(exit) && companion.onGround()) {
             finished = true;
+            companion.gainTeamwork(1.0F); // dựng cột lên tới chỗ chủ
         } else if (phaseTicks > STEP_TIMEOUT) {
             finished = true;
         }
@@ -274,6 +275,7 @@ public class CompanionBridgeGoal extends Goal {
             phaseTicks = 0;
             if (lastStep) {
                 finished = true;
+                companion.gainTeamwork(1.0F); // bắc cầu sang tới chỗ chủ
             }
         } else if (phaseTicks++ > STEP_TIMEOUT) {
             finished = true;

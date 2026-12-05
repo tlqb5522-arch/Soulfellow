@@ -15,6 +15,12 @@ import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.entity.projectile.hurtingprojectile.windcharge.WindCharge;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.vehicle.boat.AbstractBoat;
+import net.minecraft.world.item.BoatItem;
 import net.minecraft.world.item.BucketItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -32,8 +38,10 @@ import net.minecraft.world.phys.Vec3;
 // Beta 1: Xô nước và chống rơi (movement.clutch), như người chơi.
 // Chống rơi (chỉ com từ bậc vòng Vàng trở lên, config movement.clutchTier): đang rơi mà đoán chạm đất sẽ mất
 // từ movement.clutchMinDamage máu (hoặc chết), lúc sắp chạm đất và chỗ đáp trong tầm với thì nhìn xuống chân và dùng,
-// theo thứ tự: Xô nước (không dùng nơi nước bốc hơi như Nether), Xô tuyết bột, Mạng nhện, Khối slime, Cầu gió, Kiện rơm.
-// Đáp xong thì múc nước / tuyết lại, đập khối đệm để nhặt về.
+// theo thứ tự: Xô nước (không dùng nơi nước bốc hơi như Nether), Xô tuyết bột, Mạng nhện, Khối slime, Kiện rơm,
+// Thuyền, Cầu gió. Đáp xong thì múc nước / tuyết lại, đập khối đệm / Thuyền để nhặt về.
+// Thuyền: đặt ở chỗ đáp, sắp chạm thì lên thuyền như người chơi bấm vào thuyền giữa lúc rơi (Entity.startRiding);
+// ngồi trên thuyền thì không tính quãng rơi.
 // Dập lửa: com cháy mà quanh không có nước (CompanionExtinguishGoal) thì đổ nước tại chân; chủ cháy, đứng trong tầm với
 // thì đổ nước dưới chân chủ; tắt lửa thì múc lại.
 // Có xô rỗng, chưa có Xô nước: đi ngang nguồn nước vô tận (ít nhất 2 ô nguồn cạnh nhau) thì múc đầy.
@@ -46,7 +54,7 @@ public final class CompanionClutch {
     private static final int FILL_INTERVAL = 40;
     private static final int FILL_RADIUS = 4;
 
-    public enum Kind { WATER, POWDER_SNOW, BLOCK, DOUSE_SELF, DOUSE_OWNER }
+    public enum Kind { WATER, POWDER_SNOW, BLOCK, BOAT, DOUSE_SELF, DOUSE_OWNER }
 
     private final SoulfellowEntity companion;
     private BlockPos pending;
@@ -55,6 +63,7 @@ public final class CompanionClutch {
     private int settledTicks;
     private int cooldown;
     private int fillTimer;
+    private AbstractBoat boat;
 
     public CompanionClutch(SoulfellowEntity companion) {
         this.companion = companion;
@@ -75,6 +84,10 @@ public final class CompanionClutch {
     // ---------- Lúc đang rơi (gọi trước khi com di chuyển trong tick) ----------
 
     public void tickFalling(ServerLevel level) {
+        if (pendingKind == Kind.BOAT) {
+            mountBoat();
+            return;
+        }
         if (pending != null || cooldown > 0 || !cfg().clutch || companion.getOwnerPlayer() == null
                 || companion.getBondTier() < cfg().clutchTier) {
             return;
@@ -99,7 +112,7 @@ public final class CompanionClutch {
         float pitch = companion.getXRot();
         companion.setXRot(90.0F); // nhìn xuống chân
         if (pourWater(level, target, Kind.WATER) || pourPowderSnow(level, target) || placeCushion(level, target, landing)
-                || throwWindCharge(level, target, height)) {
+                || placeBoat(level, target) || throwWindCharge(level, target, height)) {
             companion.swing(InteractionHand.MAIN_HAND, SwingAnimation.DEFAULT, false);
         } else {
             companion.setXRot(pitch); // không có gì để dùng
@@ -130,6 +143,10 @@ public final class CompanionClutch {
 
     private void tickPending(ServerLevel level) {
         pendingTicks++;
+        if (pendingKind == Kind.BOAT) {
+            tickBoat(level);
+            return;
+        }
         BlockState state = level.getBlockState(pending);
         boolean done = switch (pendingKind) {
             case DOUSE_SELF -> !companion.isOnFire() && pendingTicks >= PICKUP_DELAY;
@@ -291,6 +308,84 @@ public final class CompanionClutch {
         return true;
     }
 
+    // ---------- Thuyền ----------
+
+    // Đặt Thuyền trong túi xuống chỗ đáp (như BoatItem.use: thực thể thuyền cùng tên với vật phẩm).
+    private boolean placeBoat(ServerLevel level, BlockPos target) {
+        if (!level.getBlockState(target).getCollisionShape(level, target).isEmpty() || !level.getFluidState(target).isEmpty()) {
+            return false;
+        }
+        SimpleContainer bag = companion.getBag();
+        for (int i = 0; i < bag.getContainerSize(); i++) {
+            ItemStack stack = bag.getItem(i);
+            if (!(stack.getItem() instanceof BoatItem)) {
+                continue;
+            }
+            EntityType<?> type = BuiltInRegistries.ENTITY_TYPE.getValue(BuiltInRegistries.ITEM.getKey(stack.getItem()));
+            Entity created = type.create(level, EntitySpawnReason.SPAWN_ITEM_USE);
+            if (!(created instanceof AbstractBoat placed)) {
+                continue;
+            }
+            placed.setInitialPos(target.getX() + 0.5, target.getY(), target.getZ() + 0.5);
+            placed.setYRot(companion.getYRot());
+            if (!level.noCollision(placed, placed.getBoundingBox())) {
+                return false;
+            }
+            level.addFreshEntity(placed);
+            level.gameEvent(companion, GameEvent.ENTITY_PLACE, target);
+            stack.shrink(1);
+            boat = placed;
+            setPending(target, Kind.BOAT);
+            return true;
+        }
+        return false;
+    }
+
+    // Sắp chạm thuyền thì lên thuyền; ngồi lên rồi thì bỏ quãng rơi (như người chơi lên thuyền giữa lúc rơi).
+    private void mountBoat() {
+        if (boat == null || !boat.isAlive() || companion.isPassenger()) {
+            return;
+        }
+        double above = companion.getY() - boat.getY();
+        if (companion.distanceToSqr(boat) <= 9.0 && above <= Math.max(1.5, -companion.getDeltaMovement().y + 0.5)
+                && companion.startRiding(boat)) {
+            companion.resetFallDistance();
+        }
+    }
+
+    // Đã ngồi yên trên thuyền (hoặc đã chạm đất): xuống thuyền, đập thuyền lấy lại.
+    private void tickBoat(ServerLevel level) {
+        if (boat == null || boat.isRemoved()) {
+            boat = null;
+            clearPending();
+            return;
+        }
+        if (companion.isPassenger() || companion.onGround()) {
+            settledTicks++;
+        }
+        if (settledTicks < PICKUP_DELAY * 2) {
+            if (pendingTicks > GIVE_UP_TICKS) {
+                boat = null;
+                clearPending();
+            }
+            return;
+        }
+        if (companion.getVehicle() == boat) {
+            companion.stopRiding();
+            return;
+        }
+        if (companion.distanceToSqr(boat) > REACH * REACH || pendingTicks > GIVE_UP_TICKS) {
+            boat = null; // thuyền trôi xa: để lại
+            clearPending();
+            return;
+        }
+        if (pendingTicks % 4 == 0) {
+            companion.getLookControl().setLookAt(boat);
+            companion.swing(InteractionHand.MAIN_HAND, SwingAnimation.DEFAULT, false);
+            boat.hurtServer(level, level.damageSources().mobAttack(companion), 10.0F);
+        }
+    }
+
     // ---------- Múc lại ----------
 
     private boolean scoop(ServerLevel level, BlockPos pos, BlockState state) {
@@ -347,6 +442,7 @@ public final class CompanionClutch {
         if (pourWater(level, feet, Kind.DOUSE_OWNER)) {
             companion.swing(InteractionHand.MAIN_HAND, SwingAnimation.DEFAULT, false);
             cooldown = DOUSE_COOLDOWN;
+            companion.gainTeamwork(2.0F); // dập lửa cho chủ
         }
     }
 

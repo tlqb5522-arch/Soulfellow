@@ -336,6 +336,9 @@ public class CompanionDescendGoal extends Goal {
         if ((landed && companion.getY() < edge.stand().getY() - 1.0) || phaseTicks > 600) {
             companion.setDescending(false);
             finished = true;
+            if (landed) {
+                companion.gainTeamwork(1.0F); // xuống tới chỗ chủ
+            }
         }
     }
 
@@ -352,6 +355,7 @@ public class CompanionDescendGoal extends Goal {
         phaseTicks = 0;
         if (doneDescending()) {
             finished = true;
+            companion.gainTeamwork(1.0F);
             return;
         }
         Direction dir = edge.dir();
@@ -433,6 +437,9 @@ public class CompanionDescendGoal extends Goal {
         }
         if (doneDescending() || steps > MAX_DEPTH) {
             finished = true;
+            if (steps > 0 && steps <= MAX_DEPTH) {
+                companion.gainTeamwork(1.0F);
+            }
             return;
         }
         if (steps % 3 == 0) {

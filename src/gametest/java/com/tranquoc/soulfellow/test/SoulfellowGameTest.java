@@ -2100,4 +2100,18 @@ public class SoulfellowGameTest {
         helper.assertTrue(made.has(net.minecraft.core.component.DataComponents.BLOCKS_ATTACKS), "Makes a new shield from 1 iron and 6 planks");
         helper.succeed();
     }
+
+    @GameTest
+    public void teamworkRaisesAffinityWithDailyCap(GameTestHelper helper) {
+        Player owner = helper.makeMockPlayer(GameType.SURVIVAL);
+        SoulfellowEntity c = ownedCompanion(helper, owner);
+        c.setAffinity(0);
+        for (int i = 0; i < 40; i++) {
+            c.gainTeamwork(1.0F);
+        }
+        int cap = com.tranquoc.soulfellow.config.SoulfellowConfig.get().bond.dailyCapTeamwork;
+        helper.assertTrue(c.getAffinity() > 0 && c.getAffinity() <= cap,
+                "Doing things together raises affinity, up to the daily cap (" + c.getAffinity() + ")");
+        helper.succeed();
+    }
 }

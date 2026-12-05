@@ -50,11 +50,14 @@ public final class SoulfellowConfig {
         public float firstNether = 30.0F;
         public float firstEnd = 40.0F;
         public float story = 3.0F;
+        // Beta 1: làm cùng chủ (che khiên cho chủ, dập lửa cho chủ, vượt vực / dựng cột / xuống vực tới chỗ chủ).
+        public float teamwork = 1.0F;
         // Trần mỗi ngày game (0 = không giới hạn).
         public int dailyCapFight = 15;
         public int dailyCapFood = 15;
         public int dailyCapGift = 25;
         public int dailyCapStory = 6;
+        public int dailyCapTeamwork = 10;
     }
 
     // Đêm cắm trại.
@@ -203,6 +206,7 @@ public final class SoulfellowConfig {
         bond.dailyCapFood = Math.max(0, bond.dailyCapFood);
         bond.dailyCapGift = Math.max(0, bond.dailyCapGift);
         bond.dailyCapStory = Math.max(0, bond.dailyCapStory);
+        bond.dailyCapTeamwork = Math.max(0, bond.dailyCapTeamwork);
         camp.maxCookPerNight = clamp(camp.maxCookPerNight, 0, 64);
         camp.cookedStock = clamp(camp.cookedStock, 0, 1000);
         camp.maxStoriesPerNight = clamp(camp.maxStoriesPerNight, 0, 20);

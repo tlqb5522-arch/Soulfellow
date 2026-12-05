@@ -53,7 +53,8 @@ public final class CompanionBond {
 
     // Nguồn hảo cảm và trần mỗi ngày trong game (0 = không giới hạn).
     public enum Source {
-        TIME, FIGHT, FOOD, GIFT, RESCUE, MILESTONE, STORY;
+        TIME, FIGHT, FOOD, GIFT, RESCUE, MILESTONE, STORY,
+        TEAMWORK; // Beta 1: làm cùng chủ (che khiên cho chủ, dập lửa cho chủ, cùng vượt vực / leo lên / xuống chỗ chủ)
 
         int dailyCap() {
             SoulfellowConfig.Bond c = cfg();
@@ -62,6 +63,7 @@ public final class CompanionBond {
                 case FOOD -> c.dailyCapFood;
                 case GIFT -> c.dailyCapGift;
                 case STORY -> c.dailyCapStory;
+                case TEAMWORK -> c.dailyCapTeamwork;
                 default -> 0;
             };
         }

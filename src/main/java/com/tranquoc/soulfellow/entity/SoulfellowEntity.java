@@ -264,6 +264,7 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
     private CompanionClimbGoal climbGoal; // A8d: để /companion debug đọc lý do không leo
     private com.tranquoc.soulfellow.ai.CompanionDescendGoal descendGoal; // Beta 1: xuống vực theo chủ
     private com.tranquoc.soulfellow.ai.CompanionBridgeGoal bridgeGoal;   // Beta 1: bắc cầu, dựng cột
+    private com.tranquoc.soulfellow.ai.CompanionCoverGoal coverGoal;     // Beta 1: che khiên cho chủ
     private CompanionCampGoal campGoal;   // để /companion debug đọc bước cắm trại
     private CompanionWorkGoal workGoal;   // để /companion debug đọc việc đang làm
     private CompanionShelterGoal shelterGoal;
@@ -453,7 +454,8 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
         // A3i: đang cháy thì tìm nước, rơi vào lava thì leo lên bờ.
         this.goalSelector.addGoal(0, new CompanionExtinguishGoal(this));
         // Beta 1: Hộ vệ chắn tên cho chủ; chủ ngồi núp sát com thì com giơ khiên che cả hai.
-        this.goalSelector.addGoal(0, new com.tranquoc.soulfellow.ai.CompanionCoverGoal(this));
+        this.coverGoal = new com.tranquoc.soulfellow.ai.CompanionCoverGoal(this);
+        this.goalSelector.addGoal(0, coverGoal);
         // A3a: tránh creeper đang rít — ưu tiên trên mọi goal di chuyển khác.
         this.goalSelector.addGoal(-1, new CompanionAvoidCreeperGoal(this));
         // A6c: gặp Warden thì lùi xa, không đánh.
@@ -2080,6 +2082,9 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
         }
         if (blocked > 0.0F) {
             shieldControl.onBlocked();
+            if (coverGoal != null && coverGoal.threat() != null) {
+                gainTeamwork(1.0F); // Beta 1: đỡ đòn thay chủ
+            }
         }
         return blocked;
     }
@@ -2656,6 +2661,11 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
     }
 
     // Lệnh quản trị /companion admin bond: đặt thẳng hảo cảm (mở bậc để nâng ở Bàn rèn; không hạ bậc).
+    // Beta 1: hảo cảm vì làm cùng chủ (trần mỗi ngày bond.dailyCapTeamwork).
+    public void gainTeamwork(float times) {
+        gainAffinity(CompanionBond.Source.TEAMWORK, SoulfellowConfig.get().bond.teamwork * times);
+    }
+
     public void setAffinity(int value) {
         affinity = Math.max(0, Math.min(MAX_AFFINITY, value));
         if (this.level() instanceof ServerLevel serverLevel) {
