@@ -270,21 +270,13 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
     private int toolsAtAsk;
     private int workPauseTicks;          // chủ vừa gọi "đi theo": tạm nghỉ việc
     private boolean workDoneAnnounced;
-    private BlockPos workFurnace;        // Lò nung com đặt xuống để nung quặng (đập mang theo khi xong)
     // Đuốc com cắm lúc làm việc: hang nông thì nhổ lại; cắm quá torchesToCollect cây (hang sâu, rộng) thì để lại.
-    private final java.util.List<BlockPos> workTorches = new java.util.ArrayList<>();
     private boolean torchesStay;
     private BlockPos torchAnchor;
     private int torchHandCheck;
     // Chòi trú đêm (CompanionShelterGoal) và bậc thang đào trong chòi (CompanionWorkGoal, việc STAIRS).
-    private BlockPos shelterCenter;      // ô giữa trong chòi, ngang chân
-    private net.minecraft.core.Direction shelterDoor = net.minecraft.core.Direction.NORTH;
-    private boolean shelterClosed;
     private long shelterDay = -1L;       // ngày đã dựng (hoặc đã thử dựng) chòi, để mỗi đêm chỉ dựng một lần
-    private int stairStep;
-    private boolean stairsDone;
     private boolean shelterRequested;
-    private boolean shelterGuest;        // ở chung chòi com khác dựng (nhiều com cùng chủ)
     // Khung Task (Beta 1): việc dài hơi có trạng thái lưu cùng com (hộp hồi sức, túi khí...).
     private final com.tranquoc.soulfellow.task.TaskManager tasks = new com.tranquoc.soulfellow.task.TaskManager();
     private BlockPos bedPos;             // đầu Giường rơm của com đêm nay (CompanionSleepGoal), không lưu
@@ -647,8 +639,8 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
             line.append(" | role:").append(role.name()).append(roleManual ? "!" : "")
                     .append(buildDuty ? "+B" : "").append(mineDuty ? "+M" : "");
         }
-        if (shelterCenter != null && shelterClosed) {
-            line.append(" | stairs:").append(stairsDone ? "done" : String.valueOf(stairStep));
+        if (getShelterCenter() != null && isShelterClosed()) {
+            line.append(" | stairs:").append(isStairsDone() ? "done" : String.valueOf(getStairStep()));
         }
         if (workGoal != null && !workGoal.torchDebug().isEmpty()) {
             line.append(" | torch:").append(workGoal.torchDebug()).append(' ')
@@ -964,46 +956,111 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
 
     public boolean isWorkPaused() { return workPauseTicks > 0; }
 
-    public BlockPos getWorkFurnace() { return workFurnace; }
+    // Lò nung đang đặt, Đuốc cần nhổ lại: giữ trong Task (task/WorkTask), lưu cùng com.
+    private com.tranquoc.soulfellow.task.WorkTask workTask() {
+        return tasks.getOrCreate(com.tranquoc.soulfellow.task.TaskTypes.WORK);
+    }
 
-    public void setWorkFurnace(BlockPos pos) { this.workFurnace = pos; }
+    public BlockPos getWorkFurnace() {
+        com.tranquoc.soulfellow.task.WorkTask t = tasks.get(com.tranquoc.soulfellow.task.TaskTypes.WORK);
+        return t == null ? null : t.furnace;
+    }
 
-    public java.util.List<BlockPos> getWorkTorches() { return workTorches; }
+    public void setWorkFurnace(BlockPos pos) { workTask().furnace = pos == null ? null : pos.immutable(); }
+
+    public java.util.List<BlockPos> getWorkTorches() { return workTask().torches; }
 
     // ---------- Chòi trú đêm ----------
+    // Chòi đêm nay giữ trong Task (task/ShelterTask), lưu cùng com. Không có Task = không có chòi.
 
-    public BlockPos getShelterCenter() { return shelterCenter; }
-    public net.minecraft.core.Direction getShelterDoor() { return shelterDoor; }
-    public boolean isShelterClosed() { return shelterClosed; }
+    private com.tranquoc.soulfellow.task.ShelterTask shelter() {
+        return tasks.get(com.tranquoc.soulfellow.task.TaskTypes.SHELTER);
+    }
+
+    public BlockPos getShelterCenter() {
+        com.tranquoc.soulfellow.task.ShelterTask s = shelter();
+        return s == null ? null : s.center;
+    }
+
+    public net.minecraft.core.Direction getShelterDoor() {
+        com.tranquoc.soulfellow.task.ShelterTask s = shelter();
+        return s == null ? net.minecraft.core.Direction.NORTH : s.door;
+    }
+
+    public boolean isShelterClosed() {
+        com.tranquoc.soulfellow.task.ShelterTask s = shelter();
+        return s != null && s.center != null && s.closed;
+    }
+
     public long getShelterDay() { return shelterDay; }
-    public int getStairStep() { return stairStep; }
-    public void setStairStep(int step) { this.stairStep = step; }
-    public boolean isStairsDone() { return stairsDone; }
-    public void setStairsDone(boolean done) { this.stairsDone = done; }
+
+    public int getStairStep() {
+        com.tranquoc.soulfellow.task.ShelterTask s = shelter();
+        return s == null ? 0 : s.stairStep;
+    }
+
+    public void setStairStep(int step) {
+        com.tranquoc.soulfellow.task.ShelterTask s = shelter();
+        if (s != null) {
+            s.stairStep = step;
+        }
+    }
+
+    public boolean isStairsDone() {
+        com.tranquoc.soulfellow.task.ShelterTask s = shelter();
+        return s != null && s.stairsDone;
+    }
+
+    public void setStairsDone(boolean done) {
+        com.tranquoc.soulfellow.task.ShelterTask s = shelter();
+        if (s != null) {
+            s.stairsDone = done;
+        }
+    }
 
     public void startShelter(BlockPos center, net.minecraft.core.Direction door) {
-        this.shelterCenter = center.immutable();
-        this.shelterDoor = door;
-        this.shelterClosed = false;
+        com.tranquoc.soulfellow.task.ShelterTask s = new com.tranquoc.soulfellow.task.ShelterTask();
+        s.center = center.immutable();
+        s.door = door;
+        tasks.put(s);
         this.shelterDay = currentDay();
-        this.stairStep = 0;
-        this.stairsDone = false;
-        this.shelterGuest = false;
     }
 
     // Vào ở chung chòi com khác đang dựng (com dựng chòi gọi, CompanionRoles.inviteGuests).
     public void joinShelter(BlockPos center, net.minecraft.core.Direction door) {
-        if (center.equals(shelterCenter) && shelterGuest) {
+        if (center.equals(getShelterCenter()) && isShelterGuest()) {
             return;
         }
         startShelter(center, door);
-        this.shelterGuest = true;
+        shelter().guest = true;
         this.shelterRequested = false;
     }
 
-    public boolean isShelterGuest() { return shelterGuest; }
+    public boolean isShelterGuest() {
+        com.tranquoc.soulfellow.task.ShelterTask s = shelter();
+        return s != null && s.center != null && s.guest;
+    }
 
     public com.tranquoc.soulfellow.task.TaskManager tasks() { return tasks; }
+
+    // Bản lưu trước khung Task (0.2.x): Lò nung và chòi nằm ở khóa riêng; chuyển sang Task một lần khi nạp.
+    private void loadLegacyTasks(ValueInput input) {
+        if (tasks.get(com.tranquoc.soulfellow.task.TaskTypes.WORK) == null) {
+            input.read("WorkFurnace", BlockPos.CODEC).ifPresent(pos -> workTask().furnace = pos);
+        }
+        if (tasks.get(com.tranquoc.soulfellow.task.TaskTypes.SHELTER) == null) {
+            input.read("ShelterCenter", BlockPos.CODEC).ifPresent(center -> {
+                net.minecraft.core.Direction door = net.minecraft.core.Direction.byName(input.getStringOr("ShelterDoor", "north"));
+                startShelter(center, door != null && door.getAxis().isHorizontal() ? door : net.minecraft.core.Direction.NORTH);
+                com.tranquoc.soulfellow.task.ShelterTask s = shelter();
+                s.closed = input.getBooleanOr("ShelterClosed", false);
+                s.stairStep = input.getIntOr("StairStep", 0);
+                s.stairsDone = input.getBooleanOr("StairsDone", false);
+                s.guest = input.getBooleanOr("ShelterGuest", false);
+                shelterDay = input.getLongOr("ShelterDay", -1L);
+            });
+        }
+    }
 
     // Thợ xây chờ Thợ mỏ chia thỏi: hết roles.shareWaitMinutes mà chưa được chia thì tự đi đào quặng.
     public boolean shareWaitExpired() {
@@ -1031,14 +1088,15 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
     public void setBedPos(BlockPos pos) { this.bedPos = pos == null ? null : pos.immutable(); }
 
     public void closeShelter() {
-        this.shelterClosed = true;
+        com.tranquoc.soulfellow.task.ShelterTask s = shelter();
+        if (s != null) {
+            s.closed = true;
+        }
         this.shelterDay = currentDay();
     }
 
     public void clearShelter() {
-        this.shelterCenter = null;
-        this.shelterClosed = false;
-        this.shelterGuest = false;
+        tasks.remove(com.tranquoc.soulfellow.task.TaskTypes.SHELTER);
     }
 
     // Đêm nay đã dựng / đã thử dựng (hỏng) thì thôi tự dựng nữa.
@@ -1047,7 +1105,7 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
     }
 
     public void requestShelter() {
-        if (shelterCenter != null && shelterClosed) {
+        if (isShelterClosed()) {
             tellOwner(Component.translatable("soulfellow.shelter.already"));
             return;
         }
@@ -1070,12 +1128,12 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
     public void clearShelterRequest() { shelterRequested = false; }
 
     public boolean hasShelterTonight() {
-        return shelterCenter != null && shelterClosed && isNightTime();
+        return isShelterClosed() && isNightTime();
     }
 
     // Đang ở chòi ban đêm và còn đào bậc thang (Lửa trại, kể chuyện chờ đào xong).
     public boolean isShelterDigging() {
-        return hasShelterTonight() && !stairsDone && workMode == WorkMode.WORK && mineDuty
+        return hasShelterTonight() && !isStairsDone() && workMode == WorkMode.WORK && mineDuty
                 && SoulfellowConfig.get().shelter.digStairs;
     }
 
@@ -1158,6 +1216,7 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
         if (torchesStay) {
             return;
         }
+        java.util.List<BlockPos> workTorches = getWorkTorches();
         workTorches.add(pos.immutable());
         if (workTorches.size() > SoulfellowConfig.get().work.torchesToCollect) {
             workTorches.clear(); // hang sâu, rộng: để đuốc lại cho chủ
@@ -1167,7 +1226,7 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
     }
 
     public void removeWorkTorch(BlockPos pos) {
-        workTorches.remove(pos);
+        getWorkTorches().remove(pos);
     }
 
     // Đi xa chỗ đã để đuốc lại thì chỗ làm mới lại tính từ đầu; đi quá xa đuốc chưa nhổ thì thôi không quay về.
@@ -1176,7 +1235,10 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
             torchesStay = false;
             torchAnchor = null;
         }
-        workTorches.removeIf(pos -> this.distanceToSqr(Vec3.atCenterOf(pos)) > 64.0 * 64.0);
+        com.tranquoc.soulfellow.task.WorkTask work = tasks.get(com.tranquoc.soulfellow.task.TaskTypes.WORK);
+        if (work != null) {
+            work.torches.removeIf(pos -> this.distanceToSqr(Vec3.atCenterOf(pos)) > 64.0 * 64.0);
+        }
     }
 
     // Tay trái: Khiên; chỗ tối (và không đánh nhau, không dưới nước) thì đổi sang cầm Đuốc. Có mod ánh sáng động
@@ -2359,18 +2421,8 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
         output.putString("Stance", stance.name());
         output.putString("WorkMode", workMode == WorkMode.ASKED ? WorkMode.UNASKED.name() : workMode.name());
         output.putBoolean("WorkDoneAnnounced", workDoneAnnounced);
-        if (workFurnace != null) {
-            output.store("WorkFurnace", BlockPos.CODEC, workFurnace);
-        }
-        if (shelterCenter != null) {
-            output.store("ShelterCenter", BlockPos.CODEC, shelterCenter);
-            output.putString("ShelterDoor", shelterDoor.getSerializedName());
-            output.putBoolean("ShelterClosed", shelterClosed);
-            output.putInt("StairStep", stairStep);
-            output.putBoolean("StairsDone", stairsDone);
-        }
+        // Lò nung, Đuốc, chòi: lưu trong Task (tasks.save); ShelterDay là "đêm nay đã dựng chưa", lưu riêng.
         output.putLong("ShelterDay", shelterDay);
-        output.putBoolean("ShelterGuest", shelterGuest);
         tasks.save(output);
         output.putString("Role", role.name());
         output.putBoolean("RoleManual", roleManual);
@@ -2425,16 +2477,9 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
             workMode = WorkMode.UNASKED;
         }
         workDoneAnnounced = input.getBooleanOr("WorkDoneAnnounced", false);
-        workFurnace = input.read("WorkFurnace", BlockPos.CODEC).orElse(null);
-        shelterCenter = input.read("ShelterCenter", BlockPos.CODEC).orElse(null);
-        net.minecraft.core.Direction door = net.minecraft.core.Direction.byName(input.getStringOr("ShelterDoor", "north"));
-        shelterDoor = door != null && door.getAxis().isHorizontal() ? door : net.minecraft.core.Direction.NORTH;
-        shelterClosed = input.getBooleanOr("ShelterClosed", false);
-        stairStep = input.getIntOr("StairStep", 0);
-        stairsDone = input.getBooleanOr("StairsDone", false);
         shelterDay = input.getLongOr("ShelterDay", -1L);
-        shelterGuest = shelterCenter != null && input.getBooleanOr("ShelterGuest", false);
         tasks.load(input);
+        loadLegacyTasks(input);
         role = CompanionRole.byName(input.getStringOr("Role", CompanionRole.NONE.name()));
         roleManual = input.getBooleanOr("RoleManual", false);
         if (role == CompanionRole.NONE && roleManual) {

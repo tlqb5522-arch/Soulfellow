@@ -1958,4 +1958,43 @@ public class SoulfellowGameTest {
         helper.succeed();
     }
 
+    @GameTest
+    public void shelterAndWorkSurviveReload(GameTestHelper helper) {
+        Player owner = helper.makeMockPlayer(GameType.SURVIVAL);
+        SoulfellowEntity c = ownedCompanion(helper, owner);
+        BlockPos center = helper.absolutePos(new BlockPos(2, 1, 2));
+        BlockPos furnace = helper.absolutePos(new BlockPos(3, 1, 3));
+        BlockPos torch = helper.absolutePos(new BlockPos(1, 2, 1));
+        c.startShelter(center, net.minecraft.core.Direction.EAST);
+        c.closeShelter();
+        c.setStairStep(5);
+        c.setWorkFurnace(furnace);
+        c.getWorkTorches().add(torch);
+        SoulfellowEntity copy = loadCopy(helper, save(helper, c));
+        helper.assertTrue(center.equals(copy.getShelterCenter()) && copy.getShelterDoor() == net.minecraft.core.Direction.EAST
+                && copy.isShelterClosed() && copy.getStairStep() == 5, "Shelter, door, closed and stair step survive saving");
+        helper.assertTrue(furnace.equals(copy.getWorkFurnace()) && copy.getWorkTorches().contains(torch),
+                "Placed furnace and torches to pick up survive saving");
+        copy.clearShelter();
+        helper.assertTrue(copy.getShelterCenter() == null && !copy.isShelterClosed(), "Clearing the shelter drops it");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void oldShelterSaveIsMigrated(GameTestHelper helper) {
+        Player owner = helper.makeMockPlayer(GameType.SURVIVAL);
+        SoulfellowEntity c = ownedCompanion(helper, owner);
+        CompoundTag tag = save(helper, c);
+        BlockPos center = helper.absolutePos(new BlockPos(2, 1, 2));
+        tag.putIntArray("ShelterCenter", new int[] {center.getX(), center.getY(), center.getZ()});
+        tag.putString("ShelterDoor", "south");
+        tag.putBoolean("ShelterClosed", true);
+        tag.putIntArray("WorkFurnace", new int[] {center.getX(), center.getY(), center.getZ() + 1});
+        SoulfellowEntity copy = loadCopy(helper, tag);
+        helper.assertTrue(center.equals(copy.getShelterCenter()) && copy.isShelterClosed()
+                && copy.getShelterDoor() == net.minecraft.core.Direction.SOUTH, "0.2.x shelter keys become a shelter task");
+        helper.assertTrue(center.south().equals(copy.getWorkFurnace()), "0.2.x furnace key becomes a work task");
+        helper.succeed();
+    }
+
 }

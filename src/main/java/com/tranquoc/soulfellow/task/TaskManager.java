@@ -30,6 +30,11 @@ public final class TaskManager {
         return task;
     }
 
+    // Đặt Task mới (thay Task cùng loại đang có, ví dụ dựng chòi mới thay chòi cũ).
+    public void put(CompanionTask task) {
+        tasks.put(task.type().id(), task);
+    }
+
     public void remove(TaskType<?> type) {
         tasks.remove(type.id());
     }
