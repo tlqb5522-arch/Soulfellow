@@ -1997,4 +1997,73 @@ public class SoulfellowGameTest {
         helper.succeed();
     }
 
+    // ---------- Beta 1: rơi an toàn, Xô nước ----------
+
+    @GameTest
+    public void fallSafetyKnowsSoftLandings(GameTestHelper helper) {
+        Player owner = helper.makeMockPlayer(GameType.SURVIVAL);
+        SoulfellowEntity c = ownedCompanion(helper, owner);
+        helper.setBlock(1, 1, 0, Blocks.HAY_BLOCK);
+        helper.setBlock(2, 1, 0, Blocks.WATER);
+        helper.setBlock(3, 4, 0, Blocks.COBWEB);
+        helper.setBlock(0, 1, 3, Blocks.SLIME_BLOCK);
+        helper.setBlock(1, 1, 3, Blocks.LAVA);
+        var level = helper.getLevel();
+        java.util.function.IntBinaryOperator damage = (x, z) -> com.tranquoc.soulfellow.ai.FallSafety
+                .predict(c, level, helper.absolutePos(new BlockPos(x, 7, z)), 0.0).damage();
+        helper.assertValueEqual(damage.applyAsInt(0, 0), 3, "6 blocks onto stone: 3 damage");
+        helper.assertValueEqual(damage.applyAsInt(1, 0), 0, "Hay bale cuts fall damage to 20%");
+        helper.assertValueEqual(damage.applyAsInt(2, 0), 0, "Water: no fall damage");
+        helper.assertValueEqual(damage.applyAsInt(3, 0), 0, "Cobweb resets the fall, 3 blocks left");
+        helper.assertValueEqual(damage.applyAsInt(0, 3), 0, "Slime block: no fall damage");
+        helper.assertTrue(com.tranquoc.soulfellow.ai.FallSafety.predict(c, level, helper.absolutePos(new BlockPos(1, 7, 3)), 0.0)
+                .harmful(), "Never land in lava");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void pathJumpsDownIntoWater(GameTestHelper helper) {
+        floor(helper);
+        for (int x = 0; x < 4; x++) {
+            for (int z = 1; z < 4; z++) {
+                helper.setBlock(x, 1, z, Blocks.WATER);
+            }
+        }
+        helper.setBlock(1, 5, 0, Blocks.STONE);
+        // Tìm đường chỉ chạy khi com đứng trên đất (GroundPathNavigation.canUpdatePath): chờ com đáp xuống cột đá.
+        SoulfellowEntity c = helper.spawn(ModEntities.SOULFELLOW, 1, 6, 0);
+        BlockPos pool = helper.absolutePos(new BlockPos(2, 1, 3));
+        helper.succeedWhen(() -> {
+            helper.assertTrue(c.onGround() || c.isInWater(), "Standing");
+            var path = c.getNavigation().createPath(pool, 0);
+            helper.assertTrue(path != null && path.canReach(), "A 5-block drop into water is a safe way down");
+        });
+    }
+
+    @GameTest
+    public void bucketsAndCushionsAreKept(GameTestHelper helper) {
+        helper.assertTrue(ItemKnowledge.role(new ItemStack(Items.WATER_BUCKET)) == ItemKnowledge.Role.TOOL
+                && ItemKnowledge.role(new ItemStack(Items.BUCKET)) == ItemKnowledge.Role.TOOL
+                && ItemKnowledge.role(new ItemStack(Items.SLIME_BLOCK)) == ItemKnowledge.Role.TOOL,
+                "Buckets and fall cushions are kept and picked up");
+        helper.assertTrue(ItemKnowledge.role(new ItemStack(Items.LAVA_BUCKET)) == ItemKnowledge.Role.DANGEROUS,
+                "Lava bucket is still never used");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void prefersFeatherFallingBoots(GameTestHelper helper) {
+        Player owner = helper.makeMockPlayer(GameType.SURVIVAL);
+        SoulfellowEntity c = ownedCompanion(helper, owner);
+        c.getBag().clearContent();
+        c.setItemSlot(EquipmentSlot.FEET, new ItemStack(Items.IRON_BOOTS));
+        ItemStack feather = new ItemStack(Items.IRON_BOOTS);
+        feather.enchant(helper.getLevel().registryAccess().lookupOrThrow(Registries.ENCHANTMENT)
+                .getOrThrow(Enchantments.FEATHER_FALLING), 2);
+        c.getBag().addItem(feather);
+        c.autoEquip(false);
+        helper.assertTrue(RangedCombat.enchantLevel(helper.getLevel(), c.getItemBySlot(EquipmentSlot.FEET),
+                Enchantments.FEATHER_FALLING) == 2, "Wears the Feather Falling boots");
+        helper.succeed();
+    }
 }

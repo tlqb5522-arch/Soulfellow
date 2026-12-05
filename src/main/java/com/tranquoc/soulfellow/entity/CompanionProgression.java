@@ -170,6 +170,16 @@ public final class CompanionProgression {
         return false;
     }
 
+    // Xô rỗng, Xô nước hoặc Xô tuyết bột.
+    public static boolean hasBucket(SoulfellowEntity companion) {
+        for (ItemStack stack : allItems(companion)) {
+            if (stack.is(Items.BUCKET) || stack.is(Items.WATER_BUCKET) || stack.is(Items.POWDER_SNOW_BUCKET)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     public static boolean hasShield(SoulfellowEntity companion) {
         for (ItemStack stack : allItems(companion)) {
             if (stack.has(DataComponents.BLOCKS_ATTACKS)) {
@@ -379,6 +389,11 @@ public final class CompanionProgression {
         }
         if (!hasShield(companion)
                 && !(made = craft(companion, level, "MIMMMM M ", 3, 3, PLANK, IRON, s -> s.has(DataComponents.BLOCKS_ATTACKS))).isEmpty()) {
+            return made;
+        }
+        // Beta 1: có Khiên rồi, dư 3 thỏi Sắt thì làm Xô (múc nước để dập lửa, chống rơi).
+        if (hasShield(companion) && !hasBucket(companion) && count(companion, IRON) >= 3
+                && !(made = craft(companion, level, "M M M ", 3, 2, IRON, null, s -> s.is(Items.BUCKET))).isEmpty()) {
             return made;
         }
         return ItemStack.EMPTY;

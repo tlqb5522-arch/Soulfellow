@@ -37,15 +37,18 @@ public final class CompanionFooting {
         if (type != PathType.OPEN) {
             return true; // có nền, hoặc là tường (va vào thì đứng lại, không sao)
         }
-        // Không có nền: đo xem rơi bao xa và rơi vào đâu.
-        int maxFall = companion.getMaxFallDistance();
-        for (int drop = 1; drop <= maxFall + 1; drop++) {
-            PathType below = WalkNodeEvaluator.getPathTypeStatic(companion, feet.below(drop));
-            if (below != PathType.OPEN) {
-                return !isHarmful(below);
-            }
+        // Không có nền: đoán rơi xuống đâu, mất bao nhiêu máu (Beta 1: tính cả nước, Kiện rơm, Khối slime, Mạng nhện...).
+        FallSafety.Landing landing = FallSafety.predict(companion, companion.level(), feet, 0.0, 48);
+        if (landing.harmful() || landing.stuck()) {
+            return false; // dung nham, lửa, Tuyết bột, khoảng trống ra ngoài thế giới
         }
-        return false; // quá cao hoặc khoảng trống ra ngoài thế giới
+        int drop = feet.getY() - landing.feet().getY();
+        int maxFall = companion.getMaxFallDistance();
+        if (drop <= maxFall) {
+            PathType below = WalkNodeEvaluator.getPathTypeStatic(companion, landing.feet());
+            return !isHarmful(below);
+        }
+        return maxFall > 1 && landing.damage() <= companion.fallDamageAllowance();
     }
 
     private static boolean isHarmful(PathType type) {

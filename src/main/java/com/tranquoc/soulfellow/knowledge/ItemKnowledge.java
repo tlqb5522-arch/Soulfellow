@@ -80,7 +80,9 @@ public final class ItemKnowledge {
         if (isWearableArmor(stack)) {
             return Role.ARMOR;
         }
-        if (stack.has(DataComponents.TOOL) || stack.is(Items.FISHING_ROD) || stack.is(Items.FLINT_AND_STEEL)) {
+        if (stack.has(DataComponents.TOOL) || stack.is(Items.FISHING_ROD) || stack.is(Items.FLINT_AND_STEEL)
+                || stack.is(Items.BUCKET) || stack.is(Items.WATER_BUCKET) || stack.is(Items.POWDER_SNOW_BUCKET)
+                || stack.is(Items.COBWEB) || stack.is(Items.SLIME_BLOCK)) { // Beta 1: xô, khối đệm chống rơi (CompanionClutch)
             return Role.TOOL;
         }
         if (stack.is(FILLER_BLOCKS)) {

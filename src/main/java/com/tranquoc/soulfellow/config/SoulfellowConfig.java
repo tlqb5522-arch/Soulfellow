@@ -25,6 +25,7 @@ public final class SoulfellowConfig {
     public Work work = new Work();
     public Shelter shelter = new Shelter();
     public Roles roles = new Roles();
+    public Movement movement = new Movement();
 
     // Hảo cảm và bậc vòng.
     public static final class Bond {
@@ -106,6 +107,16 @@ public final class SoulfellowConfig {
         public int shareWaitMinutes = 10;
     }
 
+    // Di chuyển như người chơi (Beta 1).
+    public static final class Movement {
+        // Chống rơi lúc đang rơi (Xô nước, Xô tuyết bột, khối đệm, Cầu gió).
+        public boolean clutch = true;
+        // Bậc vòng tối thiểu được chống rơi (1 Gỗ ... 4 Vàng ... 7 Netherite).
+        public int clutchTier = 4;
+        // Chỉ chống rơi khi đoán sẽ mất từ chừng này máu trở lên (2 = 1 tim), hoặc khi cú rơi đủ chết.
+        public int clutchMinDamage = 4;
+    }
+
     public static SoulfellowConfig get() {
         return instance;
     }
@@ -163,6 +174,11 @@ public final class SoulfellowConfig {
         if (roles == null) {
             roles = new Roles();
         }
+        if (movement == null) {
+            movement = new Movement();
+        }
+        movement.clutchTier = clamp(movement.clutchTier, 1, 7);
+        movement.clutchMinDamage = clamp(movement.clutchMinDamage, 1, 100);
         roles.teamRange = clamp(roles.teamRange, 8, 128);
         roles.builderBlockStock = clamp(roles.builderBlockStock, 0, 640);
         roles.shareWaitMinutes = clamp(roles.shareWaitMinutes, 0, 600);

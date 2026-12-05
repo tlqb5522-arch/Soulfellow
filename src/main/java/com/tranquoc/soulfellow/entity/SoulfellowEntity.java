@@ -196,6 +196,8 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
     private final WeaponSwitcher weaponSwitcher = new WeaponSwitcher(this);
     // A2e: ném cầu gió / cầu tuyết trong chiến đấu.
     private final ThrowableControl throwableControl = new ThrowableControl(this);
+    // Beta 1: chống rơi bằng Xô nước, Xô tuyết bột, khối đệm, Cầu gió; dập lửa bằng xô; múc nước.
+    private final com.tranquoc.soulfellow.ai.CompanionClutch clutch = new com.tranquoc.soulfellow.ai.CompanionClutch(this);
     // A2c: đinh ba đang bay (Loyalty). Đinh ba về tới nơi thì game xóa nó; Companion cầm lại bản lưu này.
     private ItemStack thrownTrident = ItemStack.EMPTY;
     private ThrownTrident thrownTridentEntity;
@@ -527,6 +529,9 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
                 weaponSwitcher.tick();
             }
             updateUseItemSlowdown();
+            if (!downedState.isDowned() && this.level() instanceof ServerLevel clutchLevel) {
+                clutch.tickFalling(clutchLevel); // trước khi di chuyển: kịp đổ nước / đặt khối trước khi chạm đất
+            }
         }
 
         double lastX = this.getX();
@@ -570,6 +575,9 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
             shieldControl.tick();
             tickThrownTrident();
             throwableControl.tick();
+            if (this.level() instanceof ServerLevel clutchLevel) {
+                clutch.tick(clutchLevel);
+            }
             // /companion debug: mỗi giây gửi trạng thái lên thanh action bar của chủ.
             if (this.tickCount % 20 == 0 && ownerUuid != null && CompanionCommands.isDebugging(ownerUuid)) {
                 Player owner = getOwnerPlayer();
@@ -1906,7 +1914,7 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
                         || EnchantmentHelper.has(candidate, EnchantmentEffectComponents.PREVENT_ARMOR_CHANGE)) {
                     continue;
                 }
-                if (this.canReplaceCurrentItem(candidate, best, slot)) {
+                if (betterArmor(candidate, best, slot)) {
                     bestSlot = i;
                     best = candidate;
                 }
@@ -1929,6 +1937,23 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
                 }
             }
         }
+    }
+
+    // Beta 1: ủng có Rơi nhẹ được ưu tiên: mỗi cấp tính như 0,5 điểm giáp. Ô khác so như mob thường.
+    private boolean betterArmor(ItemStack candidate, ItemStack current, EquipmentSlot slot) {
+        if (slot == EquipmentSlot.FEET) {
+            double c = armorValue(candidate, slot) + 0.5 * featherFalling(candidate);
+            double b = current.isEmpty() ? -1.0 : armorValue(current, slot) + 0.5 * featherFalling(current);
+            if (Math.abs(c - b) > 1.0E-3) {
+                return c > b;
+            }
+        }
+        return this.canReplaceCurrentItem(candidate, current, slot);
+    }
+
+    private int featherFalling(ItemStack stack) {
+        return stack.isEmpty() ? 0 : com.tranquoc.soulfellow.ai.RangedCombat.enchantLevel(this.level(), stack,
+                net.minecraft.world.item.enchantment.Enchantments.FEATHER_FALLING);
     }
 
     private static boolean isPiglinSafe(ItemStack stack) {
@@ -2136,6 +2161,7 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
     }
 
     public ShieldControl getShieldControl() { return shieldControl; }
+    public com.tranquoc.soulfellow.ai.CompanionClutch getClutch() { return clutch; }
     public WeaponSwitcher getWeaponSwitcher() { return weaponSwitcher; }
 
     @Override
@@ -2202,13 +2228,23 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
         if (this.getTarget() == null && hasClimbableNearby()) {
             return 1;
         }
+        return this.getComfortableFallDistance(fallDamageAllowance());
+    }
+
+    // Beta 1: lượng máu chấp nhận mất khi nhảy xuống (dùng chung cho tìm đường qua chỗ đáp mềm, FallSafety).
+    public float fallDamageAllowance() {
         Player owner = getOwnerPlayer();
         boolean needsToDrop = this.getTarget() != null || (owner != null && owner.getY() < this.getY() - 3.0);
-        if (!needsToDrop) {
-            return this.getComfortableFallDistance(0.0F);
-        }
-        float sacrifice = Math.max(0.0F, this.getHealth() - 6.0F);
-        return this.getComfortableFallDistance(sacrifice);
+        return needsToDrop ? Math.max(0.0F, this.getHealth() - 6.0F) : 0.0F;
+    }
+
+    // Beta 1: bị Cầu gió hất lên thì như người chơi (ServerPlayer.onExplosionHit): chỉ tính sát thương rơi
+    // phần thấp hơn chỗ bị hất, nên ném Cầu gió xuống chân lúc rơi là cách chống rơi.
+    @Override
+    public void onExplosionHit(final @org.jspecify.annotations.Nullable Entity explosionCausedBy) {
+        super.onExplosionHit(explosionCausedBy);
+        this.setIgnoreFallDamageFromCurrentImpulse(explosionCausedBy != null
+                && explosionCausedBy.is(net.minecraft.world.entity.EntityTypes.WIND_CHARGE), this.position());
     }
 
     @Override

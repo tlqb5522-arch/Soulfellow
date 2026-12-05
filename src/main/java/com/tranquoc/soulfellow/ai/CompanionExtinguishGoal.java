@@ -14,7 +14,7 @@ import net.minecraft.world.level.pathfinder.Path;
 // A3i: như người chơi bị cháy thì tìm nước, rơi vào lava thì leo lên bờ gần nhất.
 // - Đang cháy, không có Kháng lửa, chưa ở trong nước/mưa: chạy tới nước gần nhất (8 block ngang, 4 dọc).
 // - Đang ở trong lava: chạy tới chỗ đứng được gần nhất không phải lava (6 block ngang, 3 dọc).
-// Dùng Xô nước để dập lửa làm ở A5 (dùng vật phẩm).
+// Beta 1: không có nước gần mà có Xô nước thì đổ tại chân (CompanionClutch.douseSelf).
 public class CompanionExtinguishGoal extends Goal {
     private static final int WATER_SEARCH_H = 8;
     private static final int WATER_SEARCH_V = 4;
@@ -52,6 +52,10 @@ public class CompanionExtinguishGoal extends Goal {
             if (path != null) {
                 return true;
             }
+        }
+        // Beta 1: không chạy tới nước được mà có Xô nước thì đổ nước tại chân, tắt lửa rồi múc lại.
+        if (!inLava() && companion.level() instanceof net.minecraft.server.level.ServerLevel serverLevel) {
+            companion.getClutch().douseSelf(serverLevel);
         }
         retryAt = companion.tickCount + RETRY_TICKS;
         return false;
