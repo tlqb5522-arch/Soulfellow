@@ -260,6 +260,7 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
     // A9: các món do chính Companion bỏ ra (nhường chỗ trong túi) — không nhặt lại.
     private final java.util.ArrayDeque<UUID> droppedByMe = new java.util.ArrayDeque<>();
     private CompanionClimbGoal climbGoal; // A8d: để /companion debug đọc lý do không leo
+    private com.tranquoc.soulfellow.ai.CompanionDescendGoal descendGoal; // Beta 1: xuống vực theo chủ
     private CompanionCampGoal campGoal;   // để /companion debug đọc bước cắm trại
     private CompanionWorkGoal workGoal;   // để /companion debug đọc việc đang làm
     private CompanionShelterGoal shelterGoal;
@@ -326,6 +327,10 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
     // ---------- A8b: bơi, lặn, lấy hơi ----------
 
     public boolean isDiving() { return diving; }
+    // Beta 1: đang theo thác nước tự đổ xuống vực (CompanionDescendGoal): không bơi nổi lên.
+    private boolean descending;
+    public boolean isDescending() { return descending; }
+    public void setDescending(boolean descending) { this.descending = descending; }
     public boolean isCatchingBreath() { return catchingBreath; }
 
     // Đang bơi dưới mặt nước có chủ đích (lặn hoặc bơi tới chỗ lấy hơi): MoveControl đẩy theo 3 chiều.
@@ -464,6 +469,9 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
         // A8d: chủ ở cao / thấp hơn mà đường bộ không tới được thì leo thang dây, dây leo, giàn giáo.
         this.climbGoal = new CompanionClimbGoal(this);
         this.goalSelector.addGoal(2, climbGoal);
+        // Beta 1: chủ xuống vực / hang sâu mà không có đường: Thuốc rơi chậm, thác nước, xếp khối bậc, đào bậc thang.
+        this.descendGoal = new com.tranquoc.soulfellow.ai.CompanionDescendGoal(this);
+        this.goalSelector.addGoal(2, descendGoal);
         // Đánh xong, quanh đây hết quái: đi nhặt đồ rơi (chiến lợi phẩm, đồ dùng được).
         this.goalSelector.addGoal(2, new CompanionCollectLootGoal(this));
         this.goalSelector.addGoal(2, new CompanionGiveLootGoal(this)); // trả đồ thừa cho chủ
@@ -658,6 +666,9 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
             line.append(" | work:").append(workGoal.debugReason());
         } else if (workMode != WorkMode.WORK) {
             line.append(" | work:").append(workMode.name());
+        }
+        if (descendGoal != null && !descendGoal.debugReason().isEmpty()) {
+            line.append(" | down:").append(descendGoal.debugReason());
         }
         if (climbGoal != null && !climbGoal.debugReason().isEmpty() && !"gap<2".equals(climbGoal.debugReason())) {
             line.append(" | climb:").append(climbGoal.debugReason());

@@ -339,5 +339,10 @@
   "soulfellow.role.reply.none": "Được, mình chỉ đi theo, canh chừng và nhặt đồ.",
   "soulfellow.role.reply.auto": "Được, để cả nhóm tự chia việc.",
   "soulfellow.share.give": "Mình đưa %s cho %s nhé.",
-  "soulfellow.work.no_griefing": "Luật thế giới không cho mình phá khối (mob_griefing đang tắt), nên mình không chặt cây, đào đá hay dựng chòi được."
+  "soulfellow.work.no_griefing": "Luật thế giới không cho mình phá khối (mob_griefing đang tắt), nên mình không chặt cây, đào đá hay dựng chòi được.",
+  "soulfellow.descend.stuck": "Mình không xuống chỗ bạn được. Mình chờ ở đây nhé.",
+  "soulfellow.descend.dig_stop.fluid": "Gặp nước hay dung nham rồi, mình không đào bậc xuống tiếp được.",
+  "soulfellow.descend.dig_stop.gravel": "Trên đầu có Sỏi hay Cát, đào xuống dưới nguy hiểm lắm.",
+  "soulfellow.descend.dig_stop.structure": "Có thứ không phải tự nhiên chắn đường, mình không đụng vào.",
+  "soulfellow.descend.dig_stop.tool": "Khối này cần cuốc tốt hơn, mình không đào xuống được."
 }

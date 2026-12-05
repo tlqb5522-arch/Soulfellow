@@ -379,5 +379,10 @@
   "soulfellow.role.reply.none": "Sure, I'll just follow you, keep watch and pick things up.",
   "soulfellow.role.reply.auto": "Sure, we'll split the jobs among ourselves.",
   "soulfellow.share.give": "Here, passing %s to %s.",
-  "soulfellow.work.no_griefing": "The world rules won't let me break blocks (mob_griefing is off), so I can't chop, mine or build a shelter."
+  "soulfellow.work.no_griefing": "The world rules won't let me break blocks (mob_griefing is off), so I can't chop, mine or build a shelter.",
+  "soulfellow.descend.stuck": "I can't get down to you. I'll wait here.",
+  "soulfellow.descend.dig_stop.fluid": "I hit water or lava, so I can't dig any further down.",
+  "soulfellow.descend.dig_stop.gravel": "There's gravel or sand overhead. Better not dig under it.",
+  "soulfellow.descend.dig_stop.structure": "Something not natural is in the way. I'll leave it alone.",
+  "soulfellow.descend.dig_stop.tool": "This block needs a better pickaxe, so I can't dig down."
 }

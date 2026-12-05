@@ -189,6 +189,26 @@ public final class CompanionClutch {
         return level.environmentAttributes().getValue(EnvironmentAttributes.WATER_EVAPORATES, pos);
     }
 
+    // Beta 1 (xuống vực): đổ Xô nước ra ô trống trước mép vực thành thác, để lại thác (không múc).
+    public boolean pourWaterfall(ServerLevel level, BlockPos pos) {
+        SimpleContainer bag = companion.getBag();
+        int slot = findSlot(bag, Items.WATER_BUCKET);
+        if (slot < 0 || waterEvaporates(level, pos) || !BlockBreaking.mayPlace(companion, level, pos, Blocks.WATER.defaultBlockState())) {
+            return false;
+        }
+        BucketItem bucket = (BucketItem) bag.getItem(slot).getItem();
+        if (!bucket.emptyContents(companion, level, pos, null)) {
+            return false;
+        }
+        bag.setItem(slot, new ItemStack(Items.BUCKET));
+        companion.swing(InteractionHand.MAIN_HAND, SwingAnimation.DEFAULT, false);
+        return true;
+    }
+
+    public boolean canPourAt(ServerLevel level, BlockPos pos) {
+        return findSlot(companion.getBag(), Items.WATER_BUCKET) >= 0 && !waterEvaporates(level, pos);
+    }
+
     private boolean pourWater(ServerLevel level, BlockPos pos, Kind kind) {
         SimpleContainer bag = companion.getBag();
         int slot = findSlot(bag, Items.WATER_BUCKET);

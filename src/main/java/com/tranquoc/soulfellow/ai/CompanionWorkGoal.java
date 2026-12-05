@@ -833,7 +833,7 @@ public class CompanionWorkGoal extends Goal {
     }
 
     // Khối tự nhiên dưới đất: đá, đất, sỏi, đất sét, quặng các loại.
-    private static boolean isStairDiggable(BlockState state) {
+    public static boolean isStairDiggable(BlockState state) {
         return state.is(BlockTags.BASE_STONE_OVERWORLD) || state.is(BlockTags.DIRT) || state.is(Blocks.GRAVEL)
                 || state.is(Blocks.CLAY) || state.is(Blocks.CALCITE) || state.is(Blocks.DRIPSTONE_BLOCK)
                 || state.is(Blocks.SMOOTH_BASALT) || state.is(BlockTags.COPPER_ORES) || state.is(BlockTags.IRON_ORES)
@@ -877,10 +877,16 @@ public class CompanionWorkGoal extends Goal {
     // thì cắm Đuốc lên vách gần mình, như người chơi soi đường. Chỉ cắm trên vách (Đuốc gắn tường), không cắm dưới
     // sàn; ưu tiên ngang tầm mắt. Không có vách nào trong tầm tay thì thôi, đi tiếp rồi cắm sau.
     private void placeTorchIfDark(ServerLevel level) {
+        torchDebug = placeWallTorchIfDark(companion, level, companion::addWorkTorch);
+    }
+
+    // Dùng chung (Beta 1: cả lúc đào bậc xuống theo chủ). onPlaced: ghi nhớ Đuốc để nhổ lại, hoặc bỏ qua (để lại soi đường).
+    // Trả về trạng thái cho /companion debug: none, lit, no wall, placed.
+    public static String placeWallTorchIfDark(SoulfellowEntity companion, ServerLevel level,
+                                              java.util.function.Consumer<BlockPos> onPlaced) {
         BlockPos feet = companion.blockPosition();
         if (CompanionProgression.torchCount(companion) <= 0 || !isDark(level, feet)) {
-            torchDebug = CompanionProgression.torchCount(companion) <= 0 ? "none" : "lit";
-            return;
+            return CompanionProgression.torchCount(companion) <= 0 ? "none" : "lit";
         }
         BlockPos spot = null;
         BlockState state = null;
@@ -904,22 +910,21 @@ public class CompanionWorkGoal extends Goal {
             }
         }
         if (spot == null) {
-            torchDebug = "no wall";
-            return;
+            return "no wall";
         }
         boolean fromBag = CompanionCrafting.take(companion.getBag(), s -> s.is(net.minecraft.world.item.Items.TORCH), 1);
         if (!fromBag) {
             ItemStack off = companion.getOffhandItem();
             if (!off.is(net.minecraft.world.item.Items.TORCH)) {
-                return;
+                return "none";
             }
             off.shrink(1);
         }
         companion.getLookControl().setLookAt(Vec3.atCenterOf(spot));
         BlockBreaking.place(companion, level, spot, state);
         companion.swing(InteractionHand.OFF_HAND, SwingAnimation.DEFAULT, false);
-        companion.addWorkTorch(spot);
-        torchDebug = "placed";
+        onPlaced.accept(spot);
+        return "placed";
     }
 
     // Tối như người chơi thấy cần soi: dưới mái / trong hang (ánh trời < 8) và ánh đuốc, lửa yếu.
