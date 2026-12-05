@@ -2151,8 +2151,48 @@ public class SoulfellowGameTest {
         c.getBag().addItem(new ItemStack(Items.OAK_PLANKS, 3));
         helper.assertTrue(com.tranquoc.soulfellow.ai.CompanionHome.craftWoolBed(c, helper.getLevel()), "Makes a wool bed");
         helper.assertTrue(com.tranquoc.soulfellow.entity.CompanionCrafting.count(c.getBag(), s -> !s.isEmpty()
-                        && net.minecraft.world.level.block.Block.byItem(s.getItem()) instanceof net.minecraft.world.level.block.BedBlock) == 1,
+                && net.minecraft.world.level.block.Block.byItem(s.getItem()) instanceof net.minecraft.world.level.block.BedBlock) == 1,
                 "A wool bed in the bag");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void storeLabelsAndSorting(GameTestHelper helper) {
+        helper.assertTrue(com.tranquoc.soulfellow.ai.CompanionStoreGoal.labelCategory("Quặng")
+                == com.tranquoc.soulfellow.ai.CompanionStoreGoal.Category.ORE, "Quặng sign = ores");
+        helper.assertTrue(com.tranquoc.soulfellow.ai.CompanionStoreGoal.labelCategory("Đồ ăn")
+                == com.tranquoc.soulfellow.ai.CompanionStoreGoal.Category.FOOD, "Đồ ăn sign = food");
+        helper.assertTrue(com.tranquoc.soulfellow.ai.CompanionStoreGoal.labelCategory("Rương của Quốc") == null,
+                "Other text is not a label");
+        helper.assertTrue(com.tranquoc.soulfellow.ai.CompanionStoreGoal.category(new ItemStack(Items.RAW_IRON))
+                == com.tranquoc.soulfellow.ai.CompanionStoreGoal.Category.ORE, "Raw iron goes with ores");
+        Player owner = helper.makeMockPlayer(GameType.SURVIVAL);
+        SoulfellowEntity c = ownedCompanion(helper, owner);
+        helper.assertFalse(com.tranquoc.soulfellow.ai.CompanionStoreGoal.storable(c, new ItemStack(Items.IRON_SWORD)),
+                "Weapons are kept");
+        helper.assertTrue(com.tranquoc.soulfellow.ai.CompanionStoreGoal.storable(c, new ItemStack(Items.BONE)),
+                "Mob loot is stored");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void professionsByJobBlock(GameTestHelper helper) {
+        java.util.function.Function<String, com.tranquoc.soulfellow.command.ChatCommands.Intent> p =
+                t -> com.tranquoc.soulfellow.command.ChatCommands.parse(com.tranquoc.soulfellow.command.ChatCommands.normalize(t));
+        helper.assertTrue(p.apply("làm đầu bếp") == com.tranquoc.soulfellow.command.ChatCommands.Intent.JOB_COOK, "đầu bếp");
+        helper.assertTrue(p.apply("làm thợ làm tên") == com.tranquoc.soulfellow.command.ChatCommands.Intent.JOB_FLETCHER, "thợ làm tên");
+        helper.assertTrue(com.tranquoc.soulfellow.entity.CompanionProfession.forBlock(Blocks.SMOKER.defaultBlockState())
+                == com.tranquoc.soulfellow.entity.CompanionProfession.COOK, "Smoker = Cook");
+        helper.assertTrue(com.tranquoc.soulfellow.entity.CompanionProfession.forBlock(Blocks.COMPOSTER.defaultBlockState())
+                == com.tranquoc.soulfellow.entity.CompanionProfession.FARMER, "Composter = Farmer");
+        Player owner = helper.makeMockPlayer(GameType.SURVIVAL);
+        SoulfellowEntity c = ownedCompanion(helper, owner);
+        BlockPos site = helper.absolutePos(new BlockPos(3, 1, 3));
+        c.setProfession(com.tranquoc.soulfellow.entity.CompanionProfession.ARMORER, true);
+        c.setJobSite(site);
+        SoulfellowEntity copy = loadCopy(helper, save(helper, c));
+        helper.assertTrue(copy.getProfession() == com.tranquoc.soulfellow.entity.CompanionProfession.ARMORER
+                && copy.isProfessionManual() && site.equals(copy.getJobSite()), "Profession and job site survive saving");
         helper.succeed();
     }
 }

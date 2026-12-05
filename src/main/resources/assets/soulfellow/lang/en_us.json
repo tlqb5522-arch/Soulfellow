@@ -388,5 +388,14 @@
   "soulfellow.home.set": "We have a home now!",
   "soulfellow.home.cancel": "Okay, this isn't our home.",
   "soulfellow.home.none": "We don't have a home yet.",
-  "soulfellow.home.bed": "I put my bed next to yours."
+  "soulfellow.home.bed": "I put my bed next to yours.",
+  "soulfellow.job.claim.cook": "I'll be the Cook at this Smoker.",
+  "soulfellow.job.claim.farmer": "I'll be the Farmer at this Composter.",
+  "soulfellow.job.claim.armorer": "I'll be the Armorer at this Blast Furnace.",
+  "soulfellow.job.claim.fletcher": "I'll be the Fletcher at this Fletching Table.",
+  "soulfellow.job.assign.cook": "Sure, I'll be the Cook. I'll take a Smoker.",
+  "soulfellow.job.assign.farmer": "Sure, I'll be the Farmer. I'll take a Composter.",
+  "soulfellow.job.assign.armorer": "Sure, I'll be the Armorer. I'll take a Blast Furnace.",
+  "soulfellow.job.assign.fletcher": "Sure, I'll be the Fletcher. I'll take a Fletching Table.",
+  "soulfellow.job.assign.none": "Sure, I'll drop my job."
 }

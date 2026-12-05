@@ -22,7 +22,8 @@ import net.minecraft.server.level.ServerPlayer;
 public final class ChatCommands {
 
     public enum Intent { FOLLOW, STAY, AGGRESSIVE, DEFENSIVE, HUNGER, CAMP, SHELTER, WORK, WORK_STOP,
-        ROLE_MINER, ROLE_BUILDER, ROLE_GUARD, ROLE_AUTO, HOME_SET, HOME_CANCEL, UNKNOWN }
+        ROLE_MINER, ROLE_BUILDER, ROLE_GUARD, ROLE_AUTO, HOME_SET, HOME_CANCEL,
+        JOB_COOK, JOB_FARMER, JOB_ARMORER, JOB_FLETCHER, JOB_NONE, UNKNOWN }
 
     // Tên gọi chung cho mọi com của chủ.
     private static final String[] GENERIC_NAMES = {"com", "companion"};
@@ -46,6 +47,12 @@ public final class ChatCommands {
     private static final String[] HOME_CANCEL = {"khong phai nha", "bo nha", "khong phai can cu", "not home", "not our home"};
     private static final String[] HOME_SET = {"day la nha", "nha minh day", "nha cua minh", "lam nha o day", "can cu o day",
             "this is home", "set home", "home here"};
+    // Beta 1: nghề ở nhà. "thợ làm tên" bắt trước vai trò "thợ...".
+    private static final String[] JOB_NONE = {"bo nghe", "thoi nghe", "khong lam nghe", "quit job", "no job"};
+    private static final String[] JOB_COOK = {"dau bep", "nau an", "cook", "chef"};
+    private static final String[] JOB_FARMER = {"nong dan", "lam ruong", "farmer"};
+    private static final String[] JOB_ARMORER = {"tho ren", "ren giap", "armorer", "smith"};
+    private static final String[] JOB_FLETCHER = {"tho lam ten", "lam ten", "lam mui ten", "fletcher"};
     private static final String[] HUNGER = {"doi khong", "doi chua", "co doi", "an gi chua", "hungry"};
     private static final String[] DEFENSIVE = {"phong thu", "dung danh", "defend", "defensive", "dont attack", "don t attack"};
     private static final String[] AGGRESSIVE = {"tan cong", "danh di", "danh het", "attack", "aggressive", "fight"};
@@ -116,6 +123,11 @@ public final class ChatCommands {
         String padded = " " + normalizedRest + " ";
         if (containsAny(padded, HOME_CANCEL)) return Intent.HOME_CANCEL;
         if (containsAny(padded, HOME_SET)) return Intent.HOME_SET;
+        if (containsAny(padded, JOB_NONE)) return Intent.JOB_NONE;
+        if (containsAny(padded, JOB_FLETCHER)) return Intent.JOB_FLETCHER;
+        if (containsAny(padded, JOB_ARMORER)) return Intent.JOB_ARMORER;
+        if (containsAny(padded, JOB_FARMER)) return Intent.JOB_FARMER;
+        if (containsAny(padded, JOB_COOK)) return Intent.JOB_COOK;
         if (containsAny(padded, HUNGER)) return Intent.HUNGER;
         if (containsAny(padded, ROLE_AUTO)) return Intent.ROLE_AUTO;
         if (containsAny(padded, ROLE_GUARD)) return Intent.ROLE_GUARD;
@@ -203,9 +215,21 @@ public final class ChatCommands {
                     companion.tellOwner(Component.translatable("soulfellow.home.none"));
                 }
             }
+            case JOB_COOK -> assignJob(companion, com.tranquoc.soulfellow.entity.CompanionProfession.COOK);
+            case JOB_FARMER -> assignJob(companion, com.tranquoc.soulfellow.entity.CompanionProfession.FARMER);
+            case JOB_ARMORER -> assignJob(companion, com.tranquoc.soulfellow.entity.CompanionProfession.ARMORER);
+            case JOB_FLETCHER -> assignJob(companion, com.tranquoc.soulfellow.entity.CompanionProfession.FLETCHER);
+            case JOB_NONE -> assignJob(companion, com.tranquoc.soulfellow.entity.CompanionProfession.NONE);
             case HUNGER -> companion.tellOwner(Component.translatable(hungerKey(companion.getHunger().getFoodLevel())));
             case UNKNOWN -> companion.tellOwner(Component.translatable("soulfellow.chat.reply.unknown"));
         }
+    }
+
+    // Beta 1: chủ giao nghề ở nhà; com tìm khối nghề đó gần nhất (CompanionJobGoal.tickClaim). NONE: thôi nghề.
+    public static void assignJob(SoulfellowEntity companion, com.tranquoc.soulfellow.entity.CompanionProfession job) {
+        companion.setProfession(job, job != com.tranquoc.soulfellow.entity.CompanionProfession.NONE);
+        companion.setJobSite(null);
+        companion.tellOwner(Component.translatable("soulfellow.job.assign." + job.key()));
     }
 
     // Chủ giao vai trò (manual) hoặc trả về tự chia; com trả lời trong chat.

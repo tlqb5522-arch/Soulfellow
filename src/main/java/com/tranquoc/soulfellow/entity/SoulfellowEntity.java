@@ -204,6 +204,10 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
     private net.minecraft.core.GlobalPos home;
     private net.minecraft.core.GlobalPos homeRejected;
     private BlockPos homeBed;
+    // Beta 1: nghề ở nhà theo khối chức năng (manual: chủ giao).
+    private CompanionProfession profession = CompanionProfession.NONE;
+    private boolean professionManual;
+    private BlockPos jobSite;
     // A2c: đinh ba đang bay (Loyalty). Đinh ba về tới nơi thì game xóa nó; Companion cầm lại bản lưu này.
     private ItemStack thrownTrident = ItemStack.EMPTY;
     private ThrownTrident thrownTridentEntity;
@@ -504,6 +508,9 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
         this.goalSelector.addGoal(2, campGoal);
         // Làm việc khi chủ ở gần (chặt cây, đào đá, chế đồ). Sau cắm trại / nhặt đồ để các việc đó được xét trước.
         workGoal = new CompanionWorkGoal(this);
+        // Beta 1: ở nhà, túi gần đầy / lâu chưa cất: đem đồ không dùng cất vào rương theo nhãn biển.
+        this.goalSelector.addGoal(2, new com.tranquoc.soulfellow.ai.CompanionJobGoal(this)); // Beta 1: nghề ở nhà
+        this.goalSelector.addGoal(2, new com.tranquoc.soulfellow.ai.CompanionStoreGoal(this));
         this.goalSelector.addGoal(2, workGoal);
         this.goalSelector.addGoal(3, new CompanionFollowGoal(this, 1.0, 6.0F, 3.0F));
         this.goalSelector.addGoal(4, new LookAtPlayerGoal(this, Player.class, 8.0F));
@@ -635,6 +642,7 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
                 tickTorchMemory();
                 if (this.level() instanceof ServerLevel homeLevel && ownerUuid != null) {
                     com.tranquoc.soulfellow.ai.CompanionHome.tickSecond(this, homeLevel); // Beta 1: căn cứ
+                    com.tranquoc.soulfellow.ai.CompanionJobGoal.tickClaim(this, homeLevel); // Beta 1: nhận khối nghề
                 }
                 if (this.level() instanceof ServerLevel serverLevel) {
                     tickCamp(serverLevel);
@@ -694,6 +702,9 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
             line.append(" | work:").append(workGoal.debugReason());
         } else if (workMode != WorkMode.WORK) {
             line.append(" | work:").append(workMode.name());
+        }
+        if (profession != CompanionProfession.NONE) {
+            line.append(" | job:").append(profession.key()).append(jobSite == null ? "?" : "");
         }
         if (descendGoal != null && !descendGoal.debugReason().isEmpty()) {
             line.append(" | down:").append(descendGoal.debugReason());
@@ -2218,6 +2229,14 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
     public BlockPos getHomeBed() { return homeBed; }
     public void setHomeBed(BlockPos bed) { this.homeBed = bed; }
     public boolean isAtHome() { return com.tranquoc.soulfellow.ai.CompanionHome.isAtHome(this); }
+    public CompanionProfession getProfession() { return profession; }
+    public boolean isProfessionManual() { return professionManual; }
+    public void setProfession(CompanionProfession profession, boolean manual) {
+        this.profession = profession;
+        this.professionManual = manual;
+    }
+    public BlockPos getJobSite() { return jobSite; }
+    public void setJobSite(BlockPos site) { this.jobSite = site; }
     public WeaponSwitcher getWeaponSwitcher() { return weaponSwitcher; }
 
     @Override
@@ -2532,6 +2551,9 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
         output.storeNullable("Home", net.minecraft.core.GlobalPos.CODEC, home);
         output.storeNullable("HomeRejected", net.minecraft.core.GlobalPos.CODEC, homeRejected);
         output.storeNullable("HomeBed", BlockPos.CODEC, homeBed);
+        output.putString("Profession", profession.name());
+        output.putBoolean("ProfessionManual", professionManual);
+        output.storeNullable("JobSite", BlockPos.CODEC, jobSite);
         output.putInt("AnnouncedUnlock", announcedUnlock);
         bond.save(output);
         memories.save(output);
@@ -2608,6 +2630,9 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
         home = input.read("Home", net.minecraft.core.GlobalPos.CODEC).orElse(null);
         homeRejected = input.read("HomeRejected", net.minecraft.core.GlobalPos.CODEC).orElse(null);
         homeBed = input.read("HomeBed", BlockPos.CODEC).orElse(null);
+        profession = CompanionProfession.byName(input.getStringOr("Profession", "NONE"));
+        professionManual = input.getBooleanOr("ProfessionManual", false);
+        jobSite = input.read("JobSite", BlockPos.CODEC).orElse(null);
         announcedUnlock = input.getIntOr("AnnouncedUnlock", 0);
         bond.load(input);
         memories.load(input);

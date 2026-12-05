@@ -741,7 +741,7 @@ public final class CompanionProgression {
     }
 
     // Nhiên liệu tính theo nửa món: Than / Than củi 16, Ván / Khúc gỗ 3, Chồi cây 1.
-    private static int fuelHalves(ItemStack stack) {
+    public static int fuelHalves(ItemStack stack) {
         if (stack.isEmpty()) {
             return 0;
         }
@@ -751,7 +751,7 @@ public final class CompanionProgression {
 
     // Thêm nhiên liệu theo thứ tự: Than → Than củi → Chồi cây (khi có nhiều) → Ván dư. Ô nhiên liệu đang có loại nào
     // thì chỉ thêm đúng loại đó (một ô một loại như người chơi). Trả về số nửa món đã thêm.
-    private static int addFuel(SoulfellowEntity companion, ServerLevel level, AbstractFurnaceBlockEntity furnace, int halves) {
+    public static int addFuel(SoulfellowEntity companion, ServerLevel level, AbstractFurnaceBlockEntity furnace, int halves) {
         ItemStack slot = furnace.getItem(1);
         int added = 0;
         for (FuelKind kind : FuelKind.values()) {

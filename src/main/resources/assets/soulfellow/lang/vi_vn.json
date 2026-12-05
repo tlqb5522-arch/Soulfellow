@@ -348,5 +348,14 @@
   "soulfellow.home.set": "Chúng ta đã có nhà rồi!",
   "soulfellow.home.cancel": "Ừ, chỗ này không phải nhà mình.",
   "soulfellow.home.none": "Mình đã có nhà đâu mà bỏ.",
-  "soulfellow.home.bed": "Mình đặt giường của mình cạnh giường bạn rồi nhé."
+  "soulfellow.home.bed": "Mình đặt giường của mình cạnh giường bạn rồi nhé.",
+  "soulfellow.job.claim.cook": "Mình làm Đầu bếp ở Lò xông khói này nhé.",
+  "soulfellow.job.claim.farmer": "Mình làm Nông dân ở Thùng ủ phân này nhé.",
+  "soulfellow.job.claim.armorer": "Mình làm Thợ rèn giáp ở Lò luyện kim này nhé.",
+  "soulfellow.job.claim.fletcher": "Mình làm Thợ làm tên ở Bàn làm tên này nhé.",
+  "soulfellow.job.assign.cook": "Được, mình làm Đầu bếp. Có Lò xông khói là mình nhận.",
+  "soulfellow.job.assign.farmer": "Được, mình làm Nông dân. Có Thùng ủ phân là mình nhận.",
+  "soulfellow.job.assign.armorer": "Được, mình làm Thợ rèn giáp. Có Lò luyện kim là mình nhận.",
+  "soulfellow.job.assign.fletcher": "Được, mình làm Thợ làm tên. Có Bàn làm tên là mình nhận.",
+  "soulfellow.job.assign.none": "Được, mình thôi nghề."
 }

@@ -1,0 +1,462 @@
+package com.tranquoc.soulfellow.ai;
+
+import com.tranquoc.soulfellow.command.ChatCommands;
+import com.tranquoc.soulfellow.control.Command;
+import com.tranquoc.soulfellow.entity.BagKeeper;
+import com.tranquoc.soulfellow.entity.CompanionPickup;
+import com.tranquoc.soulfellow.entity.SoulfellowEntity;
+import com.tranquoc.soulfellow.knowledge.ItemKnowledge;
+import com.tranquoc.soulfellow.personality.Trait;
+import java.util.ArrayList;
+import java.util.EnumSet;
+import java.util.List;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.GlobalPos;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.tags.ItemTags;
+import net.minecraft.world.Container;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.SimpleContainer;
+import net.minecraft.world.entity.ai.goal.Goal;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.component.SwingAnimation;
+import net.minecraft.world.level.block.BedBlock;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.entity.BarrelBlockEntity;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.entity.ChestBlockEntity;
+import net.minecraft.world.level.block.entity.SignBlockEntity;
+import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.phys.Vec3;
+
+// Beta 1: chuyến cất đồ vào rương ở nhà, như người chơi về nhà dọn túi.
+// - Khi nào: com và chủ đều ở nhà, không đánh nhau; túi còn ít ô trống (Gọn gàng: còn 9 ô; thường: 4; Bừa bộn: đầy hẳn)
+//   hoặc lâu rồi chưa cất (5 phút, trừ com Bừa bộn) mà có đồ cần cất.
+// - Cất gì: đồ không dùng: chiến lợi phẩm, đồ linh tinh, quặng / thỏi đã đủ dùng, gỗ dư, khối lót quá 64.
+//   Giữ: vũ khí, giáp, công cụ, xô, đồ ăn, đồ quý (Vật tổ...), Đuốc, giường, thuốc, đồ đang cần để chế (wantsForWork / Camp).
+// - Cất đâu (rương, thùng trong vùng nhà; không dùng Rương bẫy): rương có Biển gắn kèm ghi nhãn đúng nhóm
+//   ("Quặng", "Đồ ăn", "Gỗ", "Đá", "Nông sản", "Đồ quái", "Linh tinh"... tiếng Việt có dấu hay không, tiếng Anh đều được);
+//   không có thì Rương đồng không nhãn (để Golem đồng tự xếp); không có thì rương không nhãn còn chỗ.
+//   Rương có nhãn nhóm khác thì không bỏ đồ vào.
+public class CompanionStoreGoal extends Goal {
+    public enum Category { ORE, FOOD, WOOD, STONE, FARM, MOB_LOOT, MISC }
+
+    private static final int CHECK_INTERVAL = 40;
+    private static final int TRIP_INTERVAL = 6000;
+    private static final int FILLER_KEEP = 64;
+    private static final int GIVE_UP_TICKS = 600;
+    private static final String[][] LABELS = {
+            {"quang", "khoang san", "kim loai", "ore", "ores", "ingot", "ingots", "mine", "minerals"},
+            {"do an", "thuc an", "food"},
+            {"go", "wood", "log", "logs"},
+            {"da", "dat", "stone", "blocks", "block"},
+            {"nong san", "hat giong", "hat", "nong trai", "farm", "seeds", "crops"},
+            {"do quai", "quai", "loot", "mob drops", "drops"},
+            {"linh tinh", "khac", "misc", "other", "junk"}};
+
+    private record Target(BlockPos pos, boolean labeled, boolean copper) {}
+
+    private final SoulfellowEntity companion;
+    private int checkTimer;
+    private long lastTrip;
+    private BlockPos chest;
+    private int ticks;
+    private boolean finished;
+    private int stored;
+
+    public CompanionStoreGoal(SoulfellowEntity companion) {
+        this.companion = companion;
+        this.setFlags(EnumSet.of(Flag.MOVE, Flag.LOOK));
+    }
+
+    // ---------- Phân loại ----------
+
+    public static Category category(ItemStack stack) {
+        if (stack.has(DataComponents.FOOD)) {
+            return Category.FOOD;
+        }
+        if (stack.is(ItemTags.LOGS) || stack.is(ItemTags.PLANKS) || stack.is(ItemTags.SAPLINGS) || stack.is(Items.STICK)) {
+            return Category.WOOD;
+        }
+        if (stack.is(Items.RAW_IRON) || stack.is(Items.RAW_COPPER) || stack.is(Items.RAW_GOLD) || stack.is(Items.IRON_INGOT)
+                || stack.is(Items.COPPER_INGOT) || stack.is(Items.GOLD_INGOT) || stack.is(Items.COAL) || stack.is(Items.CHARCOAL)
+                || stack.is(Items.DIAMOND) || stack.is(Items.EMERALD) || stack.is(Items.LAPIS_LAZULI) || stack.is(Items.REDSTONE)
+                || stack.is(Items.QUARTZ) || stack.is(Items.IRON_NUGGET) || stack.is(Items.GOLD_NUGGET)
+                || stack.is(Items.NETHERITE_SCRAP) || stack.is(Items.AMETHYST_SHARD)) {
+            return Category.ORE;
+        }
+        if (CompanionPickup.isFillerBlock(stack)) {
+            return Category.STONE;
+        }
+        if (stack.is(Items.WHEAT_SEEDS) || stack.is(Items.BEETROOT_SEEDS) || stack.is(Items.MELON_SEEDS)
+                || stack.is(Items.PUMPKIN_SEEDS) || stack.is(Items.WHEAT) || stack.is(Items.BONE_MEAL)
+                || stack.is(Items.SUGAR_CANE)) {
+            return Category.FARM;
+        }
+        if (stack.is(CompanionPickup.MOB_LOOT)) {
+            return Category.MOB_LOOT;
+        }
+        return Category.MISC;
+    }
+
+    // Nhãn trên biển → nhóm (null nếu không phải nhãn nào).
+    public static Category labelCategory(String text) {
+        String padded = " " + ChatCommands.normalize(text) + " ";
+        for (int i = 0; i < LABELS.length; i++) {
+            for (String word : LABELS[i]) {
+                if (padded.contains(" " + word + " ")) {
+                    return Category.values()[i];
+                }
+            }
+        }
+        return null;
+    }
+
+    // Đồ nên cất (không đụng đồ đang dùng).
+    public static boolean storable(SoulfellowEntity companion, ItemStack stack) {
+        if (stack.isEmpty() || stack.is(Items.TORCH) || stack.is(Items.POTION) || stack.is(Items.SPLASH_POTION)
+                || stack.is(Items.LINGERING_POTION) || Block.byItem(stack.getItem()) instanceof BedBlock
+                || Block.byItem(stack.getItem()) == net.minecraft.world.level.block.Blocks.STRAW_BED) {
+            return false;
+        }
+        switch (ItemKnowledge.role(stack)) {
+            case WEAPON, ARMOR, TOOL, FOOD, EMERGENCY_FOOD, REVIVAL_ITEM, RESERVED, DANGEROUS, HARMFUL_FOOD -> {
+                return false;
+            }
+            default -> {
+            }
+        }
+        return !companion.wantsForWork(stack) && !companion.wantsForCamp(stack);
+    }
+
+    // ---------- Xét ----------
+
+    private int freeSlotsTrigger() {
+        if (companion.strength(Trait.TIDY) > 0.0F) {
+            return 9;
+        }
+        return companion.strength(Trait.MESSY) > 0.0F ? 0 : 4;
+    }
+
+    @Override
+    public boolean canUse() {
+        if (--checkTimer > 0) {
+            return false;
+        }
+        checkTimer = CHECK_INTERVAL;
+        if (!(companion.level() instanceof ServerLevel level) || companion.isDowned() || companion.isQuarantined()
+                || companion.isPassenger() || companion.getTarget() != null || companion.isEating()
+                || companion.getCommand() != Command.FOLLOW || !companion.isAtHome()) {
+            return false;
+        }
+        Player owner = companion.getOwnerPlayer();
+        if (owner == null || !CompanionHome.isInHome(companion, level, owner.position())) {
+            return false;
+        }
+        int free = BagKeeper.freeSlots(companion.getBag());
+        boolean due = companion.strength(Trait.MESSY) <= 0.0F && level.getGameTime() - lastTrip >= TRIP_INTERVAL;
+        if (free > freeSlotsTrigger() && !due) {
+            return false;
+        }
+        chest = nextChest(level);
+        if (chest == null) {
+            lastTrip = level.getGameTime(); // không có chỗ cất: thôi một lúc
+            return false;
+        }
+        return true;
+    }
+
+    @Override
+    public boolean canContinueToUse() {
+        return !finished && ticks < GIVE_UP_TICKS && companion.getTarget() == null && !companion.isDowned()
+                && companion.getCommand() == Command.FOLLOW;
+    }
+
+    @Override
+    public void start() {
+        ticks = 0;
+        finished = false;
+        stored = 0;
+    }
+
+    @Override
+    public void stop() {
+        companion.getNavigation().stop();
+        if (companion.level() instanceof ServerLevel level) {
+            lastTrip = level.getGameTime();
+        }
+        chest = null;
+    }
+
+    @Override
+    public boolean requiresUpdateEveryTick() {
+        return true;
+    }
+
+    @Override
+    public void tick() {
+        if (!(companion.level() instanceof ServerLevel level) || chest == null) {
+            finished = true;
+            return;
+        }
+        ticks++;
+        if (BlockBreaking.canHit(companion, level, chest)) {
+            companion.getNavigation().stop();
+            companion.getLookControl().setLookAt(Vec3.atCenterOf(chest));
+            deposit(level, chest);
+            chest = nextChest(level);
+            if (chest == null) {
+                finished = true;
+            }
+            return;
+        }
+        if (ticks % 20 == 1) {
+            companion.getNavigation().moveTo(chest.getX() + 0.5, chest.getY(), chest.getZ() + 0.5, 1.0);
+        }
+    }
+
+    // ---------- Dùng chung cho nghề (CompanionJobGoal) ----------
+
+    // Rương, thùng trong vùng nhà (không Rương bẫy).
+    public static List<BlockPos> homeContainers(SoulfellowEntity companion, ServerLevel level) {
+        List<BlockPos> list = new ArrayList<>();
+        GlobalPos home = companion.getHome();
+        if (home == null) {
+            return list;
+        }
+        int r = com.tranquoc.soulfellow.config.SoulfellowConfig.get().base.radius;
+        BlockPos c = home.pos();
+        for (int cx = (c.getX() - r) >> 4; cx <= (c.getX() + r) >> 4; cx++) {
+            for (int cz = (c.getZ() - r) >> 4; cz <= (c.getZ() + r) >> 4; cz++) {
+                if (!level.hasChunk(cx, cz)) {
+                    continue;
+                }
+                for (BlockEntity be : level.getChunk(cx, cz).getBlockEntities().values()) {
+                    if ((be instanceof ChestBlockEntity || be instanceof BarrelBlockEntity)
+                            && !BuiltInRegistries.BLOCK.getKey(be.getBlockState().getBlock()).getPath().contains("trapped")
+                            && be.getBlockPos().distSqr(c) <= (double) r * r) {
+                        list.add(be.getBlockPos().immutable());
+                    }
+                }
+            }
+        }
+        return list;
+    }
+
+    public static Category chestLabel(ServerLevel level, BlockPos chest) {
+        return label(level, chest);
+    }
+
+    public static boolean chestHasAnyLabel(ServerLevel level, BlockPos chest) {
+        return hasAnyLabel(level, chest);
+    }
+
+    public static ItemStack insertInto(Container container, ItemStack stack) {
+        ItemStack left = insert(container, stack);
+        container.setChanged();
+        return left;
+    }
+
+    // ---------- Rương ----------
+
+    // Rương cho món cần cất đầu tiên còn chỗ để; null nếu hết đồ cần cất hoặc không có chỗ.
+    private BlockPos nextChest(ServerLevel level) {
+        List<Target> targets = null;
+        SimpleContainer bag = companion.getBag();
+        int filler = fillerCount();
+        for (int i = 0; i < bag.getContainerSize(); i++) {
+            ItemStack stack = bag.getItem(i);
+            if (!storable(companion, stack) || (CompanionPickup.isFillerBlock(stack) && filler - stack.getCount() < FILLER_KEEP)) {
+                continue;
+            }
+            if (targets == null) {
+                targets = chests(level);
+            }
+            Target t = chestFor(level, targets, stack);
+            if (t != null) {
+                return t.pos();
+            }
+        }
+        return null;
+    }
+
+    private Target chestFor(ServerLevel level, List<Target> targets, ItemStack stack) {
+        Category cat = category(stack);
+        Target copper = null;
+        Target plain = null;
+        for (Target t : targets) {
+            if (!(level.getBlockEntity(t.pos()) instanceof Container container) || !hasRoom(container, stack)) {
+                continue;
+            }
+            if (t.labeled()) {
+                if (label(level, t.pos()) == cat) {
+                    return t;
+                }
+                continue;
+            }
+            if (t.copper() && copper == null) {
+                copper = t;
+            } else if (plain == null) {
+                plain = t;
+            }
+        }
+        return copper != null ? copper : plain;
+    }
+
+    // Rương, thùng trong vùng nhà (quét theo khối thực thể của các chunk quanh nhà), gần mình trước.
+    private List<Target> chests(ServerLevel level) {
+        List<Target> list = new ArrayList<>();
+        GlobalPos home = companion.getHome();
+        if (home == null) {
+            return list;
+        }
+        int r = com.tranquoc.soulfellow.config.SoulfellowConfig.get().base.radius;
+        BlockPos c = home.pos();
+        for (int cx = (c.getX() - r) >> 4; cx <= (c.getX() + r) >> 4; cx++) {
+            for (int cz = (c.getZ() - r) >> 4; cz <= (c.getZ() + r) >> 4; cz++) {
+                if (!level.hasChunk(cx, cz)) {
+                    continue;
+                }
+                LevelChunk chunk = level.getChunk(cx, cz);
+                for (BlockEntity be : chunk.getBlockEntities().values()) {
+                    if (!(be instanceof ChestBlockEntity) && !(be instanceof BarrelBlockEntity)) {
+                        continue;
+                    }
+                    BlockPos pos = be.getBlockPos();
+                    String id = BuiltInRegistries.BLOCK.getKey(be.getBlockState().getBlock()).getPath();
+                    if (id.contains("trapped") || pos.distSqr(c) > (double) r * r) {
+                        continue;
+                    }
+                    list.add(new Target(pos.immutable(), hasAnyLabel(level, pos),
+                            id.contains("copper")));
+                }
+            }
+        }
+        list.sort((a, b) -> Double.compare(a.pos().distSqr(companion.blockPosition()), b.pos().distSqr(companion.blockPosition())));
+        return list;
+    }
+
+    // Nhãn của rương: chữ trên Biển gắn sát rương (trong 1 khối quanh, kể cả trên nắp).
+    private static Category label(ServerLevel level, BlockPos chest) {
+        for (String text : signTexts(level, chest)) {
+            Category cat = labelCategory(text);
+            if (cat != null) {
+                return cat;
+            }
+        }
+        return null;
+    }
+
+    private static boolean hasAnyLabel(ServerLevel level, BlockPos chest) {
+        for (String text : signTexts(level, chest)) {
+            if (!text.isBlank()) {
+                return true; // có chữ mà không khớp nhóm nào: rương riêng của chủ, không bỏ đồ vào
+            }
+        }
+        return false;
+    }
+
+    private static List<String> signTexts(ServerLevel level, BlockPos chest) {
+        List<String> texts = new ArrayList<>();
+        for (BlockPos pos : BlockPos.betweenClosed(chest.offset(-1, -1, -1), chest.offset(1, 1, 1))) {
+            if (level.getBlockEntity(pos) instanceof SignBlockEntity sign) {
+                StringBuilder text = new StringBuilder();
+                for (net.minecraft.world.level.block.entity.SignTextSlot slot
+                        : net.minecraft.world.level.block.entity.SignTextSlot.values()) { // mặt trước, mặt sau
+                    for (net.minecraft.network.chat.Component line : sign.getText(slot).getMessages(false)) {
+                        text.append(line.getString()).append(' ');
+                    }
+                }
+                texts.add(text.toString());
+            }
+        }
+        return texts;
+    }
+
+    private static boolean hasRoom(Container container, ItemStack stack) {
+        for (int i = 0; i < container.getContainerSize(); i++) {
+            ItemStack in = container.getItem(i);
+            if (in.isEmpty() || (ItemStack.isSameItemSameComponents(in, stack) && in.getCount() < in.getMaxStackSize())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    // Mở rương, bỏ mọi món cần cất hợp với rương này, đóng rương.
+    private void deposit(ServerLevel level, BlockPos pos) {
+        if (!(level.getBlockEntity(pos) instanceof Container container)) {
+            return;
+        }
+        boolean barrel = container instanceof BarrelBlockEntity;
+        level.playSound(null, pos, barrel ? SoundEvents.BARREL_OPEN : SoundEvents.CHEST_OPEN, SoundSource.BLOCKS, 0.5F, 1.0F);
+        companion.swing(InteractionHand.MAIN_HAND, SwingAnimation.DEFAULT, false);
+        List<Target> targets = chests(level);
+        SimpleContainer bag = companion.getBag();
+        int filler = fillerCount();
+        for (int i = 0; i < bag.getContainerSize(); i++) {
+            ItemStack stack = bag.getItem(i);
+            if (!storable(companion, stack)) {
+                continue;
+            }
+            boolean isFiller = CompanionPickup.isFillerBlock(stack);
+            if (isFiller && filler - stack.getCount() < FILLER_KEEP) {
+                continue;
+            }
+            Target t = chestFor(level, targets, stack);
+            if (t == null || !t.pos().equals(pos)) {
+                continue;
+            }
+            int before = stack.getCount();
+            ItemStack left = insert(container, stack.copy());
+            bag.setItem(i, left);
+            int moved = before - left.getCount();
+            if (isFiller) {
+                filler -= moved;
+            }
+            if (moved > 0) {
+                stored += moved;
+            }
+        }
+        container.setChanged();
+        bag.setChanged();
+        level.playSound(null, pos, barrel ? SoundEvents.BARREL_CLOSE : SoundEvents.CHEST_CLOSE, SoundSource.BLOCKS, 0.5F, 1.0F);
+    }
+
+    private static ItemStack insert(Container container, ItemStack stack) {
+        for (int i = 0; i < container.getContainerSize() && !stack.isEmpty(); i++) {
+            ItemStack in = container.getItem(i);
+            if (!in.isEmpty() && ItemStack.isSameItemSameComponents(in, stack) && container.canPlaceItem(i, stack)) {
+                int move = Math.min(stack.getCount(), in.getMaxStackSize() - in.getCount());
+                if (move > 0) {
+                    in.grow(move);
+                    stack.shrink(move);
+                }
+            }
+        }
+        for (int i = 0; i < container.getContainerSize() && !stack.isEmpty(); i++) {
+            if (container.getItem(i).isEmpty() && container.canPlaceItem(i, stack)) {
+                container.setItem(i, stack.copy());
+                stack.setCount(0);
+            }
+        }
+        return stack.isEmpty() ? ItemStack.EMPTY : stack;
+    }
+
+    private int fillerCount() {
+        SimpleContainer bag = companion.getBag();
+        int n = 0;
+        for (int i = 0; i < bag.getContainerSize(); i++) {
+            if (CompanionPickup.isFillerBlock(bag.getItem(i))) {
+                n += bag.getItem(i).getCount();
+            }
+        }
+        return n;
+    }
+}

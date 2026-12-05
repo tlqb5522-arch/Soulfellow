@@ -1,0 +1,394 @@
+package com.tranquoc.soulfellow.ai;
+
+import com.tranquoc.soulfellow.control.Command;
+import com.tranquoc.soulfellow.entity.CompanionCrafting;
+import com.tranquoc.soulfellow.entity.CompanionProfession;
+import com.tranquoc.soulfellow.entity.CompanionProgression;
+import com.tranquoc.soulfellow.entity.SoulfellowEntity;
+import java.util.EnumSet;
+import java.util.List;
+import java.util.function.Predicate;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.Container;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.SimpleContainer;
+import net.minecraft.world.entity.ai.goal.Goal;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.component.SwingAnimation;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.CropBlock;
+import net.minecraft.world.level.block.entity.AbstractFurnaceBlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.Vec3;
+
+// Beta 1: nghề ở nhà theo khối chức năng, như dân làng.
+// Nhận nghề: com rảnh ở nhà (chủ cũng ở nhà) tự nhận khối nghề còn trống gần nhất trong 12 khối (com khác chưa nhận);
+// chủ giao bằng chat ("com làm đầu bếp"...) thì com tìm khối nghề đó. Đi xa thì vai trò Thợ mỏ / Thợ xây / Hộ vệ như cũ.
+// Việc (mỗi lượt đi tới khối nghề làm một lần, ban ngày, chủ ở nhà):
+// - Đầu bếp (Lò xông khói): lấy đồ chín ra; bỏ thịt / cá / Khoai tây / Tảo bẹ sống (trong túi, thiếu thì lấy trong rương nhà)
+//   và nhiên liệu vào; đồ chín quá 16 món thì cất vào rương "Đồ ăn" (nếu có).
+// - Thợ rèn giáp (Lò luyện kim): như Đầu bếp với quặng thô (Sắt, Đồng, Vàng) → thỏi.
+// - Thợ làm tên (Bàn làm tên): 1 Đá lửa + 1 Que + 1 Lông vũ → 8 Mũi tên (bàn làm tên của mod), tối đa 4 lần mỗi lượt.
+// - Nông dân (Thùng ủ phân): trong 12 khối quanh thùng: thu Lúa mì / Cà rốt / Khoai tây / Củ dền đã chín, trồng lại;
+//   đất cày còn trống thì gieo hạt có trong túi.
+public class CompanionJobGoal extends Goal {
+    private static final int CHECK_INTERVAL = 100;
+    private static final int CLAIM_RADIUS = 12;
+    private static final int FARM_RADIUS = 12;
+    private static final int GIVE_UP_TICKS = 400;
+    private static final int COOKED_KEEP = 16;
+    private static final int FETCH = 16;
+    private static final List<Item> RAW_FOOD = List.of(Items.BEEF, Items.PORKCHOP, Items.CHICKEN, Items.MUTTON,
+            Items.RABBIT, Items.COD, Items.SALMON, Items.POTATO, Items.KELP);
+    private static final List<Item> RAW_METAL = List.of(Items.RAW_IRON, Items.RAW_COPPER, Items.RAW_GOLD);
+
+    private final SoulfellowEntity companion;
+    private int checkTimer;
+    private BlockPos target;
+    private int ticks;
+    private boolean finished;
+
+    public CompanionJobGoal(SoulfellowEntity companion) {
+        this.companion = companion;
+        this.setFlags(EnumSet.of(Flag.MOVE, Flag.LOOK));
+    }
+
+    // ---------- Nhận nghề (mỗi giây, từ SoulfellowEntity) ----------
+
+    public static void tickClaim(SoulfellowEntity companion, ServerLevel level) {
+        if (companion.tickCount % 100 != 0 || !companion.isAtHome() || companion.isDowned()) {
+            return;
+        }
+        Player owner = companion.getOwnerPlayer();
+        if (owner == null || !CompanionHome.isInHome(companion, level, owner.position())) {
+            return;
+        }
+        BlockPos site = companion.getJobSite();
+        CompanionProfession job = companion.getProfession();
+        if (site != null && job != CompanionProfession.NONE && level.isLoaded(site)) {
+            if (level.getBlockState(site).is(job.jobBlock())) {
+                return;
+            }
+            companion.setJobSite(null); // khối nghề bị đập / đổi
+            if (!companion.isProfessionManual()) {
+                companion.setProfession(CompanionProfession.NONE, false);
+                job = CompanionProfession.NONE;
+            }
+        }
+        BlockPos base = companion.blockPosition();
+        BlockPos best = null;
+        CompanionProfession bestJob = CompanionProfession.NONE;
+        double bestDist = Double.MAX_VALUE;
+        for (BlockPos pos : BlockPos.betweenClosed(base.offset(-CLAIM_RADIUS, -4, -CLAIM_RADIUS), base.offset(CLAIM_RADIUS, 4, CLAIM_RADIUS))) {
+            CompanionProfession p = CompanionProfession.forBlock(level.getBlockState(pos));
+            if (p == CompanionProfession.NONE || (job != CompanionProfession.NONE && p != job)) {
+                continue;
+            }
+            double d = pos.distSqr(base);
+            if (d < bestDist && !claimedByOther(companion, level, pos)) {
+                bestDist = d;
+                best = pos.immutable();
+                bestJob = p;
+            }
+        }
+        if (best != null) {
+            companion.setProfession(bestJob, companion.isProfessionManual());
+            companion.setJobSite(best);
+            companion.tellOwner(Component.translatable("soulfellow.job.claim." + bestJob.key()));
+        }
+    }
+
+    private static boolean claimedByOther(SoulfellowEntity companion, ServerLevel level, BlockPos pos) {
+        for (SoulfellowEntity other : level.getEntitiesOfClass(SoulfellowEntity.class, companion.getBoundingBox().inflate(64.0),
+                o -> o != companion)) {
+            if (pos.equals(other.getJobSite())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    // ---------- Goal ----------
+
+    @Override
+    public boolean canUse() {
+        if (--checkTimer > 0) {
+            return false;
+        }
+        checkTimer = CHECK_INTERVAL;
+        if (!(companion.level() instanceof ServerLevel level) || companion.isDowned() || companion.isQuarantined()
+                || companion.isPassenger() || companion.getTarget() != null || companion.isEating()
+                || companion.getCommand() != Command.FOLLOW || !companion.isAtHome() || companion.isNightTime()) {
+            return false;
+        }
+        Player owner = companion.getOwnerPlayer();
+        BlockPos site = companion.getJobSite();
+        CompanionProfession job = companion.getProfession();
+        if (owner == null || site == null || job == CompanionProfession.NONE
+                || !CompanionHome.isInHome(companion, level, owner.position()) || !level.getBlockState(site).is(job.jobBlock())) {
+            return false;
+        }
+        target = job == CompanionProfession.FARMER ? nextCrop(level, site) : hasWork(level, job, site) ? site : null;
+        return target != null;
+    }
+
+    @Override
+    public boolean canContinueToUse() {
+        return !finished && ticks < GIVE_UP_TICKS && target != null && companion.getTarget() == null && !companion.isDowned();
+    }
+
+    @Override
+    public void start() {
+        ticks = 0;
+        finished = false;
+    }
+
+    @Override
+    public void stop() {
+        companion.getNavigation().stop();
+        target = null;
+    }
+
+    @Override
+    public boolean requiresUpdateEveryTick() {
+        return true;
+    }
+
+    @Override
+    public void tick() {
+        if (!(companion.level() instanceof ServerLevel level)) {
+            finished = true;
+            return;
+        }
+        ticks++;
+        if (!BlockBreaking.canHit(companion, level, target)) {
+            if (ticks % 20 == 1) {
+                companion.getNavigation().moveTo(target.getX() + 0.5, target.getY(), target.getZ() + 0.5, 1.0);
+            }
+            return;
+        }
+        companion.getNavigation().stop();
+        companion.getLookControl().setLookAt(Vec3.atCenterOf(target));
+        companion.swing(InteractionHand.MAIN_HAND, SwingAnimation.DEFAULT, false);
+        switch (companion.getProfession()) {
+            case COOK -> serviceFurnace(level, target, RAW_FOOD, true);
+            case ARMORER -> serviceFurnace(level, target, RAW_METAL, false);
+            case FLETCHER -> fletch(level);
+            case FARMER -> {
+                farm(level, target);
+                target = nextCrop(level, companion.getJobSite());
+                ticks = 0;
+                return;
+            }
+            default -> {
+            }
+        }
+        finished = true;
+    }
+
+    // ---------- Lò ----------
+
+    private boolean hasWork(ServerLevel level, CompanionProfession job, BlockPos site) {
+        return switch (job) {
+            case COOK -> furnaceWork(level, site, RAW_FOOD);
+            case ARMORER -> furnaceWork(level, site, RAW_METAL);
+            case FLETCHER -> count(s -> s.is(Items.FLINT)) > 0 && count(s -> s.is(Items.STICK)) > 0
+                    && count(s -> s.is(Items.FEATHER)) > 0;
+            default -> false;
+        };
+    }
+
+    private boolean furnaceWork(ServerLevel level, BlockPos site, List<Item> raw) {
+        if (!(level.getBlockEntity(site) instanceof AbstractFurnaceBlockEntity furnace)) {
+            return false;
+        }
+        if (!furnace.getItem(2).isEmpty()) {
+            return true;
+        }
+        return furnace.getItem(0).isEmpty() && (count(s -> raw.contains(s.getItem())) > 0 || chestHas(level, raw));
+    }
+
+    private void serviceFurnace(ServerLevel level, BlockPos site, List<Item> raw, boolean food) {
+        if (!(level.getBlockEntity(site) instanceof AbstractFurnaceBlockEntity furnace)) {
+            return;
+        }
+        ItemStack out = furnace.getItem(2);
+        if (!out.isEmpty()) {
+            CompanionCrafting.give(companion, out.copy());
+            furnace.setItem(2, ItemStack.EMPTY);
+            level.playSound(null, site, SoundEvents.ITEM_PICKUP, SoundSource.BLOCKS, 0.4F, 1.0F);
+        }
+        if (furnace.getItem(0).isEmpty()) {
+            if (count(s -> raw.contains(s.getItem())) == 0) {
+                fetchFromChests(level, raw);
+            }
+            ItemStack rawStack = CompanionCrafting.findStack(companion.getBag(), s -> raw.contains(s.getItem()));
+            if (rawStack != null) {
+                Item item = rawStack.getItem();
+                int amount = Math.min(rawStack.getMaxStackSize(), count(s -> s.is(item)));
+                int need = amount * 2 - CompanionProgression.fuelHalves(furnace.getItem(1));
+                if (need > 0) {
+                    CompanionProgression.addFuel(companion, level, furnace, need);
+                }
+                amount = Math.min(amount, CompanionProgression.fuelHalves(furnace.getItem(1)) / 2); // đủ nhiên liệu tới đâu bỏ tới đó
+                if (amount > 0 && CompanionCrafting.take(companion.getBag(), s -> s.is(item), amount)) {
+                    furnace.setItem(0, new ItemStack(item, amount));
+                }
+            }
+        }
+        furnace.setChanged();
+        if (food) {
+            storeExtraFood(level);
+        }
+    }
+
+    private boolean chestHas(ServerLevel level, List<Item> raw) {
+        for (BlockPos pos : CompanionStoreGoal.homeContainers(companion, level)) {
+            if (level.getBlockEntity(pos) instanceof Container container) {
+                for (int i = 0; i < container.getContainerSize(); i++) {
+                    if (raw.contains(container.getItem(i).getItem())) {
+                        return true;
+                    }
+                }
+            }
+        }
+        return false;
+    }
+
+    // Thiếu đồ sống thì lấy trong rương nhà (rương gần nhất có, tối đa 16 món), như người chơi ra rương lấy.
+    private void fetchFromChests(ServerLevel level, List<Item> raw) {
+        int taken = 0;
+        for (BlockPos pos : CompanionStoreGoal.homeContainers(companion, level)) {
+            if (!(level.getBlockEntity(pos) instanceof Container container)) {
+                continue;
+            }
+            for (int i = 0; i < container.getContainerSize() && taken < FETCH; i++) {
+                ItemStack stack = container.getItem(i);
+                if (!raw.contains(stack.getItem())) {
+                    continue;
+                }
+                int move = Math.min(stack.getCount(), FETCH - taken);
+                CompanionCrafting.give(companion, stack.split(move));
+                taken += move;
+            }
+            container.setChanged();
+            if (taken >= FETCH) {
+                return;
+            }
+        }
+    }
+
+    // Đồ chín quá 16 món: cất phần dư vào rương có nhãn "Đồ ăn".
+    private void storeExtraFood(ServerLevel level) {
+        int cooked = count(s -> s.has(DataComponents.FOOD) && !RAW_FOOD.contains(s.getItem()));
+        if (cooked <= COOKED_KEEP) {
+            return;
+        }
+        for (BlockPos pos : CompanionStoreGoal.homeContainers(companion, level)) {
+            if (CompanionStoreGoal.chestLabel(level, pos) != CompanionStoreGoal.Category.FOOD
+                    || !(level.getBlockEntity(pos) instanceof Container container)) {
+                continue;
+            }
+            SimpleContainer bag = companion.getBag();
+            for (int i = 0; i < bag.getContainerSize() && cooked > COOKED_KEEP; i++) {
+                ItemStack stack = bag.getItem(i);
+                if (!stack.has(DataComponents.FOOD) || RAW_FOOD.contains(stack.getItem()) || stack.is(Items.GOLDEN_APPLE)
+                        || stack.is(Items.ENCHANTED_GOLDEN_APPLE)) {
+                    continue;
+                }
+                int give = Math.min(stack.getCount(), cooked - COOKED_KEEP);
+                ItemStack left = CompanionStoreGoal.insertInto(container, stack.split(give));
+                stack.grow(left.getCount());
+                cooked -= give - left.getCount();
+            }
+            bag.setChanged();
+            return;
+        }
+    }
+
+    // ---------- Bàn làm tên ----------
+
+    private void fletch(ServerLevel level) {
+        SimpleContainer bag = companion.getBag();
+        for (int n = 0; n < 4; n++) {
+            if (count(s -> s.is(Items.FLINT)) == 0 || count(s -> s.is(Items.STICK)) == 0 || count(s -> s.is(Items.FEATHER)) == 0) {
+                break;
+            }
+            CompanionCrafting.take(bag, s -> s.is(Items.FLINT), 1);
+            CompanionCrafting.take(bag, s -> s.is(Items.STICK), 1);
+            CompanionCrafting.take(bag, s -> s.is(Items.FEATHER), 1);
+            CompanionCrafting.give(companion, new ItemStack(Items.ARROW, 8));
+            level.playSound(null, target, SoundEvents.UI_LOOM_TAKE_RESULT, SoundSource.BLOCKS, 0.5F, 1.2F);
+        }
+    }
+
+    // ---------- Ruộng ----------
+
+    // Ô ruộng kế tiếp: cây đã chín (thu rồi trồng lại), hoặc đất cày trống mà túi có hạt.
+    private BlockPos nextCrop(ServerLevel level, BlockPos site) {
+        if (site == null) {
+            return null;
+        }
+        boolean hasSeed = seedFor(Blocks.WHEAT) != null || seedFor(Blocks.CARROTS) != null
+                || seedFor(Blocks.POTATOES) != null || seedFor(Blocks.BEETROOTS) != null;
+        BlockPos best = null;
+        double bestDist = Double.MAX_VALUE;
+        for (BlockPos pos : BlockPos.betweenClosed(site.offset(-FARM_RADIUS, -2, -FARM_RADIUS), site.offset(FARM_RADIUS, 2, FARM_RADIUS))) {
+            BlockState state = level.getBlockState(pos);
+            boolean ripe = state.getBlock() instanceof CropBlock crop && crop.isMaxAge(state);
+            boolean empty = hasSeed && state.isAir() && level.getBlockState(pos.below()).is(Blocks.FARMLAND);
+            if (!ripe && !empty) {
+                continue;
+            }
+            double d = companion.distanceToSqr(Vec3.atCenterOf(pos));
+            if (d < bestDist) {
+                bestDist = d;
+                best = pos.immutable();
+            }
+        }
+        return best;
+    }
+
+    private void farm(ServerLevel level, BlockPos pos) {
+        BlockState state = level.getBlockState(pos);
+        Block plant = Blocks.WHEAT;
+        if (state.getBlock() instanceof CropBlock crop && crop.isMaxAge(state)) {
+            if (!BlockBreaking.mayBreak(companion, level, pos, state)) {
+                return;
+            }
+            plant = state.getBlock();
+            BlockBreaking.breakBlock(companion, level, pos, state);
+        }
+        if (!level.getBlockState(pos).isAir() || !level.getBlockState(pos.below()).is(Blocks.FARMLAND)) {
+            return;
+        }
+        Block[] order = {plant, Blocks.WHEAT, Blocks.CARROTS, Blocks.POTATOES, Blocks.BEETROOTS};
+        for (Block crop : order) {
+            Item seed = seedFor(crop);
+            if (seed != null && CompanionCrafting.take(companion.getBag(), s -> s.is(seed), 1)) {
+                level.setBlockAndUpdate(pos, crop.defaultBlockState());
+                level.playSound(null, pos, SoundEvents.CROP_PLANTED, SoundSource.BLOCKS, 1.0F, 1.0F);
+                return;
+            }
+        }
+    }
+
+    private Item seedFor(Block crop) {
+        Item seed = crop == Blocks.WHEAT ? Items.WHEAT_SEEDS : crop == Blocks.CARROTS ? Items.CARROT
+                : crop == Blocks.POTATOES ? Items.POTATO : crop == Blocks.BEETROOTS ? Items.BEETROOT_SEEDS : null;
+        return seed != null && count(s -> s.is(seed)) > 0 ? seed : null;
+    }
+
+    private int count(Predicate<ItemStack> match) {
+        return CompanionCrafting.count(companion.getBag(), match);
+    }
+}
