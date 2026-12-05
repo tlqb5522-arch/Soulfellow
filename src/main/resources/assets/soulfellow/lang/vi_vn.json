@@ -344,5 +344,9 @@
   "soulfellow.descend.dig_stop.fluid": "Gặp nước hay dung nham rồi, mình không đào bậc xuống tiếp được.",
   "soulfellow.descend.dig_stop.gravel": "Trên đầu có Sỏi hay Cát, đào xuống dưới nguy hiểm lắm.",
   "soulfellow.descend.dig_stop.structure": "Có thứ không phải tự nhiên chắn đường, mình không đụng vào.",
-  "soulfellow.descend.dig_stop.tool": "Khối này cần cuốc tốt hơn, mình không đào xuống được."
+  "soulfellow.descend.dig_stop.tool": "Khối này cần cuốc tốt hơn, mình không đào xuống được.",
+  "soulfellow.home.set": "Chúng ta đã có nhà rồi!",
+  "soulfellow.home.cancel": "Ừ, chỗ này không phải nhà mình.",
+  "soulfellow.home.none": "Mình đã có nhà đâu mà bỏ.",
+  "soulfellow.home.bed": "Mình đặt giường của mình cạnh giường bạn rồi nhé."
 }

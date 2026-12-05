@@ -123,6 +123,10 @@ public class CompanionWorkGoal extends Goal {
         if (ownerNear) {
             job = decide(level);
             target = job == Job.NONE ? null : find(level, job);
+            if (target == null && job == Job.NONE) {
+                job = clearIfHome(level);
+                target = job == Job.NONE ? null : find(level, job);
+            }
         } else {
             job = CompanionProgression.furnaceNeedsService(companion) ? Job.FURNACE : Job.NONE;
             target = job == Job.NONE ? null : find(level, job);
@@ -315,7 +319,7 @@ public class CompanionWorkGoal extends Goal {
             lastBroken = target;
             target = null;
             // Gỗ: chặt tiếp khúc trong tầm (cùng cây) rồi mới nhặt; đá: nhặt ngay (đồ rơi ngay cạnh).
-            if (job == Job.WOOD) {
+            if (job == Job.WOOD || (job == Job.CLEAR && state.is(BlockTags.LOGS))) {
                 BlockPos more = findInReach(level);
                 if (more != null) {
                     target = more;
@@ -394,6 +398,10 @@ public class CompanionWorkGoal extends Goal {
         boolean ownerNear = ready(Math.max(4.0, cfg().ownerRange - 4.0));
         job = ownerNear ? decide(level) : CompanionProgression.furnaceNeedsService(companion) ? Job.FURNACE : Job.NONE;
         target = job == Job.NONE ? null : find(level, job);
+        if (target == null && job == Job.NONE && ownerNear) {
+            job = clearIfHome(level);
+            target = job == Job.NONE ? null : find(level, job);
+        }
         if (target == null && job != Job.FURNACE) {
             BlockPos torch = nearestTorch(level);
             if (torch != null) {
@@ -426,6 +434,41 @@ public class CompanionWorkGoal extends Goal {
     }
 
     // Việc tiếp theo; nung quặng làm ngay tại chỗ (đặt lò) rồi xét tiếp. ORE không thấy quặng thì để việc khác.
+    // Beta 1: ở nhà (com và chủ đều trong vùng nhà), hết việc làm đồ: phát quang quanh nhà (CompanionHome).
+    private Job clearIfHome(ServerLevel level) {
+        Player owner = companion.getOwnerPlayer();
+        if (owner == null || SoulfellowConfig.get().base.clearRadius <= 0 || !companion.isAtHome()
+                || !CompanionHome.isInHome(companion, level, owner.position()) || companion.isNightTime()) {
+            return Job.NONE;
+        }
+        return Job.CLEAR;
+    }
+
+    // Khối gần nhất cần dọn quanh nhà: cỏ, dương xỉ, bụi khô, khúc gỗ cây tự nhiên.
+    private BlockPos findClear(ServerLevel level) {
+        BlockPos from = companion.blockPosition();
+        BlockPos best = null;
+        double bestDist = Double.MAX_VALUE;
+        for (BlockPos pos : BlockPos.betweenClosed(from.offset(-10, -3, -10), from.offset(10, 6, 10))) {
+            if (unreachable.contains(pos)) {
+                continue;
+            }
+            double d = companion.distanceToSqr(Vec3.atCenterOf(pos));
+            if (d >= bestDist) {
+                continue;
+            }
+            BlockState state = level.getBlockState(pos);
+            if (state.isAir()) {
+                continue;
+            }
+            if (CompanionHome.shouldClear(companion, level, pos, state, (p, s) -> isChoppable(level, p, s))) {
+                best = pos.immutable();
+                bestDist = d;
+            }
+        }
+        return best;
+    }
+
     private Job decide(ServerLevel level) {
         if (companion.isShelterDigging()) {
             Player owner = companion.getOwnerPlayer();
@@ -509,6 +552,9 @@ public class CompanionWorkGoal extends Goal {
         if (kind == Job.STAIRS) {
             return nextStairTarget(level);
         }
+        if (kind == Job.CLEAR) {
+            return findClear(level);
+        }
         BlockPos from = companion.blockPosition();
         double ownerRange = cfg().ownerRange;
         BlockPos best = null;
@@ -591,7 +637,7 @@ public class CompanionWorkGoal extends Goal {
     }
 
     private boolean diggable() {
-        return job == Job.WOOD || job == Job.STONE || job == Job.ORE;
+        return job == Job.WOOD || job == Job.STONE || job == Job.ORE || job == Job.CLEAR;
     }
 
     // Khối ngay dưới chân (cùng cột, thấp hơn): không đào thẳng xuống, phải bước sang bên rồi mới đào.
@@ -719,6 +765,9 @@ public class CompanionWorkGoal extends Goal {
         BlockState state = level.getBlockState(pos);
         if (job == Job.WOOD) {
             return state.is(BlockTags.LOGS);
+        }
+        if (job == Job.CLEAR) {
+            return state.is(BlockTags.LOGS) || (BlockBreaking.isPlant(level, pos, state) && state.canBeReplaced());
         }
         if (job == Job.FURNACE) {
             return state.getBlock() instanceof AbstractFurnaceBlock && pos.equals(companion.getWorkFurnace());

@@ -43,7 +43,7 @@ import net.minecraft.world.phys.Vec3;
 // Công thức đọc từ RecipeManager (CompanionCrafting.result), nên đổi theo datapack vẫn đúng.
 public final class CompanionProgression {
 
-    public enum Job { NONE, WOOD, STONE, ORE, SMELT, FURNACE, TORCHES, STAIRS }
+    public enum Job { NONE, WOOD, STONE, ORE, SMELT, FURNACE, TORCHES, STAIRS, CLEAR }
 
     public static final int IRON_STOCK = 64;     // tích Sắt (quặng thô + thỏi) tới chừng này thì thôi đào
     public static final int COAL_STOCK = 16;

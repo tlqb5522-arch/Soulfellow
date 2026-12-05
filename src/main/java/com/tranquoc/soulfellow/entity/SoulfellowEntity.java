@@ -200,6 +200,10 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
     private final com.tranquoc.soulfellow.ai.CompanionClutch clutch = new com.tranquoc.soulfellow.ai.CompanionClutch(this);
     // Beta 1: cầm Vật tổ bất tử lên tay phụ khi nguy.
     private final com.tranquoc.soulfellow.ai.TotemControl totemControl = new com.tranquoc.soulfellow.ai.TotemControl(this);
+    // Beta 1: căn cứ (nhà) theo điểm hồi sinh của chủ ở Giường Len; nhà chủ đã bỏ; Giường Len của com ở nhà.
+    private net.minecraft.core.GlobalPos home;
+    private net.minecraft.core.GlobalPos homeRejected;
+    private BlockPos homeBed;
     // A2c: đinh ba đang bay (Loyalty). Đinh ba về tới nơi thì game xóa nó; Companion cầm lại bản lưu này.
     private ItemStack thrownTrident = ItemStack.EMPTY;
     private ThrownTrident thrownTridentEntity;
@@ -629,6 +633,9 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
                 }
                 tickWorkAsk();
                 tickTorchMemory();
+                if (this.level() instanceof ServerLevel homeLevel && ownerUuid != null) {
+                    com.tranquoc.soulfellow.ai.CompanionHome.tickSecond(this, homeLevel); // Beta 1: căn cứ
+                }
                 if (this.level() instanceof ServerLevel serverLevel) {
                     tickCamp(serverLevel);
                     syncCape(); // chủ đổi (admin setowner) thì áo "owner" theo chủ mới
@@ -2204,6 +2211,13 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
     public ShieldControl getShieldControl() { return shieldControl; }
     public com.tranquoc.soulfellow.ai.CompanionClutch getClutch() { return clutch; }
     public com.tranquoc.soulfellow.ai.TotemControl getTotemControl() { return totemControl; }
+    public net.minecraft.core.GlobalPos getHome() { return home; }
+    public void setHome(net.minecraft.core.GlobalPos home) { this.home = home; }
+    public net.minecraft.core.GlobalPos getHomeRejected() { return homeRejected; }
+    public void setHomeRejected(net.minecraft.core.GlobalPos rejected) { this.homeRejected = rejected; }
+    public BlockPos getHomeBed() { return homeBed; }
+    public void setHomeBed(BlockPos bed) { this.homeBed = bed; }
+    public boolean isAtHome() { return com.tranquoc.soulfellow.ai.CompanionHome.isAtHome(this); }
     public WeaponSwitcher getWeaponSwitcher() { return weaponSwitcher; }
 
     @Override
@@ -2515,6 +2529,9 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
                 .collect(Collectors.joining(",")));
         output.putString("CoreTrait", coreTrait.name());
         output.putInt("Affinity", affinity);
+        output.storeNullable("Home", net.minecraft.core.GlobalPos.CODEC, home);
+        output.storeNullable("HomeRejected", net.minecraft.core.GlobalPos.CODEC, homeRejected);
+        output.storeNullable("HomeBed", BlockPos.CODEC, homeBed);
         output.putInt("AnnouncedUnlock", announcedUnlock);
         bond.save(output);
         memories.save(output);
@@ -2588,6 +2605,9 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
         String core = input.getStringOr("CoreTrait", "");
         coreTrait = core.isEmpty() ? CoreTrait.fromLegacy(traits) : CoreTrait.fromName(core);
         affinity = Math.max(0, Math.min(MAX_AFFINITY, input.getIntOr("Affinity", 0)));
+        home = input.read("Home", net.minecraft.core.GlobalPos.CODEC).orElse(null);
+        homeRejected = input.read("HomeRejected", net.minecraft.core.GlobalPos.CODEC).orElse(null);
+        homeBed = input.read("HomeBed", BlockPos.CODEC).orElse(null);
         announcedUnlock = input.getIntOr("AnnouncedUnlock", 0);
         bond.load(input);
         memories.load(input);

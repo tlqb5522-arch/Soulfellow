@@ -268,7 +268,7 @@ public class CompanionCampGoal extends Goal {
         Player owner = companion.getOwnerPlayer();
         long day = companion.currentDay();
         if (owner == null || bedDay == day || companion.hasShelterTonight() || !companion.hasBuildDuty()
-                || companion.getBedPos() != null) {
+                || companion.getBedPos() != null || companion.isAtHome()) { // Beta 1: ở nhà dùng Giường Len
             return;
         }
         bedDay = day;

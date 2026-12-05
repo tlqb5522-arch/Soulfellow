@@ -384,5 +384,9 @@
   "soulfellow.descend.dig_stop.fluid": "I hit water or lava, so I can't dig any further down.",
   "soulfellow.descend.dig_stop.gravel": "There's gravel or sand overhead. Better not dig under it.",
   "soulfellow.descend.dig_stop.structure": "Something not natural is in the way. I'll leave it alone.",
-  "soulfellow.descend.dig_stop.tool": "This block needs a better pickaxe, so I can't dig down."
+  "soulfellow.descend.dig_stop.tool": "This block needs a better pickaxe, so I can't dig down.",
+  "soulfellow.home.set": "We have a home now!",
+  "soulfellow.home.cancel": "Okay, this isn't our home.",
+  "soulfellow.home.none": "We don't have a home yet.",
+  "soulfellow.home.bed": "I put my bed next to yours."
 }

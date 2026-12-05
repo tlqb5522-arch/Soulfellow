@@ -199,6 +199,9 @@ public class CompanionShelterGoal extends Goal {
             return false;
         }
         boolean requested = companion.isShelterRequested();
+        if (!requested && companion.isAtHome()) {
+            return false; // Beta 1: ở nhà thì ngủ giường nhà, không dựng chòi
+        }
         if (!requested && !autoConditions(level, owner)) {
             return false;
         }

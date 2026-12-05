@@ -26,6 +26,7 @@ public final class SoulfellowConfig {
     public Shelter shelter = new Shelter();
     public Roles roles = new Roles();
     public Movement movement = new Movement();
+    public Base base = new Base();
 
     // Hảo cảm và bậc vòng.
     public static final class Bond {
@@ -110,6 +111,15 @@ public final class SoulfellowConfig {
         public int shareWaitMinutes = 10;
     }
 
+    // Căn cứ (Beta 1): nhà là chỗ chủ đặt điểm hồi sinh ở Giường Len.
+    public static final class Base {
+        public boolean enabled = true;
+        // Vùng nhà quanh giường (khối).
+        public int radius = 32;
+        // Ở nhà hết việc thì com chặt cây, phát cỏ trong chừng này khối quanh giường (0 = không dọn).
+        public int clearRadius = 16;
+    }
+
     // Di chuyển như người chơi (Beta 1).
     public static final class Movement {
         // Chống rơi lúc đang rơi (Xô nước, Xô tuyết bột, khối đệm, Cầu gió).
@@ -180,6 +190,11 @@ public final class SoulfellowConfig {
         if (movement == null) {
             movement = new Movement();
         }
+        if (base == null) {
+            base = new Base();
+        }
+        base.radius = clamp(base.radius, 8, 128);
+        base.clearRadius = clamp(base.clearRadius, 0, 64);
         movement.clutchTier = clamp(movement.clutchTier, 1, 7);
         movement.clutchMinDamage = clamp(movement.clutchMinDamage, 1, 100);
         roles.teamRange = clamp(roles.teamRange, 8, 128);

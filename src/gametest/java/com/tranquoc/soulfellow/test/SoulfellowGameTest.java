@@ -2114,4 +2114,45 @@ public class SoulfellowGameTest {
                 "Doing things together raises affinity, up to the daily cap (" + c.getAffinity() + ")");
         helper.succeed();
     }
+
+    // ---------- Beta 1: căn cứ ----------
+
+    @GameTest
+    public void homeIntentsAndSaving(GameTestHelper helper) {
+        java.util.function.Function<String, com.tranquoc.soulfellow.command.ChatCommands.Intent> p =
+                t -> com.tranquoc.soulfellow.command.ChatCommands.parse(com.tranquoc.soulfellow.command.ChatCommands.normalize(t));
+        helper.assertTrue(p.apply("đây là nhà") == com.tranquoc.soulfellow.command.ChatCommands.Intent.HOME_SET, "đây là nhà");
+        helper.assertTrue(p.apply("làm nhà ở đây") == com.tranquoc.soulfellow.command.ChatCommands.Intent.HOME_SET,
+                "làm nhà ở đây is not STAY");
+        helper.assertTrue(p.apply("không phải nhà") == com.tranquoc.soulfellow.command.ChatCommands.Intent.HOME_CANCEL,
+                "không phải nhà");
+        Player owner = helper.makeMockPlayer(GameType.SURVIVAL);
+        SoulfellowEntity c = ownedCompanion(helper, owner);
+        BlockPos bed = helper.absolutePos(new BlockPos(2, 1, 2));
+        net.minecraft.core.GlobalPos home = net.minecraft.core.GlobalPos.of(helper.getLevel().dimension(), bed);
+        c.setHome(home);
+        c.setHomeBed(bed.east());
+        helper.assertTrue(c.isAtHome(), "Standing next to the home bed is at home");
+        SoulfellowEntity copy = loadCopy(helper, save(helper, c));
+        helper.assertTrue(home.equals(copy.getHome()) && bed.east().equals(copy.getHomeBed()), "Home and own bed survive saving");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void craftsWoolBed(GameTestHelper helper) {
+        Player owner = helper.makeMockPlayer(GameType.SURVIVAL);
+        SoulfellowEntity c = ownedCompanion(helper, owner);
+        c.getBag().clearContent();
+        c.getBag().addItem(new ItemStack(Items.CRAFTING_TABLE));
+        // Tên hằng số Len theo màu khác nhau giữa các bản: lấy Len trắng theo id.
+        net.minecraft.world.item.Item wool = BuiltInRegistries.ITEM.getValue(
+                net.minecraft.resources.Identifier.withDefaultNamespace("white_wool"));
+        c.getBag().addItem(new ItemStack(wool, 3));
+        c.getBag().addItem(new ItemStack(Items.OAK_PLANKS, 3));
+        helper.assertTrue(com.tranquoc.soulfellow.ai.CompanionHome.craftWoolBed(c, helper.getLevel()), "Makes a wool bed");
+        helper.assertTrue(com.tranquoc.soulfellow.entity.CompanionCrafting.count(c.getBag(), s -> !s.isEmpty()
+                        && net.minecraft.world.level.block.Block.byItem(s.getItem()) instanceof net.minecraft.world.level.block.BedBlock) == 1,
+                "A wool bed in the bag");
+        helper.succeed();
+    }
 }

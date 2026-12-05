@@ -22,7 +22,7 @@ import net.minecraft.server.level.ServerPlayer;
 public final class ChatCommands {
 
     public enum Intent { FOLLOW, STAY, AGGRESSIVE, DEFENSIVE, HUNGER, CAMP, SHELTER, WORK, WORK_STOP,
-        ROLE_MINER, ROLE_BUILDER, ROLE_GUARD, ROLE_AUTO, UNKNOWN }
+        ROLE_MINER, ROLE_BUILDER, ROLE_GUARD, ROLE_AUTO, HOME_SET, HOME_CANCEL, UNKNOWN }
 
     // Tên gọi chung cho mọi com của chủ.
     private static final String[] GENERIC_NAMES = {"com", "companion"};
@@ -42,6 +42,10 @@ public final class ChatCommands {
     // Không còn "không vai trò": bỏ vai trò = làm Hộ vệ.
     private static final String[] ROLE_GUARD = {"ho ve", "guard role", "be a guard", "bo vai tro", "khong vai tro", "no role"};
     private static final String[] ROLE_AUTO = {"tu chia", "chia viec", "chia vai tro", "auto role"};
+    // Beta 1: căn cứ. "com không phải nhà" bắt trước "đây là nhà".
+    private static final String[] HOME_CANCEL = {"khong phai nha", "bo nha", "khong phai can cu", "not home", "not our home"};
+    private static final String[] HOME_SET = {"day la nha", "nha minh day", "nha cua minh", "lam nha o day", "can cu o day",
+            "this is home", "set home", "home here"};
     private static final String[] HUNGER = {"doi khong", "doi chua", "co doi", "an gi chua", "hungry"};
     private static final String[] DEFENSIVE = {"phong thu", "dung danh", "defend", "defensive", "dont attack", "don t attack"};
     private static final String[] AGGRESSIVE = {"tan cong", "danh di", "danh het", "attack", "aggressive", "fight"};
@@ -110,6 +114,8 @@ public final class ChatCommands {
 
     public static Intent parse(String normalizedRest) {
         String padded = " " + normalizedRest + " ";
+        if (containsAny(padded, HOME_CANCEL)) return Intent.HOME_CANCEL;
+        if (containsAny(padded, HOME_SET)) return Intent.HOME_SET;
         if (containsAny(padded, HUNGER)) return Intent.HUNGER;
         if (containsAny(padded, ROLE_AUTO)) return Intent.ROLE_AUTO;
         if (containsAny(padded, ROLE_GUARD)) return Intent.ROLE_GUARD;
@@ -183,6 +189,20 @@ public final class ChatCommands {
             case ROLE_BUILDER -> assignRole(companion, CompanionRole.BUILDER, true);
             case ROLE_GUARD -> assignRole(companion, CompanionRole.GUARD, true);
             case ROLE_AUTO -> assignRole(companion, companion.getRole(), false);
+            case HOME_SET -> {
+                net.minecraft.world.entity.player.Player owner = companion.getOwnerPlayer();
+                if (owner != null) {
+                    com.tranquoc.soulfellow.ai.CompanionHome.setHome(companion,
+                            net.minecraft.core.GlobalPos.of(owner.level().dimension(), owner.blockPosition()));
+                }
+            }
+            case HOME_CANCEL -> {
+                if (companion.getHome() != null) {
+                    com.tranquoc.soulfellow.ai.CompanionHome.rejectHome(companion);
+                } else {
+                    companion.tellOwner(Component.translatable("soulfellow.home.none"));
+                }
+            }
             case HUNGER -> companion.tellOwner(Component.translatable(hungerKey(companion.getHunger().getFoodLevel())));
             case UNKNOWN -> companion.tellOwner(Component.translatable("soulfellow.chat.reply.unknown"));
         }
