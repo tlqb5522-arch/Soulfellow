@@ -1,6 +1,8 @@
 package com.tranquoc.soulfellow.ai;
 
 import com.tranquoc.soulfellow.entity.SoulfellowEntity;
+import com.tranquoc.soulfellow.task.AirPocketTask;
+import com.tranquoc.soulfellow.task.TaskTypes;
 import java.util.EnumSet;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -52,12 +54,16 @@ public class CompanionAirPocketGoal extends Goal {
     private int totalTicks;
     private int checkTimer;
     private BlockPos target;          // ô chân định đặt cửa
-    private BlockPos pocket;          // ô dưới của cửa đã đặt (chưa phá)
     private int breakProgress;
     private int breakNeeded;
     private boolean breaking;
     private int toolSlot = -1;
     private ItemStack storedMainHand = ItemStack.EMPTY;
+
+    // Ô dưới của cửa đã đặt (chưa phá): giữ trong Task (task/AirPocketTask) để lưu cùng com, vào lại vẫn quay về lấy cửa.
+    private AirPocketTask t() {
+        return companion.tasks().getOrCreate(TaskTypes.AIR_POCKET);
+    }
 
     public CompanionAirPocketGoal(SoulfellowEntity companion) {
         this.companion = companion;
@@ -75,9 +81,9 @@ public class CompanionAirPocketGoal extends Goal {
             return false;
         }
         // Cửa cũ còn đó: rảnh và ở gần thì quay lại lấy.
-        if (pocket != null) {
-            if (!isOurDoor(level, pocket) || companion.distanceToSqr(Vec3.atCenterOf(pocket)) > CLEANUP_RANGE * CLEANUP_RANGE) {
-                pocket = null;
+        if (t().pocket != null) {
+            if (!isOurDoor(level, t().pocket) || companion.distanceToSqr(Vec3.atCenterOf(t().pocket)) > CLEANUP_RANGE * CLEANUP_RANGE) {
+                t().pocket = null;
                 return false;
             }
             return !companion.isCatchingBreath() && companion.getTarget() == null;
@@ -105,7 +111,7 @@ public class CompanionAirPocketGoal extends Goal {
     @Override
     public void start() {
         totalTicks = 0;
-        setPhase(pocket != null ? Phase.BREAK : Phase.SINK);
+        setPhase(t().pocket != null ? Phase.BREAK : Phase.SINK);
         companion.getNavigation().stop();
     }
 
@@ -167,42 +173,42 @@ public class CompanionAirPocketGoal extends Goal {
     }
 
     private void tickBreathe(ServerLevel level) {
-        if (pocket == null || !isOurDoor(level, pocket)) {
-            pocket = null;
+        if (t().pocket == null || !isOurDoor(level, t().pocket)) {
+            t().pocket = null;
             phase = null; // ai đó đã phá cửa
             return;
         }
-        if (companion.getAirSupply() >= companion.getMaxAirSupply() || !companion.blockPosition().equals(pocket)) {
+        if (companion.getAirSupply() >= companion.getMaxAirSupply() || !companion.blockPosition().equals(t().pocket)) {
             setPhase(Phase.BREAK);
         }
     }
 
     private void tickBreak(ServerLevel level) {
-        if (pocket == null || !isOurDoor(level, pocket)) {
-            pocket = null;
+        if (t().pocket == null || !isOurDoor(level, t().pocket)) {
+            t().pocket = null;
             cancelBreaking();
             restoreHand();
             phase = null;
             return;
         }
         if (!breaking) {
-            if (companion.distanceToSqr(Vec3.atCenterOf(pocket)) > REACH * REACH) {
+            if (companion.distanceToSqr(Vec3.atCenterOf(t().pocket)) > REACH * REACH) {
                 if (companion.getNavigation().isDone()) {
-                    companion.getNavigation().moveTo(pocket.getX() + 0.5, pocket.getY(), pocket.getZ() + 0.5, 1.0);
+                    companion.getNavigation().moveTo(t().pocket.getX() + 0.5, t().pocket.getY(), t().pocket.getZ() + 0.5, 1.0);
                 }
                 return;
             }
             companion.getNavigation().stop();
             startBreaking(level);
         }
-        companion.getLookControl().setLookAt(Vec3.atCenterOf(pocket.above()));
+        companion.getLookControl().setLookAt(Vec3.atCenterOf(t().pocket.above()));
         breakProgress++;
         if (breakProgress % 4 == 1) {
             companion.swing(InteractionHand.MAIN_HAND, SwingAnimation.DEFAULT, false);
-            SoundType sound = level.getBlockState(pocket).getSoundType();
-            level.playSound(null, pocket, sound.getHitSound(), SoundSource.BLOCKS, (sound.getVolume() + 1.0F) / 8.0F, sound.getPitch() * 0.5F);
+            SoundType sound = level.getBlockState(t().pocket).getSoundType();
+            level.playSound(null, t().pocket, sound.getHitSound(), SoundSource.BLOCKS, (sound.getVolume() + 1.0F) / 8.0F, sound.getPitch() * 0.5F);
         }
-        level.destroyBlockProgress(companion.getId(), pocket, Math.min(9, (int) (breakProgress * 10.0F / breakNeeded)));
+        level.destroyBlockProgress(companion.getId(), t().pocket, Math.min(9, (int) (breakProgress * 10.0F / breakNeeded)));
         if (breakProgress >= breakNeeded) {
             finishBreaking(level);
         }
@@ -256,7 +262,7 @@ public class CompanionAirPocketGoal extends Goal {
         }
         level.setBlock(feet.above(), lower.setValue(DoorBlock.HALF, DoubleBlockHalf.UPPER), Block.UPDATE_ALL);
         stack.shrink(1);
-        pocket = feet.immutable();
+        t().pocket = feet.immutable();
         SoundType sound = lower.getSoundType();
         level.playSound(null, feet, sound.getPlaceSound(), SoundSource.BLOCKS, (sound.getVolume() + 1.0F) / 2.0F, sound.getPitch() * 0.8F);
         level.gameEvent(companion, GameEvent.BLOCK_PLACE, feet);
@@ -291,12 +297,12 @@ public class CompanionAirPocketGoal extends Goal {
     // ---------- Phá cửa như người chơi ----------
 
     private void startBreaking(ServerLevel level) {
-        BlockState state = level.getBlockState(pocket);
+        BlockState state = level.getBlockState(t().pocket);
         holdBestTool(state);
         ItemStack tool = companion.getMainHandItem();
-        float hardness = state.getDestroySpeed(level, pocket);
+        float hardness = state.getDestroySpeed(level, t().pocket);
         if (hardness < 0.0F) {
-            pocket = null;
+            t().pocket = null;
             phase = null;
             return;
         }
@@ -316,14 +322,14 @@ public class CompanionAirPocketGoal extends Goal {
     }
 
     private void finishBreaking(ServerLevel level) {
-        level.destroyBlockProgress(companion.getId(), pocket, -1);
-        BlockState state = level.getBlockState(pocket);
+        level.destroyBlockProgress(companion.getId(), t().pocket, -1);
+        BlockState state = level.getBlockState(t().pocket);
         ItemStack tool = companion.getMainHandItem();
         ItemStack door = new ItemStack(state.getBlock().asItem());
         // Phá nửa dưới; nửa trên tự mất theo (như game). Nước xung quanh tự chảy lại.
-        if (level.destroyBlock(pocket, false, companion)) {
+        if (level.destroyBlock(t().pocket, false, companion)) {
             if (!tool.isEmpty()) {
-                tool.getItem().mineBlock(tool, level, state, pocket, companion);
+                tool.getItem().mineBlock(tool, level, state, t().pocket, companion);
             }
             ItemStack left = companion.getBag().addItem(door);
             if (!left.isEmpty()) {
@@ -331,14 +337,14 @@ public class CompanionAirPocketGoal extends Goal {
             }
         }
         breaking = false;
-        pocket = null;
+        t().pocket = null;
         restoreHand();
         phase = null;
     }
 
     private void cancelBreaking() {
-        if (breaking && pocket != null && companion.level() instanceof ServerLevel level) {
-            level.destroyBlockProgress(companion.getId(), pocket, -1);
+        if (breaking && t().pocket != null && companion.level() instanceof ServerLevel level) {
+            level.destroyBlockProgress(companion.getId(), t().pocket, -1);
         }
         breaking = false;
     }

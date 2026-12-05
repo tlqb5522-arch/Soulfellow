@@ -1910,4 +1910,52 @@ public class SoulfellowGameTest {
         helper.succeed();
     }
 
+    // ---------- Khung Task (Beta 1, PSS-TSK-1) ----------
+
+    @GameTest
+    public void taskSurvivesReload(GameTestHelper helper) {
+        Player owner = helper.makeMockPlayer(GameType.SURVIVAL);
+        SoulfellowEntity c = ownedCompanion(helper, owner);
+        var recover = c.tasks().getOrCreate(com.tranquoc.soulfellow.task.TaskTypes.RECOVER);
+        BlockPos a = helper.absolutePos(new BlockPos(1, 1, 1));
+        BlockPos b = helper.absolutePos(new BlockPos(1, 2, 1));
+        recover.placed.add(a);
+        recover.placed.add(b);
+        recover.shelterCenter = helper.absolutePos(new BlockPos(2, 1, 1));
+        recover.dugPos = helper.absolutePos(new BlockPos(2, 0, 1));
+        c.tasks().getOrCreate(com.tranquoc.soulfellow.task.TaskTypes.AIR_POCKET).pocket = a;
+        SoulfellowEntity copy = loadCopy(helper, save(helper, c));
+        var loaded = copy.tasks().get(com.tranquoc.soulfellow.task.TaskTypes.RECOVER);
+        helper.assertTrue(loaded != null && loaded.placed.equals(java.util.List.of(a, b)) && b.equals(loaded.placed.get(1))
+                && recover.shelterCenter.equals(loaded.shelterCenter) && recover.dugPos.equals(loaded.dugPos),
+                "Shelter box blocks, centre and dug hole survive saving");
+        var pocket = copy.tasks().get(com.tranquoc.soulfellow.task.TaskTypes.AIR_POCKET);
+        helper.assertTrue(pocket != null && a.equals(pocket.pocket), "Air pocket door position survives saving");
+        helper.assertTrue(loaded.pauseReason() == com.tranquoc.soulfellow.task.CompanionTask.PauseReason.UNLOADED,
+                "A loaded task waits paused");
+        copy.tasks().tick(false);
+        helper.assertTrue(loaded.isActive(), "Then resumes on the first tick");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void taskPausesWhileDownedAndDropsWhenDone(GameTestHelper helper) {
+        Player owner = helper.makeMockPlayer(GameType.SURVIVAL);
+        SoulfellowEntity c = ownedCompanion(helper, owner);
+        var pocket = c.tasks().getOrCreate(com.tranquoc.soulfellow.task.TaskTypes.AIR_POCKET);
+        pocket.pocket = helper.absolutePos(new BlockPos(1, 1, 1));
+        c.tasks().tick(true);
+        helper.assertTrue(pocket.pauseReason() == com.tranquoc.soulfellow.task.CompanionTask.PauseReason.DOWNED,
+                "Downed: tasks pause");
+        c.tasks().tick(false);
+        helper.assertTrue(pocket.isActive(), "Up again: tasks resume");
+        pocket.pocket = null;
+        c.tasks().tick(false);
+        helper.assertFalse(c.tasks().has(com.tranquoc.soulfellow.task.TaskTypes.AIR_POCKET), "Finished task is dropped");
+        SoulfellowEntity copy = loadCopy(helper, save(helper, c));
+        helper.assertTrue(copy.tasks().get(com.tranquoc.soulfellow.task.TaskTypes.AIR_POCKET) == null,
+                "Finished task is not saved");
+        helper.succeed();
+    }
+
 }

@@ -2,6 +2,8 @@ package com.tranquoc.soulfellow.ai;
 
 import com.tranquoc.soulfellow.entity.CompanionPickup;
 import com.tranquoc.soulfellow.entity.SoulfellowEntity;
+import com.tranquoc.soulfellow.task.RecoverTask;
+import com.tranquoc.soulfellow.task.TaskTypes;
 import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.List;
@@ -82,9 +84,7 @@ public class CompanionRecoverGoal extends Goal {
     private int cooldown;
     private boolean eatingNow;
     private Mob closestThreat;
-    private BlockPos shelterCenter;
     // Khối mình đã đặt và chưa dỡ. Giữ lại sau khi goal dừng để lúc yên quay về dọn.
-    private final List<BlockPos> placed = new ArrayList<>();
     private boolean cleanup;           // đang quay lại dọn hộp cũ (không phải rút lui)
     private BlockPos breaking;         // khối đang phá
     private int breakProgress;
@@ -92,9 +92,12 @@ public class CompanionRecoverGoal extends Goal {
     private int toolSlot = -1;         // ô túi đã đổi công cụ lên tay (-1: không đổi)
     private ItemStack storedMainHand = ItemStack.EMPTY;
     // A5b4: cố thủ.
-    private BlockPos windowPos;        // ô tường đã mở để đánh qua
     private BlockPos digPos;           // ô dưới chân định đào (đang trong bước OPEN)
-    private BlockPos dugPos;           // ô dưới chân đã đào (chưa lấp)
+
+    // Khối đã đặt, tâm hộp, cửa sổ, hố: giữ trong Task (task/RecoverTask) để lưu cùng com, thoát game vào lại vẫn dọn.
+    private RecoverTask t() {
+        return companion.tasks().getOrCreate(TaskTypes.RECOVER);
+    }
 
     public CompanionRecoverGoal(SoulfellowEntity companion, CompanionEatGoal eatGoal) {
         this.companion = companion;
@@ -125,10 +128,10 @@ public class CompanionRecoverGoal extends Goal {
             return true;
         }
         // Hộp cũ còn khối: hết quái, không đang đánh ai thì quay về dọn.
-        if (!placed.isEmpty() && !threatened && companion.getTarget() == null) {
-            if (companion.distanceToSqr(Vec3.atCenterOf(placed.get(placed.size() - 1))) > CLEANUP_RANGE * CLEANUP_RANGE) {
-                placed.clear(); // đi xa rồi: để lại, như người chơi bỏ hộp đất
-                shelterCenter = null;
+        if (!t().placed.isEmpty() && !threatened && companion.getTarget() == null) {
+            if (companion.distanceToSqr(Vec3.atCenterOf(t().placed.get(t().placed.size() - 1))) > CLEANUP_RANGE * CLEANUP_RANGE) {
+                t().placed.clear(); // đi xa rồi: để lại, như người chơi bỏ hộp đất
+                t().shelterCenter = null;
                 return false;
             }
             cleanup = true;
@@ -156,7 +159,7 @@ public class CompanionRecoverGoal extends Goal {
         totalTicks = 0;
         companion.getShieldControl().lowerForAttack();
         if (cleanup) {
-            dugPos = null;
+            t().dugPos = null;
             setPhase(Phase.BREAK);
             return;
         }
@@ -167,7 +170,7 @@ public class CompanionRecoverGoal extends Goal {
             return;
         }
         // Hộp cũ chưa dọn mà lại phải rút: dựng hộp mới, khối hộp cũ vẫn nhớ để lúc yên dọn luôn.
-        shelterCenter = null;
+        t().shelterCenter = null;
         setPhase(Phase.RETREAT);
     }
 
@@ -263,19 +266,19 @@ public class CompanionRecoverGoal extends Goal {
     }
 
     private void tickCenter() {
-        if (shelterCenter == null) {
-            shelterCenter = companion.blockPosition();
+        if (t().shelterCenter == null) {
+            t().shelterCenter = companion.blockPosition();
             companion.getNavigation().stop();
         }
-        double cx = shelterCenter.getX() + 0.5;
-        double cz = shelterCenter.getZ() + 0.5;
+        double cx = t().shelterCenter.getX() + 0.5;
+        double cz = t().shelterCenter.getZ() + 0.5;
         double off = Math.abs(companion.getX() - cx) + Math.abs(companion.getZ() - cz);
         if (off < 0.15 || phaseTicks >= CENTER_TIMEOUT) {
             companion.getNavigation().stop();
             setPhase(Phase.SHELTER);
             return;
         }
-        companion.getMoveControl().setWantedPosition(cx, shelterCenter.getY(), cz, 0.6);
+        companion.getMoveControl().setWantedPosition(cx, t().shelterCenter.getY(), cz, 0.6);
     }
 
     // Đặt từng khối như người chơi: tường 4 phía (chân rồi đầu), xong mới tới mái.
@@ -286,7 +289,7 @@ public class CompanionRecoverGoal extends Goal {
         // Bị đẩy / bị kéo ra khỏi chỗ đứng: không xây từ xa nữa, chạy tiếp (khối đã đặt để lúc yên dọn).
         if (!atCenter()) {
             companion.setSheltered(false);
-            shelterCenter = null;
+            t().shelterCenter = null;
             setPhase(Phase.RETREAT);
             return;
         }
@@ -322,7 +325,7 @@ public class CompanionRecoverGoal extends Goal {
 
     private List<BlockPos> shelterPositions() {
         List<BlockPos> list = new ArrayList<>();
-        BlockPos feet = shelterCenter;
+        BlockPos feet = t().shelterCenter;
         for (Direction dir : Direction.Plane.HORIZONTAL) {
             list.add(feet.relative(dir));
         }
@@ -386,7 +389,7 @@ public class CompanionRecoverGoal extends Goal {
             return;
         }
         // Bỏ khỏi danh sách những ô không còn là khối mình đặt (người chơi đã phá / đổi).
-        placed.removeIf(p -> !CompanionPickup.isFillerBlock(new ItemStack(level.getBlockState(p).getBlock().asItem())));
+        t().placed.removeIf(p -> !CompanionPickup.isFillerBlock(new ItemStack(level.getBlockState(p).getBlock().asItem())));
 
         if (breaking == null) {
             if (actionTimer > 0) {
@@ -403,7 +406,7 @@ public class CompanionRecoverGoal extends Goal {
                 if (companion.getNavigation().isDone()) {
                     var path = companion.getNavigation().createPath(next, 2);
                     if (path == null) {
-                        placed.remove(next); // không tới được: để lại
+                        t().placed.remove(next); // không tới được: để lại
                         return;
                     }
                     companion.getNavigation().moveTo(path, 1.0);
@@ -418,31 +421,31 @@ public class CompanionRecoverGoal extends Goal {
 
     // Còn quái quanh đây: chỉ mở lối phía con gần nhất. Hết quái: mái trước, rồi tường (đặt sau phá trước).
     private BlockPos nextToBreak(Level level) {
-        if (placed.isEmpty()) {
+        if (t().placed.isEmpty()) {
             return null;
         }
         if (!cleanup && nearestThreat(THREAT_SCAN) <= THREAT_SCAN && closestThreat != null) {
-            if (shelterCenter == null) {
+            if (t().shelterCenter == null) {
                 return null; // hồi ngoài trời, không ở trong hộp: không có gì phải mở
             }
             for (BlockPos pos : doorway(level, closestThreat)) {
-                if (placed.contains(pos)) {
+                if (t().placed.contains(pos)) {
                     return pos;
                 }
             }
             return null; // lối đã mở
         }
-        return placed.get(placed.size() - 1);
+        return t().placed.get(t().placed.size() - 1);
     }
 
     // Hai ô (chân + đầu) ở phía gần con quái nhất mà đi ra được: hoặc là khối mình đặt, hoặc đã trống.
     private List<BlockPos> doorway(Level level, Mob threat) {
-        double dx = threat.getX() - (shelterCenter.getX() + 0.5);
-        double dz = threat.getZ() - (shelterCenter.getZ() + 0.5);
+        double dx = threat.getX() - (t().shelterCenter.getX() + 0.5);
+        double dz = threat.getZ() - (t().shelterCenter.getZ() + 0.5);
         List<Direction> order = new ArrayList<>(Direction.Plane.HORIZONTAL.stream().toList());
         order.sort((a, b) -> Double.compare(b.getStepX() * dx + b.getStepZ() * dz, a.getStepX() * dx + a.getStepZ() * dz));
         for (Direction dir : order) {
-            BlockPos feet = shelterCenter.relative(dir);
+            BlockPos feet = t().shelterCenter.relative(dir);
             BlockPos head = feet.above();
             if (passableOrMine(level, feet) && passableOrMine(level, head)) {
                 return List.of(head, feet);
@@ -452,7 +455,7 @@ public class CompanionRecoverGoal extends Goal {
     }
 
     private boolean passableOrMine(Level level, BlockPos pos) {
-        return placed.contains(pos) || level.getBlockState(pos).getCollisionShape(level, pos).isEmpty();
+        return t().placed.contains(pos) || level.getBlockState(pos).getCollisionShape(level, pos).isEmpty();
     }
 
     private void finishBreaking() {
@@ -469,16 +472,16 @@ public class CompanionRecoverGoal extends Goal {
 
     // Đứng đúng ô giữa hộp (kể cả đang thụt xuống hố).
     private boolean insideShelter() {
-        return !placed.isEmpty() && atCenter();
+        return !t().placed.isEmpty() && atCenter();
     }
 
     private boolean atCenter() {
-        if (shelterCenter == null) {
+        if (t().shelterCenter == null) {
             return false;
         }
-        double dx = companion.getX() - (shelterCenter.getX() + 0.5);
-        double dz = companion.getZ() - (shelterCenter.getZ() + 0.5);
-        double dy = companion.getY() - shelterCenter.getY();
+        double dx = companion.getX() - (t().shelterCenter.getX() + 0.5);
+        double dz = companion.getZ() - (t().shelterCenter.getZ() + 0.5);
+        double dy = companion.getY() - t().shelterCenter.getY();
         return dx * dx + dz * dz < 0.64 && dy > -1.5 && dy < 1.0;
     }
 
@@ -536,32 +539,32 @@ public class CompanionRecoverGoal extends Goal {
 
     // Chọn cửa sổ: có xương thì ô dưới phía nó + đào ô dưới chân; không thì ô trên phía con gần nhất.
     private void planOpening(Level level) {
-        windowPos = null;
+        t().windowPos = null;
         digPos = null;
         Mob skeleton = nearestSkeleton();
         if (skeleton != null && canDigUnderFeet(level)) {
-            windowPos = windowToward(level, skeleton, false);
-            if (windowPos != null) {
-                digPos = shelterCenter.below();
+            t().windowPos = windowToward(level, skeleton, false);
+            if (t().windowPos != null) {
+                digPos = t().shelterCenter.below();
             }
         }
-        if (windowPos == null && closestThreat != null) {
-            windowPos = windowToward(level, closestThreat, true);
+        if (t().windowPos == null && closestThreat != null) {
+            t().windowPos = windowToward(level, closestThreat, true);
         }
     }
 
     // Ô tường (của mình đặt) ở phía gần con quái nhất; upper = ô ngang đầu, không thì ô ngang chân.
     private BlockPos windowToward(Level level, Mob threat, boolean upper) {
-        double dx = threat.getX() - (shelterCenter.getX() + 0.5);
-        double dz = threat.getZ() - (shelterCenter.getZ() + 0.5);
+        double dx = threat.getX() - (t().shelterCenter.getX() + 0.5);
+        double dz = threat.getZ() - (t().shelterCenter.getZ() + 0.5);
         List<Direction> order = new ArrayList<>(Direction.Plane.HORIZONTAL.stream().toList());
         order.sort((a, b) -> Double.compare(b.getStepX() * dx + b.getStepZ() * dz, a.getStepX() * dx + a.getStepZ() * dz));
         for (Direction dir : order) {
-            BlockPos pos = shelterCenter.relative(dir);
+            BlockPos pos = t().shelterCenter.relative(dir);
             if (upper) {
                 pos = pos.above();
             }
-            if (placed.contains(pos)) {
+            if (t().placed.contains(pos)) {
                 return pos;
             }
         }
@@ -570,7 +573,7 @@ public class CompanionRecoverGoal extends Goal {
 
     // Đào được ô dưới chân: khối thường, không quá cứng, không có khối chứa đồ, bên dưới là nền chắc (không rơi xuống hang / lava).
     private boolean canDigUnderFeet(Level level) {
-        BlockPos dig = shelterCenter.below();
+        BlockPos dig = t().shelterCenter.below();
         BlockState state = level.getBlockState(dig);
         float hardness = state.getDestroySpeed(level, dig);
         if (state.isAir() || hardness < 0.0F || hardness > 3.0F || state.hasBlockEntity()
@@ -593,13 +596,13 @@ public class CompanionRecoverGoal extends Goal {
                 return;
             }
             BlockPos next = null;
-            if (windowPos != null && !level.getBlockState(windowPos).canBeReplaced()) {
-                next = windowPos;
+            if (t().windowPos != null && !level.getBlockState(t().windowPos).canBeReplaced()) {
+                next = t().windowPos;
             } else if (digPos != null && !level.getBlockState(digPos).canBeReplaced()) {
                 next = digPos;
             }
             if (next == null) {
-                if (windowPos == null) {
+                if (t().windowPos == null) {
                     setPhase(Phase.BREAK); // không mở được cửa sổ nào (tường không phải của mình): ra như cũ
                     return;
                 }
@@ -623,7 +626,7 @@ public class CompanionRecoverGoal extends Goal {
             if (!tool.isEmpty()) {
                 tool.getItem().mineBlock(tool, level, state, pos, companion);
             }
-            dugPos = pos.immutable();
+            t().dugPos = pos.immutable();
         }
         digPos = null;
     }
@@ -633,27 +636,27 @@ public class CompanionRecoverGoal extends Goal {
         if (!(companion.level() instanceof ServerLevel level)) {
             return;
         }
-        if (shelterCenter == null || !insideShelter()) {
+        if (t().shelterCenter == null || !insideShelter()) {
             companion.setFortified(false); // bị đẩy ra ngoài / hộp bị phá: thôi cố thủ
-            dugPos = null;
+            t().dugPos = null;
             return;
         }
         boolean threatened = nearestThreat(THREAT_SCAN) <= THREAT_SCAN;
         // Creeper tới gần lúc đang mở cửa sổ: lấp lại ngay, chờ trong hộp kín.
-        if (creeperNear(CREEPER_SEAL) && windowPos != null && level.getBlockState(windowPos).canBeReplaced()) {
+        if (creeperNear(CREEPER_SEAL) && t().windowPos != null && level.getBlockState(t().windowPos).canBeReplaced()) {
             int slot = findFiller();
-            if (slot >= 0 && canPlaceAt(level, windowPos)) {
-                placeBlock(level, windowPos, slot);
+            if (slot >= 0 && canPlaceAt(level, t().windowPos)) {
+                placeBlock(level, t().windowPos, slot);
                 companion.setFortified(false); // RecoverGoal tiếp quản: hộp kín -> chờ creeper đi
                 return;
             }
         }
         // Đang thụt dưới hố: quái tới gần (hoặc hết quái) thì nhảy lên lấp hố.
-        if (dugPos != null && (!threatened || nearestThreat(LURE_DIST) <= LURE_DIST)) {
+        if (t().dugPos != null && (!threatened || nearestThreat(LURE_DIST) <= LURE_DIST)) {
             tickRefill(level);
             return;
         }
-        if (!threatened && dugPos == null) {
+        if (!threatened && t().dugPos == null) {
             companion.setFortified(false); // hết quái: RecoverGoal quay về dọn hộp
         }
     }
@@ -661,14 +664,14 @@ public class CompanionRecoverGoal extends Goal {
     // Nhảy lên, đang ở trên không thì đặt khối xuống hố dưới chân (như người chơi "pillar").
     private void tickRefill(ServerLevel level) {
         int slot = findFiller();
-        if (slot < 0 || !level.getBlockState(dugPos).canBeReplaced()) {
-            dugPos = null; // hết khối (hoặc ai đó đã lấp): đứng tạm dưới hố
+        if (slot < 0 || !level.getBlockState(t().dugPos).canBeReplaced()) {
+            t().dugPos = null; // hết khối (hoặc ai đó đã lấp): đứng tạm dưới hố
             return;
         }
-        if (companion.getY() >= dugPos.getY() + 1.0) {
-            placeBlock(level, dugPos, slot, false);
-            companion.getLookControl().setLookAt(Vec3.atCenterOf(dugPos));
-            dugPos = null;
+        if (companion.getY() >= t().dugPos.getY() + 1.0) {
+            placeBlock(level, t().dugPos, slot, false);
+            companion.getLookControl().setLookAt(Vec3.atCenterOf(t().dugPos));
+            t().dugPos = null;
             return;
         }
         if (companion.onGround()) {
@@ -684,7 +687,7 @@ public class CompanionRecoverGoal extends Goal {
         ItemStack tool = companion.getMainHandItem();
         float hardness = state.getDestroySpeed(level, pos);
         if (hardness < 0.0F) {
-            placed.remove(pos); // không phá được (không xảy ra với khối đồ bỏ)
+            t().placed.remove(pos); // không phá được (không xảy ra với khối đồ bỏ)
             return;
         }
         // Như Player.getDestroyProgress: mỗi tick được speed / độ cứng / (30 nếu đúng công cụ, 100 nếu không).
@@ -714,7 +717,7 @@ public class CompanionRecoverGoal extends Goal {
                 digOut(level, breaking);
             } else {
                 removeBlock(level, breaking);
-                placed.remove(breaking);
+                t().placed.remove(breaking);
             }
             breaking = null;
             actionTimer = BREAK_PAUSE;
@@ -807,7 +810,7 @@ public class CompanionRecoverGoal extends Goal {
         }
         stack.shrink(1);
         if (track) {
-            placed.add(pos.immutable());
+            t().placed.add(pos.immutable());
         }
         SoundType sound = state.getSoundType();
         level.playSound(null, pos, sound.getPlaceSound(), SoundSource.BLOCKS, (sound.getVolume() + 1.0F) / 2.0F, sound.getPitch() * 0.8F);
