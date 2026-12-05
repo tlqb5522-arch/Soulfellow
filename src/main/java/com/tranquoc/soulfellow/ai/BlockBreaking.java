@@ -3,6 +3,7 @@ package com.tranquoc.soulfellow.ai;
 import com.tranquoc.soulfellow.entity.SoulfellowEntity;
 import net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -128,11 +129,34 @@ public final class BlockBreaking {
     // Với tới được và nhìn thấy (không đập xuyên tường).
     public static boolean canHit(SoulfellowEntity companion, Level level, BlockPos pos) {
         Vec3 eye = companion.getEyePosition();
-        Vec3 center = Vec3.atCenterOf(pos);
-        if (eye.distanceToSqr(center) > REACH * REACH) {
+        if (eye.distanceToSqr(Vec3.atCenterOf(pos)) > REACH * REACH) {
             return false;
         }
-        BlockHitResult hit = level.clip(new ClipContext(eye, center, ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, companion));
+        return visible(companion, level, eye, pos);
+    }
+
+    // Nhìn thấy khối như người chơi: thấy được một phần mặt nào là thấy. Thử tia tới tâm khối, rồi tới tâm từng mặt
+    // lộ ra (khối bên cạnh không chắn), vì tia tới tâm hay bị góc khối bên cạnh che dù mặt khối vẫn lộ.
+    public static boolean visible(SoulfellowEntity companion, Level level, Vec3 eye, BlockPos pos) {
+        Vec3 center = Vec3.atCenterOf(pos);
+        if (rayReaches(companion, level, eye, center, pos)) {
+            return true;
+        }
+        for (Direction dir : Direction.values()) {
+            BlockPos n = pos.relative(dir);
+            if (!level.getBlockState(n).getCollisionShape(level, n).isEmpty()) {
+                continue; // mặt này bị khối bên cạnh che kín
+            }
+            Vec3 face = center.add(dir.getStepX() * 0.49, dir.getStepY() * 0.49, dir.getStepZ() * 0.49);
+            if (rayReaches(companion, level, eye, face, pos)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean rayReaches(SoulfellowEntity companion, Level level, Vec3 eye, Vec3 to, BlockPos pos) {
+        BlockHitResult hit = level.clip(new ClipContext(eye, to, ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, companion));
         return hit.getType() == HitResult.Type.MISS || hit.getBlockPos().equals(pos);
     }
 

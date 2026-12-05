@@ -63,6 +63,36 @@ public final class ModComponents {
                     .build()
     );
 
+
+    // Hảo cảm của Companion với chủ (0–1000) và mốc bậc đang đi: từ BOND_FROM tới BOND_NEXT (bằng nhau là đã tối đa).
+    // Server ghi mỗi giây khi vòng nằm trong túi chủ và com đang có mặt; vòng vẽ thanh như độ bền và dòng mô tả.
+    public static final DataComponentType<Integer> BOND_AFFINITY = Registry.register(
+            BuiltInRegistries.DATA_COMPONENT_TYPE,
+            Soulfellow.id("bond_affinity"),
+            DataComponentType.<Integer>builder()
+                    .persistent(ExtraCodecs.NON_NEGATIVE_INT)
+                    .networkSynchronized(ByteBufCodecs.VAR_INT)
+                    .build()
+    );
+
+    public static final DataComponentType<Integer> BOND_FROM = Registry.register(
+            BuiltInRegistries.DATA_COMPONENT_TYPE,
+            Soulfellow.id("bond_from"),
+            DataComponentType.<Integer>builder()
+                    .persistent(ExtraCodecs.NON_NEGATIVE_INT)
+                    .networkSynchronized(ByteBufCodecs.VAR_INT)
+                    .build()
+    );
+
+    public static final DataComponentType<Integer> BOND_NEXT = Registry.register(
+            BuiltInRegistries.DATA_COMPONENT_TYPE,
+            Soulfellow.id("bond_next"),
+            DataComponentType.<Integer>builder()
+                    .persistent(ExtraCodecs.NON_NEGATIVE_INT)
+                    .networkSynchronized(ByteBufCodecs.VAR_INT)
+                    .build()
+    );
+
     private ModComponents() {
     }
 

@@ -98,6 +98,8 @@
   "soulfellow.bracelet.tooltip.resting": "Soul resting: %s",
   "soulfellow.bracelet.tooltip.sleep": "Sleep through the night to pass time faster",
   "soulfellow.bracelet.tooltip.ready": "Use the bracelet to call your companion back",
+  "soulfellow.bracelet.tooltip.affinity": "Affinity: %s/%s (unlocks %s)",
+  "soulfellow.bracelet.tooltip.affinity_max": "Affinity: %s (max)",
   "soulfellow.bracelet.rest.until_dawn": "until dawn",
   "soulfellow.bracelet.rest.dawns": "%s dawns left",
   "soulfellow.bracelet.rest.with_time": "%1$s (about %2$s)",
@@ -361,5 +363,17 @@
   "soulfellow.shelter.stairs_stop.gravel": "There's gravel or sand overhead. Better not dig under it.",
   "soulfellow.shelter.stairs_stop.structure": "Something not natural is in the way. I'll leave it alone.",
   "soulfellow.shelter.stairs_stop.tool": "This block needs a better pickaxe, so I'll stop here.",
-  "soulfellow.shelter.stairs_stop.no_pickaxe": "I don't have a pickaxe yet, so no digging tonight."
+  "soulfellow.shelter.stairs_stop.no_pickaxe": "I don't have a pickaxe yet, so no digging tonight.",
+  "soulfellow.shelter.done_team": "Done. Everyone's inside and safe.",
+  "soulfellow.sleep.bed_ready": "I put a Straw Bed down for you. Get some sleep. It falls apart once you get up.",
+  "soulfellow.role.none": "No role",
+  "soulfellow.role.miner": "Miner",
+  "soulfellow.role.builder": "Builder",
+  "soulfellow.role.auto.builder": "There are more of us now. I'll be the Builder: shelters at night, gathering Cobblestone by day.",
+  "soulfellow.role.auto.miner": "There are more of us now. I'll be the Miner: stone and ore by day, a staircase down at night.",
+  "soulfellow.role.auto.none": "The jobs are covered, so I'll follow you, keep watch and pick things up.",
+  "soulfellow.role.reply.set": "Sure, I'll be the %s.",
+  "soulfellow.role.reply.alone": "Sure, I'll be the %s once there are more of us. For now I'll do everything.",
+  "soulfellow.role.reply.none": "Sure, I'll just follow you, keep watch and pick things up.",
+  "soulfellow.role.reply.auto": "Sure, we'll split the jobs among ourselves."
 }

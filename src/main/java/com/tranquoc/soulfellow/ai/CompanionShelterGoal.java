@@ -43,6 +43,8 @@ import net.minecraft.world.phys.Vec3;
 //     (CompanionCampGoal: nướng, kể chuyện nếu đã quen đủ ngày);
 //   - sáng ra com mở 2 ô cửa, để chòi lại.
 // Đặt / phá khối theo luật chung ở BlockBreaking (mobGriefing, khoanh đất, bảo vệ điểm hồi sinh).
+// Nhiều com cùng chủ (CompanionRoles): chỉ com có phần dựng chòi (Thợ xây, hoặc com làm thay) dựng; com khác là khách:
+// vào trong trước khi bịt cửa, ở chung tới sáng (khách không mở cửa, chủ chòi mở).
 public class CompanionShelterGoal extends Goal {
     private static final double OWNER_NEAR = 6.0;
     private static final double OWNER_RANGE = 16.0;
@@ -51,8 +53,9 @@ public class CompanionShelterGoal extends Goal {
     private static final int GATHER_RANGE = 8;
     private static final int GOTO_TIMEOUT = 160;
     private static final int COLLECT_TIMEOUT = 80;
+    private static final int WAIT_GUESTS_TICKS = 200;     // chủ đã vào: chờ các com khách thêm 10 giây rồi bịt cửa
 
-    private enum Phase { GATHER_GOTO, GATHER_BREAK, COLLECT, INSIDE, BUILD, WAIT_OWNER, OPEN }
+    private enum Phase { GATHER_GOTO, GATHER_BREAK, COLLECT, INSIDE, BUILD, WAIT_OWNER, OPEN, GUEST }
 
     private final SoulfellowEntity companion;
     private final Set<BlockPos> unreachable = new HashSet<>();
@@ -67,6 +70,7 @@ public class CompanionShelterGoal extends Goal {
     private Vec3 lastOwnerPos;
     private int stillChecks;
     private boolean askedOwnerIn;
+    private int guestWait;
     private String debugReason = "";
 
     // Khối để xây: khối lấp chỗ (Đá cuội, Đất, các loại đá...) trừ Ván.
@@ -164,6 +168,9 @@ public class CompanionShelterGoal extends Goal {
                 companion.clearShelter(); // đã đi xa chòi: thôi
                 return false;
             }
+            if (companion.isShelterGuest()) {
+                return guestCanUse();
+            }
             if (companion.isShelterClosed()) {
                 // Sáng ra: mở cửa.
                 if (!companion.isNightTime() && companion.distanceToSqr(Vec3.atCenterOf(center)) <= 16.0 * 16.0) {
@@ -180,8 +187,8 @@ public class CompanionShelterGoal extends Goal {
             phase = haveEnoughBlocks(level) ? Phase.INSIDE : Phase.GATHER_GOTO;
             return true;
         }
-        if (owner.distanceToSqr(companion) > OWNER_NEAR * OWNER_NEAR) {
-            stillChecks = 0;
+        if (owner.distanceToSqr(companion) > OWNER_NEAR * OWNER_NEAR || !companion.hasBuildDuty()) {
+            stillChecks = 0; // nhiều com: việc dựng chòi là của com khác
             return false;
         }
         boolean requested = companion.isShelterRequested();
@@ -197,11 +204,29 @@ public class CompanionShelterGoal extends Goal {
         }
         Direction door = Direction.fromYRot(owner.getYRot()); // cửa quay về phía chủ đang nhìn
         companion.startShelter(spot, door);
+        CompanionRoles.inviteGuests(companion); // nhiều com: cả nhóm ở chung
         askedOwnerIn = false;
         if (!requested) {
             companion.tellOwner(Component.translatable("soulfellow.shelter.start"));
         }
         phase = haveEnoughBlocks(level) ? Phase.INSIDE : Phase.GATHER_GOTO;
+        return true;
+    }
+
+    // Khách: chưa bịt cửa thì vào trong chờ; chủ chòi bỏ dở thì thôi; đã bịt cửa thì ở yên (cắm trại, đào bậc thang),
+    // sáng ra chủ chòi mở cửa, khách chỉ quên chòi đi.
+    private boolean guestCanUse() {
+        if (companion.isShelterClosed()) {
+            if (!companion.isNightTime()) {
+                companion.clearShelter();
+            }
+            return false;
+        }
+        if (!companion.isNightTime() || CompanionRoles.shelterHost(companion) == null) {
+            companion.clearShelter();
+            return false;
+        }
+        phase = Phase.GUEST;
         return true;
     }
 
@@ -257,6 +282,9 @@ public class CompanionShelterGoal extends Goal {
         if (phase == null || !ready() || companion.getShelterCenter() == null) {
             return false;
         }
+        if (phase == Phase.GUEST) {
+            return companion.isShelterGuest() && !companion.isShelterClosed() && companion.isNightTime();
+        }
         return phase == Phase.OPEN || companion.isNightTime() || !companion.isShelterClosed();
     }
 
@@ -267,6 +295,8 @@ public class CompanionShelterGoal extends Goal {
         progress = 0.0F;
         if (phase == Phase.OPEN) {
             walkTo(cell(companion.getShelterCenter(), companion.getShelterDoor(), 1, 0));
+        } else if (phase == Phase.GUEST) {
+            walkTo(freeInsideCell(companion.getShelterCenter()));
         } else if (phase == Phase.INSIDE) {
             walkInside();
         } else {
@@ -310,6 +340,7 @@ public class CompanionShelterGoal extends Goal {
             case BUILD -> tickBuild(level, center);
             case WAIT_OWNER -> tickWaitOwner(level, center);
             case OPEN -> tickOpen(level, center);
+            case GUEST -> tickGuest(center);
         }
     }
 
@@ -472,17 +503,41 @@ public class CompanionShelterGoal extends Goal {
         walkTo(freeInsideCell(center));
     }
 
-    // Ô trong chòi không có chủ đứng (com đứng trong mà đặt tường).
+    // Ô trong chòi không có chủ hay com khác đứng (com đứng trong mà đặt tường). Khách tránh dãy bậc thang (b = -1).
     private BlockPos freeInsideCell(BlockPos center) {
         Direction door = companion.getShelterDoor();
         Player owner = companion.getOwnerPlayer();
-        for (int[] ab : new int[][] {{0, 0}, {0, -1}, {0, 1}, {1, -1}, {1, 1}, {-1, 0}, {1, 0}, {-1, -1}}) {
+        int[][] order = companion.isShelterGuest()
+                ? new int[][] {{0, 1}, {1, 1}, {0, 0}, {1, 0}, {-1, 0}, {0, -1}, {1, -1}, {-1, -1}}
+                : new int[][] {{0, 0}, {0, -1}, {0, 1}, {1, -1}, {1, 1}, {-1, 0}, {1, 0}, {-1, -1}};
+        for (int[] ab : order) {
             BlockPos pos = cell(center, door, ab[0], ab[1]);
-            if (owner == null || !owner.blockPosition().equals(pos)) {
+            if ((owner == null || !owner.blockPosition().equals(pos)) && !takenByOther(pos)) {
                 return pos;
             }
         }
         return center;
+    }
+
+    private boolean takenByOther(BlockPos pos) {
+        if (companion.blockPosition().equals(pos)) {
+            return false; // chỗ mình đang đứng
+        }
+        return !companion.level().getEntitiesOfClass(SoulfellowEntity.class, new AABB(pos),
+                other -> other != companion).isEmpty();
+    }
+
+    // Khách: vào trong, đứng yên chờ chủ chòi bịt cửa.
+    private void tickGuest(BlockPos center) {
+        if (isInside(center, companion.blockPosition())) {
+            if (!companion.getNavigation().isDone()) {
+                companion.getNavigation().stop();
+            }
+            return;
+        }
+        if (ticks % 20 == 1) {
+            walkTo(freeInsideCell(center));
+        }
     }
 
     private boolean isInside(BlockPos center, BlockPos pos) {
@@ -529,6 +584,7 @@ public class CompanionShelterGoal extends Goal {
         }
         phase = Phase.WAIT_OWNER;
         ticks = 0;
+        guestWait = 0;
     }
 
     private boolean placeBuildBlock(ServerLevel level, BlockPos pos) {
@@ -570,6 +626,21 @@ public class CompanionShelterGoal extends Goal {
             }
             return;
         }
+        // Chờ các com khách vào hết (tối đa WAIT_GUESTS_TICKS), com nào gục / ở xa thì thôi.
+        if (guestWait < WAIT_GUESTS_TICKS) {
+            boolean waiting = false;
+            for (SoulfellowEntity guest : CompanionRoles.guests(companion)) {
+                if (!guest.isDowned() && !isInside(center, guest.blockPosition())) {
+                    waiting = true;
+                    break;
+                }
+            }
+            if (waiting) {
+                guestWait++;
+                return;
+            }
+            guestWait = WAIT_GUESTS_TICKS;
+        }
         if (ticks % PLACE_INTERVAL != 0) {
             return;
         }
@@ -584,11 +655,16 @@ public class CompanionShelterGoal extends Goal {
         }
         placeLight(level, center, door);
         companion.closeShelter();
-        companion.tellOwner(Component.translatable("soulfellow.shelter.done"));
+        for (SoulfellowEntity guest : CompanionRoles.guests(companion)) {
+            guest.closeShelter(); // khách ở chung: đêm nay coi như có chòi (cắm trại, Thợ mỏ đào bậc thang)
+        }
+        CompanionSleepGoal.placeBeds(companion, level, center, door); // có Giường rơm: 1 cho chủ, 1 cho mình
+        companion.tellOwner(Component.translatable(companion.getTeamSize() >= 2 && !companion.hasMineDuty()
+                ? "soulfellow.shelter.done_team" : "soulfellow.shelter.done"));
         phase = null;
     }
 
-    // Lửa trại ở góc trong cùng (làm được thì làm), không thì cắm Đuốc.
+    // Lửa trại ở góc trong cùng (làm được thì làm), không thì cắm Đuốc lên vách ở góc đó, ngang tầm mắt.
     private void placeLight(ServerLevel level, BlockPos center, Direction door) {
         BlockPos pos = campfirePos(center, door);
         if (CompanionProgression.craftCampfire(companion, level)) {
@@ -599,10 +675,11 @@ public class CompanionShelterGoal extends Goal {
                 return;
             }
         }
-        BlockState torch = Blocks.TORCH.defaultBlockState();
-        if (BlockBreaking.mayPlace(companion, level, pos, torch)
+        BlockPos high = pos.above();
+        BlockState torch = CompanionWorkGoal.wallTorch(level, high);
+        if (torch != null && level.getBlockState(high).isAir() && BlockBreaking.mayPlace(companion, level, high, torch)
                 && CompanionCrafting.take(companion.getBag(), s -> s.is(Items.TORCH), 1)) {
-            BlockBreaking.place(companion, level, pos, torch);
+            BlockBreaking.place(companion, level, high, torch);
         }
     }
 

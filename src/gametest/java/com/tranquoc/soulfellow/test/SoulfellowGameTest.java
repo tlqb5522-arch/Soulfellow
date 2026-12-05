@@ -1592,4 +1592,240 @@ public class SoulfellowGameTest {
         helper.succeed();
     }
 
+    // ---------- Vai trò khi có từ 2 com ----------
+
+    private static List<SoulfellowEntity> team(GameTestHelper helper, Player owner, int size) {
+        List<SoulfellowEntity> list = new java.util.ArrayList<>();
+        SoulfellowEntity first = ownedCompanion(helper, owner);
+        first.setCommand(Command.FOLLOW);
+        list.add(first);
+        int[][] spots = {{2, 2}, {1, 2}, {2, 1}};
+        for (int i = 1; i < size; i++) {
+            SoulfellowEntity more = helper.spawnWithNoFreeWill(ModEntities.SOULFELLOW, spots[i - 1][0], 1, spots[i - 1][1]);
+            more.bindTo(owner);
+            more.setCommand(Command.FOLLOW);
+            list.add(more);
+        }
+        for (int round = 0; round < 2; round++) {
+            for (SoulfellowEntity c : list) {
+                com.tranquoc.soulfellow.ai.CompanionRoles.update(c);
+            }
+        }
+        return list;
+    }
+
+    private static long countRole(List<SoulfellowEntity> team, com.tranquoc.soulfellow.entity.CompanionRole role) {
+        return team.stream().filter(c -> c.getRole() == role).count();
+    }
+
+    @GameTest
+    public void roleChatIntents(GameTestHelper helper) {
+        java.util.function.Function<String, com.tranquoc.soulfellow.command.ChatCommands.Intent> p =
+                t -> com.tranquoc.soulfellow.command.ChatCommands.parse(com.tranquoc.soulfellow.command.ChatCommands.normalize(t));
+        helper.assertTrue(p.apply("làm thợ mỏ nhé") == com.tranquoc.soulfellow.command.ChatCommands.Intent.ROLE_MINER, "thợ mỏ");
+        helper.assertTrue(p.apply("làm thợ xây đi") == com.tranquoc.soulfellow.command.ChatCommands.Intent.ROLE_BUILDER, "thợ xây");
+        helper.assertTrue(p.apply("tự chia việc đi") == com.tranquoc.soulfellow.command.ChatCommands.Intent.ROLE_AUTO, "tự chia");
+        helper.assertTrue(p.apply("bỏ vai trò") == com.tranquoc.soulfellow.command.ChatCommands.Intent.ROLE_NONE, "bỏ vai trò");
+        helper.assertTrue(p.apply("làm việc đi") == com.tranquoc.soulfellow.command.ChatCommands.Intent.WORK, "làm việc vẫn là WORK");
+        helper.assertTrue(p.apply("dựng chòi đi") == com.tranquoc.soulfellow.command.ChatCommands.Intent.SHELTER, "dựng chòi vẫn là SHELTER");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void autoSplitFollowsTraits(GameTestHelper helper) {
+        var none = com.tranquoc.soulfellow.entity.CompanionRole.NONE;
+        var miner = com.tranquoc.soulfellow.entity.CompanionRole.MINER;
+        var builder = com.tranquoc.soulfellow.entity.CompanionRole.BUILDER;
+        List<TraitView> traits = List.of(TraitView.of(Trait.DILIGENT, Trait.SHARP_EYED), TraitView.of(Trait.HANDY, Trait.TIDY));
+        var split = com.tranquoc.soulfellow.ai.CompanionRoles.autoSplit(traits, List.of(none, none), false, false);
+        helper.assertTrue(split.equals(List.of(miner, builder)), "Diligent + Sharp-eyed mines, Handy + Tidy builds, got " + split);
+        split = com.tranquoc.soulfellow.ai.CompanionRoles.autoSplit(traits, List.of(none, none), true, false);
+        helper.assertTrue(split.equals(List.of(miner, none)), "Owner already chose a Builder, got " + split);
+        split = com.tranquoc.soulfellow.ai.CompanionRoles.autoSplit(List.of(TraitView.of(), TraitView.of()),
+                List.of(builder, none), false, false);
+        helper.assertTrue(split.equals(List.of(builder, miner)), "Current Builder keeps the role, got " + split);
+        helper.succeed();
+    }
+
+    @GameTest
+    public void singleCompanionDoesEverything(GameTestHelper helper) {
+        Player owner = helper.makeMockPlayer(GameType.SURVIVAL);
+        SoulfellowEntity c = team(helper, owner, 1).get(0);
+        helper.assertTrue(c.getTeamSize() == 1 && c.hasBuildDuty() && c.hasMineDuty() && c.worksInTeam(),
+                "One companion builds, digs and works");
+        helper.assertTrue(c.getActiveRole() == com.tranquoc.soulfellow.entity.CompanionRole.NONE
+                && c.getShownRole() == com.tranquoc.soulfellow.entity.CompanionRole.NONE, "No role shown when alone");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void twoCompanionsSplitRoles(GameTestHelper helper) {
+        Player owner = helper.makeMockPlayer(GameType.SURVIVAL);
+        List<SoulfellowEntity> t = team(helper, owner, 2);
+        helper.assertTrue(countRole(t, com.tranquoc.soulfellow.entity.CompanionRole.BUILDER) == 1
+                && countRole(t, com.tranquoc.soulfellow.entity.CompanionRole.MINER) == 1, "One Builder and one Miner");
+        for (SoulfellowEntity c : t) {
+            boolean builder = c.getRole() == com.tranquoc.soulfellow.entity.CompanionRole.BUILDER;
+            helper.assertTrue(c.hasBuildDuty() == builder && c.hasMineDuty() == !builder, "Builder builds, Miner digs");
+            helper.assertTrue(c.worksInTeam() && c.getShownRole() == c.getRole(), "Both work, role shown by the name");
+        }
+        helper.succeed();
+    }
+
+    @GameTest
+    public void thirdCompanionOnlyFollows(GameTestHelper helper) {
+        Player owner = helper.makeMockPlayer(GameType.SURVIVAL);
+        List<SoulfellowEntity> t = team(helper, owner, 3);
+        helper.assertTrue(countRole(t, com.tranquoc.soulfellow.entity.CompanionRole.NONE) == 1, "Third companion has no role");
+        for (SoulfellowEntity c : t) {
+            if (c.getRole() == com.tranquoc.soulfellow.entity.CompanionRole.NONE) {
+                helper.assertTrue(!c.worksInTeam() && !c.hasBuildDuty() && !c.hasMineDuty(),
+                        "No role: only follows, guards, picks up");
+            }
+        }
+        helper.succeed();
+    }
+
+    @GameTest
+    public void missingBuilderIsCovered(GameTestHelper helper) {
+        Player owner = helper.makeMockPlayer(GameType.SURVIVAL);
+        List<SoulfellowEntity> t = team(helper, owner, 2);
+        for (SoulfellowEntity c : t) {
+            c.setRole(com.tranquoc.soulfellow.entity.CompanionRole.MINER, true);
+        }
+        for (int round = 0; round < 2; round++) {
+            for (SoulfellowEntity c : t) {
+                com.tranquoc.soulfellow.ai.CompanionRoles.update(c);
+            }
+        }
+        helper.assertTrue(t.stream().filter(SoulfellowEntity::hasBuildDuty).count() == 1, "Someone still builds the shelter");
+        helper.assertTrue(t.stream().filter(SoulfellowEntity::hasMineDuty).count() == 1, "One Miner digs the staircase");
+        helper.assertTrue(t.stream().noneMatch(c -> c.hasBuildDuty() && c.hasMineDuty()), "Not the same companion");
+        helper.assertTrue(t.stream().allMatch(c -> c.getRole() == com.tranquoc.soulfellow.entity.CompanionRole.MINER),
+                "Owner's choice is kept");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void roleIsSaved(GameTestHelper helper) {
+        Player owner = helper.makeMockPlayer(GameType.SURVIVAL);
+        SoulfellowEntity c = ownedCompanion(helper, owner);
+        c.setRole(com.tranquoc.soulfellow.entity.CompanionRole.BUILDER, true);
+        SoulfellowEntity copy = loadCopy(helper, save(helper, c));
+        helper.assertTrue(copy.getRole() == com.tranquoc.soulfellow.entity.CompanionRole.BUILDER && copy.isRoleManual(),
+                "Role and owner's choice survive saving");
+        helper.succeed();
+    }
+
+    // ---------- Đuốc trên vách, Bánh mì từ Kiện rơm, thanh hảo cảm ----------
+
+    @GameTest
+    public void torchOnlyOnWalls(GameTestHelper helper) {
+        floor(helper);
+        helper.setBlock(1, 1, 1, Blocks.STONE);
+        BlockPos byWall = helper.absolutePos(new BlockPos(2, 1, 1));
+        helper.assertTrue(com.tranquoc.soulfellow.ai.CompanionWorkGoal.wallTorch(helper.getLevel(), byWall) != null,
+                "Torch goes on the wall next to stone");
+        BlockPos open = helper.absolutePos(new BlockPos(3, 1, 3));
+        helper.assertTrue(com.tranquoc.soulfellow.ai.CompanionWorkGoal.wallTorch(helper.getLevel(), open) == null,
+                "No wall: no torch on the floor");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void breadFromHayBale(GameTestHelper helper) {
+        Player owner = helper.makeMockPlayer(GameType.SURVIVAL);
+        SoulfellowEntity companion = ownedCompanion(helper, owner);
+        companion.getBag().clearContent();
+        companion.getBag().addItem(new ItemStack(Items.CRAFTING_TABLE));
+        companion.getBag().addItem(new ItemStack(Items.HAY_BLOCK));
+        var bag = companion.getBag();
+        helper.assertTrue(com.tranquoc.soulfellow.entity.CompanionCrafting.makeBread(companion, helper.getLevel(), 8),
+                "Hay bale taken apart");
+        helper.assertTrue(com.tranquoc.soulfellow.entity.CompanionCrafting.count(bag, s -> s.is(Items.WHEAT)) == 9, "9 wheat");
+        com.tranquoc.soulfellow.entity.CompanionCrafting.makeBread(companion, helper.getLevel(), 8);
+        helper.assertTrue(com.tranquoc.soulfellow.entity.CompanionCrafting.count(bag, s -> s.is(Items.BREAD)) == 1
+                && com.tranquoc.soulfellow.entity.CompanionCrafting.count(bag, s -> s.is(Items.WHEAT)) == 6,
+                "3 wheat make 1 bread at the table");
+        bag.addItem(new ItemStack(Items.COOKED_BEEF, 8));
+        helper.assertFalse(com.tranquoc.soulfellow.entity.CompanionCrafting.makeBread(companion, helper.getLevel(), 8),
+                "Enough food: no more bread");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void braceletShowsAffinityBar(GameTestHelper helper) {
+        ItemStack stack = bracelet(UUID.randomUUID(), 1);
+        helper.assertFalse(stack.getItem().isBarVisible(stack), "No affinity known yet: no bar");
+        BondBraceletItem.updateAffinity(stack, 0);
+        helper.assertTrue(stack.getItem().isBarVisible(stack) && stack.getItem().getBarWidth(stack) == 0, "Empty bar at 0");
+        int[] th = com.tranquoc.soulfellow.config.SoulfellowConfig.get().bond.tierThresholds;
+        BondBraceletItem.updateAffinity(stack, (th[1] + th[2]) / 2);
+        int width = stack.getItem().getBarWidth(stack);
+        helper.assertTrue(width > 0 && width < 13, "Half way to the next tier, got " + width);
+        BondBraceletItem.updateAffinity(stack, 1000);
+        helper.assertTrue(stack.getItem().getBarWidth(stack) == 13, "Max affinity: full bar");
+        helper.succeed();
+    }
+
+    // ---------- Giường rơm ----------
+
+    @GameTest
+    public void craftsStrawBedsFromHay(GameTestHelper helper) {
+        Player owner = helper.makeMockPlayer(GameType.SURVIVAL);
+        SoulfellowEntity companion = ownedCompanion(helper, owner);
+        companion.getBag().clearContent();
+        companion.getBag().addItem(new ItemStack(Items.CRAFTING_TABLE));
+        companion.getBag().addItem(new ItemStack(Items.HAY_BLOCK, 3));
+        helper.assertTrue(com.tranquoc.soulfellow.entity.CompanionCrafting.craftStrawBeds(companion, helper.getLevel()),
+                "3 hay bales in a row make straw beds");
+        helper.assertTrue(com.tranquoc.soulfellow.entity.CompanionCrafting.count(companion.getBag(), s -> s.is(Items.STRAW_BED)) == 4
+                && com.tranquoc.soulfellow.entity.CompanionCrafting.count(companion.getBag(), s -> s.is(Items.HAY_BLOCK)) == 0,
+                "4 straw beds, hay used up");
+        helper.assertFalse(com.tranquoc.soulfellow.entity.CompanionCrafting.craftStrawBeds(companion, helper.getLevel()),
+                "Enough beds: no more");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void bedSlotsAvoidStairsAndFire(GameTestHelper helper) {
+        BlockPos center = helper.absolutePos(new BlockPos(5, 1, 5));
+        var door = net.minecraft.core.Direction.EAST;
+        var slots = com.tranquoc.soulfellow.ai.CompanionSleepGoal.bedSlots(center, door);
+        BlockPos fire = com.tranquoc.soulfellow.ai.CompanionShelterGoal.campfirePos(center, door);
+        for (BlockPos[] slot : slots) {
+            helper.assertTrue(slot[1].equals(slot[0].relative(door)), "Head is one block from the foot, toward the door");
+            for (BlockPos pos : slot) {
+                helper.assertFalse(pos.equals(fire), "Not on the campfire");
+                for (int k = 0; k < 3; k++) {
+                    helper.assertFalse(pos.equals(com.tranquoc.soulfellow.ai.CompanionShelterGoal.cell(center, door, 1 - k, -1)),
+                            "Not on the staircase row");
+                }
+                helper.assertTrue(Math.abs(pos.getX() - center.getX()) <= 1 && Math.abs(pos.getZ() - center.getZ()) <= 1,
+                        "Inside the shelter");
+            }
+        }
+        helper.succeed();
+    }
+
+    // ---------- Thấy quặng ----------
+
+    @GameTest
+    public void oreInCeilingIsMineable(GameTestHelper helper) {
+        for (int x = 0; x < 5; x++) {
+            for (int z = 0; z < 5; z++) {
+                helper.setBlock(x, 3, z, Blocks.STONE);
+                helper.setBlock(x, 4, z, Blocks.STONE);
+            }
+        }
+        helper.setBlock(2, 3, 2, Blocks.IRON_ORE);
+        BlockPos ore = helper.absolutePos(new BlockPos(2, 3, 2));
+        BlockPos stone = helper.absolutePos(new BlockPos(1, 3, 1));
+        helper.assertTrue(com.tranquoc.soulfellow.ai.CompanionWorkGoal.isMineableOre(helper.getLevel(), ore,
+                helper.getLevel().getBlockState(ore), null), "Ore showing only from below (ceiling) is mined like a player");
+        helper.assertFalse(com.tranquoc.soulfellow.ai.CompanionWorkGoal.isMineable(helper.getLevel(), stone,
+                helper.getLevel().getBlockState(stone), null), "Plain stone ceiling is left alone");
+        helper.succeed();
+    }
+
 }

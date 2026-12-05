@@ -7,6 +7,7 @@ import com.tranquoc.soulfellow.entity.CompanionCrafting;
 import com.tranquoc.soulfellow.entity.CompanionPickup;
 import com.tranquoc.soulfellow.entity.CompanionProgression;
 import com.tranquoc.soulfellow.entity.CompanionProgression.Job;
+import com.tranquoc.soulfellow.entity.CompanionRole;
 import com.tranquoc.soulfellow.entity.SoulfellowEntity;
 import java.util.EnumSet;
 import java.util.HashSet;
@@ -62,7 +63,8 @@ public class CompanionWorkGoal extends Goal {
     private static final int COLLECT_TIMEOUT = 80;
     private static final int UNREACHABLE_RESET = 60;
     private static final double RESCUE_RANGE = 48.0;     // chủ cách xa chừng này vẫn quay về lấy lò
-    private static final int ORE_SIGHT = 10;     // số lần xét canUse (mỗi lần 1 giây) thì quên danh sách bỏ qua
+    private static final int ORE_SIGHT = 10;
+    private static final double ORE_NEARBY = 6.0;   // quặng trong chừng này (tính từ mắt) thì đào luôn, dù đang làm việc khác     // số lần xét canUse (mỗi lần 1 giây) thì quên danh sách bỏ qua
 
     private enum Phase { GOTO, BREAK, COLLECT }
 
@@ -80,6 +82,7 @@ public class CompanionWorkGoal extends Goal {
     private int checkCooldown;
     private int resetCounter;
     private String debugReason = "";
+    private String torchDebug = "";
 
     public CompanionWorkGoal(SoulfellowEntity companion) {
         this.companion = companion;
@@ -133,7 +136,8 @@ public class CompanionWorkGoal extends Goal {
             }
         }
         if (job == Job.NONE) {
-            debugReason = CompanionProgression.isDone(companion) ? "done" : "need?";
+            debugReason = CompanionProgression.isDone(companion) ? "done"
+                    : companion.getActiveRole() == CompanionRole.BUILDER ? "stocked" : "need?";
             if (CompanionProgression.isDone(companion)) {
                 companion.announceWorkDone();
             }
@@ -163,8 +167,15 @@ public class CompanionWorkGoal extends Goal {
                 || companion.distanceToSqr(owner) > range * range) {
             return false;
         }
+        if (companion.isShelterDigging()) {
+            return true;
+        }
+        // Nhiều com cùng chủ: com không vai trò chỉ đi theo, canh, nhặt đồ (CompanionRoles).
+        if (!companion.worksInTeam()) {
+            return false;
+        }
         // Đêm cắm trại: nhường cho CompanionCampGoal (trừ lúc đang đào bậc thang trong chòi).
-        return companion.isShelterDigging() || !(companion.isNightTime()
+        return !(companion.isNightTime()
                 && CompanionCampGoal.findLitCampfire(companion.level(), owner.blockPosition(), 6) != null);
     }
 
@@ -214,7 +225,29 @@ public class CompanionWorkGoal extends Goal {
                     next(level);
                     return;
                 }
+                // Đang đi chặt cây / đào đá mà thấy quặng cần ngay gần: đổi sang đào quặng.
+                if ((job == Job.WOOD || job == Job.STONE) && ticks % 10 == 0) {
+                    BlockPos ore = oreNearby(level);
+                    if (ore != null) {
+                        job = Job.ORE;
+                        target = ore;
+                        ticks = 0;
+                        walkTo(target);
+                        return;
+                    }
+                }
                 companion.getLookControl().setLookAt(Vec3.atCenterOf(target));
+                if (diggable() && underFeet(target)) {
+                    // Không đào thẳng xuống: bước sang bên rồi đào.
+                    if (ticks % 10 == 1 && !stepAside(level, target)) {
+                        unreachable.add(target);
+                        next(level);
+                    } else if (ticks > GOTO_TIMEOUT) {
+                        unreachable.add(target);
+                        next(level);
+                    }
+                    return;
+                }
                 if (BlockBreaking.canHit(companion, level, target)) {
                     companion.getNavigation().stop();
                     if (job == Job.FURNACE && !serviceFurnace(level)) {
@@ -246,6 +279,12 @@ public class CompanionWorkGoal extends Goal {
 
     private void tickBreak(ServerLevel level) {
         BlockState state = level.getBlockState(target);
+        if (diggable() && underFeet(target)) {
+            clearCrack(); // lỡ đứng lên trên khối đang đào: bước sang bên rồi đào tiếp
+            phase = Phase.GOTO;
+            ticks = 0;
+            return;
+        }
         if (!stillValid(level, target) || !BlockBreaking.canHit(companion, level, target)) {
             clearCrack();
             next(level);
@@ -394,10 +433,13 @@ public class CompanionWorkGoal extends Goal {
                     || CompanionProgression.wantsIron(companion) || CompanionProgression.wantsCoal(companion));
             return wantOre && owner != null && findOre(level, owner) != null ? Job.ORE : Job.STAIRS;
         }
+        if (!CompanionProgression.furnaceNeedsService(companion) && oreNearby(level) != null) {
+            return Job.ORE; // thấy quặng ngay gần: đào luôn rồi làm tiếp việc đang dở
+        }
         for (int i = 0; i < 3; i++) {
             Job next = CompanionProgression.nextJob(companion);
             if (next != Job.SMELT) {
-                return next;
+                return roleFilter(next);
             }
             if (!CompanionProgression.placeFurnace(companion, level)) {
                 return Job.NONE; // quanh đây không có chỗ đặt lò: chờ lần sau
@@ -405,6 +447,18 @@ public class CompanionWorkGoal extends Goal {
             companion.tellOwner(Component.translatable("soulfellow.work.smelting"));
         }
         return Job.NONE;
+    }
+
+    // Thợ xây (khi có từ 2 com): làm đồ gỗ, đồ đá như mọi com, nhưng không đi tìm quặng; thay vào đó gom Đá cuội
+    // để dựng chòi (đào đá tự nhiên lộ ra, việc STONE) tới roles.builderBlockStock khối. Thợ mỏ làm như com đơn lẻ.
+    private Job roleFilter(Job next) {
+        if (companion.getActiveRole() != CompanionRole.BUILDER || (next != Job.ORE && next != Job.NONE)) {
+            return next;
+        }
+        boolean wantBlocks = CompanionProgression.pickaxeLevel(companion) >= 1
+                && CompanionCrafting.count(companion.getBag(), CompanionShelterGoal.BUILD_BLOCK)
+                        < SoulfellowConfig.get().roles.builderBlockStock;
+        return wantBlocks ? Job.STONE : Job.NONE;
     }
 
     // Tới lò: lấy thỏi; còn quặng thì bỏ thêm và để lò nung tiếp (trả false); xong hẳn / chủ đi xa thì
@@ -479,15 +533,19 @@ public class CompanionWorkGoal extends Goal {
 
     // Quặng đang muốn (Đồng còn thiếu, Sắt chưa đủ tích, Than làm nhiên liệu) mà mắt thấy được.
     private BlockPos findOre(ServerLevel level, Player owner) {
-        boolean copper = CompanionProgression.wantsCopper(companion);
-        boolean iron = CompanionProgression.wantsIron(companion);
-        boolean coal = CompanionProgression.wantsCoal(companion);
+        int pick = CompanionProgression.pickaxeLevel(companion);
+        boolean copper = pick >= 2 && CompanionProgression.wantsCopper(companion); // Đồng, Sắt cần cuốc đá trở lên
+        boolean iron = pick >= 2 && CompanionProgression.wantsIron(companion);
+        boolean coal = pick >= 1 && CompanionProgression.wantsCoal(companion);
+        if (!copper && !iron && !coal) {
+            return null;
+        }
         BlockPos from = companion.blockPosition();
         Vec3 eye = companion.getEyePosition();
         double ownerRange = cfg().ownerRange;
         BlockPos best = null;
         double bestScore = Double.MAX_VALUE;
-        for (BlockPos pos : BlockPos.betweenClosed(from.offset(-ORE_SIGHT, -4, -ORE_SIGHT), from.offset(ORE_SIGHT, 5, ORE_SIGHT))) {
+        for (BlockPos pos : BlockPos.betweenClosed(from.offset(-ORE_SIGHT, -6, -ORE_SIGHT), from.offset(ORE_SIGHT, 6, ORE_SIGHT))) {
             BlockState state = level.getBlockState(pos);
             boolean wanted = copper && state.is(BlockTags.COPPER_ORES) || iron && state.is(BlockTags.IRON_ORES)
                     || coal && state.is(COAL_ORES);
@@ -509,9 +567,58 @@ public class CompanionWorkGoal extends Goal {
     }
 
     private boolean sees(Level level, Vec3 eye, BlockPos pos) {
-        BlockHitResult hit = level.clip(new ClipContext(eye, Vec3.atCenterOf(pos), ClipContext.Block.OUTLINE,
-                ClipContext.Fluid.NONE, companion));
-        return hit.getType() == HitResult.Type.MISS || hit.getBlockPos().equals(pos);
+        return BlockBreaking.visible(companion, level, eye, pos);
+    }
+
+    // Quặng đang muốn ở ngay gần (trong tầm với, hoặc vài bước), như người chơi đang đào đá thấy quặng thì đào luôn.
+    // Thợ xây (khi có nhiều com) không đi tìm quặng.
+    private BlockPos oreNearby(ServerLevel level) {
+        Player owner = companion.getOwnerPlayer();
+        if (owner == null || companion.getActiveRole() == CompanionRole.BUILDER
+                || CompanionProgression.pickaxeLevel(companion) < 1) {
+            return null;
+        }
+        BlockPos ore = findOre(level, owner);
+        return ore != null && companion.getEyePosition().distanceToSqr(Vec3.atCenterOf(ore)) <= ORE_NEARBY * ORE_NEARBY
+                ? ore : null;
+    }
+
+    private boolean diggable() {
+        return job == Job.WOOD || job == Job.STONE || job == Job.ORE;
+    }
+
+    // Khối ngay dưới chân (cùng cột, thấp hơn): không đào thẳng xuống, phải bước sang bên rồi mới đào.
+    private boolean underFeet(BlockPos pos) {
+        BlockPos feet = companion.blockPosition();
+        return pos.getX() == feet.getX() && pos.getZ() == feet.getZ() && pos.getY() < feet.getY();
+    }
+
+    // Bước sang ô bên cạnh khối (đứng được, không phải đứng trên chính nó) để đào nó như người chơi.
+    private boolean stepAside(ServerLevel level, BlockPos pos) {
+        BlockPos above = pos.above();
+        BlockPos best = null;
+        double bestDist = Double.MAX_VALUE;
+        for (Direction dir : Direction.Plane.HORIZONTAL) {
+            for (int dy = 0; dy <= 1; dy++) {
+                BlockPos stand = above.relative(dir).above(dy);
+                BlockPos floor = stand.below();
+                if (floor.equals(pos) || !passable(level, stand) || !passable(level, stand.above())
+                        || !level.getBlockState(floor).isFaceSturdy(level, floor, Direction.UP)
+                        || !level.getFluidState(stand).isEmpty()) {
+                    continue;
+                }
+                double d = companion.distanceToSqr(Vec3.atBottomCenterOf(stand));
+                if (d < bestDist) {
+                    bestDist = d;
+                    best = stand.immutable();
+                }
+            }
+        }
+        if (best == null) {
+            return false;
+        }
+        companion.getNavigation().moveTo(best.getX() + 0.5, best.getY(), best.getZ() + 0.5, 1.0);
+        return true;
     }
 
     // Khúc gỗ tiếp theo của cùng cây mà đứng đây với tới được.
@@ -571,6 +678,10 @@ public class CompanionWorkGoal extends Goal {
         return isMineable(level, pos, state, owner, NATURAL_STONE);
     }
 
+    public static boolean isMineableOre(Level level, BlockPos pos, BlockState state, Player owner) {
+        return isMineable(level, pos, state, owner, ORE);
+    }
+
     // Đá / quặng tự nhiên lộ ra không khí, không cạnh chất lỏng, không nằm ngay dưới chân chủ.
     public static boolean isMineable(Level level, BlockPos pos, BlockState state, Player owner,
                                      java.util.function.Predicate<BlockState> kind) {
@@ -586,7 +697,8 @@ public class CompanionWorkGoal extends Goal {
             if (!level.getFluidState(n).isEmpty()) {
                 return false; // đào ra là nước / dung nham tràn vào
             }
-            if (dir != Direction.DOWN && level.getBlockState(n).isAir()) {
+            // Đá: chỉ tính mặt lộ bên cạnh / bên trên (không đào trần). Quặng: lộ ở trần cũng đào (với tới thì đào).
+            if ((dir != Direction.DOWN || kind == ORE) && level.getBlockState(n).isAir()) {
                 exposed = true;
             }
         }
@@ -611,11 +723,6 @@ public class CompanionWorkGoal extends Goal {
             return !state.isAir() && level instanceof ServerLevel server && pos.equals(nextStairTarget(server));
         }
         if (level instanceof ServerLevel server && !BlockBreaking.mayBreak(companion, server, pos, state)) {
-            return false;
-        }
-        // Không đào thẳng xuống: khối ngay dưới chân mình thì thôi.
-        BlockPos feet = companion.blockPosition();
-        if (pos.getX() == feet.getX() && pos.getZ() == feet.getZ() && pos.getY() < feet.getY()) {
             return false;
         }
         return isMineable(level, pos, state, companion.getOwnerPlayer(), job == Job.ORE ? ORE : NATURAL_STONE);
@@ -759,28 +866,39 @@ public class CompanionWorkGoal extends Goal {
         return best;
     }
 
-    // Đang làm việc mà chỗ đứng tối (trong hang / dưới mái che: ánh trời yếu; chưa có đuốc gần) thì cắm một cây
-    // ngay dưới chân, không được thì cắm lên vách cạnh mình, như người chơi soi đường.
+    // Đang làm việc mà chỗ đứng tối (trong hang / dưới mái che: ánh trời yếu, ánh đuốc dưới work.torchLightLevel)
+    // thì cắm Đuốc lên vách gần mình, như người chơi soi đường. Chỉ cắm trên vách (Đuốc gắn tường), không cắm dưới
+    // sàn; ưu tiên ngang tầm mắt. Không có vách nào trong tầm tay thì thôi, đi tiếp rồi cắm sau.
     private void placeTorchIfDark(ServerLevel level) {
         BlockPos feet = companion.blockPosition();
-        if (CompanionProgression.torchCount(companion) <= 0
-                || level.getBrightness(LightLayer.SKY, feet) >= 8 || level.getBrightness(LightLayer.BLOCK, feet) > 4
-                || !level.getBlockState(feet).isAir() || !level.getFluidState(feet).isEmpty()) {
+        if (CompanionProgression.torchCount(companion) <= 0 || !isDark(level, feet)) {
+            torchDebug = CompanionProgression.torchCount(companion) <= 0 ? "none" : "lit";
             return;
         }
-        BlockState state = Blocks.TORCH.defaultBlockState();
-        if (!state.canSurvive(level, feet)) {
-            state = null;
-            for (Direction dir : Direction.Plane.HORIZONTAL) {
-                BlockState wall = Blocks.WALL_TORCH.defaultBlockState().setValue(WallTorchBlock.FACING, dir.getOpposite());
-                if (wall.canSurvive(level, feet)) {
-                    state = wall;
-                    break;
+        BlockPos spot = null;
+        BlockState state = null;
+        double bestDist = Double.MAX_VALUE;
+        for (int dy = 1; dy >= 0 && spot == null; dy--) { // ngang mắt trước, rồi ngang chân
+            for (int dx = -2; dx <= 2; dx++) {
+                for (int dz = -2; dz <= 2; dz++) {
+                    BlockPos pos = feet.offset(dx, dy, dz);
+                    double d = companion.distanceToSqr(Vec3.atCenterOf(pos));
+                    if (d >= bestDist || !level.getBlockState(pos).isAir() || !level.getFluidState(pos).isEmpty()
+                            || !BlockBreaking.canReachToPlace(companion, pos) || !isDark(level, pos)) {
+                        continue;
+                    }
+                    BlockState wall = wallTorch(level, pos);
+                    if (wall != null && BlockBreaking.mayPlace(companion, level, pos, wall)) {
+                        spot = pos.immutable();
+                        state = wall;
+                        bestDist = d;
+                    }
                 }
             }
-            if (state == null) {
-                return;
-            }
+        }
+        if (spot == null) {
+            torchDebug = "no wall";
+            return;
         }
         boolean fromBag = CompanionCrafting.take(companion.getBag(), s -> s.is(net.minecraft.world.item.Items.TORCH), 1);
         if (!fromBag) {
@@ -790,13 +908,32 @@ public class CompanionWorkGoal extends Goal {
             }
             off.shrink(1);
         }
-        level.setBlock(feet, state, 3);
-        level.gameEvent(GameEvent.BLOCK_PLACE, feet, GameEvent.Context.of(companion, state));
-        SoundType sound = state.getSoundType();
-        level.playSound(null, feet, sound.getPlaceSound(), SoundSource.BLOCKS, (sound.getVolume() + 1.0F) / 2.0F,
-                sound.getPitch() * 0.8F);
+        companion.getLookControl().setLookAt(Vec3.atCenterOf(spot));
+        BlockBreaking.place(companion, level, spot, state);
         companion.swing(InteractionHand.OFF_HAND, SwingAnimation.DEFAULT, false);
-        companion.addWorkTorch(feet);
+        companion.addWorkTorch(spot);
+        torchDebug = "placed";
+    }
+
+    // Tối như người chơi thấy cần soi: dưới mái / trong hang (ánh trời < 8) và ánh đuốc, lửa yếu.
+    private static boolean isDark(Level level, BlockPos pos) {
+        return level.getBrightness(LightLayer.SKY, pos) < 8
+                && level.getBrightness(LightLayer.BLOCK, pos) <= SoulfellowConfig.get().work.torchLightLevel;
+    }
+
+    // Đuốc gắn tường đứng được ở ô này (có vách chắc một bên), null nếu không.
+    public static BlockState wallTorch(Level level, BlockPos pos) {
+        for (Direction dir : Direction.Plane.HORIZONTAL) {
+            BlockState wall = Blocks.WALL_TORCH.defaultBlockState().setValue(WallTorchBlock.FACING, dir);
+            if (wall.canSurvive(level, pos)) {
+                return wall;
+            }
+        }
+        return null;
+    }
+
+    public String torchDebug() {
+        return torchDebug;
     }
 
     // ---------- Cầm đồ ----------

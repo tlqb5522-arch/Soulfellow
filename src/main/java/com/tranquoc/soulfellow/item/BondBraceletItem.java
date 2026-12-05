@@ -273,6 +273,7 @@ public class BondBraceletItem extends Item {
                 if (getUnlocked(itemStack) != unlocked) {
                     itemStack.set(ModComponents.BOND_UNLOCKED, unlocked);
                 }
+                updateAffinity(itemStack, loaded.getAffinity());
             } else if (record.bondTier() > getTier(itemStack)) {
                 itemStack.set(ModComponents.BOND_TIER, Math.min(ModComponents.MAX_TIER, record.bondTier()));
             }
@@ -293,22 +294,53 @@ public class BondBraceletItem extends Item {
         return !Objects.equals(oldStack.get(ModComponents.BOND_COMPANION), newStack.get(ModComponents.BOND_COMPANION));
     }
 
-    // Thanh nghỉ: đầy dần theo thời gian nghỉ, màu xanh linh hồn.
+    // Ghi hảo cảm và mốc bậc đang đi lên vòng (chỉ ghi khi đổi, để không gửi gói thừa).
+    public static void updateAffinity(ItemStack stack, int affinity) {
+        int[] thresholds = SoulfellowConfig.get().bond.tierThresholds;
+        int tier = CompanionBond.tierFor(affinity);
+        int from = thresholds[Math.max(0, tier - 1)];
+        int next = tier < thresholds.length ? thresholds[tier] : from;
+        if (stack.getOrDefault(ModComponents.BOND_AFFINITY, -1) != affinity) {
+            stack.set(ModComponents.BOND_AFFINITY, affinity);
+        }
+        if (stack.getOrDefault(ModComponents.BOND_FROM, -1) != from) {
+            stack.set(ModComponents.BOND_FROM, from);
+        }
+        if (stack.getOrDefault(ModComponents.BOND_NEXT, -1) != next) {
+            stack.set(ModComponents.BOND_NEXT, next);
+        }
+    }
+
+    private static boolean resting(ItemStack stack) {
+        return stack.getOrDefault(ModComponents.REST_LEFT, 0) > 0 && stack.getOrDefault(ModComponents.REST_TOTAL, 0) > 0;
+    }
+
+    // Thanh trên vòng: đang nghỉ thì thanh nghỉ (đầy dần theo thời gian nghỉ, màu xanh linh hồn);
+    // còn lại là thanh hảo cảm (đầy dần tới mốc bậc kế tiếp, màu hồng; đã tối đa thì đầy).
     @Override
     public boolean isBarVisible(final ItemStack stack) {
-        return stack.getOrDefault(ModComponents.REST_LEFT, 0) > 0 && stack.getOrDefault(ModComponents.REST_TOTAL, 0) > 0;
+        return resting(stack) || (getBoundCompanion(stack) != null && stack.has(ModComponents.BOND_AFFINITY));
     }
 
     @Override
     public int getBarWidth(final ItemStack stack) {
-        int total = stack.getOrDefault(ModComponents.REST_TOTAL, 1);
-        int left = stack.getOrDefault(ModComponents.REST_LEFT, 0);
-        return Math.clamp(Math.round(13.0F * (total - left) / Math.max(1, total)), 0, 13);
+        if (resting(stack)) {
+            int total = stack.getOrDefault(ModComponents.REST_TOTAL, 1);
+            int left = stack.getOrDefault(ModComponents.REST_LEFT, 0);
+            return Math.clamp(Math.round(13.0F * (total - left) / Math.max(1, total)), 0, 13);
+        }
+        int affinity = stack.getOrDefault(ModComponents.BOND_AFFINITY, 0);
+        int from = stack.getOrDefault(ModComponents.BOND_FROM, 0);
+        int next = stack.getOrDefault(ModComponents.BOND_NEXT, 0);
+        if (next <= from) {
+            return 13;
+        }
+        return Math.clamp(Math.round(13.0F * (affinity - from) / (next - from)), 0, 13);
     }
 
     @Override
     public int getBarColor(final ItemStack stack) {
-        return 0x5FD8E6;
+        return resting(stack) ? 0x5FD8E6 : 0xF27BB0;
     }
 
     @Override
@@ -318,6 +350,16 @@ public class BondBraceletItem extends Item {
             int tier = getTier(itemStack);
             builder.accept(Component.translatable("soulfellow.bracelet.tooltip.tier", tierName(tier))
                     .withStyle(TIER_COLORS[Math.max(0, Math.min(TIER_COLORS.length, tier) - 1)]));
+            if (itemStack.has(ModComponents.BOND_AFFINITY)) {
+                int affinity = itemStack.getOrDefault(ModComponents.BOND_AFFINITY, 0);
+                int from = itemStack.getOrDefault(ModComponents.BOND_FROM, 0);
+                int next = itemStack.getOrDefault(ModComponents.BOND_NEXT, 0);
+                builder.accept((next <= from
+                        ? Component.translatable("soulfellow.bracelet.tooltip.affinity_max", affinity)
+                        : Component.translatable("soulfellow.bracelet.tooltip.affinity", affinity, next,
+                                tierName(Math.min(ModComponents.MAX_TIER, getUnlocked(itemStack) + 1))))
+                        .withStyle(ChatFormatting.LIGHT_PURPLE));
+            }
             if (tier < ModComponents.MAX_TIER && getUnlocked(itemStack) > tier) {
                 builder.accept(Component.translatable("soulfellow.bracelet.tooltip.upgrade",
                         tierName(tier + 1), upgradeMaterial(tier + 1)).withStyle(ChatFormatting.LIGHT_PURPLE));

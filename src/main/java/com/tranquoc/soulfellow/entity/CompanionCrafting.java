@@ -140,6 +140,59 @@ public final class CompanionCrafting {
         return false;
     }
 
+    // ---------- Bánh mì từ Kiện rơm ----------
+
+    private static final Predicate<ItemStack> WHEAT = s -> s.is(Items.WHEAT);
+    private static final Predicate<ItemStack> HAY = s -> s.is(Items.HAY_BLOCK);
+
+    public static final int STRAW_BED_STOCK = 2; // còn ít hơn chừng này Giường rơm thì làm thêm
+
+    // Giường rơm: 3 Kiện rơm một hàng ở Bàn chế tạo → 4 Giường rơm (công thức của game). Làm khi còn ít hơn
+    // STRAW_BED_STOCK cái. Trả về true nếu vừa làm.
+    public static boolean craftStrawBeds(SoulfellowEntity companion, ServerLevel level) {
+        SimpleContainer bag = companion.getBag();
+        if (count(bag, s -> s.is(Items.STRAW_BED)) >= STRAW_BED_STOCK || count(bag, HAY) < 3
+                || !ensureTable(companion, level)) {
+            return false;
+        }
+        ItemStack beds = result(level, 3, 1, Collections.nCopies(3, new ItemStack(Items.HAY_BLOCK)));
+        if (!beds.is(Items.STRAW_BED) || !take(bag, HAY, 3)) {
+            return false;
+        }
+        give(companion, beds);
+        return true;
+    }
+
+    // Hết đồ ăn (đồ ăn trong túi ít hơn foodStock): tháo Kiện rơm ra Lúa mì (1 ô, làm trong túi), 3 Lúa mì thành
+    // Bánh mì ở Bàn chế tạo (3 ô một hàng), như người chơi. Mỗi lần gọi làm một bước; trả về true nếu vừa làm.
+    public static boolean makeBread(SoulfellowEntity companion, ServerLevel level, int foodStock) {
+        SimpleContainer bag = companion.getBag();
+        if (count(bag, s -> com.tranquoc.soulfellow.knowledge.ItemKnowledge.role(s)
+                == com.tranquoc.soulfellow.knowledge.ItemKnowledge.Role.FOOD) >= foodStock) {
+            return false;
+        }
+        if (count(bag, WHEAT) >= 3) {
+            if (!ensureTable(companion, level)) {
+                return false;
+            }
+            ItemStack bread = result(level, 3, 1, Collections.nCopies(3, new ItemStack(Items.WHEAT)));
+            if (bread.isEmpty() || !take(bag, WHEAT, 3)) {
+                return false;
+            }
+            give(companion, bread);
+            return true;
+        }
+        if (count(bag, HAY) > 0) {
+            ItemStack wheat = result(level, 1, 1, List.of(new ItemStack(Items.HAY_BLOCK)));
+            if (!wheat.is(Items.WHEAT) || !take(bag, HAY, 1)) {
+                return false;
+            }
+            give(companion, wheat);
+            return true;
+        }
+        return false;
+    }
+
     // ---------- Túi ----------
 
     public static int count(SimpleContainer bag, Predicate<ItemStack> match) {

@@ -24,6 +24,7 @@ public final class SoulfellowConfig {
     public Camp camp = new Camp();
     public Work work = new Work();
     public Shelter shelter = new Shelter();
+    public Roles roles = new Roles();
 
     // Hảo cảm và bậc vòng.
     public static final class Bond {
@@ -78,6 +79,8 @@ public final class SoulfellowConfig {
         public int askSeconds = 30;
         // Cắm tới chừng này Đuốc ở một chỗ làm (hang nông) thì xong việc com nhổ lại; cắm nhiều hơn (hang sâu, rộng) thì để lại.
         public int torchesToCollect = 4;
+        // Chỗ dưới mái / trong hang có ánh đuốc, lửa từ mức này trở xuống thì com cắm Đuốc lên vách (0–15).
+        public int torchLightLevel = 7;
     }
 
     // Chòi trú đêm (chưa có giường): chòi 3x3 bằng Đá cuội / Đất, Lửa trại, đào bậc thang tìm quặng.
@@ -88,6 +91,17 @@ public final class SoulfellowConfig {
         public boolean digStairs = true;
         // Đào bậc thang xuống tối đa chừng này bậc.
         public int maxStairSteps = 16;
+    }
+
+    // Vai trò khi một chủ có từ 2 com trở lên đi theo (Thợ xây dựng chòi, Thợ mỏ đào bậc thang / quặng).
+    public static final class Roles {
+        public boolean enabled = true;
+        // Các com Đi theo của cùng chủ trong khoảng này (block) tính là một nhóm.
+        public int teamRange = 32;
+        // Com chủ chưa giao vai trò thì tự chia theo tính cách.
+        public boolean autoAssign = true;
+        // Thợ xây gom sẵn chừng này khối (Đá cuội...) để dựng chòi.
+        public int builderBlockStock = 48;
     }
 
     public static SoulfellowConfig get() {
@@ -144,12 +158,18 @@ public final class SoulfellowConfig {
         if (shelter == null) {
             shelter = new Shelter();
         }
+        if (roles == null) {
+            roles = new Roles();
+        }
+        roles.teamRange = clamp(roles.teamRange, 8, 128);
+        roles.builderBlockStock = clamp(roles.builderBlockStock, 0, 640);
         shelter.ownerStillSeconds = clamp(shelter.ownerStillSeconds, 1, 60);
         shelter.maxStairSteps = clamp(shelter.maxStairSteps, 1, 64);
         camp.minDaysForStories = clamp(camp.minDaysForStories, 0, 1000);
         work.ownerRange = clamp(work.ownerRange, 8, 64);
         work.askSeconds = clamp(work.askSeconds, 5, 600);
         work.torchesToCollect = clamp(work.torchesToCollect, 0, 64);
+        work.torchLightLevel = clamp(work.torchLightLevel, 0, 14);
         Bond d = new Bond();
         if (bond.tierThresholds == null || bond.tierThresholds.length != d.tierThresholds.length) {
             bond.tierThresholds = d.tierThresholds;

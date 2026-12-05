@@ -3,6 +3,7 @@ package com.tranquoc.soulfellow.command;
 import com.tranquoc.soulfellow.registry.ModAdvancements;
 import com.tranquoc.soulfellow.control.Command;
 import com.tranquoc.soulfellow.control.Stance;
+import com.tranquoc.soulfellow.entity.CompanionRole;
 import com.tranquoc.soulfellow.entity.SoulfellowEntity;
 import com.tranquoc.soulfellow.registry.CompanionRecord;
 import com.tranquoc.soulfellow.registry.CompanionRegistry;
@@ -20,7 +21,8 @@ import net.minecraft.server.level.ServerPlayer;
 // Bơi, leo thang đã tự làm khi đi theo, nên "com bơi nào", "com leo lên đây đi" là lệnh Đi theo.
 public final class ChatCommands {
 
-    public enum Intent { FOLLOW, STAY, AGGRESSIVE, DEFENSIVE, HUNGER, CAMP, SHELTER, WORK, WORK_STOP, UNKNOWN }
+    public enum Intent { FOLLOW, STAY, AGGRESSIVE, DEFENSIVE, HUNGER, CAMP, SHELTER, WORK, WORK_STOP,
+        ROLE_MINER, ROLE_BUILDER, ROLE_NONE, ROLE_AUTO, UNKNOWN }
 
     // Tên gọi chung cho mọi com của chủ.
     private static final String[] GENERIC_NAMES = {"com", "companion"};
@@ -34,6 +36,11 @@ public final class ChatCommands {
             "chi di theo", "stop work", "stop working", "rest"};
     private static final String[] WORK = {"lam viec", "di lam", "lam di", "chat cay", "dao da", "kiem go", "tu lam",
             "tu lo", "work", "gather"};
+    // Vai trò (có tác dụng khi có từ 2 com): "<tên> làm thợ mỏ", "com tự chia việc".
+    private static final String[] ROLE_MINER = {"tho mo", "miner"};
+    private static final String[] ROLE_BUILDER = {"tho xay", "builder"};
+    private static final String[] ROLE_NONE = {"bo vai tro", "khong vai tro", "no role"};
+    private static final String[] ROLE_AUTO = {"tu chia", "chia viec", "chia vai tro", "auto role"};
     private static final String[] HUNGER = {"doi khong", "doi chua", "co doi", "an gi chua", "hungry"};
     private static final String[] DEFENSIVE = {"phong thu", "dung danh", "defend", "defensive", "dont attack", "don t attack"};
     private static final String[] AGGRESSIVE = {"tan cong", "danh di", "danh het", "attack", "aggressive", "fight"};
@@ -103,6 +110,10 @@ public final class ChatCommands {
     public static Intent parse(String normalizedRest) {
         String padded = " " + normalizedRest + " ";
         if (containsAny(padded, HUNGER)) return Intent.HUNGER;
+        if (containsAny(padded, ROLE_AUTO)) return Intent.ROLE_AUTO;
+        if (containsAny(padded, ROLE_NONE)) return Intent.ROLE_NONE;
+        if (containsAny(padded, ROLE_MINER)) return Intent.ROLE_MINER;
+        if (containsAny(padded, ROLE_BUILDER)) return Intent.ROLE_BUILDER;
         if (containsAny(padded, SHELTER)) return Intent.SHELTER;
         if (containsAny(padded, CAMP)) return Intent.CAMP;
         if (containsAny(padded, WORK_STOP)) return Intent.WORK_STOP;
@@ -167,9 +178,30 @@ public final class ChatCommands {
                 companion.setWorkMode(SoulfellowEntity.WorkMode.OFF);
                 companion.tellOwner(Component.translatable("soulfellow.chat.reply.work_stop"));
             }
+            case ROLE_MINER -> assignRole(companion, CompanionRole.MINER, true);
+            case ROLE_BUILDER -> assignRole(companion, CompanionRole.BUILDER, true);
+            case ROLE_NONE -> assignRole(companion, CompanionRole.NONE, true);
+            case ROLE_AUTO -> assignRole(companion, companion.getRole(), false);
             case HUNGER -> companion.tellOwner(Component.translatable(hungerKey(companion.getHunger().getFoodLevel())));
             case UNKNOWN -> companion.tellOwner(Component.translatable("soulfellow.chat.reply.unknown"));
         }
+    }
+
+    // Chủ giao vai trò (manual) hoặc trả về tự chia; com trả lời trong chat.
+    public static void assignRole(SoulfellowEntity companion, CompanionRole role, boolean manual) {
+        companion.setRole(role, manual);
+        companion.tellOwner(roleReply(companion, role, manual));
+    }
+
+    public static Component roleReply(SoulfellowEntity companion, CompanionRole role, boolean manual) {
+        if (!manual) {
+            return Component.translatable("soulfellow.role.reply.auto");
+        }
+        if (role == CompanionRole.NONE) {
+            return Component.translatable("soulfellow.role.reply.none");
+        }
+        return Component.translatable(companion.getTeamSize() >= 2 ? "soulfellow.role.reply.set" : "soulfellow.role.reply.alone",
+                Component.translatable(role.key()));
     }
 
     // Thanh đói 0–20 như người chơi.

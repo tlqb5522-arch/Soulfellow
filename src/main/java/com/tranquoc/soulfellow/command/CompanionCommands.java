@@ -7,6 +7,7 @@ import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.brigadier.suggestion.SuggestionProvider;
 import com.tranquoc.soulfellow.control.Stance;
+import com.tranquoc.soulfellow.entity.CompanionRole;
 import com.tranquoc.soulfellow.entity.SoulfellowEntity;
 import com.tranquoc.soulfellow.registry.CompanionRecord;
 import com.tranquoc.soulfellow.registry.CompanionRegistry;
@@ -90,6 +91,20 @@ public final class CompanionCommands {
                                         .then(Commands.argument("name", StringArgumentType.word())
                                                 .executes(ctx -> setCape(ctx.getSource(), StringArgumentType.getString(ctx, "id"),
                                                         "file:" + StringArgumentType.getString(ctx, "name")))))))
+                .then(Commands.literal("role")
+                        .then(Commands.argument("id", StringArgumentType.word()).suggests(OWN_IDS)
+                                .then(Commands.literal("miner")
+                                        .executes(ctx -> setRole(ctx.getSource(), StringArgumentType.getString(ctx, "id"),
+                                                CompanionRole.MINER, true)))
+                                .then(Commands.literal("builder")
+                                        .executes(ctx -> setRole(ctx.getSource(), StringArgumentType.getString(ctx, "id"),
+                                                CompanionRole.BUILDER, true)))
+                                .then(Commands.literal("none")
+                                        .executes(ctx -> setRole(ctx.getSource(), StringArgumentType.getString(ctx, "id"),
+                                                CompanionRole.NONE, true)))
+                                .then(Commands.literal("auto")
+                                        .executes(ctx -> setRole(ctx.getSource(), StringArgumentType.getString(ctx, "id"),
+                                                null, false)))))
                 .then(Commands.literal("debug")
                         .executes(ctx -> toggleDebug(ctx.getSource())))
                 .then(Commands.literal("admin")
@@ -196,6 +211,25 @@ public final class CompanionCommands {
         Component label = Component.translatable(stance == Stance.AGGRESSIVE
                 ? "soulfellow.stance.aggressive" : "soulfellow.stance.defensive");
         source.sendSuccess(() -> Component.translatable("soulfellow.command.stance_set", companion.getDisplayName(), label), false);
+        return 1;
+    }
+
+    // Vai trò (có tác dụng khi có từ 2 com đi theo): miner, builder, none (chỉ đi theo), auto (để tự chia).
+    private static int setRole(CommandSourceStack source, String input, CompanionRole role, boolean manual)
+            throws CommandSyntaxException {
+        ServerPlayer player = source.getPlayerOrException();
+        MinecraftServer server = source.getServer();
+        CompanionRegistry registry = CompanionRegistry.get(server);
+        CompanionRecord record = resolve(source, registry, input, player.getUUID());
+        if (record == null) {
+            return 0;
+        }
+        SoulfellowEntity companion = registry.findLoaded(server, record.companionId());
+        if (companion == null) {
+            source.sendFailure(Component.translatable("soulfellow.command.not_loaded"));
+            return 0;
+        }
+        ChatCommands.assignRole(companion, role == null ? companion.getRole() : role, manual);
         return 1;
     }
 

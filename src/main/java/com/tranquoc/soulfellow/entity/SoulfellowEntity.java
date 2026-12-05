@@ -65,7 +65,9 @@ import net.minecraft.tags.ItemTags;
 import net.minecraft.world.phys.AABB;
 import com.tranquoc.soulfellow.ai.CompanionCampGoal;
 import com.tranquoc.soulfellow.ai.CompanionWorkGoal;
+import com.tranquoc.soulfellow.ai.CompanionRoles;
 import com.tranquoc.soulfellow.ai.CompanionShelterGoal;
+import com.tranquoc.soulfellow.ai.CompanionSleepGoal;
 import com.tranquoc.soulfellow.config.SoulfellowConfig;
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.core.particles.ParticleOptions;
@@ -171,6 +173,9 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
     // A4: đang đứng dậy từ tư thế quỳ (lúc mới gọi ra bằng vòng tay, hoặc vừa được cứu): số tick còn lại.
     private static final EntityDataAccessor<Integer> DATA_RISE =
             SynchedEntityData.defineId(SoulfellowEntity.class, EntityDataSerializers.INT);
+    // Vai trò ghi cạnh tên (chỉ khi có từ 2 com đi theo cùng chủ): CompanionRole.ordinal(), NONE thì không ghi.
+    private static final EntityDataAccessor<Byte> DATA_ROLE =
+            SynchedEntityData.defineId(SoulfellowEntity.class, EntityDataSerializers.BYTE);
     public static final int RISE_TICKS = 20;
     // Gọi ra bằng vòng tay: quỳ 3 giây cho linh hồn tụ lại, rồi đứng dậy chậm trong 2 giây.
     private static final int SUMMON_KNEEL_TICKS = 60;
@@ -277,6 +282,14 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
     private int stairStep;
     private boolean stairsDone;
     private boolean shelterRequested;
+    private boolean shelterGuest;        // ở chung chòi com khác dựng (nhiều com cùng chủ)
+    private BlockPos bedPos;             // đầu Giường rơm của com đêm nay (CompanionSleepGoal), không lưu
+    // Vai trò khi có từ 2 com cùng chủ (ai/CompanionRoles). teamSize, buildDuty, mineDuty tính lại mỗi giây, không lưu.
+    private CompanionRole role = CompanionRole.NONE;
+    private boolean roleManual;          // chủ giao (không tự chia lại)
+    private int teamSize = 1;
+    private boolean buildDuty = true;
+    private boolean mineDuty = true;
 
     public SoulfellowEntity(EntityType<? extends PathfinderMob> type, Level level) {
         super(type, level);
@@ -416,6 +429,7 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
         entityData.define(DATA_STATUS, (byte) 0);
         entityData.define(DATA_DOWNED_SECONDS, 0);
         entityData.define(DATA_RISE, 0);
+        entityData.define(DATA_ROLE, (byte) 0);
     }
 
     @Override
@@ -458,6 +472,8 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
         // Chòi trú đêm (chưa có giường): xét trước cắm trại và làm việc.
         shelterGoal = new CompanionShelterGoal(this);
         this.goalSelector.addGoal(2, shelterGoal);
+        // Ngủ Giường rơm trong chòi: xét trước cắm trại (cùng mức ưu tiên, goal thêm trước được xét trước).
+        this.goalSelector.addGoal(2, new CompanionSleepGoal(this));
         campGoal = new CompanionCampGoal(this);
         this.goalSelector.addGoal(2, campGoal);
         // Làm việc khi chủ ở gần (chặt cây, đào đá, chế đồ). Sau cắm trại / nhặt đồ để các việc đó được xét trước.
@@ -563,6 +579,12 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
                 if (ownerUuid != null) {
                     bond.tickSecond(this, getOwnerPlayer()); // hảo cảm: ở cạnh chủ, cùng tới chiều mới
                 }
+                CompanionRoles.update(this);
+                if (this.level() instanceof ServerLevel breadLevel && this.getTarget() == null && !downedState.isDowned()) {
+                    if (!CompanionCrafting.craftStrawBeds(this, breadLevel)) {
+                        CompanionCrafting.makeBread(this, breadLevel, SoulfellowConfig.get().camp.cookedStock);
+                    }
+                }
                 tickWorkAsk();
                 tickTorchMemory();
                 if (this.level() instanceof ServerLevel serverLevel) {
@@ -604,8 +626,16 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
         if (shelterGoal != null && !shelterGoal.debugReason().isEmpty()) {
             line.append(" | shelter:").append(shelterGoal.debugReason());
         }
+        if (teamSize >= 2) {
+            line.append(" | role:").append(role.name()).append(roleManual ? "!" : "")
+                    .append(buildDuty ? "+B" : "").append(mineDuty ? "+M" : "");
+        }
         if (shelterCenter != null && shelterClosed) {
             line.append(" | stairs:").append(stairsDone ? "done" : String.valueOf(stairStep));
+        }
+        if (workGoal != null && !workGoal.torchDebug().isEmpty()) {
+            line.append(" | torch:").append(workGoal.torchDebug()).append(' ')
+                    .append(CompanionProgression.torchCount(this));
         }
         if (workGoal != null && !workGoal.debugReason().isEmpty()) {
             line.append(" | work:").append(workGoal.debugReason());
@@ -941,7 +971,23 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
         this.shelterDay = currentDay();
         this.stairStep = 0;
         this.stairsDone = false;
+        this.shelterGuest = false;
     }
+
+    // Vào ở chung chòi com khác đang dựng (com dựng chòi gọi, CompanionRoles.inviteGuests).
+    public void joinShelter(BlockPos center, net.minecraft.core.Direction door) {
+        if (center.equals(shelterCenter) && shelterGuest) {
+            return;
+        }
+        startShelter(center, door);
+        this.shelterGuest = true;
+        this.shelterRequested = false;
+    }
+
+    public boolean isShelterGuest() { return shelterGuest; }
+
+    public BlockPos getBedPos() { return bedPos; }
+    public void setBedPos(BlockPos pos) { this.bedPos = pos == null ? null : pos.immutable(); }
 
     public void closeShelter() {
         this.shelterClosed = true;
@@ -951,6 +997,7 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
     public void clearShelter() {
         this.shelterCenter = null;
         this.shelterClosed = false;
+        this.shelterGuest = false;
     }
 
     // Đêm nay đã dựng / đã thử dựng (hỏng) thì thôi tự dựng nữa.
@@ -962,6 +1009,17 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
         if (shelterCenter != null && shelterClosed) {
             tellOwner(Component.translatable("soulfellow.shelter.already"));
             return;
+        }
+        if (teamSize >= 2 && !buildDuty) {
+            // Nhiều com: việc dựng chòi là của com có phần (Thợ xây hoặc com làm thay), mình chuyển lời.
+            SoulfellowEntity builder = CompanionRoles.buildDutyHolder(this);
+            if (builder != null && builder != this) {
+                builder.requestShelter();
+                return;
+            }
+        }
+        if (shelterRequested) {
+            return; // cả nhóm cùng được gọi: chỉ trả lời một lần
         }
         shelterRequested = true;
         tellOwner(Component.translatable("soulfellow.shelter.ok"));
@@ -976,8 +1034,58 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
 
     // Đang ở chòi ban đêm và còn đào bậc thang (Lửa trại, kể chuyện chờ đào xong).
     public boolean isShelterDigging() {
-        return hasShelterTonight() && !stairsDone && workMode == WorkMode.WORK
+        return hasShelterTonight() && !stairsDone && workMode == WorkMode.WORK && mineDuty
                 && SoulfellowConfig.get().shelter.digStairs;
+    }
+
+    // ---------- Vai trò (nhiều com cùng chủ) ----------
+
+    public CompanionRole getRole() { return role; }
+    public boolean isRoleManual() { return roleManual; }
+    public int getTeamSize() { return teamSize; }
+    public boolean hasBuildDuty() { return buildDuty; }
+    public boolean hasMineDuty() { return mineDuty; }
+
+    // Vai trò đang có tác dụng (có từ 2 com); 1 com thì NONE nhưng com đó làm hết mọi việc.
+    public CompanionRole getActiveRole() {
+        return teamSize >= 2 ? role : CompanionRole.NONE;
+    }
+
+    // Có làm việc ban ngày không: 1 com thì có; nhiều com thì com có vai trò mới làm, com không vai trò đi theo, canh, nhặt đồ.
+    public boolean worksInTeam() {
+        return teamSize < 2 || role != CompanionRole.NONE;
+    }
+
+    // Vai trò ghi cạnh tên (client đọc).
+    public CompanionRole getShownRole() {
+        return CompanionRole.byId(this.entityData.get(DATA_ROLE));
+    }
+
+    public void setTeamInfo(int size, boolean build, boolean mine) {
+        this.teamSize = size;
+        this.buildDuty = build;
+        this.mineDuty = mine;
+        syncRole();
+    }
+
+    // Chủ giao vai trò (manual = true), hoặc trả về tự chia (manual = false, vai trò tính lại ở giây sau).
+    public void setRole(CompanionRole role, boolean manual) {
+        this.role = role;
+        this.roleManual = manual;
+        syncRole();
+    }
+
+    // Tự chia đổi vai trò: báo chủ khi đang có từ 2 com.
+    public void setAutoRole(CompanionRole role) {
+        this.role = role;
+        this.roleManual = false;
+        syncRole();
+        tellOwner(Component.translatable("soulfellow.role.auto." + role.name().toLowerCase(java.util.Locale.ROOT)));
+    }
+
+    private void syncRole() {
+        CompanionRole shown = teamSize >= 2 ? role : CompanionRole.NONE;
+        this.entityData.set(DATA_ROLE, (byte) shown.ordinal());
     }
 
     public void addWorkTorch(BlockPos pos) {
@@ -1127,7 +1235,9 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
 
     // Đồ để làm Đệm (lúc đang cần) thì nhặt dù bình thường không nhặt.
     private boolean wantsForCamp(ItemStack stack) {
-        return wantsWool && (stack.is(ItemTags.WOOL) || stack.is(ItemTags.WOOL_SLABS) || stack.is(ItemTags.CUSHIONS));
+        return (wantsWool && (stack.is(ItemTags.WOOL) || stack.is(ItemTags.WOOL_SLABS) || stack.is(ItemTags.CUSHIONS)))
+                || stack.is(Items.HAY_BLOCK) || stack.is(Items.WHEAT) // Bánh mì khi hết đồ ăn, Giường rơm
+                || stack.is(Items.STRAW_BED);
     }
 
     public CompanionMemories getMemories() { return memories; }
@@ -2179,6 +2289,9 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
             output.putBoolean("StairsDone", stairsDone);
         }
         output.putLong("ShelterDay", shelterDay);
+        output.putBoolean("ShelterGuest", shelterGuest);
+        output.putString("Role", role.name());
+        output.putBoolean("RoleManual", roleManual);
         ContainerHelper.saveAllItems(output, bag.getItems());
 
         output.putBoolean("IdentityRolled", identityRolled);
@@ -2238,6 +2351,9 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
         stairStep = input.getIntOr("StairStep", 0);
         stairsDone = input.getBooleanOr("StairsDone", false);
         shelterDay = input.getLongOr("ShelterDay", -1L);
+        shelterGuest = shelterCenter != null && input.getBooleanOr("ShelterGuest", false);
+        role = CompanionRole.byName(input.getStringOr("Role", CompanionRole.NONE.name()));
+        roleManual = input.getBooleanOr("RoleManual", false);
         bag.clearContent();
         ContainerHelper.loadAllItems(input, bag.getItems());
 

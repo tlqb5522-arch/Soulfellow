@@ -2,13 +2,16 @@ package com.tranquoc.soulfellow.client.render;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
+import com.tranquoc.soulfellow.entity.CompanionRole;
 import com.tranquoc.soulfellow.entity.DefaultSkin;
 import com.tranquoc.soulfellow.entity.SoulfellowEntity;
+import net.minecraft.ChatFormatting;
 import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.renderer.entity.ArmorModelSet;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.entity.HumanoidMobRenderer;
 import net.minecraft.client.renderer.entity.layers.HumanoidArmorLayer;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
@@ -57,6 +60,18 @@ public class SoulfellowRenderer
         if (state.showCape) {
             CAPES.computeIfAbsent(entity, e -> new CapePhysics()).update(entity, state, partialTicks);
         }
+        // Nhiều com cùng chủ: ghi vai trò cạnh tên, ví dụ "Alex [Thợ mỏ]".
+        if (state.nameTag != null) {
+            state.nameTag = withRole(state.nameTag, entity.getShownRole());
+        }
+    }
+
+    public static Component withRole(Component name, CompanionRole role) {
+        if (role == CompanionRole.NONE) {
+            return name;
+        }
+        return Component.empty().append(name).append(Component.literal(" [")
+                .append(Component.translatable(role.key())).append("]").withStyle(ChatFormatting.GRAY));
     }
 
     @Override

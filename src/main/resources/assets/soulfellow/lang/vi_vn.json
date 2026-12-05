@@ -58,6 +58,8 @@
   "soulfellow.bracelet.tooltip.resting": "Linh hồn đang nghỉ: %s",
   "soulfellow.bracelet.tooltip.sleep": "Ngủ qua đêm để thời gian trôi nhanh hơn",
   "soulfellow.bracelet.tooltip.ready": "Dùng vòng để gọi bạn đồng hành trở về",
+  "soulfellow.bracelet.tooltip.affinity": "Hảo cảm: %s/%s (mở bậc %s)",
+  "soulfellow.bracelet.tooltip.affinity_max": "Hảo cảm: %s (tối đa)",
   "soulfellow.bracelet.rest.until_dawn": "tới bình minh",
   "soulfellow.bracelet.rest.dawns": "còn %s bình minh",
   "soulfellow.bracelet.rest.with_time": "%1$s (khoảng %2$s)",
@@ -321,5 +323,17 @@
   "soulfellow.shelter.stairs_stop.gravel": "Trên đầu có Sỏi hay Cát, đào xuống dưới nguy hiểm lắm.",
   "soulfellow.shelter.stairs_stop.structure": "Có thứ không phải tự nhiên chắn đường, mình không đụng vào.",
   "soulfellow.shelter.stairs_stop.tool": "Khối này cần cuốc tốt hơn, mình dừng ở đây.",
-  "soulfellow.shelter.stairs_stop.no_pickaxe": "Mình chưa có cuốc, đêm nay không đào được."
+  "soulfellow.shelter.stairs_stop.no_pickaxe": "Mình chưa có cuốc, đêm nay không đào được.",
+  "soulfellow.shelter.done_team": "Xong rồi, cả nhóm vào trong an toàn rồi.",
+  "soulfellow.sleep.bed_ready": "Mình đặt Giường rơm cho bạn rồi đó, ngủ đi. Ngủ dậy là giường tự hỏng nhé.",
+  "soulfellow.role.none": "Không vai trò",
+  "soulfellow.role.miner": "Thợ mỏ",
+  "soulfellow.role.builder": "Thợ xây",
+  "soulfellow.role.auto.builder": "Có thêm bạn rồi, mình làm Thợ xây: tối dựng chòi cho cả nhóm, ban ngày gom Đá cuội.",
+  "soulfellow.role.auto.miner": "Có thêm bạn rồi, mình làm Thợ mỏ: ban ngày đào đá, tìm quặng, tối đào bậc thang trong chòi.",
+  "soulfellow.role.auto.none": "Việc đã có người lo, mình đi theo bạn, canh chừng và nhặt đồ nhé.",
+  "soulfellow.role.reply.set": "Được, mình làm %s.",
+  "soulfellow.role.reply.alone": "Được, mình làm %s khi có thêm bạn. Giờ chỉ có mình thì mình lo hết mọi việc.",
+  "soulfellow.role.reply.none": "Được, mình chỉ đi theo, canh chừng và nhặt đồ.",
+  "soulfellow.role.reply.auto": "Được, để cả nhóm tự chia việc."
 }

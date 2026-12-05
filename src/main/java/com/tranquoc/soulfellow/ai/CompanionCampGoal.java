@@ -149,7 +149,8 @@ public class CompanionCampGoal extends Goal {
         return camp().enabled && owner != null && owner.level() == companion.level() && !owner.isSpectator()
                 && companion.getCommand() == Command.FOLLOW && !companion.isDowned() && !companion.isQuarantined()
                 && companion.isNightTime() && companion.getTarget() == null && !companion.isInWater()
-                && !companion.isEating() && !companion.isShelterDigging(); // trong chòi: đào bậc thang trước
+                && !companion.isEating() && !companion.isShelterDigging() // trong chòi: đào bậc thang trước
+                && companion.getBedPos() == null && !companion.isSleeping(); // có Giường rơm thì ngủ (CompanionSleepGoal)
     }
 
     @Override
