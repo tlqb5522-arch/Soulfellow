@@ -261,6 +261,7 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
     private final java.util.ArrayDeque<UUID> droppedByMe = new java.util.ArrayDeque<>();
     private CompanionClimbGoal climbGoal; // A8d: để /companion debug đọc lý do không leo
     private com.tranquoc.soulfellow.ai.CompanionDescendGoal descendGoal; // Beta 1: xuống vực theo chủ
+    private com.tranquoc.soulfellow.ai.CompanionBridgeGoal bridgeGoal;   // Beta 1: bắc cầu, dựng cột
     private CompanionCampGoal campGoal;   // để /companion debug đọc bước cắm trại
     private CompanionWorkGoal workGoal;   // để /companion debug đọc việc đang làm
     private CompanionShelterGoal shelterGoal;
@@ -472,6 +473,9 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
         // Beta 1: chủ xuống vực / hang sâu mà không có đường: Thuốc rơi chậm, thác nước, xếp khối bậc, đào bậc thang.
         this.descendGoal = new com.tranquoc.soulfellow.ai.CompanionDescendGoal(this);
         this.goalSelector.addGoal(2, descendGoal);
+        // Beta 1: chủ bên kia vực / trên cao mà không có đường, không có thang: bắc cầu, dựng cột bằng khối lót.
+        this.bridgeGoal = new com.tranquoc.soulfellow.ai.CompanionBridgeGoal(this);
+        this.goalSelector.addGoal(2, bridgeGoal);
         // Đánh xong, quanh đây hết quái: đi nhặt đồ rơi (chiến lợi phẩm, đồ dùng được).
         this.goalSelector.addGoal(2, new CompanionCollectLootGoal(this));
         this.goalSelector.addGoal(2, new CompanionGiveLootGoal(this)); // trả đồ thừa cho chủ
@@ -669,6 +673,9 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
         }
         if (descendGoal != null && !descendGoal.debugReason().isEmpty()) {
             line.append(" | down:").append(descendGoal.debugReason());
+        }
+        if (bridgeGoal != null && !bridgeGoal.debugReason().isEmpty()) {
+            line.append(" | bridge:").append(bridgeGoal.debugReason());
         }
         if (climbGoal != null && !climbGoal.debugReason().isEmpty() && !"gap<2".equals(climbGoal.debugReason())) {
             line.append(" | climb:").append(climbGoal.debugReason());

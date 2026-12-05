@@ -54,6 +54,12 @@ public final class BlockBreaking {
     }
 
     public static boolean mayPlace(SoulfellowEntity companion, ServerLevel level, BlockPos pos, BlockState toPlace) {
+        return mayPlace(companion, level, pos, toPlace, false);
+    }
+
+    // Beta 1: allowWater: đặt đè lên nước được (bắc cầu qua nước: khối thay chỗ nước, như người chơi đặt khối xuống mặt nước).
+    public static boolean mayPlace(SoulfellowEntity companion, ServerLevel level, BlockPos pos, BlockState toPlace,
+                                   boolean allowWater) {
         Player owner = companion.getOwnerPlayer();
         if (!(owner instanceof ServerPlayer player) || !player.mayBuild() || !level.mayInteract(player, pos)) {
             return false;
@@ -62,8 +68,9 @@ public final class BlockBreaking {
         if (isPlant(level, pos, here) && !mayBreak(companion, level, pos, here)) {
             return false; // cây cỏ phải đập đi trước, như người chơi
         }
-        return freeToPlace(level, pos)
-                && level.isUnobstructed(toPlace, pos, CollisionContext.empty()) && toPlace.canSurvive(level, pos);
+        boolean free = freeToPlace(level, pos) || (allowWater && level.getFluidState(pos).is(net.minecraft.tags.FluidTags.WATER)
+                && here.canBeReplaced());
+        return free && level.isUnobstructed(toPlace, pos, CollisionContext.empty()) && toPlace.canSurvive(level, pos);
     }
 
     // Ô đặt khối được: trống, khối "thay được" của game (tuyết mỏng, dây leo...), hoặc cây cỏ (đập đi trước rồi đặt).
