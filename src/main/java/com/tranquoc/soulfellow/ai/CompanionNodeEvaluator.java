@@ -49,8 +49,10 @@ public class CompanionNodeEvaluator extends WalkNodeEvaluator {
                                               final Direction travelDirection, final PathType blockPathTypeCurrent) {
         Node best = super.findAcceptedNode(x, y, z, jumpSize, nodeHeight, travelDirection, blockPathTypeCurrent);
         if ((best == null || best.costMalus < 0.0F) && this.mob instanceof SoulfellowEntity companion
-                && companion.getMaxFallDistance() > 1 && this.getCachedPathType(x, y, z) == PathType.OPEN) {
-            Node soft = softLanding(companion, x, y, z);
+                && this.getCachedPathType(x, y, z) == PathType.OPEN) {
+            // Có thang gần (getMaxFallDistance = 1, A8d): chỉ nhảy khi đáp xuống nước không mất máu,
+            // như người chơi thấy chủ nhảy xuống nước thì nhảy theo luôn chứ không leo thang.
+            Node soft = softLanding(companion, x, y, z, companion.getMaxFallDistance() <= 1);
             if (soft != null) {
                 return soft;
             }
@@ -58,10 +60,13 @@ public class CompanionNodeEvaluator extends WalkNodeEvaluator {
         return best;
     }
 
-    private @Nullable Node softLanding(SoulfellowEntity companion, int x, int y, int z) {
+    private @Nullable Node softLanding(SoulfellowEntity companion, int x, int y, int z, boolean painlessOnly) {
         FallSafety.Landing landing = FallSafety.predict(companion, this.currentContext.level(), new BlockPos(x, y, z), 0.0, MAX_DROP_SCAN);
-        if (landing.stuck() || !landing.safeWithin(companion.fallDamageAllowance())) {
+        if (landing.stuck() || !landing.safeWithin(painlessOnly ? 0.0F : companion.fallDamageAllowance())) {
             return null;
+        }
+        if (painlessOnly && this.currentContext.level().getFluidState(landing.feet()).isEmpty()) {
+            return null; // gần thang mà dưới là đất: vẫn leo xuống như A8d
         }
         int landY = landing.feet().getY();
         if (landY >= y) {

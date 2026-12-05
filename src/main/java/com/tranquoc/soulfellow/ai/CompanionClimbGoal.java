@@ -50,6 +50,7 @@ public class CompanionClimbGoal extends Goal {
     private int bottomY;        // ô leo thấp nhất của cột
     private BlockPos openedTrapdoor;
     private BlockPos trapCell;  // đi xuống: cửa sập gỗ che đỉnh cột (null nếu không có)
+    private BlockPos exitCell;  // đi xuống: ô trống cạnh chân thang để bước ra
     private String reason = "";   // lý do lần xét gần nhất không leo (hiện ở /companion debug)
 
     public String debugReason() {
@@ -117,6 +118,7 @@ public class CompanionClimbGoal extends Goal {
         totalTicks = 0;
         repathTimer = 0;
         finished = false;
+        exitCell = null;
         phase = companion.onClimbable() ? Phase.CLIMB : Phase.APPROACH;
     }
 
@@ -213,14 +215,57 @@ public class CompanionClimbGoal extends Goal {
                     finished = true;
                     return;
                 }
-                // Bước ra khỏi thang về phía chủ; lên đỉnh thì nhảy qua mép sàn.
-                companion.getMoveControl().setWantedPosition(owner.getX(), goingUp ? topY + 1.0 : companion.getY(),
-                        owner.getZ(), 1.0);
-                if (goingUp && companion.onGround()) {
-                    companion.getJumpControl().jump();
+                if (goingUp) {
+                    // Lên đỉnh thì bước ra về phía chủ, nhảy qua mép sàn.
+                    companion.getMoveControl().setWantedPosition(owner.getX(), topY + 1.0, owner.getZ(), 1.0);
+                    if (companion.onGround()) {
+                        companion.getJumpControl().jump();
+                    }
+                    return;
                 }
+                // Xuống tới đáy: bước ra ô trống cạnh chân thang (gần chủ nhất), không đi thẳng về phía chủ:
+                // chủ ở sau bức tường dựng thang thì đi thẳng là đẩy vào tường, mà đẩy vào tường khi còn bám thang
+                // thì game cho leo lên (như người chơi đi vào thang), nên com leo ngược lên.
+                if (exitCell == null) {
+                    exitCell = findExitCell(level);
+                }
+                if (exitCell == null) {
+                    finished = true;
+                    return;
+                }
+                companion.getMoveControl().setWantedPosition(exitCell.getX() + 0.5, exitCell.getY(), exitCell.getZ() + 0.5, 1.0);
             }
         }
+    }
+
+    // Ô bước ra ở đáy cột: cạnh ngang ô thang dưới cùng, đủ chỗ đứng (chân, đầu trống), có nền hoặc nước bên dưới;
+    // chọn ô gần chủ nhất.
+    private BlockPos findExitCell(ServerLevel level) {
+        BlockPos base = new BlockPos(entry.getX(), bottomY, entry.getZ());
+        BlockPos best = null;
+        double bestDist = Double.MAX_VALUE;
+        for (net.minecraft.core.Direction dir : net.minecraft.core.Direction.Plane.HORIZONTAL) {
+            BlockPos cell = base.relative(dir);
+            if (!open(level, cell) || !open(level, cell.above())) {
+                continue;
+            }
+            BlockPos below = cell.below();
+            boolean floor = !level.getBlockState(below).getCollisionShape(level, below).isEmpty()
+                    || !level.getFluidState(cell).isEmpty() || !level.getFluidState(below).isEmpty();
+            if (!floor) {
+                continue;
+            }
+            double dist = owner.distanceToSqr(cell.getX() + 0.5, cell.getY(), cell.getZ() + 0.5);
+            if (dist < bestDist) {
+                bestDist = dist;
+                best = cell;
+            }
+        }
+        return best;
+    }
+
+    private static boolean open(ServerLevel level, BlockPos pos) {
+        return level.getBlockState(pos).getCollisionShape(level, pos).isEmpty() && !level.getFluidState(pos).is(net.minecraft.tags.FluidTags.LAVA);
     }
 
     // Quay mặt vào tường phía sau thang dây (thang quay mặt ra ngoài, người bám thang nhìn vào tường).
