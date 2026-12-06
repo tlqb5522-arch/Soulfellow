@@ -78,6 +78,10 @@ public final class SoulfellowConfig {
     // Việc đầu game sau khi gọi ra: chặt cây, đào đá, chế đồ gỗ → đồ đá.
     public static final class Work {
         public boolean enabled = true;
+        // Báo sự kiện "người chơi phá khối" của Fabric (dưới tên chủ) trước khi com phá khối, để mod bảo vệ vùng chặn được.
+        // Tắt mặc định: mod gameplay (vd. Enhanced Falling Trees) sẽ tưởng chủ đang phá và trừ đói / đổ cây của chủ.
+        // Com vẫn kiểm tra quyền xây của chủ và vùng bảo vệ của game (spawn) như cũ.
+        public boolean playerBreakEvents = false;
         // Chủ trong khoảng này (block) thì com làm việc; xa hơn thì bỏ việc đi theo.
         public int ownerRange = 24;
         // Hỏi xong chờ chủ đưa rìu / cuốc bao nhiêu giây rồi tự làm từ tay không.

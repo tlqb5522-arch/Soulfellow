@@ -54,6 +54,9 @@ public final class BlockBreaking {
         if (!(owner instanceof ServerPlayer player) || !player.mayBuild() || !level.mayInteract(player, pos)) {
             return false;
         }
+        if (!com.tranquoc.soulfellow.config.SoulfellowConfig.get().work.playerBreakEvents) {
+            return true;
+        }
         BlockEntity blockEntity = state.hasBlockEntity() ? level.getBlockEntity(pos) : null;
         return PlayerBlockBreakEvents.BEFORE.invoker().beforeBlockBreak(level, player, pos, state, blockEntity);
     }
@@ -134,6 +137,9 @@ public final class BlockBreaking {
     public static float hit(SoulfellowEntity companion, ServerLevel level, BlockPos pos, BlockState state, float progress,
                             int ticks) {
         companion.getLookControl().setLookAt(Vec3.atCenterOf(pos));
+        if (progress == 0.0F) {
+            equipFor(companion, state); // mọi chỗ đào (làm việc, chòi, bậc thang, xuống sâu...) đều cầm đúng công cụ
+        }
         if (ticks % 6 == 1) {
             companion.swing(InteractionHand.MAIN_HAND, SwingAnimation.DEFAULT, false);
         }
@@ -170,6 +176,8 @@ public final class BlockBreaking {
             if (!tool.isEmpty()) {
                 tool.getItem().mineBlock(tool, level, state, pos, companion); // mòn công cụ như người chơi
             }
+            // Có Swift Vein: quặng thì phá cả mạch như người chơi ngồi xổm đào.
+            com.tranquoc.soulfellow.compat.SwiftVeinCompat.afterBreak(companion, level, pos, state);
         }
     }
 
@@ -215,7 +223,13 @@ public final class BlockBreaking {
     // ---------- Cầm đồ ----------
 
     // Cầm công cụ đập nhanh nhất mà vẫn rơi đồ; không có công cụ hợp thì cất vũ khí, dùng tay không.
+    // Cầm đúng công cụ như người chơi: món đào khối này nhanh nhất (Rìu cho gỗ, Cuốc chim cho đá / quặng, Xẻng cho đất,
+    // Kéo / Cuốc đất cho lá...). Không có món nào nhanh hơn tay thì dùng tay, không phí độ bền công cụ khác.
+    // Kiếm chỉ dùng cho Mạng nhện (khi không có Kéo). Khối vỡ ngay (cỏ, hoa, cây trồng) thì không cần đổi.
     public static void equipFor(SoulfellowEntity companion, BlockState state) {
+        if (state.getBlock().defaultDestroyTime() <= 0.0F) {
+            return;
+        }
         SimpleContainer bag = companion.getBag();
         ItemStack held = companion.getMainHandItem();
         float bestSpeed = usableSpeed(held, state);
@@ -229,6 +243,16 @@ public final class BlockBreaking {
         }
         if (bestSlot >= 0) {
             swap(companion, bestSlot);
+            return;
+        }
+        // Món đang cầm không hợp (vd. Kiếm khi chặt lá) mà có thể mòn: cất vào túi, đào bằng tay.
+        if (bestSpeed < 1.0F && !held.isEmpty() && held.isDamageableItem()) {
+            for (int i = 0; i < bag.getContainerSize(); i++) {
+                if (bag.getItem(i).isEmpty()) {
+                    swap(companion, i);
+                    return;
+                }
+            }
         }
     }
 
@@ -238,6 +262,9 @@ public final class BlockBreaking {
         }
         if (!stack.has(DataComponents.TOOL)) {
             return 0.0F;
+        }
+        if (stack.is(net.minecraft.tags.ItemTags.SWORDS) && !state.is(net.minecraft.world.level.block.Blocks.COBWEB)) {
+            return 0.0F; // không chặt lá, cây cỏ bằng Kiếm (Kiếm mòn gấp đôi khi phá khối)
         }
         if (state.requiresCorrectToolForDrops() && !stack.isCorrectToolForDrops(state)) {
             return 0.0F;

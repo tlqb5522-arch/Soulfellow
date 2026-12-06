@@ -159,11 +159,28 @@ public final class CompanionProgression {
     }
 
     // Ô giáp này đã có món (đang mặc hoặc trong túi) tốt bằng giáp đồng chưa.
+    // Có sẵn chính món giáp đồng đó thì luôn tính là đủ (không so chỉ số, tránh làm trùng khi mod khác đổi chỉ số giáp).
     public static boolean armorCovered(SoulfellowEntity companion, EquipmentSlot slot) {
+        Item copperPiece = copperArmor(slot).getItem();
         double copper = modifierSum(copperArmor(slot), slot, false);
         for (ItemStack stack : allItems(companion)) {
+            if (stack.is(copperPiece)) {
+                return true;
+            }
             Equippable equippable = stack.get(DataComponents.EQUIPPABLE);
-            if (equippable != null && equippable.slot() == slot && modifierSum(stack, slot, false) >= copper) {
+            if (equippable != null && equippable.slot() == slot && modifierSum(stack, slot, false) >= copper - 1.0E-3) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    // Trong túi đã có món mặc được vào ô này chưa (để chờ tự mặc, không làm thêm).
+    private static boolean spareArmorInBag(SoulfellowEntity companion, EquipmentSlot slot) {
+        SimpleContainer bag = companion.getBag();
+        for (int i = 0; i < bag.getContainerSize(); i++) {
+            Equippable equippable = bag.getItem(i).get(DataComponents.EQUIPPABLE);
+            if (equippable != null && equippable.slot() == slot) {
                 return true;
             }
         }
@@ -380,7 +397,7 @@ public final class CompanionProgression {
             return made;
         }
         for (EquipmentSlot slot : ARMOR) {
-            if (armorCovered(companion, slot)) {
+            if (armorCovered(companion, slot) || spareArmorInBag(companion, slot)) {
                 continue;
             }
             Item piece = copperArmor(slot).getItem();
@@ -416,6 +433,22 @@ public final class CompanionProgression {
             return made;
         }
         return ItemStack.EMPTY;
+    }
+
+    // Kéo chỉ làm khi cần (cần Len mà có Cừu gần): 2 Sắt, làm trong túi.
+    // Sắt ưu tiên cho đồ cần thiết trước: Khiên (1), Xô (3), Cuốc chim sắt (3), Kiếm sắt (2), Rìu sắt (3) còn thiếu.
+    public static ItemStack craftShearsIfNeeded(SoulfellowEntity companion, ServerLevel level) {
+        if (count(companion, st -> st.is(Items.SHEARS)) > 0) {
+            return ItemStack.EMPTY;
+        }
+        int keep = (hasShield(companion) ? 0 : 1) + (hasBucket(companion) ? 0 : 3)
+                + (hasAtLeast(companion, ItemTags.PICKAXES, Items.IRON_PICKAXE) ? 0 : 3)
+                + (hasAtLeast(companion, ItemTags.SWORDS, Items.IRON_SWORD) ? 0 : 2)
+                + (hasAtLeast(companion, ItemTags.AXES, Items.IRON_AXE) ? 0 : 3);
+        if (count(companion, IRON) < 2 + keep) {
+            return ItemStack.EMPTY;
+        }
+        return craft(companion, level, " MM ", 2, 2, IRON, null, st -> st.is(Items.SHEARS));
     }
 
     private static int countBoats(SoulfellowEntity companion) {

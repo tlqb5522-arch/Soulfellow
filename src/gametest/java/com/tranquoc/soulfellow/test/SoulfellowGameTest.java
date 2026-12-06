@@ -2387,4 +2387,66 @@ public class SoulfellowGameTest {
         helper.assertTrue(com.tranquoc.soulfellow.ai.LogStripper.strippedOf(Blocks.STONE) == null, "Stone can't be stripped");
         helper.succeed();
     }
+
+    @GameTest
+    public void makesCopperBootsNotMoreLeggings(GameTestHelper helper) {
+        Player owner = helper.makeMockPlayer(GameType.SURVIVAL);
+        SoulfellowEntity c = ownedCompanion(helper, owner);
+        c.getBag().clearContent();
+        c.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.COPPER_HELMET));
+        c.setItemSlot(EquipmentSlot.CHEST, new ItemStack(Items.COPPER_CHESTPLATE));
+        c.setItemSlot(EquipmentSlot.LEGS, new ItemStack(Items.COPPER_LEGGINGS));
+        c.getBag().addItem(new ItemStack(Items.COPPER_PICKAXE));
+        c.getBag().addItem(new ItemStack(Items.COPPER_AXE));
+        c.getBag().addItem(new ItemStack(Items.COPPER_SWORD));
+        c.getBag().addItem(new ItemStack(Items.COPPER_INGOT, 20));
+        c.getBag().addItem(new ItemStack(Items.CRAFTING_TABLE));
+        ItemStack made = com.tranquoc.soulfellow.entity.CompanionProgression.craftNext(c, helper.getLevel());
+        helper.assertTrue(made.is(Items.COPPER_BOOTS), "Missing boots are made, got " + made);
+        made = com.tranquoc.soulfellow.entity.CompanionProgression.craftNext(c, helper.getLevel());
+        helper.assertTrue(!made.is(Items.COPPER_LEGGINGS) && !made.is(Items.COPPER_BOOTS), "No duplicate armor, got " + made);
+        helper.succeed();
+    }
+
+    @GameTest
+    public void shearsOnlyWhenNeededAfterIronTools(GameTestHelper helper) {
+        Player owner = helper.makeMockPlayer(GameType.SURVIVAL);
+        SoulfellowEntity c = ownedCompanion(helper, owner);
+        c.getBag().clearContent();
+        c.setItemSlot(EquipmentSlot.OFFHAND, new ItemStack(Items.SHIELD));
+        c.getBag().addItem(new ItemStack(Items.BUCKET));
+        c.getBag().addItem(new ItemStack(Items.IRON_INGOT, 2));
+        helper.assertTrue(com.tranquoc.soulfellow.entity.CompanionProgression.craftShearsIfNeeded(c, helper.getLevel()).isEmpty(),
+                "Iron goes to the Iron Pickaxe, Sword and Axe first");
+        c.getBag().addItem(new ItemStack(Items.IRON_PICKAXE));
+        c.getBag().addItem(new ItemStack(Items.IRON_SWORD));
+        c.getBag().addItem(new ItemStack(Items.IRON_AXE));
+        helper.assertTrue(com.tranquoc.soulfellow.entity.CompanionProgression.craftShearsIfNeeded(c, helper.getLevel()).is(Items.SHEARS),
+                "Spare Iron: Shears when wool is needed");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void usesTheRightTool(GameTestHelper helper) {
+        Player owner = helper.makeMockPlayer(GameType.SURVIVAL);
+        SoulfellowEntity c = ownedCompanion(helper, owner);
+        c.getBag().clearContent();
+        c.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.COPPER_SWORD));
+        c.getBag().addItem(new ItemStack(Items.STONE_AXE));
+        c.getBag().addItem(new ItemStack(Items.STONE_PICKAXE));
+        c.getBag().addItem(new ItemStack(Items.SHEARS));
+        com.tranquoc.soulfellow.ai.BlockBreaking.equipFor(c, Blocks.OAK_LOG.defaultBlockState());
+        helper.assertTrue(c.getMainHandItem().is(Items.STONE_AXE), "Axe for logs");
+        com.tranquoc.soulfellow.ai.BlockBreaking.equipFor(c, Blocks.STONE.defaultBlockState());
+        helper.assertTrue(c.getMainHandItem().is(Items.STONE_PICKAXE), "Pickaxe for stone");
+        com.tranquoc.soulfellow.ai.BlockBreaking.equipFor(c, Blocks.OAK_LEAVES.defaultBlockState());
+        helper.assertTrue(c.getMainHandItem().is(Items.SHEARS), "Shears for leaves");
+        c.getBag().clearContent();
+        c.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.COPPER_SWORD));
+        c.getBag().addItem(new ItemStack(Items.STONE_PICKAXE));
+        com.tranquoc.soulfellow.ai.BlockBreaking.equipFor(c, Blocks.OAK_LEAVES.defaultBlockState());
+        helper.assertTrue(c.getMainHandItem().isEmpty() || !c.getMainHandItem().is(Items.COPPER_SWORD),
+                "No sword for leaves, got " + c.getMainHandItem());
+        helper.succeed();
+    }
 }

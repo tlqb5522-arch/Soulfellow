@@ -303,8 +303,17 @@ public class CompanionCampGoal extends Goal {
             setPhase(Phase.FETCH);
             return;
         }
+        Sheep nearSheep = camp().shearSheep ? findSheep() : null;
+        if (nearSheep != null && CompanionCrafting.findStack(bag, s -> s.is(Items.SHEARS)) == null
+                && companion.level() instanceof net.minecraft.server.level.ServerLevel shearLevel) {
+            // Cần Len, có Cừu gần mà chưa có Kéo: làm Kéo nếu Sắt dư sau các đồ cần thiết.
+            ItemStack shears = com.tranquoc.soulfellow.entity.CompanionProgression.craftShearsIfNeeded(companion, shearLevel);
+            if (!shears.isEmpty()) {
+                companion.tellOwner(com.tranquoc.soulfellow.entity.CompanionProgression.craftedMessage(shears));
+            }
+        }
         if (camp().shearSheep && CompanionCrafting.findStack(bag, s -> s.is(Items.SHEARS)) != null) {
-            Sheep found = findSheep();
+            Sheep found = nearSheep;
             if (found != null) {
                 sheep = found;
                 setPhase(Phase.SHEAR);
