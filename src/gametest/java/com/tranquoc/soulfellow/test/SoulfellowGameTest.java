@@ -2209,4 +2209,93 @@ public class SoulfellowGameTest {
         helper.assertTrue(copy.getOwnerStash().size() == 2, "Kept items survive saving");
         helper.succeed();
     }
+
+    // ---------- Beta 1: tìm đường mới, Bàn làm tên ----------
+
+    @GameTest
+    public void gapJumpReachMatchesPlayer(GameTestHelper helper) {
+        com.tranquoc.soulfellow.ai.GapJump.Geometry open = new com.tranquoc.soulfellow.ai.GapJump.Geometry(2, 3, 99.0);
+        var one = com.tranquoc.soulfellow.ai.GapJump.plan(1, 0, open, true, 0.1);
+        helper.assertTrue(one != null && one.stand(), "A 1-block gap is a standing jump from the edge");
+        var three = com.tranquoc.soulfellow.ai.GapJump.plan(3, 0, open, true, 0.1);
+        helper.assertTrue(three != null && three.sprint(), "A 3-block gap needs a sprint jump");
+        helper.assertTrue(com.tranquoc.soulfellow.ai.GapJump.plan(3, 0, open, false, 0.1) == null,
+                "Too hungry to sprint: no 3-block gap");
+        helper.assertTrue(com.tranquoc.soulfellow.ai.GapJump.plan(2, 1, open, true, 0.1) != null,
+                "Sprint jump up one block over a 2-block gap");
+        helper.assertTrue(com.tranquoc.soulfellow.ai.GapJump.plan(3, 1, new com.tranquoc.soulfellow.ai.GapJump.Geometry(0, 1, 99.0), true, 0.1) == null,
+                "No run-up: can't jump up over a 3-block gap");
+        helper.succeed();
+    }
+
+    @GameTest(maxTicks = 60)
+    public void pathJumpsAcrossGap(GameTestHelper helper) {
+        for (int x = 0; x < 6; x++) {
+            for (int z = 0; z < 3; z++) {
+                helper.setBlock(x, 0, z, Blocks.STONE);
+                if (x < 2 || x > 3) {
+                    helper.setBlock(x, 1, z, Blocks.STONE);
+                    helper.setBlock(x, 2, z, Blocks.STONE);
+                }
+            }
+        }
+        SoulfellowEntity c = helper.spawn(ModEntities.SOULFELLOW, 0, 3, 1);
+        BlockPos target = helper.absolutePos(new BlockPos(5, 3, 1));
+        helper.succeedWhen(() -> {
+            helper.assertTrue(c.onGround(), "Standing");
+            var path = c.getNavigation().createPath(target, 0);
+            helper.assertTrue(path != null && path.canReach(), "Jumps a 2-block gap it can't climb out of");
+        });
+    }
+
+    @GameTest(maxTicks = 60)
+    public void pathCrawlsThroughLowGap(GameTestHelper helper) {
+        for (int x = 0; x < 6; x++) {
+            for (int z = 0; z < 5; z++) {
+                helper.setBlock(x, 0, z, Blocks.STONE);
+            }
+        }
+        for (int i = 1; i <= 3; i++) {
+            for (int y = 1; y <= 2; y++) {
+                helper.setBlock(1, y, i, Blocks.STONE);
+                helper.setBlock(3, y, i, Blocks.STONE);
+                helper.setBlock(i, y, 1, Blocks.STONE);
+                helper.setBlock(i, y, 3, Blocks.STONE);
+            }
+        }
+        helper.setBlock(3, 1, 2, Blocks.AIR); // khe cao 1 khối
+        SoulfellowEntity c = helper.spawn(ModEntities.SOULFELLOW, 2, 1, 2);
+        BlockPos target = helper.absolutePos(new BlockPos(5, 1, 2));
+        helper.succeedWhen(() -> {
+            helper.assertTrue(c.onGround(), "Standing");
+            var path = c.getNavigation().createPath(target, 0);
+            helper.assertTrue(path != null && path.canReach(), "Crawls out through the 1-block gap");
+        });
+    }
+
+    @GameTest
+    public void crawlPoseIsPlayerSized(GameTestHelper helper) {
+        floor(helper);
+        SoulfellowEntity c = helper.spawn(ModEntities.SOULFELLOW, 1, 1, 1);
+        c.setPose(net.minecraft.world.entity.Pose.SWIMMING);
+        helper.assertTrue(Math.abs(c.getBbHeight() - 0.6F) < 1.0E-4 && c.isVisuallyCrawling(), "Crawling is 0.6 tall like a player");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void fletchingTableMakesArrows(GameTestHelper helper) {
+        Player player = helper.makeMockPlayer(GameType.SURVIVAL);
+        com.tranquoc.soulfellow.menu.FletchingMenu menu = new com.tranquoc.soulfellow.menu.FletchingMenu(1, player.getInventory());
+        menu.inputs.setItem(0, new ItemStack(Items.FLINT, 2));
+        menu.inputs.setItem(1, new ItemStack(Items.STICK, 2));
+        menu.inputs.setItem(2, new ItemStack(Items.FEATHER, 2));
+        ItemStack out = menu.getSlot(com.tranquoc.soulfellow.menu.FletchingMenu.RESULT_SLOT).getItem();
+        helper.assertTrue(out.is(Items.ARROW) && out.getCount() == 8, "Flint + Stick + Feather = 8 Arrows");
+        menu.inputs.setItem(0, new ItemStack(Items.GLOWSTONE_DUST, 4));
+        menu.inputs.setItem(1, new ItemStack(Items.ARROW));
+        menu.inputs.setItem(2, ItemStack.EMPTY);
+        out = menu.getSlot(com.tranquoc.soulfellow.menu.FletchingMenu.RESULT_SLOT).getItem();
+        helper.assertTrue(out.is(Items.SPECTRAL_ARROW) && out.getCount() == 2, "4 Glowstone Dust + Arrow = 2 Spectral Arrows");
+        helper.succeed();
+    }
 }

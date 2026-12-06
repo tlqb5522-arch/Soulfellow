@@ -4,6 +4,7 @@ import com.tranquoc.soulfellow.client.render.CapeTextures;
 import com.tranquoc.soulfellow.client.render.SoulfellowModelLayers;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import com.tranquoc.soulfellow.client.render.SoulfellowRenderer;
+import com.tranquoc.soulfellow.client.screen.FletchingScreen;
 import com.tranquoc.soulfellow.client.screen.SoulfellowScreen;
 import com.tranquoc.soulfellow.client.screen.SummonScreen;
 import com.tranquoc.soulfellow.network.OpenSummonScreenPayload;
@@ -29,6 +30,7 @@ public class SoulfellowClient implements ClientModInitializer {
 		ModelLayerRegistry.registerArmorModelLayers(SoulfellowModelLayers.ARMOR, SoulfellowModelLayers::createArmorLayers);
 		EntityRenderers.register(ModEntities.SOULFELLOW, SoulfellowRenderer::new);
 		MenuScreens.register(ModMenus.SOULFELLOW, SoulfellowScreen::new);
+		MenuScreens.register(ModMenus.FLETCHING, FletchingScreen::new);
 		CompanionHud.register();
 		SoulBlocksClient.register();
 

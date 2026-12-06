@@ -96,6 +96,11 @@ public final class CompanionClutch {
                 || companion.getDeltaMovement().y > -0.2 || companion.hasEffect(MobEffects.SLOW_FALLING)) {
             return;
         }
+        // Đang nhảy qua hố, còn trên tầm ô đáp: chưa phải rơi.
+        GapJump jump = companion.getGapJump();
+        if (jump.isAirborne() && companion.getY() > jump.landingFloor() - 0.5) {
+            return;
+        }
         FallSafety.Landing landing = FallSafety.predict(companion, level, companion.blockPosition(), companion.fallDistance);
         if (landing.harmful() || landing.stuck()) {
             return; // dung nham, vực không đáy: đổ nước cũng không cứu được

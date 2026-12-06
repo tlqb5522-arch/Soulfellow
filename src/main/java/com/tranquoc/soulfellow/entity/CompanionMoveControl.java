@@ -10,12 +10,15 @@ import net.minecraft.world.entity.ai.control.MoveControl;
 // Mọi goal đi qua đây khi đặt điểm đến; tốc độ "chạy nhanh" bị hạ về mức đi thường.
 // A8b: đang bơi dưới nước (lặn hoặc bơi lên lấy hơi) thì đẩy thẳng về điểm đến theo cả 3 chiều,
 //      làm theo DrownedMoveControl của game, nhanh hơn chút cho gần người chơi bơi.
+// Beta 1: đang nhảy qua hố thì GapJump điều khiển như người chơi bấm phím.
+//      Đang bò thì chậm còn 30% như người chơi bò (mob tăng tốc theo bình phương tốc độ nên nhân căn bậc hai).
 public class CompanionMoveControl extends MoveControl<SoulfellowEntity> {
     // Hệ số tốc độ trên mức này coi là chạy nhanh (đi thường 1.0, áp sát đánh 1.2, chạy 1.4).
     public static final double SPRINT_THRESHOLD = 1.25;
     private static final double HUNGRY_MAX_SPEED = 1.2;
     private static final double SWIM_HORIZONTAL = 0.012;
     private static final double SWIM_VERTICAL = 0.06;
+    private static final float CRAWL_SPEED_SCALE = (float) Math.sqrt(0.3);
     private final SoulfellowEntity companion;
 
     public CompanionMoveControl(SoulfellowEntity companion) {
@@ -38,8 +41,14 @@ public class CompanionMoveControl extends MoveControl<SoulfellowEntity> {
 
     @Override
     public void tick() {
+        if (companion.getGapJump().drive(companion)) {
+            return;
+        }
         if (!companion.isSwimmingUnderwater()) {
             super.tick();
+            if (companion.isVisuallyCrawling() && companion.getSpeed() > 0.0F) {
+                companion.setSpeed(companion.getSpeed() * CRAWL_SPEED_SCALE);
+            }
             return;
         }
         if (this.operation != MoveControl.Operation.MOVE_TO || companion.getNavigation().isDone()) {

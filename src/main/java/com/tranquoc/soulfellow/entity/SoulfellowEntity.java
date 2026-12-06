@@ -323,6 +323,8 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
         // tuyết bột; còn lửa (16) và hoa hồng héo/nhũ đá (0) thì mob vẫn đi qua được.
         this.setPathfindingMalus(PathType.FIRE, -1.0F);
         this.setPathfindingMalus(PathType.DAMAGE_CAUTIOUS, 8.0F);
+        // Beta 1: bò qua khe thấp chậm hơn đi bộ nên tính đắt hơn chút.
+        this.setPathfindingMalus(com.tranquoc.soulfellow.ai.CompanionNodeEvaluator.CRAWL, 2.0F);
     }
 
     public static AttributeSupplier.Builder createAttributes() {
@@ -438,7 +440,66 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
     // Như Drowned: hình bơi theo cờ bơi (game chỉ xét tư thế SWIMMING, mob không tự đổi tư thế).
     @Override
     public boolean isVisuallySwimming() {
-        return this.isSwimming() && !this.isPassenger();
+        return (this.isSwimming() || this.hasPose(Pose.SWIMMING)) && !this.isPassenger();
+    }
+
+    // Beta 1: trên không như người chơi: điều khiển 0,02, đang chạy nhanh 0,026 (Player.getFlyingSpeed).
+    @Override
+    protected float getFlyingSpeed() {
+        return this.isSprinting() ? 0.026F : 0.02F;
+    }
+
+    private com.tranquoc.soulfellow.ai.GapJump gapJump;
+
+    // Tạo khi cần: tìm đường được tạo trong hàm dựng của Mob, trước các trường của com.
+    public com.tranquoc.soulfellow.ai.GapJump getGapJump() {
+        if (gapJump == null) {
+            gapJump = new com.tranquoc.soulfellow.ai.GapJump();
+        }
+        return gapJump;
+    }
+
+    // Beta 1: bò như người chơi (tư thế SWIMMING khi không ở dưới nước, thân 0,6 × 0,6).
+    // Sắp tới ô phải bò trên đường đi, hoặc đứng không vừa chỗ, thì nằm xuống; ra chỗ thoáng thì đứng dậy.
+    private void updateCrawlPose() {
+        Pose pose = this.getPose();
+        if (pose != Pose.STANDING && pose != Pose.SWIMMING) {
+            return;
+        }
+        boolean standFits = fitsPose(Pose.STANDING);
+        if (this.isPassenger() || this.isInWater()) {
+            if (pose == Pose.SWIMMING && standFits) {
+                this.setPose(Pose.STANDING);
+            }
+            return;
+        }
+        boolean want = !standFits || crawlAhead();
+        if (want && pose == Pose.STANDING && fitsPose(Pose.SWIMMING)) {
+            this.setPose(Pose.SWIMMING);
+        } else if (!want && pose == Pose.SWIMMING) {
+            this.setPose(Pose.STANDING);
+        }
+    }
+
+    private boolean fitsPose(Pose pose) {
+        return this.level().noCollision(this, this.getDimensions(pose).makeBoundingBox(this.position()).deflate(1.0E-7));
+    }
+
+    private boolean crawlAhead() {
+        net.minecraft.world.level.pathfinder.Path path = this.getNavigation().getPath();
+        if (path == null || path.isDone()) {
+            return false;
+        }
+        int start = Math.max(0, path.getNextNodeIndex() - 1);
+        int end = Math.min(path.getNodeCount(), path.getNextNodeIndex() + 2);
+        for (int i = start; i < end; i++) {
+            net.minecraft.world.level.pathfinder.Node node = path.getNode(i);
+            if (node.type == com.tranquoc.soulfellow.ai.CompanionNodeEvaluator.CRAWL
+                    && this.distanceToSqr(node.x + 0.5, node.y, node.z + 0.5) < 2.0 * 2.0) {
+                return true;
+            }
+        }
+        return false;
     }
 
     @Override
@@ -566,6 +627,9 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
         if (!this.level().isClientSide() && !quarantined && registryChecked) {
             if (!eating && !downedState.isDowned()) {
                 weaponSwitcher.tick();
+            }
+            if (!downedState.isDowned()) {
+                updateCrawlPose();
             }
             updateUseItemSlowdown();
             if (!downedState.isDowned() && this.level() instanceof ServerLevel clutchLevel) {
@@ -1804,6 +1868,9 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
     protected EntityDimensions getDefaultDimensions(Pose pose) {
         if (pose == Pose.SITTING) {
             return EntityDimensions.scalable(0.6F, 1.5F).withEyeHeight(1.2F);
+        }
+        if (pose == Pose.SWIMMING) {
+            return EntityDimensions.scalable(0.6F, 0.6F).withEyeHeight(0.4F); // bò, như người chơi
         }
         return super.getDefaultDimensions(pose);
     }

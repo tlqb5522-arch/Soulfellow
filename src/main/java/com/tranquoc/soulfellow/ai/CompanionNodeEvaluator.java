@@ -3,6 +3,9 @@ package com.tranquoc.soulfellow.ai;
 import com.tranquoc.soulfellow.entity.SoulfellowEntity;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.phys.shapes.VoxelShape;
 import net.minecraft.world.level.block.FenceGateBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.pathfinder.Node;
@@ -19,7 +22,82 @@ import org.jspecify.annotations.Nullable;
 //      Com xem như người chơi: dưới là nước, Kiện rơm, Khối slime, Mạng nhện... mà đáp xuống không mất quá
 //      lượng máu cho phép (SoulfellowEntity.fallDamageAllowance) thì vẫn nhảy được. Mỗi khối rơi cộng thêm chút chi phí
 //      để com vẫn chuộng đường đi bộ khi có.
+// Beta 1 (tìm đường mới): bò qua khe cao 1 khối (ô kiểu CRAWL, com đổi tư thế bò như người chơi),
+//      nhảy qua hố 1–3 khối (GapJump tính trước cú nhảy bằng vật lý người chơi).
 public class CompanionNodeEvaluator extends WalkNodeEvaluator {
+    // Ô phải bò. Đi bộ thường không dùng loại này nên mượn BREACH; com đặt chi phí riêng.
+    public static final PathType CRAWL = PathType.BREACH;
+    private static final float JUMP_COST = 1.0F;
+
+    @Override
+    public PathType getPathTypeOfMob(final PathfindingContext context, final int x, final int y, final int z, final Mob mob) {
+        PathType type = super.getPathTypeOfMob(context, x, y, z, mob);
+        // Đang đứng (thân cao 2 ô) mà ô trên đầu chặn: xem bò qua được không. Đang bò thì game đã tính thân 1 ô.
+        if (type == PathType.BLOCKED && mob instanceof SoulfellowEntity && this.entityHeight > 1 && canCrawlAt(context, x, y, z)) {
+            return CRAWL;
+        }
+        return type;
+    }
+
+    private boolean canCrawlAt(final PathfindingContext context, final int x, final int y, final int z) {
+        if (this.getPathType(context, x, y, z) != PathType.WALKABLE) {
+            return false;
+        }
+        BlockGetter level = context.level();
+        BlockPos pos = new BlockPos(x, y, z);
+        if (!level.getBlockState(pos).getCollisionShape(level, pos).isEmpty()) {
+            return false;
+        }
+        BlockPos up = pos.above();
+        VoxelShape head = level.getBlockState(up).getCollisionShape(level, up);
+        if (head.isEmpty()) {
+            return false;
+        }
+        double room = up.getY() + head.min(Direction.Axis.Y) - WalkNodeEvaluator.getFloorLevel(level, pos);
+        return room >= 0.6 + 1.0E-3; // thân lúc bò cao 0,6 như người chơi
+    }
+
+    @Override
+    public int getNeighbors(final Node[] neighbors, final Node pos) {
+        int count = super.getNeighbors(neighbors, pos);
+        if (!(this.mob instanceof SoulfellowEntity companion) || this.entityHeight <= 1) {
+            return count;
+        }
+        BlockGetter level = this.currentContext.level();
+        BlockPos from = new BlockPos(pos.x, pos.y, pos.z);
+        for (Direction dir : Direction.Plane.HORIZONTAL) {
+            if (!GapJump.isHole(level, from.relative(dir), from.getY())) {
+                continue;
+            }
+            boolean found = false;
+            for (int gap = 1; gap <= GapJump.MAX_GAP && !found && count < neighbors.length; gap++) {
+                if (gap > 1 && !GapJump.isHole(level, from.relative(dir, gap), from.getY())) {
+                    break;
+                }
+                for (int dy : GapJump.LANDING_DY) {
+                    BlockPos land = from.relative(dir, gap + 1).above(dy);
+                    PathType type = this.getCachedPathType(land.getX(), land.getY(), land.getZ());
+                    float malus = companion.getPathfindingMalus(type);
+                    if (malus < 0.0F || type == PathType.OPEN || type == CRAWL) {
+                        continue;
+                    }
+                    if (GapJump.planFor(companion, level, from, dir, gap, dy) == null) {
+                        continue;
+                    }
+                    Node node = this.getNode(land.getX(), land.getY(), land.getZ());
+                    if (node.closed) {
+                        continue;
+                    }
+                    node.type = type;
+                    node.costMalus = Math.max(node.costMalus, malus + JUMP_COST + 0.5F * gap);
+                    neighbors[count++] = node;
+                    found = true;
+                    break;
+                }
+            }
+        }
+        return count;
+    }
 
     @Override
     public PathType getPathType(final PathfindingContext context, final int x, final int y, final int z) {

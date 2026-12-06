@@ -14,6 +14,8 @@ import com.tranquoc.soulfellow.network.ModNetworking;
 import com.tranquoc.soulfellow.command.ChatCommands;
 import com.tranquoc.soulfellow.command.CompanionCommands;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
+import net.fabricmc.fabric.api.event.player.UseBlockCallback;
+import com.tranquoc.soulfellow.menu.FletchingMenu;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents;
 import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
@@ -39,6 +41,7 @@ public class Soulfellow implements ModInitializer {
 		CommandRegistrationCallback.EVENT.register(
 				(dispatcher, buildContext, selection) -> CompanionCommands.register(dispatcher));
 		ChatCommands.register();
+		UseBlockCallback.EVENT.register(FletchingMenu::onUseBlock); // Beta 1: giao diện Bàn làm tên
 
 		ServerEntityEvents.ENTITY_UNLOAD.register((entity, level) -> {
 			if (entity instanceof SoulfellowEntity companion) {
