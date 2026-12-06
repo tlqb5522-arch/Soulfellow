@@ -56,6 +56,7 @@ public class CompanionAreaGoal extends Goal {
     private static final int SIGN_LINE_CHARS = 15;
 
     private final SoulfellowEntity companion;
+    private final LogStripper stripper = new LogStripper();
     private int ticks;
     private int repath;
     private @Nullable BlockPos spot;
@@ -85,6 +86,7 @@ public class CompanionAreaGoal extends Goal {
     public void start() {
         ticks = 0;
         repath = 0;
+        stripper.reset();
         spot = null;
         bestDist = Double.MAX_VALUE;
         sinceProgress = 0;
@@ -147,6 +149,15 @@ public class CompanionAreaGoal extends Goal {
             }
         }
         ItemStack sign = findSign(hanging);
+        if (sign == null && hanging && !craftSign(level, true)
+                && CompanionCrafting.count(companion.getBag(), s -> s.is(Items.IRON_CHAIN)) >= 2) {
+            // Thiếu Gỗ đã bóc vỏ: bóc vỏ Khúc gỗ như người chơi rồi làm Biển treo.
+            LogStripper.Result r = stripper.step(companion, level, 6);
+            if (r == LogStripper.Result.RUNNING) {
+                return;
+            }
+            stripper.reset();
+        }
         if (sign == null && !craftSign(level, hanging)) {
             if (hanging) {
                 // Không làm được Biển treo: thử Biển thường cắm trên đất.

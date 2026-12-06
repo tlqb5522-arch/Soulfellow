@@ -2361,4 +2361,30 @@ public class SoulfellowGameTest {
                 "On land the Turtle Shell is just a weak helmet");
         helper.succeed();
     }
+
+    // ---------- Beta 1: tự chế đồ ----------
+
+    @GameTest
+    public void craftsIronToolsKeepingShieldIron(GameTestHelper helper) {
+        Player owner = helper.makeMockPlayer(GameType.SURVIVAL);
+        SoulfellowEntity c = ownedCompanion(helper, owner);
+        c.getBag().clearContent();
+        c.getBag().addItem(new ItemStack(Items.IRON_INGOT, 5));
+        c.getBag().addItem(new ItemStack(Items.STICK, 4));
+        c.getBag().addItem(new ItemStack(Items.CRAFTING_TABLE));
+        ItemStack made = com.tranquoc.soulfellow.entity.CompanionProgression.craftNext(c, helper.getLevel());
+        helper.assertTrue(made.isEmpty(), "5 Iron is not enough: 4 are kept for Shield and Bucket");
+        c.getBag().addItem(new ItemStack(Items.IRON_INGOT, 2));
+        made = com.tranquoc.soulfellow.entity.CompanionProgression.craftNext(c, helper.getLevel());
+        helper.assertTrue(made.is(Items.IRON_PICKAXE), "Iron Pickaxe first, got " + made);
+        helper.succeed();
+    }
+
+    @GameTest
+    public void strippedLogNames(GameTestHelper helper) {
+        helper.assertTrue(com.tranquoc.soulfellow.ai.LogStripper.strippedOf(Blocks.OAK_LOG) == Blocks.STRIPPED_OAK_LOG, "Oak Log");
+        helper.assertTrue(com.tranquoc.soulfellow.ai.LogStripper.strippedOf(Blocks.CRIMSON_STEM) == Blocks.STRIPPED_CRIMSON_STEM, "Crimson Stem");
+        helper.assertTrue(com.tranquoc.soulfellow.ai.LogStripper.strippedOf(Blocks.STONE) == null, "Stone can't be stripped");
+        helper.succeed();
+    }
 }

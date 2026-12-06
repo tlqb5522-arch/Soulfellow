@@ -404,7 +404,67 @@ public final class CompanionProgression {
                 && !(made = craft(companion, level, "M M M ", 3, 2, IRON, null, s -> s.is(Items.BUCKET))).isEmpty()) {
             return made;
         }
+        // Beta 1: công cụ Sắt rồi Kim cương cho chính com (giáp thì để Thợ rèn giáp ở nhà làm).
+        // Luôn chừa Sắt cho Khiên (1) và Xô (3) nếu còn thiếu.
+        if (!(made = craftToolUpgrades(companion, level)).isEmpty()) {
+            return made;
+        }
+        // Beta 1: luôn giữ 1 Thuyền (chống rơi, theo chủ qua sông biển) khi gỗ còn dư.
+        if (countBoats(companion) == 0 && woodAvailable(companion) - planksForTools(companion) >= 5
+                && !(made = craft(companion, level, "M MMMM", 3, 2, PLANK, null,
+                        st -> st.getItem() instanceof net.minecraft.world.item.BoatItem)).isEmpty()) {
+            return made;
+        }
         return ItemStack.EMPTY;
+    }
+
+    private static int countBoats(SoulfellowEntity companion) {
+        return count(companion, st -> st.getItem() instanceof net.minecraft.world.item.BoatItem);
+    }
+
+    private static final Predicate<ItemStack> DIAMOND = st -> st.is(Items.DIAMOND);
+
+    private static ItemStack craftToolUpgrades(SoulfellowEntity companion, ServerLevel level) {
+        int reserve = (hasShield(companion) ? 0 : 1) + (hasBucket(companion) ? 0 : 3);
+        ItemStack made;
+        Object[][] tiers = {
+                {IRON, Items.IRON_PICKAXE, Items.IRON_SWORD, Items.IRON_AXE, reserve},
+                {DIAMOND, Items.DIAMOND_PICKAXE, Items.DIAMOND_SWORD, Items.DIAMOND_AXE, 0}};
+        for (Object[] tier : tiers) {
+            @SuppressWarnings("unchecked")
+            Predicate<ItemStack> mat = (Predicate<ItemStack>) tier[0];
+            int keep = (int) tier[4];
+            if (!hasAtLeast(companion, ItemTags.PICKAXES, (Item) tier[1]) && count(companion, mat) >= 3 + keep
+                    && !(made = craft(companion, level, "MMM S  S ", 3, 3, mat, null, st -> st.is((Item) tier[1]))).isEmpty()) {
+                return made;
+            }
+            if (!hasAtLeast(companion, ItemTags.SWORDS, (Item) tier[2]) && count(companion, mat) >= 2 + keep
+                    && !(made = craft(companion, level, "MMS", 1, 3, mat, null, st -> st.is((Item) tier[2]))).isEmpty()) {
+                return made;
+            }
+            if (!hasAtLeast(companion, ItemTags.AXES, (Item) tier[3]) && count(companion, mat) >= 3 + keep
+                    && !(made = craft(companion, level, "MMMS S", 2, 3, mat, null, st -> st.is((Item) tier[3]))).isEmpty()) {
+                return made;
+            }
+        }
+        return ItemStack.EMPTY;
+    }
+
+    // Đã có công cụ loại này tốt bằng món mẫu chưa (cuốc, rìu so tốc độ đào; kiếm so sát thương).
+    private static boolean hasAtLeast(SoulfellowEntity companion, net.minecraft.tags.TagKey<Item> tag, Item reference) {
+        ItemStack ref = new ItemStack(reference);
+        for (ItemStack stack : allItems(companion)) {
+            if (!stack.is(tag)) {
+                continue;
+            }
+            boolean good = tag == ItemTags.SWORDS ? attackBonus(stack) >= attackBonus(ref) - 1.0E-3
+                    : stack.getDestroySpeed(tag == ItemTags.AXES ? LOG : STONE_BLOCK)
+                            >= ref.getDestroySpeed(tag == ItemTags.AXES ? LOG : STONE_BLOCK) - 1.0E-3;
+            if (good) {
+                return true;
+            }
+        }
+        return false;
     }
 
     public static int torchCount(SoulfellowEntity companion) {
