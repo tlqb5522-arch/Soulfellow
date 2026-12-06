@@ -62,8 +62,17 @@ public class SoulfellowRenderer
         }
         // Nhiều com cùng chủ: ghi vai trò cạnh tên, ví dụ "Alex [Thợ mỏ]".
         if (state.nameTag != null) {
-            state.nameTag = withRole(state.nameTag, entity.getShownRole());
+            state.nameTag = withTitle(state.nameTag, entity.getShownTitleKey());
         }
+    }
+
+    // Beta 1: ở nhà ghi nghề (Đầu bếp...), đi xa ghi vai trò (Thợ mỏ...).
+    public static Component withTitle(Component name, String titleKey) {
+        if (titleKey == null) {
+            return name;
+        }
+        return Component.empty().append(name).append(Component.literal(" [")
+                .append(Component.translatable(titleKey)).append("]").withStyle(ChatFormatting.GRAY));
     }
 
     public static Component withRole(Component name, CompanionRole role) {

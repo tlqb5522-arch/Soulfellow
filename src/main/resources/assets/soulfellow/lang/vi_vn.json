@@ -357,5 +357,12 @@
   "soulfellow.job.assign.farmer": "Được, mình làm Nông dân. Có Thùng ủ phân là mình nhận.",
   "soulfellow.job.assign.armorer": "Được, mình làm Thợ rèn giáp. Có Lò luyện kim là mình nhận.",
   "soulfellow.job.assign.fletcher": "Được, mình làm Thợ làm tên. Có Bàn làm tên là mình nhận.",
-  "soulfellow.job.assign.none": "Được, mình thôi nghề."
+  "soulfellow.job.assign.none": "Được, mình thôi nghề.",
+  "soulfellow.profession.cook": "Đầu bếp",
+  "soulfellow.profession.farmer": "Nông dân",
+  "soulfellow.profession.armorer": "Thợ rèn giáp",
+  "soulfellow.profession.fletcher": "Thợ làm tên",
+  "soulfellow.loot.found": "Có rương kìa! (%s, %s, %s)",
+  "soulfellow.death.returned": "Đồ của bạn đây, mình giữ hộ hết rồi.",
+  "soulfellow.job.armor_given": "Mình làm giáp Sắt cho %s rồi."
 }

@@ -181,7 +181,10 @@ public class CompanionJobGoal extends Goal {
         companion.swing(InteractionHand.MAIN_HAND, SwingAnimation.DEFAULT, false);
         switch (companion.getProfession()) {
             case COOK -> serviceFurnace(level, target, RAW_FOOD, true);
-            case ARMORER -> serviceFurnace(level, target, RAW_METAL, false);
+            case ARMORER -> {
+                serviceFurnace(level, target, RAW_METAL, false);
+                makeArmor(level);
+            }
             case FLETCHER -> fletch(level);
             case FARMER -> {
                 farm(level, target);
@@ -200,9 +203,10 @@ public class CompanionJobGoal extends Goal {
     private boolean hasWork(ServerLevel level, CompanionProfession job, BlockPos site) {
         return switch (job) {
             case COOK -> furnaceWork(level, site, RAW_FOOD);
-            case ARMORER -> furnaceWork(level, site, RAW_METAL);
-            case FLETCHER -> count(s -> s.is(Items.FLINT)) > 0 && count(s -> s.is(Items.STICK)) > 0
-                    && count(s -> s.is(Items.FEATHER)) > 0;
+            case ARMORER -> furnaceWork(level, site, RAW_METAL) || armorWanted(level) != null;
+            case FLETCHER -> (count(s -> s.is(Items.FLINT)) > 0 && count(s -> s.is(Items.STICK)) > 0
+                    && count(s -> s.is(Items.FEATHER)) > 0)
+                    || (count(s -> s.is(Items.GLOWSTONE_DUST)) >= 4 && count(s -> s.is(Items.ARROW)) > 0);
             default -> false;
         };
     }
@@ -329,6 +333,69 @@ public class CompanionJobGoal extends Goal {
             CompanionCrafting.give(companion, new ItemStack(Items.ARROW, 8));
             level.playSound(null, target, SoundEvents.UI_LOOM_TAKE_RESULT, SoundSource.BLOCKS, 0.5F, 1.2F);
         }
+        // Mũi tên phát sáng: 4 Bụi đá phát sáng + 1 Mũi tên → 2, giữ lại ít nhất 16 Mũi tên thường.
+        for (int n = 0; n < 4 && count(s -> s.is(Items.GLOWSTONE_DUST)) >= 4 && count(s -> s.is(Items.ARROW)) > 16; n++) {
+            CompanionCrafting.take(bag, s -> s.is(Items.GLOWSTONE_DUST), 4);
+            CompanionCrafting.take(bag, s -> s.is(Items.ARROW), 1);
+            CompanionCrafting.give(companion, new ItemStack(Items.SPECTRAL_ARROW, 2));
+        }
+    }
+
+    // ---------- Thợ rèn giáp: làm giáp Sắt cho com trong nhà còn giáp kém (da, vàng, xích, đồng, trống) ----------
+
+    private record ArmorJob(SoulfellowEntity wearer, net.minecraft.world.entity.EquipmentSlot slot, Item item, String pattern,
+                            int height, int iron) {}
+
+    private ArmorJob armorWanted(ServerLevel level) {
+        int iron = count(s -> s.is(Items.IRON_INGOT));
+        for (SoulfellowEntity mate : level.getEntitiesOfClass(SoulfellowEntity.class, companion.getBoundingBox().inflate(24.0),
+                m -> m.getOwnerUuid() != null && m.getOwnerUuid().equals(companion.getOwnerUuid()))) {
+            ArmorJob[] jobs = {
+                    new ArmorJob(mate, net.minecraft.world.entity.EquipmentSlot.CHEST, Items.IRON_CHESTPLATE, "I IIIIIII", 3, 8),
+                    new ArmorJob(mate, net.minecraft.world.entity.EquipmentSlot.LEGS, Items.IRON_LEGGINGS, "IIII II I", 3, 7),
+                    new ArmorJob(mate, net.minecraft.world.entity.EquipmentSlot.HEAD, Items.IRON_HELMET, "IIII I", 2, 5),
+                    new ArmorJob(mate, net.minecraft.world.entity.EquipmentSlot.FEET, Items.IRON_BOOTS, "I II I", 2, 4)};
+            for (ArmorJob job : jobs) {
+                if (iron >= job.iron() + 4 && weakArmor(mate.getItemBySlot(job.slot()))
+                        && CompanionCrafting.findStack(mate.getBag(), s -> s.is(job.item())) == null) {
+                    return job;
+                }
+            }
+        }
+        return null;
+    }
+
+    private static boolean weakArmor(ItemStack worn) {
+        if (worn.isEmpty()) {
+            return true;
+        }
+        String id = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(worn.getItem()).getPath();
+        return id.startsWith("leather_") || id.startsWith("golden_") || id.startsWith("chainmail_") || id.startsWith("copper_");
+    }
+
+    // Làm một món giáp Sắt (cần Bàn chế tạo, giữ lại 4 thỏi), đưa cho com cần (đứng gần thì trao tay, xa thì để trong túi mình).
+    private void makeArmor(ServerLevel level) {
+        ArmorJob job = armorWanted(level);
+        if (job == null || !CompanionCrafting.ensureTable(companion, level)) {
+            return;
+        }
+        java.util.List<ItemStack> grid = new java.util.ArrayList<>();
+        for (char c : job.pattern().toCharArray()) {
+            grid.add(c == 'I' ? new ItemStack(Items.IRON_INGOT) : ItemStack.EMPTY);
+        }
+        ItemStack result = CompanionCrafting.result(level, 3, job.height(), grid);
+        if (!result.is(job.item()) || !CompanionCrafting.take(companion.getBag(), s -> s.is(Items.IRON_INGOT), job.iron())) {
+            return;
+        }
+        SoulfellowEntity mate = job.wearer();
+        if (mate != companion && mate.distanceTo(companion) <= 6.0) {
+            CompanionCrafting.give(mate, result);
+            mate.autoEquip(false);
+            companion.tellOwner(Component.translatable("soulfellow.job.armor_given", mate.getName()));
+        } else {
+            CompanionCrafting.give(companion, result);
+            companion.autoEquip(false);
+        }
     }
 
     // ---------- Ruộng ----------
@@ -377,6 +444,11 @@ public class CompanionJobGoal extends Goal {
             if (seed != null && CompanionCrafting.take(companion.getBag(), s -> s.is(seed), 1)) {
                 level.setBlockAndUpdate(pos, crop.defaultBlockState());
                 level.playSound(null, pos, SoundEvents.CROP_PLANTED, SoundSource.BLOCKS, 1.0F, 1.0F);
+                // Có Bột xương thì bón luôn cho mau lớn (như người chơi).
+                ItemStack meal = CompanionCrafting.findStack(companion.getBag(), s -> s.is(Items.BONE_MEAL));
+                if (meal != null) {
+                    net.minecraft.world.item.BoneMealItem.growCrop(meal, level, pos);
+                }
                 return;
             }
         }

@@ -127,8 +127,8 @@ public final class CompanionHud {
         int left = right - ROW_WIDTH;
 
         // Dòng tên, căn phải; trạng thái đứng trước tên.
-        Component name = com.tranquoc.soulfellow.client.render.SoulfellowRenderer.withRole(companion.getDisplayName(),
-                companion.getShownRole());
+        Component name = com.tranquoc.soulfellow.client.render.SoulfellowRenderer.withTitle(companion.getDisplayName(),
+                companion.getShownTitleKey());
         int nameX = right - font.width(name);
         graphics.text(font, name, nameX, y, WHITE);
         Component status = null;

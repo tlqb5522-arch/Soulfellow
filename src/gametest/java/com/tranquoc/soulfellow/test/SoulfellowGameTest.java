@@ -2195,4 +2195,18 @@ public class SoulfellowGameTest {
                 && copy.isProfessionManual() && site.equals(copy.getJobSite()), "Profession and job site survive saving");
         helper.succeed();
     }
+
+    @GameTest
+    public void ownerStashMergesAndSaves(GameTestHelper helper) {
+        Player owner = helper.makeMockPlayer(GameType.SURVIVAL);
+        SoulfellowEntity c = ownedCompanion(helper, owner);
+        c.stashOwnerItem(new ItemStack(Items.DIAMOND, 10));
+        c.stashOwnerItem(new ItemStack(Items.DIAMOND, 5));
+        c.stashOwnerItem(new ItemStack(Items.IRON_SWORD));
+        helper.assertTrue(c.getOwnerStash().size() == 2 && c.getOwnerStash().get(0).getCount() == 15,
+                "Owner's dropped items are kept together");
+        SoulfellowEntity copy = loadCopy(helper, save(helper, c));
+        helper.assertTrue(copy.getOwnerStash().size() == 2, "Kept items survive saving");
+        helper.succeed();
+    }
 }

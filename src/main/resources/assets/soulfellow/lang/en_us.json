@@ -397,5 +397,12 @@
   "soulfellow.job.assign.farmer": "Sure, I'll be the Farmer. I'll take a Composter.",
   "soulfellow.job.assign.armorer": "Sure, I'll be the Armorer. I'll take a Blast Furnace.",
   "soulfellow.job.assign.fletcher": "Sure, I'll be the Fletcher. I'll take a Fletching Table.",
-  "soulfellow.job.assign.none": "Sure, I'll drop my job."
+  "soulfellow.job.assign.none": "Sure, I'll drop my job.",
+  "soulfellow.profession.cook": "Cook",
+  "soulfellow.profession.farmer": "Farmer",
+  "soulfellow.profession.armorer": "Armorer",
+  "soulfellow.profession.fletcher": "Fletcher",
+  "soulfellow.loot.found": "A chest over there! (%s, %s, %s)",
+  "soulfellow.death.returned": "Here are your things. I kept them all safe.",
+  "soulfellow.job.armor_given": "I made iron armor for %s."
 }

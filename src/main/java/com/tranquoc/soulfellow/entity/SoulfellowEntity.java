@@ -208,6 +208,14 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
     private CompanionProfession profession = CompanionProfession.NONE;
     private boolean professionManual;
     private BlockPos jobSite;
+    // Beta 1: chủ chết: chỗ chết, lúc chết (giờ game), đồ giữ hộ.
+    private net.minecraft.core.GlobalPos ownerDeathPos;
+    private long ownerDeathTime;
+    private final java.util.List<ItemStack> ownerStash = new java.util.ArrayList<>();
+    // Beta 1: theo chủ qua cổng, lên phương tiện, rương loot.
+    private final com.tranquoc.soulfellow.ai.CompanionTravel travel = new com.tranquoc.soulfellow.ai.CompanionTravel(this);
+    private static final EntityDataAccessor<Byte> DATA_PROFESSION =
+            SynchedEntityData.defineId(SoulfellowEntity.class, EntityDataSerializers.BYTE);
     // A2c: đinh ba đang bay (Loyalty). Đinh ba về tới nơi thì game xóa nó; Companion cầm lại bản lưu này.
     private ItemStack thrownTrident = ItemStack.EMPTY;
     private ThrownTrident thrownTridentEntity;
@@ -447,6 +455,7 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
         entityData.define(DATA_DOWNED_SECONDS, 0);
         entityData.define(DATA_RISE, 0);
         entityData.define(DATA_ROLE, (byte) 0);
+        entityData.define(DATA_PROFESSION, (byte) 0);
     }
 
     @Override
@@ -509,6 +518,7 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
         // Làm việc khi chủ ở gần (chặt cây, đào đá, chế đồ). Sau cắm trại / nhặt đồ để các việc đó được xét trước.
         workGoal = new CompanionWorkGoal(this);
         // Beta 1: ở nhà, túi gần đầy / lâu chưa cất: đem đồ không dùng cất vào rương theo nhãn biển.
+        this.goalSelector.addGoal(2, new com.tranquoc.soulfellow.ai.CompanionOwnerDeathGoal(this)); // Beta 1: giữ hộ đồ chủ
         this.goalSelector.addGoal(2, new com.tranquoc.soulfellow.ai.CompanionJobGoal(this)); // Beta 1: nghề ở nhà
         this.goalSelector.addGoal(2, new com.tranquoc.soulfellow.ai.CompanionStoreGoal(this));
         this.goalSelector.addGoal(2, workGoal);
@@ -609,6 +619,7 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
             throwableControl.tick();
             if (this.level() instanceof ServerLevel clutchLevel) {
                 clutch.tick(clutchLevel);
+                travel.tick(clutchLevel); // Beta 1: theo chủ qua cổng, lên phương tiện
             }
             // /companion debug: mỗi giây gửi trạng thái lên thanh action bar của chủ.
             if (this.tickCount % 20 == 0 && ownerUuid != null && CompanionCommands.isDebugging(ownerUuid)) {
@@ -643,6 +654,12 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
                 if (this.level() instanceof ServerLevel homeLevel && ownerUuid != null) {
                     com.tranquoc.soulfellow.ai.CompanionHome.tickSecond(this, homeLevel); // Beta 1: căn cứ
                     com.tranquoc.soulfellow.ai.CompanionJobGoal.tickClaim(this, homeLevel); // Beta 1: nhận khối nghề
+                    com.tranquoc.soulfellow.ai.CompanionOwnerDeathGoal.tickOwner(this, homeLevel); // chủ chết: giữ hộ đồ
+                    travel.tickLoot(homeLevel); // rương loot
+                    int shownJob = isAtHome() && profession != CompanionProfession.NONE ? profession.ordinal() : 0;
+                    if (this.entityData.get(DATA_PROFESSION) != shownJob) {
+                        this.entityData.set(DATA_PROFESSION, (byte) shownJob);
+                    }
                 }
                 if (this.level() instanceof ServerLevel serverLevel) {
                     tickCamp(serverLevel);
@@ -2236,6 +2253,32 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
         this.professionManual = manual;
     }
     public BlockPos getJobSite() { return jobSite; }
+    // Nghề ghi cạnh tên khi ở nhà (thay vai trò đi xa); null nếu không có.
+    public String getShownTitleKey() {
+        int p = this.entityData.get(DATA_PROFESSION);
+        if (p > 0 && p < CompanionProfession.values().length) {
+            return "soulfellow.profession." + CompanionProfession.values()[p].key();
+        }
+        CompanionRole shown = getShownRole();
+        return shown == CompanionRole.NONE ? null : shown.key();
+    }
+    public net.minecraft.core.GlobalPos getOwnerDeathPos() { return ownerDeathPos; }
+    public void setOwnerDeathPos(net.minecraft.core.GlobalPos pos) { this.ownerDeathPos = pos; }
+    public long getOwnerDeathTime() { return ownerDeathTime; }
+    public void setOwnerDeathTime(long time) { this.ownerDeathTime = time; }
+    public java.util.List<ItemStack> getOwnerStash() { return ownerStash; }
+    public void stashOwnerItem(ItemStack stack) {
+        for (ItemStack in : ownerStash) {
+            if (ItemStack.isSameItemSameComponents(in, stack) && in.getCount() < in.getMaxStackSize()) {
+                int move = Math.min(stack.getCount(), in.getMaxStackSize() - in.getCount());
+                in.grow(move);
+                stack.shrink(move);
+            }
+        }
+        if (!stack.isEmpty()) {
+            ownerStash.add(stack);
+        }
+    }
     public void setJobSite(BlockPos site) { this.jobSite = site; }
     public WeaponSwitcher getWeaponSwitcher() { return weaponSwitcher; }
 
@@ -2554,6 +2597,9 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
         output.putString("Profession", profession.name());
         output.putBoolean("ProfessionManual", professionManual);
         output.storeNullable("JobSite", BlockPos.CODEC, jobSite);
+        output.storeNullable("OwnerDeath", net.minecraft.core.GlobalPos.CODEC, ownerDeathPos);
+        output.putLong("OwnerDeathTime", ownerDeathTime);
+        output.store("OwnerStash", ItemStack.CODEC.listOf(), ownerStash);
         output.putInt("AnnouncedUnlock", announcedUnlock);
         bond.save(output);
         memories.save(output);
@@ -2633,6 +2679,10 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
         profession = CompanionProfession.byName(input.getStringOr("Profession", "NONE"));
         professionManual = input.getBooleanOr("ProfessionManual", false);
         jobSite = input.read("JobSite", BlockPos.CODEC).orElse(null);
+        ownerDeathPos = input.read("OwnerDeath", net.minecraft.core.GlobalPos.CODEC).orElse(null);
+        ownerDeathTime = input.getLongOr("OwnerDeathTime", 0L);
+        ownerStash.clear();
+        input.read("OwnerStash", ItemStack.CODEC.listOf()).ifPresent(ownerStash::addAll);
         announcedUnlock = input.getIntOr("AnnouncedUnlock", 0);
         bond.load(input);
         memories.load(input);
