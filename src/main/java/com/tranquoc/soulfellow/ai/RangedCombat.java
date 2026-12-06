@@ -73,6 +73,10 @@ public final class RangedCombat {
         if (isTrident(weapon)) {
             return isThrowableTrident(companion, weapon);
         }
+        // Beta 1: dưới nước tên bắn cung đi chậm và rơi nhanh: như người chơi thì không dùng cung (nỏ, đinh ba vẫn dùng).
+        if (isBow(weapon) && companion.isUnderWater()) {
+            return false;
+        }
         return isRangedWeapon(weapon) && hasAmmo(companion, weapon);
     }
 

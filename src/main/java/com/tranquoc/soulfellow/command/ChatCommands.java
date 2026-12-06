@@ -31,7 +31,7 @@ public final class ChatCommands {
 
     public enum Intent { FOLLOW, STAY, AGGRESSIVE, DEFENSIVE, HUNGER, CAMP, SHELTER, WORK, WORK_STOP,
         ROLE_MINER, ROLE_BUILDER, ROLE_GUARD, ROLE_AUTO, HOME_SET, HOME_CANCEL,
-        JOB_COOK, JOB_FARMER, JOB_ARMORER, JOB_FLETCHER, JOB_NONE, UNKNOWN }
+        JOB_COOK, JOB_FARMER, JOB_ARMORER, JOB_FLETCHER, JOB_NONE, MONUMENT, UNKNOWN }
 
     // Tên gọi chung cho mọi com của chủ.
     private static final String[] GENERIC_NAMES = {"com", "companion"};
@@ -61,6 +61,8 @@ public final class ChatCommands {
     private static final String[] JOB_FARMER = {"nong dan", "lam ruong", "farmer"};
     private static final String[] JOB_ARMORER = {"tho ren", "ren giap", "armorer", "smith"};
     private static final String[] JOB_FLETCHER = {"tho lam ten", "lam ten", "lam mui ten", "fletcher"};
+    // Beta 1: đi Đền đại dương → com đề nghị bắt Kỳ nhông trước.
+    private static final String[] MONUMENT = {"den dai duong", "den duoi bien", "ocean monument", "monument", "danh guardian"};
     private static final String[] HUNGER = {"doi khong", "doi chua", "co doi", "an gi chua", "hungry"};
     private static final String[] DEFENSIVE = {"phong thu", "dung danh", "defend", "defensive", "dont attack", "don t attack"};
     private static final String[] AGGRESSIVE = {"tan cong", "danh di", "danh het", "attack", "aggressive", "fight"};
@@ -270,6 +272,7 @@ public final class ChatCommands {
         if (containsAny(padded, JOB_ARMORER)) return Intent.JOB_ARMORER;
         if (containsAny(padded, JOB_FARMER)) return Intent.JOB_FARMER;
         if (containsAny(padded, JOB_COOK)) return Intent.JOB_COOK;
+        if (containsAny(padded, MONUMENT)) return Intent.MONUMENT;
         if (containsAny(padded, HUNGER)) return Intent.HUNGER;
         if (containsAny(padded, ROLE_AUTO)) return Intent.ROLE_AUTO;
         if (containsAny(padded, ROLE_GUARD)) return Intent.ROLE_GUARD;
@@ -365,6 +368,12 @@ public final class ChatCommands {
             case JOB_FLETCHER -> assignJob(companion, com.tranquoc.soulfellow.entity.CompanionProfession.FLETCHER);
             case JOB_NONE -> assignJob(companion, com.tranquoc.soulfellow.entity.CompanionProfession.NONE);
             case HUNGER -> companion.tellOwner(Component.translatable(hungerKey(companion.getHunger().getFoodLevel())));
+            case MONUMENT -> {
+                companion.getUnderwaterGear().setWantsAxolotls(true);
+                boolean bucket = com.tranquoc.soulfellow.entity.CompanionCrafting.count(companion.getBag(),
+                        s -> s.is(net.minecraft.world.item.Items.WATER_BUCKET) || s.is(net.minecraft.world.item.Items.AXOLOTL_BUCKET)) > 0;
+                companion.tellOwner(Component.translatable(bucket ? "soulfellow.water.monument" : "soulfellow.water.monument_no_bucket"));
+            }
             case UNKNOWN -> companion.tellOwner(Component.translatable("soulfellow.chat.reply.unknown"));
         }
     }

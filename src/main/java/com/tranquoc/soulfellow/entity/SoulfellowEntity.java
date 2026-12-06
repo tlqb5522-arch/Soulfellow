@@ -536,6 +536,7 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
         this.goalSelector.addGoal(0, coverGoal);
         // A3a: tránh creeper đang rít — ưu tiên trên mọi goal di chuyển khác.
         this.goalSelector.addGoal(-1, new CompanionAvoidCreeperGoal(this));
+        this.goalSelector.addGoal(-1, new com.tranquoc.soulfellow.ai.CompanionLaserDodgeGoal(this)); // Beta 1: né tia Guardian
         // A6c: gặp Warden thì lùi xa, không đánh.
         this.goalSelector.addGoal(-1, new CompanionAvoidWardenGoal(this));
         // A2d: lao giáo ưu tiên hơn cận chiến (được chen ngang khi đủ đà).
@@ -561,6 +562,7 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
         this.bridgeGoal = new com.tranquoc.soulfellow.ai.CompanionBridgeGoal(this);
         this.goalSelector.addGoal(2, bridgeGoal);
         this.goalSelector.addGoal(2, new com.tranquoc.soulfellow.ai.CompanionAreaGoal(this)); // Beta 1: cắm biển khu vực, dẫn đường
+        this.goalSelector.addGoal(2, new com.tranquoc.soulfellow.ai.CompanionAxolotlGoal(this)); // Beta 1: bắt Kỳ nhông đi đền
         // Đánh xong, quanh đây hết quái: đi nhặt đồ rơi (chiến lợi phẩm, đồ dùng được).
         this.goalSelector.addGoal(2, new CompanionCollectLootGoal(this));
         this.goalSelector.addGoal(2, new CompanionGiveLootGoal(this)); // trả đồ thừa cho chủ
@@ -584,6 +586,7 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
         this.goalSelector.addGoal(2, new com.tranquoc.soulfellow.ai.CompanionJobGoal(this)); // Beta 1: nghề ở nhà
         this.goalSelector.addGoal(2, new com.tranquoc.soulfellow.ai.CompanionStoreGoal(this));
         this.goalSelector.addGoal(2, workGoal);
+        this.goalSelector.addGoal(2, new com.tranquoc.soulfellow.ai.CompanionSitGoal(this)); // Beta 1: ngồi Đệm lúc rảnh
         this.goalSelector.addGoal(3, new CompanionFollowGoal(this, 1.0, 6.0F, 3.0F));
         this.goalSelector.addGoal(4, new LookAtPlayerGoal(this, Player.class, 8.0F));
         this.goalSelector.addGoal(5, new RandomLookAroundGoal(this));
@@ -670,6 +673,9 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
             if (this.isAlive() && ownerUuid != null && this.level() instanceof ServerLevel serverLevel) {
                 pickUpNearbyItems(serverLevel);
                 collectExperience(serverLevel);
+                if (!downedState.isDowned()) {
+                    getUnderwaterGear().tick(serverLevel); // Beta 1: đồ lặn, thuốc thở, Drowned đinh ba, thả Kỳ nhông
+                }
                 if (this.tickCount % 20 == 0 && !eating && !this.isUsingItem()) {
                     autoEquip();
                 }
@@ -2081,15 +2087,30 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
     }
 
     // Beta 1: ủng có Rơi nhẹ được ưu tiên: mỗi cấp tính như 0,5 điểm giáp. Ô khác so như mob thường.
+    // Beta 1 (dưới nước): đang lặn thì Mũ rùa, mũ Hô hấp / Thủy chiến, ủng Lướt nước sâu được cộng điểm (UnderwaterGear).
     private boolean betterArmor(ItemStack candidate, ItemStack current, EquipmentSlot slot) {
-        if (slot == EquipmentSlot.FEET) {
-            double c = armorValue(candidate, slot) + 0.5 * featherFalling(candidate);
-            double b = current.isEmpty() ? -1.0 : armorValue(current, slot) + 0.5 * featherFalling(current);
+        if (slot == EquipmentSlot.FEET || slot == EquipmentSlot.HEAD) {
+            double c = armorValue(candidate, slot) + gearBonus(candidate, slot);
+            double b = current.isEmpty() ? -1.0 : armorValue(current, slot) + gearBonus(current, slot);
             if (Math.abs(c - b) > 1.0E-3) {
                 return c > b;
             }
         }
         return this.canReplaceCurrentItem(candidate, current, slot);
+    }
+
+    private double gearBonus(ItemStack stack, EquipmentSlot slot) {
+        double bonus = getUnderwaterGear().waterBonus(stack, slot);
+        return slot == EquipmentSlot.FEET ? bonus + 0.5 * featherFalling(stack) : bonus;
+    }
+
+    private com.tranquoc.soulfellow.ai.UnderwaterGear underwaterGear;
+
+    public com.tranquoc.soulfellow.ai.UnderwaterGear getUnderwaterGear() {
+        if (underwaterGear == null) {
+            underwaterGear = new com.tranquoc.soulfellow.ai.UnderwaterGear(this);
+        }
+        return underwaterGear;
     }
 
     private int featherFalling(ItemStack stack) {

@@ -379,5 +379,10 @@
   "soulfellow.area.lead.wait": "Nhanh lên, theo mình nào!",
   "soulfellow.area.lead.arrived": "Tới %s rồi!",
   "soulfellow.area.lead.other_dim": "Khu %s ở thế giới khác, mình không dẫn được.",
-  "soulfellow.area.lead.lost": "Mình không tìm được đường tới %s."
+  "soulfellow.area.lead.lost": "Mình không tìm được đường tới %s.",
+  "soulfellow.water.monument": "Đi Đền đại dương thì bắt Kỳ nhông trước nhé! Kỳ nhông đánh Guardian và giúp bạn hồi máu. Thấy Kỳ nhông là mình bắt vào xô.",
+  "soulfellow.water.monument_no_bucket": "Đi Đền đại dương thì nên bắt Kỳ nhông trước, nhưng mình cần Xô nước để bắt.",
+  "soulfellow.water.axolotl_caught": "Bắt được Kỳ nhông rồi! (%s/%s)",
+  "soulfellow.water.axolotl_released": "Thả Kỳ nhông ra đánh Guardian nào!",
+  "soulfellow.water.turtle_helmet": "Mình làm được Mũ rùa rồi, lặn lâu hơn chút."
 }

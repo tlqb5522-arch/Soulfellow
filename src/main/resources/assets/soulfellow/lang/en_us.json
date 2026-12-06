@@ -419,5 +419,10 @@
   "soulfellow.area.lead.wait": "Come on, follow me!",
   "soulfellow.area.lead.arrived": "Here's %s!",
   "soulfellow.area.lead.other_dim": "%s is in another dimension, I can't lead you there.",
-  "soulfellow.area.lead.lost": "I can't find the way to %s."
+  "soulfellow.area.lead.lost": "I can't find the way to %s.",
+  "soulfellow.water.monument": "Before the Ocean Monument, let's catch some Axolotls! They fight Guardians and help you heal. I'll scoop any I see.",
+  "soulfellow.water.monument_no_bucket": "We should catch Axolotls before the Ocean Monument, but I need a Water Bucket.",
+  "soulfellow.water.axolotl_caught": "Got an Axolotl! (%s/%s)",
+  "soulfellow.water.axolotl_released": "Go get the Guardians, Axolotls!",
+  "soulfellow.water.turtle_helmet": "I made a Turtle Shell, I can stay under a bit longer."
 }

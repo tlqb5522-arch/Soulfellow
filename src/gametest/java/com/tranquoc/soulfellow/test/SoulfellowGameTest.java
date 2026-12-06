@@ -2331,4 +2331,34 @@ public class SoulfellowGameTest {
         helper.assertTrue(areas.find(UUID.randomUUID(), "mo sat") == null, "Other players don't share areas");
         helper.succeed();
     }
+
+    // ---------- Beta 1: dưới nước nâng cao ----------
+
+    @GameTest
+    public void monumentChatAsksForAxolotls(GameTestHelper helper) {
+        helper.assertTrue(com.tranquoc.soulfellow.command.ChatCommands.parse(
+                com.tranquoc.soulfellow.command.ChatCommands.normalize("đi Đền đại dương thôi"))
+                == com.tranquoc.soulfellow.command.ChatCommands.Intent.MONUMENT, "Ocean Monument trip");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void miningFatigueStopsDigging(GameTestHelper helper) {
+        Player owner = helper.makeMockPlayer(GameType.SURVIVAL);
+        SoulfellowEntity c = ownedCompanion(helper, owner);
+        BlockPos stone = helper.absolutePos(new BlockPos(1, 0, 1));
+        c.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.MINING_FATIGUE, 6000, 2));
+        helper.assertTrue(!com.tranquoc.soulfellow.ai.BlockBreaking.mayBreak(c, helper.getLevel(), stone,
+                helper.getLevel().getBlockState(stone)), "Elder Guardian's Mining Fatigue: fight, don't dig");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void turtleShellOnlyCountsUnderwater(GameTestHelper helper) {
+        Player owner = helper.makeMockPlayer(GameType.SURVIVAL);
+        SoulfellowEntity c = ownedCompanion(helper, owner);
+        helper.assertTrue(c.getUnderwaterGear().waterBonus(new ItemStack(Items.TURTLE_HELMET), EquipmentSlot.HEAD) == 0.0,
+                "On land the Turtle Shell is just a weak helmet");
+        helper.succeed();
+    }
 }

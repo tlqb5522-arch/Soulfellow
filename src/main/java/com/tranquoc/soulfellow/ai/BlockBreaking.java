@@ -41,6 +41,11 @@ public final class BlockBreaking {
     private BlockBreaking() {}
 
     public static boolean mayBreak(SoulfellowEntity companion, ServerLevel level, BlockPos pos, BlockState state) {
+        // Beta 1: bị Mệt mỏi nặng (Guardian Cổ ở Đền đại dương) thì như người chơi: không đào, chỉ đánh.
+        net.minecraft.world.effect.MobEffectInstance fatigue = companion.getEffect(net.minecraft.world.effect.MobEffects.MINING_FATIGUE);
+        if (fatigue != null && fatigue.getAmplifier() >= 2) {
+            return false;
+        }
         if (!level.getGameRules().get(GameRules.MOB_GRIEFING)) {
             companion.warnNoGriefing(); // báo chủ mỗi ngày một lần, để chủ không tưởng com hỏng
             return false;
