@@ -560,6 +560,7 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
         // Beta 1: chủ bên kia vực / trên cao mà không có đường, không có thang: bắc cầu, dựng cột bằng khối lót.
         this.bridgeGoal = new com.tranquoc.soulfellow.ai.CompanionBridgeGoal(this);
         this.goalSelector.addGoal(2, bridgeGoal);
+        this.goalSelector.addGoal(2, new com.tranquoc.soulfellow.ai.CompanionAreaGoal(this)); // Beta 1: cắm biển khu vực, dẫn đường
         // Đánh xong, quanh đây hết quái: đi nhặt đồ rơi (chiến lợi phẩm, đồ dùng được).
         this.goalSelector.addGoal(2, new CompanionCollectLootGoal(this));
         this.goalSelector.addGoal(2, new CompanionGiveLootGoal(this)); // trả đồ thừa cho chủ
@@ -2824,6 +2825,17 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
 
     // Lệnh quản trị /companion admin bond: đặt thẳng hảo cảm (mở bậc để nâng ở Bàn rèn; không hạ bậc).
     // Beta 1: hảo cảm vì làm cùng chủ (trần mỗi ngày bond.dailyCapTeamwork).
+    // Beta 1: việc khu vực đang làm (cắm biển / dẫn đường). Không lưu xuống file.
+    private com.tranquoc.soulfellow.ai.CompanionAreaGoal.Job areaJob;
+
+    public com.tranquoc.soulfellow.ai.CompanionAreaGoal.Job getAreaJob() {
+        return areaJob;
+    }
+
+    public void setAreaJob(com.tranquoc.soulfellow.ai.CompanionAreaGoal.Job job) {
+        this.areaJob = job;
+    }
+
     public void gainTeamwork(float times) {
         gainAffinity(CompanionBond.Source.TEAMWORK, SoulfellowConfig.get().bond.teamwork * times);
     }

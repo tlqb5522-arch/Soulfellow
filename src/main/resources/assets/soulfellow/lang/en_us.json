@@ -404,5 +404,20 @@
   "soulfellow.profession.fletcher": "Fletcher",
   "soulfellow.loot.found": "A chest over there! (%s, %s, %s)",
   "soulfellow.death.returned": "Here are your things. I kept them all safe.",
-  "soulfellow.job.armor_given": "I made iron armor for %s."
+  "soulfellow.job.armor_given": "I made iron armor for %s.",
+  "soulfellow.area.marked": "Got it, this is %s. Let me put up a sign!",
+  "soulfellow.area.renamed": "%s is now called %s.",
+  "soulfellow.area.no_sign": "I'll remember %s, but I have no Sign and can't make one.",
+  "soulfellow.area.no_spot": "I'll remember %s, but I can't find a spot for a Sign.",
+  "soulfellow.area.unknown": "I don't know where %s is.",
+  "soulfellow.area.forgot": "I forgot %s.",
+  "soulfellow.area.list.empty": "I don't remember any places yet.",
+  "soulfellow.area.list.header": "I remember %s places:",
+  "soulfellow.area.list.entry": "- %s: (%s, %s, %s), %s blocks away",
+  "soulfellow.area.list.other_dim": "- %s: (%s, %s, %s), in another dimension",
+  "soulfellow.area.lead.start": "Follow me to %s!",
+  "soulfellow.area.lead.wait": "Come on, follow me!",
+  "soulfellow.area.lead.arrived": "Here's %s!",
+  "soulfellow.area.lead.other_dim": "%s is in another dimension, I can't lead you there.",
+  "soulfellow.area.lead.lost": "I can't find the way to %s."
 }

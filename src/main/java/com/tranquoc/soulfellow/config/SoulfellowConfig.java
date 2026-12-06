@@ -118,6 +118,8 @@ public final class SoulfellowConfig {
         public int radius = 32;
         // Ở nhà hết việc thì com chặt cây, phát cỏ trong chừng này khối quanh giường (0 = không dọn).
         public int clearRadius = 16;
+        // Khu vực chủ đặt tên rộng chừng này khối quanh chỗ cắm biển (khu mới gần khu cũ hơn thế thì đổi tên khu cũ).
+        public int areaRadius = 16;
     }
 
     // Di chuyển như người chơi (Beta 1).

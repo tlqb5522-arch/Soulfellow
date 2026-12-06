@@ -2298,4 +2298,37 @@ public class SoulfellowGameTest {
         helper.assertTrue(out.is(Items.SPECTRAL_ARROW) && out.getCount() == 2, "4 Glowstone Dust + Arrow = 2 Spectral Arrows");
         helper.succeed();
     }
+
+    // ---------- Beta 1: khu vực ghi nhớ ----------
+
+    @GameTest
+    public void areaChatIsUnderstood(GameTestHelper helper) {
+        helper.assertTrue("Mỏ sắt".equals(com.tranquoc.soulfellow.command.ChatCommands.markName("Alex khu vực này là Mỏ sắt!")),
+                "Area name keeps what the owner typed");
+        helper.assertTrue("Mỏ sắt".equals(com.tranquoc.soulfellow.command.ChatCommands.leadName("com dẫn đường tới khu Mỏ sắt")),
+                "Lead to a named area");
+        helper.assertTrue("mo sat".equals(com.tranquoc.soulfellow.command.ChatCommands.leadName("com dan toi mo sat")),
+                "Lead without diacritics");
+        helper.assertTrue(com.tranquoc.soulfellow.command.ChatCommands.isAreaCommand("com có những khu nào",
+                com.tranquoc.soulfellow.command.ChatCommands.normalize("com có những khu nào")), "List areas");
+        helper.assertTrue(!com.tranquoc.soulfellow.command.ChatCommands.isAreaCommand("com đi theo mình",
+                com.tranquoc.soulfellow.command.ChatCommands.normalize("com đi theo mình")), "Follow is not an area command");
+        for (String line : com.tranquoc.soulfellow.ai.CompanionAreaGoal.signLines("Mỏ sắt phía bắc của chúng ta")) {
+            helper.assertTrue(line.length() <= 15, "Sign lines fit: " + line);
+        }
+        helper.succeed();
+    }
+
+    @GameTest
+    public void areasAreRememberedPerOwner(GameTestHelper helper) {
+        com.tranquoc.soulfellow.registry.CompanionAreas areas = new com.tranquoc.soulfellow.registry.CompanionAreas();
+        UUID owner = UUID.randomUUID();
+        net.minecraft.core.GlobalPos here = net.minecraft.core.GlobalPos.of(net.minecraft.world.level.Level.OVERWORLD, new BlockPos(100, 64, 100));
+        areas.put(owner, new com.tranquoc.soulfellow.registry.CompanionAreas.Area("Mỏ sắt", here, java.util.Optional.empty()));
+        net.minecraft.core.GlobalPos close = net.minecraft.core.GlobalPos.of(net.minecraft.world.level.Level.OVERWORLD, new BlockPos(110, 64, 100));
+        helper.assertTrue(areas.near(owner, close, 16) != null, "A spot 10 blocks away is inside the area");
+        helper.assertTrue(areas.find(owner, "mo sat") != null, "Found without diacritics");
+        helper.assertTrue(areas.find(UUID.randomUUID(), "mo sat") == null, "Other players don't share areas");
+        helper.succeed();
+    }
 }

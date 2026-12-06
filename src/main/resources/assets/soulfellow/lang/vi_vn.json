@@ -364,5 +364,20 @@
   "soulfellow.profession.fletcher": "Thợ làm tên",
   "soulfellow.loot.found": "Có rương kìa! (%s, %s, %s)",
   "soulfellow.death.returned": "Đồ của bạn đây, mình giữ hộ hết rồi.",
-  "soulfellow.job.armor_given": "Mình làm giáp Sắt cho %s rồi."
+  "soulfellow.job.armor_given": "Mình làm giáp Sắt cho %s rồi.",
+  "soulfellow.area.marked": "Mình nhớ khu %s rồi, để mình cắm biển nhé!",
+  "soulfellow.area.renamed": "Khu %s giờ đổi tên là %s nhé.",
+  "soulfellow.area.no_sign": "Mình nhớ khu %s rồi, nhưng không có Biển, cũng không làm được Biển để cắm.",
+  "soulfellow.area.no_spot": "Mình nhớ khu %s rồi, nhưng không tìm được chỗ cắm Biển.",
+  "soulfellow.area.unknown": "Mình không biết khu %s ở đâu cả.",
+  "soulfellow.area.forgot": "Mình quên khu %s rồi.",
+  "soulfellow.area.list.empty": "Mình chưa nhớ khu nào cả.",
+  "soulfellow.area.list.header": "Mình nhớ %s khu:",
+  "soulfellow.area.list.entry": "- %s: (%s, %s, %s), cách %s khối",
+  "soulfellow.area.list.other_dim": "- %s: (%s, %s, %s), ở thế giới khác",
+  "soulfellow.area.lead.start": "Theo mình tới %s nhé!",
+  "soulfellow.area.lead.wait": "Nhanh lên, theo mình nào!",
+  "soulfellow.area.lead.arrived": "Tới %s rồi!",
+  "soulfellow.area.lead.other_dim": "Khu %s ở thế giới khác, mình không dẫn được.",
+  "soulfellow.area.lead.lost": "Mình không tìm được đường tới %s."
 }

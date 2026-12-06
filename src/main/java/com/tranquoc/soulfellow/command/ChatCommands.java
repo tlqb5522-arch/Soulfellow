@@ -8,8 +8,16 @@ import com.tranquoc.soulfellow.entity.SoulfellowEntity;
 import com.tranquoc.soulfellow.registry.CompanionRecord;
 import com.tranquoc.soulfellow.registry.CompanionRegistry;
 import com.tranquoc.soulfellow.registry.RecordState;
+import com.tranquoc.soulfellow.ai.CompanionAreaGoal;
+import com.tranquoc.soulfellow.registry.CompanionAreas;
 import java.text.Normalizer;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
 import java.util.Locale;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import net.minecraft.core.GlobalPos;
 import net.fabricmc.fabric.api.message.v1.ServerMessageEvents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
@@ -61,6 +69,20 @@ public final class ChatCommands {
     private static final String[] FOLLOW = {"di theo", "theo minh", "theo to", "theo tao", "lai day", "den day", "qua day",
             "xuong day", "len day", "di nao", "di thoi", "theo nao", "boi nao", "boi theo", "leo len", "leo xuong", "follow", "come"};
 
+    // Beta 1: khu vực ghi nhớ. Đọc trên câu gốc để giữ đúng tên chủ gõ (có dấu, hoa thường).
+    private static final Pattern AREA_MARK = Pattern.compile("(?iu)(?:khu vực này là|khu vuc nay la|khu này là|khu nay la"
+            + "|chỗ này là|cho nay la|đánh dấu khu|danh dau khu|this area is|this place is|mark this as|mark area)\\s+(.+)");
+    private static final Pattern AREA_LEAD = Pattern.compile("(?iu)(?:dẫn đường (?:tới|đến|về)|dan duong (?:toi|den|ve)"
+            + "|dẫn (?:mình |tớ |tao )?(?:tới|đến|về)|dan (?:minh |to |tao )?(?:toi|den|ve)"
+            + "|đưa (?:mình |tớ |tao )?(?:tới|đến|về)|dua (?:minh |to |tao )?(?:toi|den|ve)"
+            + "|lead (?:me |us )?to|take (?:me|us) to|guide (?:me|us) to)\\s+(?:khu (?:vực )?|khu vuc |area )?(.+)");
+    private static final Pattern AREA_FORGET = Pattern.compile("(?iu)(?:bỏ khu|bo khu|quên khu|quen khu|xóa khu|xoá khu|xoa khu"
+            + "|forget area)\\s+(?:vực |vuc )?(.+)");
+    private static final String[] AREA_LIST = {"nhung khu nao", "cac khu", "danh sach khu", "may khu", "khu nao",
+            "list areas", "what areas", "which areas"};
+    private static final String[] HOME_NAMES = {"nha", "can cu", "home", "base"};
+    private static final int MAX_AREA_NAME = 32;
+
     private ChatCommands() {
     }
 
@@ -74,6 +96,28 @@ public final class ChatCommands {
         MinecraftServer server = sender.level().getServer();
         CompanionRegistry registry = CompanionRegistry.get(server);
         String said = normalize(text);
+        // Lệnh khu vực: chỉ com được gọi đứng gần chủ nhất làm (gọi chung "com" thì không cắm nhiều biển).
+        List<SoulfellowEntity> addressed = new ArrayList<>();
+        for (CompanionRecord record : registry.allRecords()) {
+            if (!sender.getUUID().equals(record.owner()) || record.state() == RecordState.DEAD) {
+                continue;
+            }
+            SoulfellowEntity companion = registry.findLoaded(server, record.companionId());
+            if (companion != null && companion.level() == sender.level() && !companion.isQuarantined()
+                    && addressedPart(said, companion.getDisplayName().getString()) != null) {
+                addressed.add(companion);
+            }
+        }
+        if (!addressed.isEmpty() && isAreaCommand(text, said)) {
+            SoulfellowEntity nearest = addressed.stream().min(Comparator.comparingDouble(c -> c.distanceToSqr(sender))).get();
+            server.schedule(server.wrapRunnable(() -> {
+                if (!nearest.isRemoved()) {
+                    applyArea(nearest, sender, text, said);
+                    ModAdvancements.award(sender, ModAdvancements.TALK);
+                }
+            }));
+            return;
+        }
         for (CompanionRecord record : registry.allRecords()) {
             if (!sender.getUUID().equals(record.owner()) || record.state() == RecordState.DEAD) {
                 continue;
@@ -94,6 +138,104 @@ public final class ChatCommands {
                         }
                     }
                 }));
+            }
+        }
+    }
+
+    // ---------- Khu vực ghi nhớ ----------
+
+    public static boolean isAreaCommand(String raw, String normalized) {
+        String nfc = Normalizer.normalize(raw, Normalizer.Form.NFC);
+        return AREA_MARK.matcher(nfc).find() || AREA_LEAD.matcher(nfc).find() || AREA_FORGET.matcher(nfc).find()
+                || containsAny(" " + normalized + " ", AREA_LIST);
+    }
+
+    // Tên khu sau cụm lệnh, bỏ dấu câu cuối; null nếu câu không khớp.
+    public static String areaName(Pattern pattern, String raw) {
+        Matcher m = pattern.matcher(Normalizer.normalize(raw, Normalizer.Form.NFC));
+        if (!m.find()) {
+            return null;
+        }
+        String name = m.group(1).replaceAll("[\\s.!?,;:]+$", "").trim();
+        if (name.length() > MAX_AREA_NAME) {
+            name = name.substring(0, MAX_AREA_NAME).trim();
+        }
+        return name.isEmpty() ? null : name;
+    }
+
+    public static String markName(String raw) {
+        return areaName(AREA_MARK, raw);
+    }
+
+    public static String leadName(String raw) {
+        return areaName(AREA_LEAD, raw);
+    }
+
+    private static void applyArea(SoulfellowEntity companion, ServerPlayer owner, String raw, String said) {
+        if (companion.isDowned()) {
+            companion.tellOwner(Component.translatable("soulfellow.chat.reply.downed"));
+            return;
+        }
+        CompanionAreas areas = CompanionAreas.get(owner.level().getServer());
+        String name = areaName(AREA_FORGET, raw);
+        if (name != null) {
+            CompanionAreas.Area area = areas.find(owner.getUUID(), name);
+            if (area == null) {
+                companion.tellOwner(Component.translatable("soulfellow.area.unknown", name));
+            } else {
+                areas.remove(owner.getUUID(), area);
+                companion.tellOwner(Component.translatable("soulfellow.area.forgot", area.name()));
+            }
+            return;
+        }
+        name = areaName(AREA_MARK, raw);
+        if (name != null) {
+            GlobalPos here = GlobalPos.of(owner.level().dimension(), owner.blockPosition());
+            CompanionAreas.Area old = areas.near(owner.getUUID(), here, CompanionAreaGoal.radius());
+            CompanionAreas.Area area = old != null ? old.withName(name) : new CompanionAreas.Area(name, here, java.util.Optional.empty());
+            areas.put(owner.getUUID(), area);
+            companion.setCommand(Command.FOLLOW);
+            companion.setAreaJob(new CompanionAreaGoal.Job(CompanionAreaGoal.Mode.SIGN, name, area.center()));
+            companion.tellOwner(old != null
+                    ? Component.translatable("soulfellow.area.renamed", old.name(), name)
+                    : Component.translatable("soulfellow.area.marked", name));
+            return;
+        }
+        name = areaName(AREA_LEAD, raw);
+        if (name != null) {
+            CompanionAreas.Area area = areas.find(owner.getUUID(), name);
+            GlobalPos target = area != null ? area.center() : null;
+            String shown = area != null ? area.name() : name;
+            if (target == null && containsAny(" " + normalize(name) + " ", HOME_NAMES) && companion.getHome() != null) {
+                target = companion.getHome();
+            }
+            if (target == null) {
+                companion.tellOwner(Component.translatable("soulfellow.area.unknown", name));
+            } else if (target.dimension() != companion.level().dimension()) {
+                companion.tellOwner(Component.translatable("soulfellow.area.lead.other_dim", shown));
+            } else {
+                companion.setCommand(Command.FOLLOW);
+                companion.setAreaJob(new CompanionAreaGoal.Job(CompanionAreaGoal.Mode.LEAD, shown, target));
+                companion.tellOwner(Component.translatable("soulfellow.area.lead.start", shown));
+            }
+            return;
+        }
+        // Kể danh sách, khu gần trước.
+        List<CompanionAreas.Area> list = new ArrayList<>(areas.list(owner.getUUID()));
+        if (list.isEmpty()) {
+            companion.tellOwner(Component.translatable("soulfellow.area.list.empty"));
+            return;
+        }
+        list.sort(Comparator.comparingDouble(a -> a.center().dimension() == owner.level().dimension()
+                ? a.center().pos().distToCenterSqr(owner.position()) : Double.MAX_VALUE));
+        companion.tellOwner(Component.translatable("soulfellow.area.list.header", list.size()));
+        for (CompanionAreas.Area a : list.subList(0, Math.min(10, list.size()))) {
+            var p = a.center().pos();
+            if (a.center().dimension() == owner.level().dimension()) {
+                int dist = (int) Math.sqrt(p.distToCenterSqr(owner.position()));
+                companion.tellOwner(Component.translatable("soulfellow.area.list.entry", a.name(), p.getX(), p.getY(), p.getZ(), dist));
+            } else {
+                companion.tellOwner(Component.translatable("soulfellow.area.list.other_dim", a.name(), p.getX(), p.getY(), p.getZ()));
             }
         }
     }
@@ -167,11 +309,13 @@ public final class ChatCommands {
         }
         switch (intent) {
             case FOLLOW -> {
+                companion.setAreaJob(null);
                 companion.setCommand(Command.FOLLOW);
                 companion.pauseWork(1200); // gọi đi theo giữa lúc làm: nghỉ việc 1 phút
                 companion.tellOwner(Component.translatable("soulfellow.chat.reply.follow"));
             }
             case STAY -> {
+                companion.setAreaJob(null);
                 companion.setCommand(Command.STAY);
                 companion.tellOwner(Component.translatable("soulfellow.chat.reply.stay"));
             }
