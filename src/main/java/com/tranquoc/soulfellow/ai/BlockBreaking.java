@@ -165,6 +165,7 @@ public final class BlockBreaking {
     // Phá khối: rơi đồ nếu đúng công cụ, công cụ mòn, khối có kinh nghiệm (quặng) thì rơi kinh nghiệm như người chơi đào.
     public static void breakBlock(SoulfellowEntity companion, ServerLevel level, BlockPos pos, BlockState state) {
         clearCrack(companion, level, pos);
+        equipKnifeFor(companion, state);
         ItemStack tool = companion.getMainHandItem();
         boolean correct = !state.requiresCorrectToolForDrops() || tool.isCorrectToolForDrops(state);
         BlockEntity blockEntity = state.hasBlockEntity() ? level.getBlockEntity(pos) : null;
@@ -252,6 +253,45 @@ public final class BlockBreaking {
                     swap(companion, i);
                     return;
                 }
+            }
+        }
+    }
+
+    // Farmer's Delight: phát cỏ / gặt Lúa mì, Lúa bằng Dao như người chơi để có Rơm. Không có Dao thì đào như thường.
+    private static final net.minecraft.tags.TagKey<net.minecraft.world.item.Item> STRAW_HARVESTERS = itemTag("farmersdelight", "straw_harvesters");
+    private static final net.minecraft.tags.TagKey<net.minecraft.world.item.Item> KNIVES = itemTag("farmersdelight", "tools/knives");
+    private static final net.minecraft.tags.TagKey<net.minecraft.world.item.Item> C_KNIFE = itemTag("c", "tools/knife");
+    private static final net.minecraft.tags.TagKey<net.minecraft.world.item.Item> C_KNIVES = itemTag("c", "tools/knives");
+    private static final net.minecraft.tags.TagKey<net.minecraft.world.level.block.Block> MINEABLE_KNIFE = net.minecraft.tags.TagKey.create(
+            net.minecraft.core.registries.Registries.BLOCK, net.minecraft.resources.Identifier.fromNamespaceAndPath("farmersdelight", "mineable/knife"));
+    private static final java.util.Set<String> STRAW_PLANTS = java.util.Set.of(
+            "minecraft:short_grass", "minecraft:tall_grass", "minecraft:fern", "minecraft:large_fern", "minecraft:bush",
+            "minecraft:sandy_shrub", "minecraft:wheat", "farmersdelight:rice_panicles");
+
+    private static net.minecraft.tags.TagKey<net.minecraft.world.item.Item> itemTag(String namespace, String path) {
+        return net.minecraft.tags.TagKey.create(net.minecraft.core.registries.Registries.ITEM,
+                net.minecraft.resources.Identifier.fromNamespaceAndPath(namespace, path));
+    }
+
+    public static boolean isKnife(ItemStack stack) {
+        return !stack.isEmpty() && (stack.is(STRAW_HARVESTERS) || stack.is(KNIVES) || stack.is(C_KNIFE) || stack.is(C_KNIVES));
+    }
+
+    // Cỏ, dương xỉ, cây bụi, Lúa mì, bông Lúa, và khối FD đào bằng Dao (kiện Rơm...).
+    public static boolean isKnifeBlock(BlockState state) {
+        return state.is(MINEABLE_KNIFE)
+                || STRAW_PLANTS.contains(net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(state.getBlock()).toString());
+    }
+
+    private static void equipKnifeFor(SoulfellowEntity companion, BlockState state) {
+        if (!isKnifeBlock(state) || isKnife(companion.getMainHandItem())) {
+            return;
+        }
+        SimpleContainer bag = companion.getBag();
+        for (int i = 0; i < bag.getContainerSize(); i++) {
+            if (isKnife(bag.getItem(i))) {
+                swap(companion, i);
+                return;
             }
         }
     }

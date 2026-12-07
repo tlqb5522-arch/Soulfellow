@@ -2449,4 +2449,14 @@ public class SoulfellowGameTest {
                 "No sword for leaves, got " + c.getMainHandItem());
         helper.succeed();
     }
+
+    @GameTest
+    public void grassIsCutWithKnife(GameTestHelper helper) {
+        helper.assertTrue(com.tranquoc.soulfellow.ai.BlockBreaking.isKnifeBlock(Blocks.SHORT_GRASS.defaultBlockState()), "Short grass is a knife block");
+        helper.assertTrue(com.tranquoc.soulfellow.ai.BlockBreaking.isKnifeBlock(Blocks.TALL_GRASS.defaultBlockState()), "Tall grass is a knife block");
+        helper.assertTrue(com.tranquoc.soulfellow.ai.BlockBreaking.isKnifeBlock(Blocks.WHEAT.defaultBlockState()), "Wheat is a knife block");
+        helper.assertFalse(com.tranquoc.soulfellow.ai.BlockBreaking.isKnifeBlock(Blocks.STONE.defaultBlockState()), "Stone is not");
+        helper.assertFalse(com.tranquoc.soulfellow.ai.BlockBreaking.isKnife(new ItemStack(Items.IRON_SWORD)), "A sword is not a knife");
+        helper.succeed();
+    }
 }

@@ -138,6 +138,10 @@ public class CompanionJobGoal extends Goal {
             return false;
         }
         target = job == CompanionProfession.FARMER ? nextCrop(level, site) : hasWork(level, job, site) ? site : null;
+        if (target == null && job == CompanionProfession.COOK) {
+            // Beta 1 (Farmer's Delight): rảnh Lò xông khói thì nấu ở Nồi nấu gần đó.
+            target = com.tranquoc.soulfellow.compat.DelightCooking.findWork(companion, level, site);
+        }
         return target != null;
     }
 
@@ -180,7 +184,14 @@ public class CompanionJobGoal extends Goal {
         companion.getLookControl().setLookAt(Vec3.atCenterOf(target));
         companion.swing(InteractionHand.MAIN_HAND, SwingAnimation.DEFAULT, false);
         switch (companion.getProfession()) {
-            case COOK -> serviceFurnace(level, target, RAW_FOOD, true);
+            case COOK -> {
+                if (com.tranquoc.soulfellow.compat.DelightCooking.isPot(level.getBlockState(target))) {
+                    com.tranquoc.soulfellow.compat.DelightCooking.service(companion, level, target);
+                    storeExtraFood(level);
+                } else {
+                    serviceFurnace(level, target, RAW_FOOD, true);
+                }
+            }
             case ARMORER -> {
                 serviceFurnace(level, target, RAW_METAL, false);
                 makeArmor(level);
@@ -405,8 +416,7 @@ public class CompanionJobGoal extends Goal {
         if (site == null) {
             return null;
         }
-        boolean hasSeed = seedFor(Blocks.WHEAT) != null || seedFor(Blocks.CARROTS) != null
-                || seedFor(Blocks.POTATOES) != null || seedFor(Blocks.BEETROOTS) != null;
+        boolean hasSeed = anySeed() != null;
         BlockPos best = null;
         double bestDist = Double.MAX_VALUE;
         for (BlockPos pos : BlockPos.betweenClosed(site.offset(-FARM_RADIUS, -2, -FARM_RADIUS), site.offset(FARM_RADIUS, 2, FARM_RADIUS))) {
@@ -432,16 +442,25 @@ public class CompanionJobGoal extends Goal {
             if (!BlockBreaking.mayBreak(companion, level, pos, state)) {
                 return;
             }
+            // Như người chơi: cây hái bằng chuột phải (Cà chua của Farmer's Delight, mod hái nhanh...) thì hái, không phá cây.
+            if (pickByHand(level, pos, state)) {
+                return;
+            }
             plant = state.getBlock();
             BlockBreaking.breakBlock(companion, level, pos, state);
         }
         if (!level.getBlockState(pos).isAir() || !level.getBlockState(pos.below()).is(Blocks.FARMLAND)) {
             return;
         }
-        Block[] order = {plant, Blocks.WHEAT, Blocks.CARROTS, Blocks.POTATOES, Blocks.BEETROOTS};
+        List<Block> order = new java.util.ArrayList<>(List.of(plant, Blocks.WHEAT, Blocks.CARROTS, Blocks.POTATOES, Blocks.BEETROOTS));
+        Block other = anySeed();
+        if (other != null) {
+            order.add(other); // hạt cây trồng của mod khác (Bắp cải, Hành... của Farmer's Delight)
+        }
         for (Block crop : order) {
             Item seed = seedFor(crop);
-            if (seed != null && CompanionCrafting.take(companion.getBag(), s -> s.is(seed), 1)) {
+            if (seed != null && crop.defaultBlockState().canSurvive(level, pos)
+                    && CompanionCrafting.take(companion.getBag(), s -> s.is(seed), 1)) {
                 level.setBlockAndUpdate(pos, crop.defaultBlockState());
                 level.playSound(null, pos, SoundEvents.CROP_PLANTED, SoundSource.BLOCKS, 1.0F, 1.0F);
                 // Có Bột xương thì bón luôn cho mau lớn (như người chơi).
@@ -454,10 +473,32 @@ public class CompanionJobGoal extends Goal {
         }
     }
 
+    // Hạt của cây trồng là vật phẩm đặt ra khối cây đó (Hạt lúa mì → Lúa mì, Cà rốt, Hạt bắp cải → Bắp cải...).
     private Item seedFor(Block crop) {
-        Item seed = crop == Blocks.WHEAT ? Items.WHEAT_SEEDS : crop == Blocks.CARROTS ? Items.CARROT
-                : crop == Blocks.POTATOES ? Items.POTATO : crop == Blocks.BEETROOTS ? Items.BEETROOT_SEEDS : null;
-        return seed != null && count(s -> s.is(seed)) > 0 ? seed : null;
+        Item seed = crop.asItem();
+        return seed != Items.AIR && count(s -> s.is(seed)) > 0 ? seed : null;
+    }
+
+    // Cây trồng (CropBlock) bất kỳ có hạt trong túi, kể cả của mod khác.
+    private Block anySeed() {
+        net.minecraft.world.SimpleContainer bag = companion.getBag();
+        for (int i = 0; i < bag.getContainerSize(); i++) {
+            if (bag.getItem(i).getItem() instanceof net.minecraft.world.item.BlockItem blockItem
+                    && blockItem.getBlock() instanceof CropBlock crop) {
+                return crop;
+            }
+        }
+        return null;
+    }
+
+    // Thử hái bằng tay như người chơi bấm chuột phải. Cây nào không hái tay được thì game không đổi gì → trả false để phá.
+    private boolean pickByHand(ServerLevel level, BlockPos pos, BlockState state) {
+        net.minecraft.world.entity.player.Player hand = net.fabricmc.fabric.api.entity.FakePlayer.get(level);
+        hand.setPos(companion.getX(), companion.getY(), companion.getZ());
+        net.minecraft.world.phys.BlockHitResult hit = new net.minecraft.world.phys.BlockHitResult(
+                Vec3.atCenterOf(pos), net.minecraft.core.Direction.UP, pos, false);
+        net.minecraft.world.InteractionResult result = state.useWithoutItem(level, hand, hit);
+        return result.consumesAction() && level.getBlockState(pos) != state;
     }
 
     private int count(Predicate<ItemStack> match) {
