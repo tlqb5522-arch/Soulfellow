@@ -29,23 +29,25 @@ public final class ModAdvancements {
     }
 
     // Trao thành tựu (hoàn tất mọi tiêu chí còn thiếu). Đã có rồi hoặc không phải người chơi trên server thì bỏ qua.
-    public static void award(Player player, String name) {
+    // Trả về true nếu lần này mới trao (vd. com đầu tiên → tặng Sổ tay lệnh).
+    public static boolean award(Player player, String name) {
         if (!(player instanceof ServerPlayer serverPlayer)) {
-            return;
+            return false;
         }
         AdvancementHolder holder = serverPlayer.level().getServer().getAdvancements().get(Soulfellow.id(name));
         if (holder == null) {
-            return;
+            return false;
         }
         AdvancementProgress progress = serverPlayer.getAdvancements().getOrStartProgress(holder);
         if (progress.isDone()) {
-            return;
+            return false;
         }
         List<String> remaining = new ArrayList<>();
         progress.getRemainingCriteria().forEach(remaining::add);
         for (String criterion : remaining) {
             serverPlayer.getAdvancements().award(holder, criterion);
         }
+        return true;
     }
 
     // Trao cho chủ theo UUID nếu đang trực tuyến (vd. nghi lễ do người khác làm hộ).

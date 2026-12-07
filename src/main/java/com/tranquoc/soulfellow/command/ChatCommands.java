@@ -31,7 +31,7 @@ public final class ChatCommands {
 
     public enum Intent { FOLLOW, STAY, AGGRESSIVE, DEFENSIVE, HUNGER, CAMP, SHELTER, WORK, WORK_STOP,
         ROLE_MINER, ROLE_BUILDER, ROLE_GUARD, ROLE_AUTO, HOME_SET, HOME_CANCEL,
-        JOB_COOK, JOB_FARMER, JOB_ARMORER, JOB_FLETCHER, JOB_NONE, MONUMENT, TILL, TILL_RICH, UNKNOWN }
+        JOB_COOK, JOB_FARMER, JOB_ARMORER, JOB_FLETCHER, JOB_NONE, MONUMENT, TILL, TILL_RICH, HANDBOOK, UNKNOWN }
 
     // Tên gọi chung cho mọi com của chủ.
     private static final String[] GENERIC_NAMES = {"com", "companion"};
@@ -60,6 +60,8 @@ public final class ChatCommands {
     private static final String[] JOB_COOK = {"dau bep", "nau an", "cook", "chef"};
     private static final String[] JOB_FARMER = {"nong dan", "farmer"};
     // Beta 1: làm ruộng quanh chỗ chủ đứng ("làm đất màu mỡ" bắt trước "làm đất").
+    // Tạm thời: xin lại Sổ tay lệnh.
+    private static final String[] HANDBOOK = {"so tay", "cac lenh", "nhung lenh", "lenh gi", "handbook", "commands"};
     private static final String[] TILL_RICH = {"dat mau mo", "phan u", "u phan", "rich soil", "compost"};
     private static final String[] TILL = {"lam ruong", "cuoc dat", "xoi dat", "lam dat", "cay ruong", "mo ruong",
             "dat canh tac", "till", "farmland"};
@@ -272,6 +274,7 @@ public final class ChatCommands {
         if (containsAny(padded, HOME_CANCEL)) return Intent.HOME_CANCEL;
         if (containsAny(padded, HOME_SET)) return Intent.HOME_SET;
         if (containsAny(padded, JOB_NONE)) return Intent.JOB_NONE;
+        if (containsAny(padded, HANDBOOK)) return Intent.HANDBOOK;
         if (containsAny(padded, TILL_RICH)) return Intent.TILL_RICH;
         if (containsAny(padded, TILL)) return Intent.TILL;
         if (containsAny(padded, JOB_FLETCHER)) return Intent.JOB_FLETCHER;
@@ -376,6 +379,13 @@ public final class ChatCommands {
             case JOB_FLETCHER -> assignJob(companion, com.tranquoc.soulfellow.entity.CompanionProfession.FLETCHER);
             case JOB_NONE -> assignJob(companion, com.tranquoc.soulfellow.entity.CompanionProfession.NONE);
             case HUNGER -> companion.tellOwner(Component.translatable(hungerKey(companion.getHunger().getFoodLevel())));
+            case HANDBOOK -> {
+                net.minecraft.world.entity.player.Player owner = companion.getOwnerPlayer();
+                if (owner != null) {
+                    com.tranquoc.soulfellow.item.Handbook.give(owner);
+                    companion.tellOwner(Component.translatable("soulfellow.handbook.given"));
+                }
+            }
             case TILL, TILL_RICH -> {
                 net.minecraft.world.entity.player.Player owner = companion.getOwnerPlayer();
                 if (owner != null) {

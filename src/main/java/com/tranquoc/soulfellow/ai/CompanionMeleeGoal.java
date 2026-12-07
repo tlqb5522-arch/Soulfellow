@@ -84,13 +84,18 @@ public class CompanionMeleeGoal extends Goal {
         return companion.getAttackRangeWith(companion.getMainHandItem());
     }
 
+    // Better Combat: vũ khí có tầm cộng thêm (giáo dài, đại kiếm...) như người chơi cài mod đó.
+    private double rangeBonus() {
+        return com.tranquoc.soulfellow.compat.BetterCombatCompat.rangeBonus(companion.getMainHandItem());
+    }
+
     // Khoảng cách từ mắt Companion tới hộp va chạm của mục tiêu (cách game đo tầm đánh).
     private double reachDistance(LivingEntity target) {
         return Math.sqrt(target.getBoundingBox().distanceToSqr(companion.getEyePosition()));
     }
 
     private boolean inReach(LivingEntity target) {
-        return CompanionReach.isInRange(companion, range(), target.getBoundingBox(), 0.0);
+        return CompanionReach.isInRange(companion, range(), target.getBoundingBox(), rangeBonus());
     }
 
     // Vũ khí có tầm tối thiểu (giáo...) mà địch đứng sát quá.
@@ -140,7 +145,7 @@ public class CompanionMeleeGoal extends Goal {
         }
         if (staying()) {
             // Đứng yên: mục tiêu ra khỏi tầm tay (cộng chút dư) thì thôi.
-            double max = CompanionReach.max(range()) + 1.0;
+            double max = CompanionReach.max(range()) + rangeBonus() + 1.0;
             return reachDistance(target) <= max;
         }
         return true;
@@ -314,7 +319,7 @@ public class CompanionMeleeGoal extends Goal {
         this.strafeTicks = 0;
         // Vũ khí tầm xa (giáo): chỉ áp tới mép tầm, không áp sát hẳn.
         if ((CompanionReach.min(range()) > 0.0 || pokingCreeper(target))
-                && reachDistance(target) <= CompanionReach.max(range())) {
+                && reachDistance(target) <= CompanionReach.max(range()) + rangeBonus()) {
             companion.getNavigation().stop();
             return;
         }
@@ -343,7 +348,7 @@ public class CompanionMeleeGoal extends Goal {
         }
 
         double dist = companion.distanceTo(creeper);
-        double maxReach = CompanionReach.max(range());
+        double maxReach = CompanionReach.max(range()) + rangeBonus();
 
         // Đòn sẵn sàng: bước vào chém (giáo chỉ tới mép tầm).
         if (ready && !tooClose(creeper)) {
@@ -444,6 +449,22 @@ public class CompanionMeleeGoal extends Goal {
         ServerLevel level = getServerLevel(companion);
         companion.swingForAttack(InteractionHand.MAIN_HAND);
 
+        // Better Combat: đòn tiếp theo trong chuỗi; ngừng đánh lâu (3 lần hồi chiêu) thì chuỗi bắt đầu lại.
+        com.tranquoc.soulfellow.compat.BetterCombatCompat.Attack combo = null;
+        if (com.tranquoc.soulfellow.compat.BetterCombatCompat.isWeapon(companion.getMainHandItem())) {
+            long now = level.getGameTime();
+            if (now - lastComboTick > com.tranquoc.soulfellow.compat.BetterCombatCompat.COMBO_RESET_RATE * attackIntervalTicks()) {
+                comboCount = 0;
+            }
+            combo = com.tranquoc.soulfellow.compat.BetterCombatCompat.attack(companion.getMainHandItem(), comboCount);
+            comboCount++;
+            lastComboTick = now;
+        }
+        if (combo != null && !critical) {
+            betterCombatAttack(level, target, combo);
+            return;
+        }
+
         if (!critical) {
             // Như Player.attack (đòn luôn nạp đầy vì goal chờ hồi chiêu):
             // - đang lao nhanh: cú vừa chạy vừa chém, thêm lực đẩy, không quét;
@@ -492,6 +513,89 @@ public class CompanionMeleeGoal extends Goal {
             level.sendParticles(ParticleTypes.CRIT,
                     target.getX(), target.getY(0.5), target.getZ(),
                     12, target.getBbWidth() * 0.3, target.getBbHeight() * 0.25, target.getBbWidth() * 0.3, 0.3);
+        }
+    }
+
+    // ---------- Better Combat ----------
+
+    private static final Identifier COMBO_ID = Soulfellow.id("better_combat_combo");
+    private int comboCount;
+    private long lastComboTick;
+
+    // Như Better Combat xử lý đòn của người chơi: một nhát trúng mọi kẻ địch trong vùng chém (theo góc chém và kiểu
+    // vùng: hộp phía trước / mặt phẳng dọc / mặt phẳng ngang), sát thương nhân hệ số của đòn trong chuỗi, trúng nhiều
+    // con thì yếu bớt (quét kiểu mới: tối đa -50% khi trúng 5 con, Quét lưỡi bù lại). Không chém quét kiểu cũ.
+    private void betterCombatAttack(ServerLevel level, LivingEntity target, com.tranquoc.soulfellow.compat.BetterCombatCompat.Attack combo) {
+        double reach = CompanionReach.max(range()) + rangeBonus();
+        Vec3 origin = companion.getEyePosition().subtract(0.0, companion.getBbHeight() * 0.15, 0.0);
+        Vec3 facing = target.getBoundingBox().getCenter().subtract(origin).normalize();
+        Vec3 flat = new Vec3(facing.x, 0.0, facing.z);
+        flat = flat.lengthSqr() > 1.0E-6 ? flat.normalize() : new Vec3(0.0, 0.0, 1.0);
+        Player owner = companion.getOwnerPlayer();
+        java.util.List<LivingEntity> victims = new java.util.ArrayList<>();
+        victims.add(target);
+        for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, companion.getBoundingBox().inflate(reach + 1.0))) {
+            if (e == target || e == companion || !e.isAlive() || companion.isAlliedTo(e) || RangedCombat.isFriendly(companion, e)
+                    || (e instanceof ArmorStand stand && stand.isMarker())) {
+                continue;
+            }
+            boolean hostile = e instanceof Enemy
+                    || e instanceof Mob mob && (mob.getTarget() == companion || owner != null && mob.getTarget() == owner);
+            if (!hostile || Math.sqrt(e.getBoundingBox().distanceToSqr(origin)) > reach) {
+                continue;
+            }
+            Vec3 to = e.getBoundingBox().getCenter().subtract(origin);
+            if (combo.angle() > 0.0 && combo.angle() < 360.0) {
+                double cos = to.normalize().dot(facing);
+                if (Math.toDegrees(Math.acos(Mth.clamp(cos, -1.0, 1.0))) > combo.angle() / 2.0) {
+                    continue;
+                }
+            }
+            double lateral = Math.abs(to.x * -flat.z + to.z * flat.x) - e.getBbWidth() / 2.0;
+            double vertical = Math.abs(to.y - facing.y * to.length()) - e.getBbHeight() / 2.0;
+            boolean inside = switch (combo.hitbox()) {
+                case "HORIZONTAL_PLANE" -> vertical <= reach / 6.0;
+                case "VERTICAL_PLANE" -> lateral <= reach / 6.0;
+                default -> lateral <= reach / 4.0 && vertical <= reach / 4.0;
+            };
+            if (inside && companion.hasLineOfSight(e)) {
+                victims.add(e);
+            }
+        }
+        double multiplier = combo.damageMultiplier() - 1.0;
+        if (victims.size() > 1) {
+            int extra = Math.min(com.tranquoc.soulfellow.compat.BetterCombatCompat.SWEEP_TARGETS, victims.size() - 1);
+            double penalty = com.tranquoc.soulfellow.compat.BetterCombatCompat.SWEEP_PENALTY;
+            multiplier += -penalty / com.tranquoc.soulfellow.compat.BetterCombatCompat.SWEEP_TARGETS * extra
+                    + penalty * companion.getAttributeValue(Attributes.SWEEPING_DAMAGE_RATIO);
+            playAttackSound(level, SoundEvents.PLAYER_ATTACK_SWEEP);
+        }
+        AttributeInstance damage = companion.getAttribute(Attributes.ATTACK_DAMAGE);
+        boolean modified = damage != null && multiplier != 0.0;
+        if (modified) {
+            damage.addTransientModifier(new AttributeModifier(COMBO_ID, multiplier, AttributeModifier.Operation.ADD_MULTIPLIED_BASE));
+        }
+        boolean sprintHit = movingToward(target);
+        boolean any = false;
+        try {
+            for (LivingEntity victim : victims) {
+                if (companion.doHurtTarget(level, victim)) {
+                    any = true;
+                    if (victim == target && sprintHit) {
+                        playAttackSound(level, SoundEvents.PLAYER_ATTACK_KNOCKBACK);
+                        CreeperTactics.sprintKnockback(companion, target);
+                    }
+                }
+            }
+        } finally {
+            if (modified) {
+                damage.removeModifier(COMBO_ID);
+            }
+        }
+        if (!any) {
+            playAttackSound(level, SoundEvents.PLAYER_ATTACK_NODAMAGE);
+        } else if (victims.size() == 1 && !sprintHit) {
+            playAttackSound(level, SoundEvents.PLAYER_ATTACK_STRONG);
         }
     }
 

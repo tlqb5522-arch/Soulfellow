@@ -180,9 +180,11 @@ public class ShieldControl {
         return weapon != null && weapon.disableBlockingForSeconds() > 0.0F;
     }
 
+    // Better Combat: cầm vũ khí hai tay thì tay trái bị khóa như người chơi, không giơ khiên.
     private boolean hasShield() {
         ItemStack offhand = companion.getOffhandItem();
-        return !offhand.isEmpty() && offhand.has(DataComponents.BLOCKS_ATTACKS);
+        return !offhand.isEmpty() && offhand.has(DataComponents.BLOCKS_ATTACKS)
+                && !com.tranquoc.soulfellow.compat.BetterCombatCompat.isTwoHanded(companion.getMainHandItem());
     }
 
     private Threat findThreat() {

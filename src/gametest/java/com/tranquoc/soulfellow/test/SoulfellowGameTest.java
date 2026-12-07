@@ -2496,4 +2496,30 @@ public class SoulfellowGameTest {
                 "Only one Hoe");
         helper.succeed();
     }
+
+    @GameTest
+    public void handbookListsCommands(GameTestHelper helper) {
+        ItemStack book = com.tranquoc.soulfellow.item.Handbook.create();
+        helper.assertTrue(book.is(Items.WRITTEN_BOOK), "Handbook is a written book");
+        var content = book.get(net.minecraft.core.component.DataComponents.WRITTEN_BOOK_CONTENT);
+        helper.assertTrue(content != null && content.pages().size() == com.tranquoc.soulfellow.item.Handbook.PAGES, "All pages");
+        helper.assertTrue(com.tranquoc.soulfellow.command.ChatCommands.parse(com.tranquoc.soulfellow.command.ChatCommands.normalize("sổ tay"))
+                == com.tranquoc.soulfellow.command.ChatCommands.Intent.HANDBOOK, "Ask for the handbook");
+        helper.assertTrue(com.tranquoc.soulfellow.command.ChatCommands.parse(com.tranquoc.soulfellow.command.ChatCommands.normalize("làm ruộng ở đây"))
+                == com.tranquoc.soulfellow.command.ChatCommands.Intent.TILL, "Field here is not Stay");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void vanillaCombatWithoutBetterCombat(GameTestHelper helper) {
+        if (net.fabricmc.loader.api.FabricLoader.getInstance().isModLoaded("bettercombat")) {
+            helper.succeed();
+            return;
+        }
+        ItemStack sword = new ItemStack(Items.IRON_SWORD);
+        helper.assertFalse(com.tranquoc.soulfellow.compat.BetterCombatCompat.isWeapon(sword), "No Better Combat: vanilla sword");
+        helper.assertTrue(com.tranquoc.soulfellow.compat.BetterCombatCompat.rangeBonus(sword) == 0.0, "No range bonus");
+        helper.assertFalse(com.tranquoc.soulfellow.compat.BetterCombatCompat.isTwoHanded(sword), "Not two-handed");
+        helper.succeed();
+    }
 }

@@ -2670,7 +2670,9 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
         this.ownerUuid = player.getUUID();
         if (firstBond) {
             playSummonAnimation(); // lần đầu gọi ra / kết bạn bằng vòng tay
-            ModAdvancements.award(player, ModAdvancements.FIRST_COMPANION);
+            if (ModAdvancements.award(player, ModAdvancements.FIRST_COMPANION)) {
+                com.tranquoc.soulfellow.item.Handbook.give(player); // tạm thời: sổ ghi các câu chat com hiểu
+            }
             memories.record(CompanionMemories.Kind.MET, currentDay(), "");
         }
         this.command = Command.FOLLOW;

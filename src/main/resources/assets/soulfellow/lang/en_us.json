@@ -434,5 +434,15 @@
   "soulfellow.till.done": "The field is ready: %s tiles.",
   "soulfellow.till.compost": "I placed %s Organic Compost, I'll till them once they turn into Rich Soil.",
   "soulfellow.till.no_compost": "I don't have enough to make Organic Compost (Dirt, Straw, Bone Meal, Tree Bark or Rotten Flesh), so I'll till normal dirt.",
-  "soulfellow.till.rich_done": "The Rich Soil is ready, I tilled it: %s tiles."
+  "soulfellow.till.rich_done": "The Rich Soil is ready, I tilled it: %s tiles.",
+  "soulfellow.handbook.name": "Soulfellow Handbook",
+  "soulfellow.handbook.given": "Here's the handbook, everything I understand is in there!",
+  "soulfellow.handbook.page.1": "SOULFELLOW HANDBOOK\n\nTalk to a companion in chat: start with its name, or \"com\" to call every companion.\nE.g. com follow\n\nCompanions only understand the phrases in this book.",
+  "soulfellow.handbook.page.2": "FOLLOW\ncom follow / come\n\nSTAY\ncom stay / wait\n\nCOMBAT\ncom attack / fight / aggressive\ncom defend / defensive / don't attack",
+  "soulfellow.handbook.page.3": "WORK\ncom work / gather\ncom stop work / rest\n\nROLES (2+ companions)\n<name> miner\n<name> builder\n<name> guard role\ncom auto role",
+  "soulfellow.handbook.page.4": "HOME\ncom set home / home here\ncom not home\n\nTRAVEL\ncom camp / campfire\ncom shelter\n\nHUNGER\ncom hungry",
+  "soulfellow.handbook.page.5": "JOBS AT HOME\ncom cook / chef\ncom farmer\ncom armorer / smith\ncom fletcher\ncom quit job",
+  "soulfellow.handbook.page.6": "FIELDS\n(around where you stand)\ncom till / farmland\ncom rich soil / compost\n\nThe companion makes its own Hoe. Needs water nearby, or a Water Bucket.",
+  "soulfellow.handbook.page.7": "AREAS\ncom this area is <name>\ncom lead me to <name>\ncom list areas\ncom forget area <name>",
+  "soulfellow.handbook.page.8": "OCEAN MONUMENT\ncom ocean monument\n(with a Water Bucket it brings Axolotls)\n\nHANDBOOK\ncom handbook / commands\n(lost it? ask for a new one)"
 }

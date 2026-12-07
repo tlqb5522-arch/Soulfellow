@@ -37,6 +37,7 @@
 		"fabric-api": ">=0.167.0"
 	},
 	"suggests": {
-		"swiftvein": "*"
+		"swiftvein": "*",
+		"bettercombat": "*"
 	}
 }
