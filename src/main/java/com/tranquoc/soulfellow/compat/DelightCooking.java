@@ -5,6 +5,7 @@ import com.tranquoc.soulfellow.entity.CompanionCrafting;
 import com.tranquoc.soulfellow.entity.SoulfellowEntity;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.lang.reflect.Method;
 import java.util.List;
 import net.fabricmc.fabric.api.transfer.v1.item.ItemStorage;
 import net.fabricmc.fabric.api.transfer.v1.item.ItemVariant;
@@ -23,6 +24,10 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.Container;
 import net.minecraft.world.SimpleContainer;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.item.crafting.Recipe;
@@ -39,6 +44,9 @@ import org.jspecify.annotations.Nullable;
 public final class DelightCooking {
     private static final Identifier POT = Identifier.fromNamespaceAndPath("farmersdelight", "cooking_pot");
     private static final Identifier COOKING = Identifier.fromNamespaceAndPath("farmersdelight", "cooking");
+    private static final Identifier CUTTING = Identifier.fromNamespaceAndPath("farmersdelight", "cutting");
+    private static final int KEEP_CUT = 8;        // nguyên liệu đã thái giữ chừng này phần là đủ
+    private static final int CUTS_PER_VISIT = 4;
     private static final TagKey<Block> HEAT_SOURCES = TagKey.create(Registries.BLOCK, Identifier.fromNamespaceAndPath("farmersdelight", "heat_sources"));
     private static final TagKey<Block> HEAT_CONDUCTORS = TagKey.create(Registries.BLOCK, Identifier.fromNamespaceAndPath("farmersdelight", "heat_conductors"));
     private static final int INPUT_SLOTS = 6;
@@ -56,19 +64,46 @@ public final class DelightCooking {
         return below.is(HEAT_SOURCES) || below.is(HEAT_CONDUCTORS) && level.getBlockState(pot.below(2)).is(HEAT_SOURCES);
     }
 
-    // Nồi gần chỗ làm của Đầu bếp đang có việc (lấy món, hoặc bắt đầu nấu được).
-    public static @Nullable BlockPos findWork(SoulfellowEntity cook, ServerLevel level, BlockPos site) {
-        for (BlockPos pos : BlockPos.betweenClosed(site.offset(-SEARCH, -3, -SEARCH), site.offset(SEARCH, 3, SEARCH))) {
-            if (isPot(level.getBlockState(pos)) && heated(level, pos)
-                    && (hasMeal(level, pos) || !busy(level, pos) && pickRecipe(cook, level) != null)) {
-                return pos.immutable();
-            }
-        }
-        return null;
+    public static boolean isKitchen(ServerLevel level, BlockPos pos) {
+        return isPot(level.getBlockState(pos)) || board(level, pos) != null;
     }
 
-    // Tới nơi: lấy món đã nấu, rồi bỏ nguyên liệu cho mẻ mới.
-    public static void service(SoulfellowEntity cook, ServerLevel level, BlockPos pot) {
+    // Nồi hoặc Thớt gần chỗ làm của Đầu bếp đang có việc. Nồi trước (lấy món, bắt đầu nấu), rồi Thớt (thái nguyên liệu).
+    public static @Nullable BlockPos findWork(SoulfellowEntity cook, ServerLevel level, BlockPos site) {
+        BlockPos board = null;
+        boolean cutChecked = false;
+        boolean canCut = false;
+        for (BlockPos pos : BlockPos.betweenClosed(site.offset(-SEARCH, -3, -SEARCH), site.offset(SEARCH, 3, SEARCH))) {
+            if (isPot(level.getBlockState(pos))) {
+                if (heated(level, pos) && (hasMeal(level, pos) || !busy(level, pos) && pickRecipe(cook, level) != null)) {
+                    return pos.immutable();
+                }
+            } else if (board == null) {
+                BlockEntity entity = board(level, pos);
+                if (entity != null && stored(entity).isEmpty()) {
+                    if (!cutChecked) {
+                        cutChecked = true;
+                        canCut = pickCut(cook, level) != null;
+                    }
+                    if (canCut) {
+                        board = pos.immutable();
+                    }
+                }
+            }
+        }
+        return board;
+    }
+
+    public static void service(SoulfellowEntity cook, ServerLevel level, BlockPos pos) {
+        if (isPot(level.getBlockState(pos))) {
+            servicePot(cook, level, pos);
+        } else {
+            cut(cook, level, pos);
+        }
+    }
+
+    // Tới Nồi: lấy món đã nấu, rồi bỏ nguyên liệu cho mẻ mới.
+    private static void servicePot(SoulfellowEntity cook, ServerLevel level, BlockPos pot) {
         collectMeals(cook, level, pot);
         if (!heated(level, pot) || busy(level, pot)) {
             return;
@@ -158,6 +193,16 @@ public final class DelightCooking {
             }
         }
         return null;
+    }
+
+    private static List<Recipe<?>> recipes(ServerLevel level, Identifier type) {
+        List<Recipe<?>> list = new ArrayList<>();
+        for (RecipeHolder<?> holder : level.getServer().getRecipeManager().getRecipes()) {
+            if (type.equals(BuiltInRegistries.RECIPE_TYPE.getKey(holder.value().getType()))) {
+                list.add(holder.value());
+            }
+        }
+        return list;
     }
 
     private static List<Ingredient> ingredients(Recipe<?> recipe) {
@@ -265,6 +310,159 @@ public final class DelightCooking {
             }
         }
         return ItemStack.EMPTY;
+    }
+
+    // ---------- Thớt (Cutting Board) ----------
+    // Như người chơi: đặt một món lên Thớt, cầm đúng công cụ (Dao, Rìu...) bấm vào Thớt, nhặt đồ thái ra.
+    // Chỉ thái ra thứ dùng làm nguyên liệu nấu ở Nồi (Lá bắp cải, Thịt bò băm...) và còn ít hơn KEEP_CUT phần,
+    // để không thái bừa gỗ, đồ ăn của chủ. Thớt đang có đồ (của người khác) thì không đụng.
+    // Nhận Thớt theo hàm của khối FD (processStoredItemUsingTool), nên Thớt các loại gỗ của bản Delight khác cũng dùng được.
+
+    private record Cut(Ingredient input, Ingredient tool) {}
+
+    private static @Nullable BlockEntity board(ServerLevel level, BlockPos pos) {
+        BlockState state = level.getBlockState(pos);
+        if (!state.hasBlockEntity() || !BuiltInRegistries.BLOCK.getKey(state.getBlock()).getPath().contains("cutting_board")) {
+            return null;
+        }
+        BlockEntity entity = level.getBlockEntity(pos);
+        return entity != null && method(entity, "processStoredItemUsingTool", ItemStack.class, Player.class) != null ? entity : null;
+    }
+
+    private static @Nullable Method method(Object target, String name, Class<?>... args) {
+        try {
+            return target.getClass().getMethod(name, args);
+        } catch (NoSuchMethodException | RuntimeException e) {
+            return null;
+        }
+    }
+
+    private static @Nullable Object call(Object target, String name, Class<?>[] types, Object... args) {
+        Method m = method(target, name, types);
+        if (m == null) {
+            return null;
+        }
+        try {
+            return m.invoke(target, args);
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            return null;
+        }
+    }
+
+    private static ItemStack stored(BlockEntity board) {
+        return call(board, "getStoredItem", new Class<?>[0]) instanceof ItemStack stack ? stack : ItemStack.EMPTY;
+    }
+
+    private static @Nullable Cut pickCut(SoulfellowEntity cook, ServerLevel level) {
+        List<Ingredient> wanted = new ArrayList<>();
+        for (Recipe<?> recipe : recipes(level, COOKING)) {
+            wanted.addAll(ingredients(recipe));
+        }
+        if (wanted.isEmpty()) {
+            return null;
+        }
+        for (Recipe<?> recipe : recipes(level, CUTTING)) {
+            if (!(call(recipe, "getInput", new Class<?>[0]) instanceof Ingredient input)
+                    || !(call(recipe, "getTool", new Class<?>[0]) instanceof Ingredient tool)) {
+                continue;
+            }
+            boolean useful = false;
+            for (ItemStack result : templates(recipe, "getResults")) {
+                if (!input.test(result) && wanted.stream().anyMatch(w -> w.test(result))
+                        && CompanionCrafting.count(cook.getBag(), s -> ItemStack.isSameItem(s, result)) < KEEP_CUT) {
+                    useful = true;
+                    break;
+                }
+            }
+            if (useful && hasTool(cook, tool) && hasInput(cook, level, input)) {
+                return new Cut(input, tool);
+            }
+        }
+        return null;
+    }
+
+    private static boolean hasTool(SoulfellowEntity cook, Ingredient tool) {
+        return tool.test(cook.getMainHandItem()) || CompanionCrafting.findStack(cook.getBag(), tool::test) != null;
+    }
+
+    private static boolean equipTool(SoulfellowEntity cook, Ingredient tool) {
+        if (tool.test(cook.getMainHandItem())) {
+            return true;
+        }
+        SimpleContainer bag = cook.getBag();
+        for (int i = 0; i < bag.getContainerSize(); i++) {
+            if (!bag.getItem(i).isEmpty() && tool.test(bag.getItem(i))) {
+                com.tranquoc.soulfellow.ai.BlockBreaking.swap(cook, i);
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean hasInput(SoulfellowEntity cook, ServerLevel level, Ingredient input) {
+        if (CompanionCrafting.findStack(cook.getBag(), input::test) != null) {
+            return true;
+        }
+        for (BlockPos pos : CompanionStoreGoal.homeContainers(cook, level)) {
+            if (level.getBlockEntity(pos) instanceof Container container) {
+                for (int i = 0; i < container.getContainerSize(); i++) {
+                    ItemStack stack = container.getItem(i);
+                    if (!stack.isEmpty() && input.test(stack)) {
+                        return true;
+                    }
+                }
+            }
+        }
+        return false;
+    }
+
+    private static void cut(SoulfellowEntity cook, ServerLevel level, BlockPos pos) {
+        BlockEntity board = board(level, pos);
+        if (board == null || !stored(board).isEmpty()) {
+            return;
+        }
+        for (int n = 0; n < CUTS_PER_VISIT; n++) {
+            Cut cut = pickCut(cook, level);
+            if (cut == null || !equipTool(cook, cut.tool())) {
+                break;
+            }
+            ItemStack one = takeOne(cook, level, cut.input());
+            if (one.isEmpty()) {
+                break;
+            }
+            Object left = call(board, "addItem", new Class<?>[] {ItemStack.class}, one);
+            if (!(left instanceof ItemStack rest) || !rest.isEmpty()) {
+                CompanionCrafting.give(cook, one);
+                break;
+            }
+            Object done = call(board, "processStoredItemUsingTool", new Class<?>[] {ItemStack.class, Player.class},
+                    cook.getMainHandItem(), null);
+            if (!Boolean.TRUE.equals(done)) {
+                // Thớt không nhận công thức này: lấy món lại, thôi.
+                if (call(board, "removeItem", new Class<?>[0]) instanceof ItemStack back && !back.isEmpty()) {
+                    CompanionCrafting.give(cook, back);
+                }
+                break;
+            }
+            // Đồ thái văng ra cạnh Thớt: nhặt luôn như người chơi đứng sát.
+            for (ItemEntity drop : level.getEntitiesOfClass(ItemEntity.class, new AABB(pos).inflate(1.0), e -> e.tickCount == 0)) {
+                CompanionCrafting.give(cook, drop.getItem().copy());
+                drop.discard();
+            }
+        }
+        com.tranquoc.soulfellow.ai.BlockBreaking.equipBestWeapon(cook);
+    }
+
+    private static List<ItemStack> templates(Recipe<?> recipe, String method) {
+        List<ItemStack> out = new ArrayList<>();
+        if (call(recipe, method, new Class<?>[0]) instanceof List<?> list) {
+            for (Object template : list) {
+                if (template != null && call(template, "create", new Class<?>[0]) instanceof ItemStack stack && !stack.isEmpty()) {
+                    out.add(stack);
+                }
+            }
+        }
+        return out;
     }
 
     // CookingPotRecipe.result() / container() trả ItemStackTemplate; đọc qua reflection để không phụ thuộc FD lúc build.

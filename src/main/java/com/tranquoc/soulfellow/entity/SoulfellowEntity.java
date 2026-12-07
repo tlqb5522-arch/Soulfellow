@@ -873,13 +873,43 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
         FoodProperties food = using.get(DataComponents.FOOD);
         int countBefore = using.getCount();
         boolean fineFood = using.is(FoodTaste.FINE_FOOD); // A7c: xét trước khi món bị trừ đi
+        net.minecraft.world.item.ItemStackTemplate container = using.getCraftingRemainder();
+        int containersBefore = container == null ? 0 : countContainers(container);
         super.completeUsingItem();
+        // Món đựng Bát / Chai của Farmer's Delight: game chỉ trả Bát cho người chơi khi chồng món còn lại
+        // (ăn hết thì Bát lên tay, CompanionEatGoal cất). Bát chưa về đâu cả thì com tự cất vào túi như người chơi.
+        if (container != null && !this.level().isClientSide() && using.getCount() < countBefore && !using.isEmpty()
+                && countContainers(container) == containersBefore) {
+            ItemStack bowl = container.create();
+            ItemStack left = this.bag.addItem(bowl);
+            if (!left.isEmpty() && this.level() instanceof ServerLevel serverLevel) {
+                this.spawnAtLocation(serverLevel, left);
+            }
+        }
         if (food != null && !this.level().isClientSide() && using.getCount() < countBefore) {
             hunger.eat(food);
             hunger.addSaturation(FoodTaste.saturationBonus(fineFood, this)); // A7c: Kén ăn ăn đồ ngon
             this.level().playSound(null, this.getX(), this.getY(), this.getZ(), SoundEvents.PLAYER_BURP,
                     this.getSoundSource(), 0.5F, Mth.randomBetween(this.random, 0.9F, 1.0F));
         }
+    }
+
+    // Bát trong túi, trên tay và vừa rơi xuống chân (game có thể tự trả Bát theo cách đó).
+    private int countContainers(net.minecraft.world.item.ItemStackTemplate container) {
+        ItemStack sample = container.create();
+        int n = CompanionCrafting.count(this.bag, s -> ItemStack.isSameItem(s, sample));
+        for (ItemStack hand : new ItemStack[] {this.getMainHandItem(), this.getOffhandItem()}) {
+            if (ItemStack.isSameItem(hand, sample)) {
+                n += hand.getCount();
+            }
+        }
+        for (net.minecraft.world.entity.item.ItemEntity drop : this.level().getEntitiesOfClass(
+                net.minecraft.world.entity.item.ItemEntity.class, this.getBoundingBox().inflate(1.5), e -> e.tickCount == 0)) {
+            if (ItemStack.isSameItem(drop.getItem(), sample)) {
+                n += drop.getItem().getCount();
+            }
+        }
+        return n;
     }
 
     // Như ServerPlayer.jumpFromGround: nhảy 0.05, vừa chạy vừa nhảy 0.2.

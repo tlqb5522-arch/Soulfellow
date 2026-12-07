@@ -139,7 +139,7 @@ public class CompanionJobGoal extends Goal {
         }
         target = job == CompanionProfession.FARMER ? nextCrop(level, site) : hasWork(level, job, site) ? site : null;
         if (target == null && job == CompanionProfession.COOK) {
-            // Beta 1 (Farmer's Delight): rảnh Lò xông khói thì nấu ở Nồi nấu gần đó.
+            // Beta 1 (Farmer's Delight): rảnh Lò xông khói thì nấu ở Nồi nấu, thái nguyên liệu ở Thớt gần đó.
             target = com.tranquoc.soulfellow.compat.DelightCooking.findWork(companion, level, site);
         }
         return target != null;
@@ -185,7 +185,7 @@ public class CompanionJobGoal extends Goal {
         companion.swing(InteractionHand.MAIN_HAND, SwingAnimation.DEFAULT, false);
         switch (companion.getProfession()) {
             case COOK -> {
-                if (com.tranquoc.soulfellow.compat.DelightCooking.isPot(level.getBlockState(target))) {
+                if (com.tranquoc.soulfellow.compat.DelightCooking.isKitchen(level, target)) {
                     com.tranquoc.soulfellow.compat.DelightCooking.service(companion, level, target);
                     storeExtraFood(level);
                 } else {

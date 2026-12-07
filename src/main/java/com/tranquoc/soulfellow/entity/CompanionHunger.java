@@ -43,6 +43,14 @@ public class CompanionHunger {
     public void tick(SoulfellowEntity companion, ServerLevel level) {
         this.exhaustionScale = SurvivalStyle.exhaustionScale(companion);
         Difficulty difficulty = level.getDifficulty();
+        // Farmer's Delight — Nourishment: không đói đi (xóa kiệt sức, mỗi tick tối đa 4), trừ lúc đang dùng độ no để hồi máu.
+        if (nourished(companion)) {
+            boolean healingWithHunger = level.getGameRules().get(GameRules.NATURAL_HEALTH_REGENERATION)
+                    && companion.getHealth() < companion.getMaxHealth() && this.foodLevel >= 18;
+            if (!healingWithHunger) {
+                this.exhaustionLevel -= Math.min(this.exhaustionLevel, 4.0F);
+            }
+        }
         if (this.exhaustionLevel > FoodConstants.EXHAUSTION_DROP) {
             this.exhaustionLevel -= FoodConstants.EXHAUSTION_DROP;
             if (this.saturationLevel > 0.0F) {
@@ -84,6 +92,18 @@ public class CompanionHunger {
     }
 
     // Như ServerPlayer.tickRegeneration: ở Hòa bình thì tự hồi máu và tự no dần.
+    private static final net.minecraft.resources.Identifier NOURISHMENT =
+            net.minecraft.resources.Identifier.fromNamespaceAndPath("farmersdelight", "nourishment");
+
+    private static boolean nourished(SoulfellowEntity companion) {
+        for (net.minecraft.world.effect.MobEffectInstance effect : companion.getActiveEffects()) {
+            if (NOURISHMENT.equals(net.minecraft.core.registries.BuiltInRegistries.MOB_EFFECT.getKey(effect.getEffect().value()))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     public void tickPeaceful(SoulfellowEntity companion, ServerLevel level) {
         if (level.getDifficulty() != Difficulty.PEACEFUL || !level.getGameRules().get(GameRules.NATURAL_HEALTH_REGENERATION)) {
             return;
