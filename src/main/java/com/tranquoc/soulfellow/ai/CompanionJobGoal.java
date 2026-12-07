@@ -75,7 +75,7 @@ public class CompanionJobGoal extends Goal {
         BlockPos site = companion.getJobSite();
         CompanionProfession job = companion.getProfession();
         if (site != null && job != CompanionProfession.NONE && level.isLoaded(site)) {
-            if (level.getBlockState(site).is(job.jobBlock())) {
+            if (job.isJobBlock(level.getBlockState(site))) {
                 return;
             }
             companion.setJobSite(null); // khối nghề bị đập / đổi
@@ -103,7 +103,8 @@ public class CompanionJobGoal extends Goal {
         if (best != null) {
             companion.setProfession(bestJob, companion.isProfessionManual());
             companion.setJobSite(best);
-            companion.tellOwner(Component.translatable("soulfellow.job.claim." + bestJob.key()));
+            boolean kitchen = bestJob == CompanionProfession.COOK && CompanionProfession.isKitchenStove(level.getBlockState(best));
+            companion.tellOwner(Component.translatable("soulfellow.job.claim." + bestJob.key() + (kitchen ? "_kitchen" : "")));
         }
     }
 
@@ -134,14 +135,19 @@ public class CompanionJobGoal extends Goal {
         BlockPos site = companion.getJobSite();
         CompanionProfession job = companion.getProfession();
         if (owner == null || site == null || job == CompanionProfession.NONE
-                || !CompanionHome.isInHome(companion, level, owner.position()) || !level.getBlockState(site).is(job.jobBlock())) {
+                || !CompanionHome.isInHome(companion, level, owner.position()) || !job.isJobBlock(level.getBlockState(site))) {
             return false;
         }
-        target = job == CompanionProfession.FARMER ? nextCrop(level, site) : hasWork(level, job, site) ? site : null;
-        if (target == null && job == CompanionProfession.COOK) {
-            // Beta 1 (Farmer's Delight): rảnh Lò xông khói thì nấu ở Nồi nấu, thái nguyên liệu ở Thớt gần đó.
-            target = com.tranquoc.soulfellow.compat.DelightCooking.findWork(companion, level, site);
+        if (job == CompanionProfession.COOK && CompanionProfession.isKitchenStove(level.getBlockState(site))) {
+            // Đầu bếp nhận nghề ở Bếp (Farmer's Delight): làm cả gian bếp quanh đó — Lò xông khói gần đó trước,
+            // rồi Nồi nấu, món đặt thành khối, Bếp / Chảo, Thớt. Nhận nghề ở Lò xông khói thì chỉ hun đồ sống.
+            target = nearbySmokerWork(level, site);
+            if (target == null) {
+                target = com.tranquoc.soulfellow.compat.DelightCooking.findWork(companion, level, site);
+            }
+            return target != null;
         }
+        target = job == CompanionProfession.FARMER ? nextCrop(level, site) : hasWork(level, job, site) ? site : null;
         return target != null;
     }
 
@@ -210,6 +216,16 @@ public class CompanionJobGoal extends Goal {
     }
 
     // ---------- Lò ----------
+
+    private BlockPos nearbySmokerWork(ServerLevel level, BlockPos site) {
+        int r = com.tranquoc.soulfellow.compat.DelightCooking.SEARCH;
+        for (BlockPos pos : BlockPos.betweenClosed(site.offset(-r, -3, -r), site.offset(r, 3, r))) {
+            if (level.getBlockState(pos).is(Blocks.SMOKER) && furnaceWork(level, pos, RAW_FOOD)) {
+                return pos.immutable();
+            }
+        }
+        return null;
+    }
 
     private boolean hasWork(ServerLevel level, CompanionProfession job, BlockPos site) {
         return switch (job) {

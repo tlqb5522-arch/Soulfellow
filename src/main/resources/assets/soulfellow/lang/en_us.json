@@ -441,8 +441,9 @@
   "soulfellow.handbook.page.2": "FOLLOW\ncom follow / come\n\nSTAY\ncom stay / wait\n\nCOMBAT\ncom attack / fight / aggressive\ncom defend / defensive / don't attack",
   "soulfellow.handbook.page.3": "WORK\ncom work / gather\ncom stop work / rest\n\nROLES (2+ companions)\n<name> miner\n<name> builder\n<name> guard role\ncom auto role",
   "soulfellow.handbook.page.4": "HOME\ncom set home / home here\ncom not home\n\nTRAVEL\ncom camp / campfire\ncom shelter\n\nHUNGER\ncom hungry",
-  "soulfellow.handbook.page.5": "JOBS AT HOME\ncom cook / chef\ncom farmer\ncom armorer / smith\ncom fletcher\ncom quit job",
+  "soulfellow.handbook.page.5": "JOBS AT HOME\ncom cook / chef\ncom farmer\ncom armorer / smith\ncom fletcher\ncom quit job\n\nCook at a Smoker: smokes raw food. At a Stove (Farmer's Delight): runs the whole kitchen.",
   "soulfellow.handbook.page.6": "FIELDS\n(around where you stand)\ncom till / farmland\ncom rich soil / compost\n\nThe companion makes its own Hoe. Needs water nearby, or a Water Bucket.",
   "soulfellow.handbook.page.7": "AREAS\ncom this area is <name>\ncom lead me to <name>\ncom list areas\ncom forget area <name>",
-  "soulfellow.handbook.page.8": "OCEAN MONUMENT\ncom ocean monument\n(with a Water Bucket it brings Axolotls)\n\nHANDBOOK\ncom handbook / commands\n(lost it? ask for a new one)"
+  "soulfellow.handbook.page.8": "OCEAN MONUMENT\ncom ocean monument\n(with a Water Bucket it brings Axolotls)\n\nHANDBOOK\ncom handbook / commands\n(lost it? ask for a new one)",
+  "soulfellow.job.claim.cook_kitchen": "I'll run this kitchen: the Cooking Pot, Cutting Board, Stove, and the Smoker nearby too!"
 }

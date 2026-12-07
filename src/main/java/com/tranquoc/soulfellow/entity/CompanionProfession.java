@@ -9,7 +9,7 @@ import net.minecraft.world.level.block.state.BlockState;
 // Thêm nghề mới ở cuối (tên lưu theo chữ).
 public enum CompanionProfession {
     NONE(null),
-    COOK(Blocks.SMOKER),          // Đầu bếp: Lò xông khói
+    COOK(Blocks.SMOKER),          // Đầu bếp: Lò xông khói (hun đồ sống), hoặc Bếp của Farmer's Delight (cả gian bếp)
     FARMER(Blocks.COMPOSTER),     // Nông dân: Thùng ủ phân
     ARMORER(Blocks.BLAST_FURNACE),// Thợ rèn giáp: Lò luyện kim
     FLETCHER(Blocks.FLETCHING_TABLE); // Thợ làm tên: Bàn làm tên
@@ -28,9 +28,22 @@ public enum CompanionProfession {
         return name().toLowerCase(Locale.ROOT);
     }
 
+    // Khối này nhận được nghề này không. Đầu bếp nhận cả Bếp (Stove) của Farmer's Delight / bản Delight khác.
+    public boolean isJobBlock(BlockState state) {
+        if (jobBlock == null) {
+            return false;
+        }
+        return state.is(jobBlock) || this == COOK && isKitchenStove(state);
+    }
+
+    // Bếp của Farmer's Delight (farmersdelight:stove) và các bếp của bản Delight khác (tên kết thúc bằng "stove").
+    public static boolean isKitchenStove(BlockState state) {
+        return net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(state.getBlock()).getPath().endsWith("stove");
+    }
+
     public static CompanionProfession forBlock(BlockState state) {
         for (CompanionProfession p : values()) {
-            if (p.jobBlock != null && state.is(p.jobBlock)) {
+            if (p.isJobBlock(state)) {
                 return p;
             }
         }

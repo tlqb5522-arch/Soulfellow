@@ -2522,4 +2522,15 @@ public class SoulfellowGameTest {
         helper.assertFalse(com.tranquoc.soulfellow.compat.BetterCombatCompat.isTwoHanded(sword), "Not two-handed");
         helper.succeed();
     }
+
+    @GameTest
+    public void cookJobBlocks(GameTestHelper helper) {
+        var cook = com.tranquoc.soulfellow.entity.CompanionProfession.COOK;
+        helper.assertTrue(com.tranquoc.soulfellow.entity.CompanionProfession.forBlock(Blocks.SMOKER.defaultBlockState()) == cook,
+                "Smoker makes a Cook");
+        helper.assertFalse(com.tranquoc.soulfellow.entity.CompanionProfession.isKitchenStove(Blocks.SMOKER.defaultBlockState()),
+                "A Smoker is not a kitchen Stove");
+        helper.assertFalse(cook.isJobBlock(Blocks.FURNACE.defaultBlockState()), "A Furnace is not a Cook's job block");
+        helper.succeed();
+    }
 }
