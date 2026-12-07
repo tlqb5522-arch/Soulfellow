@@ -42,6 +42,10 @@ public final class BagKeeper {
         if (companion.wantsForWork(stack)) {
             return false; // Que, thỏi Đồng / Sắt đang dùng để chế đồ, tích trữ
         }
+        if (stack.is(net.minecraft.world.item.Items.STRING)
+                && com.tranquoc.soulfellow.ai.BeekeeperWork.nearbyKeeper(companion, 32.0) != null) {
+            return false; // Chỉ: đưa cho Thợ nuôi ong làm Nến (CompanionPassStringGoal)
+        }
         return !(stack.is(ItemTags.ARROWS) && hasRangedWeapon(companion));
     }
 

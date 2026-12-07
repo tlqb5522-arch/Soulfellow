@@ -584,6 +584,7 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
         // Beta 1: ở nhà, túi gần đầy / lâu chưa cất: đem đồ không dùng cất vào rương theo nhãn biển.
         this.goalSelector.addGoal(2, new com.tranquoc.soulfellow.ai.CompanionOwnerDeathGoal(this)); // Beta 1: giữ hộ đồ chủ
         this.goalSelector.addGoal(2, new com.tranquoc.soulfellow.ai.CompanionJobGoal(this)); // Beta 1: nghề ở nhà
+        this.goalSelector.addGoal(2, new com.tranquoc.soulfellow.ai.CompanionPassStringGoal(this)); // Beta 1: đưa Chỉ cho Thợ nuôi ong
         this.goalSelector.addGoal(2, new com.tranquoc.soulfellow.ai.CompanionTillGoal(this)); // Beta 1: làm ruộng khi chủ nhờ
         this.goalSelector.addGoal(2, new com.tranquoc.soulfellow.ai.CompanionForageGoal(this)); // Beta 1: Nông dân hái cây hoang (Farmer's Delight)
         this.goalSelector.addGoal(2, new com.tranquoc.soulfellow.ai.CompanionStoreGoal(this));
@@ -1489,6 +1490,11 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
 
     // Đồ để chế công cụ (lúc đang làm việc) thì nhặt dù bình thường không nhặt: Khúc gỗ, Ván, Que, Đá cuội...
     public boolean wantsForWork(ItemStack stack) {
+        if (profession == CompanionProfession.BEEKEEPER && (stack.is(Items.STRING) || stack.is(Items.HONEYCOMB)
+                || stack.is(Items.GLASS_BOTTLE) || stack.is(Items.GLASS) || stack.is(Items.SHEARS)
+                || stack.is(Items.CAMPFIRE) || stack.getItem() instanceof net.minecraft.world.item.DyeItem)) {
+            return true; // Thợ nuôi ong giữ đồ làm nghề (Chỉ, Sáp ong, Chai thủy tinh, Kéo, Lửa trại, Thuốc nhuộm)
+        }
         return workMode == WorkMode.WORK && (stack.is(ItemTags.LOGS) || stack.is(ItemTags.PLANKS)
                 || stack.is(Items.STICK) || stack.is(ItemTags.STONE_TOOL_MATERIALS)
                 || stack.is(ItemTags.STONE_CRAFTING_MATERIALS) || stack.is(Items.CRAFTING_TABLE)

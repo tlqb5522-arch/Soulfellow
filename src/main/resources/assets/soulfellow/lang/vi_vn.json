@@ -401,9 +401,14 @@
   "soulfellow.handbook.page.2": "ĐI THEO\ncom đi theo / theo mình / lại đây / đi nào\n\nĐỨNG YÊN\ncom đứng yên / ở lại / chờ đây / đợi đó\n\nCHIẾN ĐẤU\ncom tấn công / đánh đi\ncom phòng thủ / đừng đánh",
   "soulfellow.handbook.page.3": "LÀM VIỆC\ncom làm việc / chặt cây / đào đá / tự lo\ncom thôi làm / nghỉ đi\n\nVAI TRÒ (từ 2 com)\n<tên> làm thợ mỏ\n<tên> làm thợ xây\n<tên> làm hộ vệ\ncom tự chia việc",
   "soulfellow.handbook.page.4": "NHÀ\ncom đây là nhà / căn cứ ở đây\ncom không phải nhà / bỏ nhà\n\nĐI XA\ncom cắm trại / nhóm lửa\ncom trú đêm / dựng chòi\n\nHỎI ĐÓI\ncom đói không / ăn gì chưa",
-  "soulfellow.handbook.page.5": "NGHỀ Ở NHÀ\ncom làm đầu bếp\ncom làm nông dân\ncom làm thợ rèn giáp\ncom làm thợ làm tên\ncom bỏ nghề\n\nĐầu bếp ở Lò xông khói: hun đồ sống. Ở Bếp (Farmer's Delight): lo cả gian bếp.",
+  "soulfellow.handbook.page.5": "NGHỀ Ở NHÀ\ncom làm đầu bếp\ncom làm nông dân\ncom làm thợ rèn giáp\ncom làm thợ làm tên\ncom nuôi ong\ncom bỏ nghề\n\nĐầu bếp ở Lò xông khói: hun đồ sống. Ở Bếp (Farmer's Delight): lo cả gian bếp.",
   "soulfellow.handbook.page.6": "LÀM RUỘNG\n(quanh chỗ bạn đứng)\ncom làm ruộng / cuốc đất\ncom làm đất màu mỡ / ủ phân\n\nCom tự chế Cuốc. Cần nước gần, hoặc com có Xô nước.",
   "soulfellow.handbook.page.7": "KHU VỰC\ncom khu vực này là <tên>\ncom dẫn đường tới <tên>\ncom có những khu nào\ncom quên khu <tên>",
   "soulfellow.handbook.page.8": "ĐỀN ĐẠI DƯƠNG\ncom đi đền đại dương\n(có Xô nước thì com bắt Kỳ nhông đi cùng)\n\nSỔ TAY\ncom sổ tay / các lệnh\n(mất sổ thì com đưa cuốn mới)",
-  "soulfellow.job.claim.cook_kitchen": "Gian bếp này để mình lo: nấu Nồi, thái Thớt, nướng Bếp, cả Lò xông khói gần đây nữa!"
+  "soulfellow.job.claim.cook_kitchen": "Gian bếp này để mình lo: nấu Nồi, thái Thớt, nướng Bếp, cả Lò xông khói gần đây nữa!",
+  "soulfellow.profession.beekeeper": "Thợ nuôi ong",
+  "soulfellow.job.claim.beekeeper": "Mình làm Thợ nuôi ong ở tổ này nhé: lấy mật, lấy sáp, làm Nến.",
+  "soulfellow.job.assign.beekeeper": "Được, mình làm Thợ nuôi ong. Có Tổ ong nhân tạo hay Tổ ong là mình nhận.",
+  "soulfellow.bee.no_campfire": "Tổ ong đầy mật nhưng mình không đặt được Lửa trại bên dưới để xông khói, lấy mật ong sẽ đốt.",
+  "soulfellow.bee.no_tool": "Tổ ong đầy mật mà mình không có Kéo hay Chai thủy tinh để lấy."
 }

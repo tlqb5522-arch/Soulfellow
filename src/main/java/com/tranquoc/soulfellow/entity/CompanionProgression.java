@@ -451,6 +451,11 @@ public final class CompanionProgression {
         return craft(companion, level, " MM ", 2, 2, IRON, null, st -> st.is(Items.SHEARS));
     }
 
+    // Thợ nuôi ong: 3 Thủy tinh hình chữ V → 3 Chai thủy tinh (cần Bàn chế tạo).
+    public static ItemStack craftGlassBottles(SoulfellowEntity companion, ServerLevel level) {
+        return craft(companion, level, "M M M ", 3, 2, st -> st.is(Items.GLASS), null, st -> st.is(Items.GLASS_BOTTLE));
+    }
+
     // Cuốc làm ruộng khi được nhờ: chưa có Cuốc nào thì chế Cuốc đá (có Đá cuội), không thì Cuốc gỗ.
     public static ItemStack craftHoeIfMissing(SoulfellowEntity companion, ServerLevel level) {
         if (companion.getMainHandItem().is(ItemTags.HOES) || companion.getOffhandItem().is(ItemTags.HOES)

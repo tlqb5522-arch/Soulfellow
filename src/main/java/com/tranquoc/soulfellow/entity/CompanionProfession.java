@@ -12,7 +12,8 @@ public enum CompanionProfession {
     COOK(Blocks.SMOKER),          // Đầu bếp: Lò xông khói (hun đồ sống), hoặc Bếp của Farmer's Delight (cả gian bếp)
     FARMER(Blocks.COMPOSTER),     // Nông dân: Thùng ủ phân
     ARMORER(Blocks.BLAST_FURNACE),// Thợ rèn giáp: Lò luyện kim
-    FLETCHER(Blocks.FLETCHING_TABLE); // Thợ làm tên: Bàn làm tên
+    FLETCHER(Blocks.FLETCHING_TABLE), // Thợ làm tên: Bàn làm tên
+    BEEKEEPER(Blocks.BEEHIVE);    // Thợ nuôi ong: Tổ ong nhân tạo (hoặc Tổ ong)
 
     private final Block jobBlock;
 
@@ -33,7 +34,7 @@ public enum CompanionProfession {
         if (jobBlock == null) {
             return false;
         }
-        return state.is(jobBlock) || this == COOK && isKitchenStove(state);
+        return state.is(jobBlock) || this == COOK && isKitchenStove(state) || this == BEEKEEPER && state.is(Blocks.BEE_NEST);
     }
 
     // Bếp của Farmer's Delight (farmersdelight:stove) và các bếp của bản Delight khác (tên kết thúc bằng "stove").

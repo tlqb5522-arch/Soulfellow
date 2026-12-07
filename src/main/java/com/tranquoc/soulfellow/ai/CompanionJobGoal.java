@@ -147,6 +147,10 @@ public class CompanionJobGoal extends Goal {
             }
             return target != null;
         }
+        if (job == CompanionProfession.BEEKEEPER) {
+            target = BeekeeperWork.findWork(companion, level, site);
+            return target != null;
+        }
         target = job == CompanionProfession.FARMER ? nextCrop(level, site) : hasWork(level, job, site) ? site : null;
         return target != null;
     }
@@ -203,6 +207,7 @@ public class CompanionJobGoal extends Goal {
                 makeArmor(level);
             }
             case FLETCHER -> fletch(level);
+            case BEEKEEPER -> BeekeeperWork.service(companion, level, target);
             case FARMER -> {
                 farm(level, target);
                 target = nextCrop(level, companion.getJobSite());

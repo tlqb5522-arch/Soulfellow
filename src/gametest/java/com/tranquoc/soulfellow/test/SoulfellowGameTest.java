@@ -2533,4 +2533,44 @@ public class SoulfellowGameTest {
         helper.assertFalse(cook.isJobBlock(Blocks.FURNACE.defaultBlockState()), "A Furnace is not a Cook's job block");
         helper.succeed();
     }
+
+    // 26.3 không còn hằng số Items cho đồ theo màu (Thuốc nhuộm, Nến màu...): tìm theo id.
+    private static net.minecraft.world.item.Item itemById(String path) {
+        for (net.minecraft.world.item.Item item : net.minecraft.core.registries.BuiltInRegistries.ITEM) {
+            if (net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(item).getPath().equals(path)) {
+                return item;
+            }
+        }
+        return Items.AIR;
+    }
+
+    @GameTest
+    public void beekeeperBasics(GameTestHelper helper) {
+        var bee = com.tranquoc.soulfellow.entity.CompanionProfession.BEEKEEPER;
+        helper.assertTrue(com.tranquoc.soulfellow.entity.CompanionProfession.forBlock(Blocks.BEEHIVE.defaultBlockState()) == bee, "Beehive");
+        helper.assertTrue(com.tranquoc.soulfellow.entity.CompanionProfession.forBlock(Blocks.BEE_NEST.defaultBlockState()) == bee, "Bee Nest");
+        helper.assertTrue(com.tranquoc.soulfellow.command.ChatCommands.parse(com.tranquoc.soulfellow.command.ChatCommands.normalize("nuôi ong đi"))
+                == com.tranquoc.soulfellow.command.ChatCommands.Intent.JOB_BEEKEEPER, "Beekeeper chat");
+        helper.assertFalse(com.tranquoc.soulfellow.ai.BeekeeperWork.isFull(Blocks.BEEHIVE.defaultBlockState()), "New hive is empty");
+        // Khói: Lửa trại cháy cách dưới tổ 2 khối, giữa là không khí.
+        BlockPos hive = new BlockPos(1, 4, 1);
+        helper.setBlock(new BlockPos(1, 1, 1), Blocks.STONE);
+        helper.setBlock(new BlockPos(1, 2, 1), Blocks.CAMPFIRE);
+        helper.setBlock(hive, Blocks.BEEHIVE);
+        helper.assertTrue(com.tranquoc.soulfellow.ai.BeekeeperWork.smoked(helper.getLevel(), helper.absolutePos(hive)), "Smoked hive");
+        helper.setBlock(new BlockPos(1, 3, 1), Blocks.STONE);
+        helper.assertFalse(com.tranquoc.soulfellow.ai.BeekeeperWork.smoked(helper.getLevel(), helper.absolutePos(hive)), "Smoke blocked");
+        // Nến: Chỉ + Sáp ong; có Thuốc nhuộm thì nhuộm.
+        Player owner = helper.makeMockPlayer(GameType.SURVIVAL);
+        SoulfellowEntity c = ownedCompanion(helper, owner);
+        c.getBag().clearContent();
+        c.getBag().addItem(new ItemStack(Items.STRING, 2));
+        c.getBag().addItem(new ItemStack(Items.HONEYCOMB, 2));
+        c.getBag().addItem(new ItemStack(itemById("red_dye"), 1));
+        com.tranquoc.soulfellow.ai.BeekeeperWork.makeCandles(c, helper.getLevel());
+        net.minecraft.world.item.Item redCandle = itemById("red_candle");
+        helper.assertTrue(com.tranquoc.soulfellow.entity.CompanionCrafting.count(c.getBag(), s -> s.is(redCandle)) == 1, "One red candle");
+        helper.assertTrue(com.tranquoc.soulfellow.entity.CompanionCrafting.count(c.getBag(), s -> s.is(Items.CANDLE)) == 1, "One plain candle");
+        helper.succeed();
+    }
 }
