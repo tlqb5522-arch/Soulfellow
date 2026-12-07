@@ -424,5 +424,15 @@
   "soulfellow.water.monument_no_bucket": "We should catch Axolotls before the Ocean Monument, but I need a Water Bucket.",
   "soulfellow.water.axolotl_caught": "Got an Axolotl! (%s/%s)",
   "soulfellow.water.axolotl_released": "Go get the Guardians, Axolotls!",
-  "soulfellow.water.turtle_helmet": "I made a Turtle Shell, I can stay under a bit longer."
+  "soulfellow.water.turtle_helmet": "I made a Turtle Shell, I can stay under a bit longer.",
+  "soulfellow.till.start": "I'll till the ground around here!",
+  "soulfellow.till.rich_start": "I'll make Rich Soil around here!",
+  "soulfellow.till.no_hoe": "I don't have a Hoe, and not enough Cobblestone / Planks and Sticks to make one.",
+  "soulfellow.till.crafted_hoe": "I made a %s for the field.",
+  "soulfellow.till.no_water": "There's no water around here, I need a Water Bucket to make a field.",
+  "soulfellow.till.water": "I'll pour water in the middle of the field.",
+  "soulfellow.till.done": "The field is ready: %s tiles.",
+  "soulfellow.till.compost": "I placed %s Organic Compost, I'll till them once they turn into Rich Soil.",
+  "soulfellow.till.no_compost": "I don't have enough to make Organic Compost (Dirt, Straw, Bone Meal, Tree Bark or Rotten Flesh), so I'll till normal dirt.",
+  "soulfellow.till.rich_done": "The Rich Soil is ready, I tilled it: %s tiles."
 }

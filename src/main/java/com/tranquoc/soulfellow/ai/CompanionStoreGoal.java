@@ -238,7 +238,7 @@ public class CompanionStoreGoal extends Goal {
                     continue;
                 }
                 for (BlockEntity be : level.getChunk(cx, cz).getBlockEntities().values()) {
-                    if ((be instanceof ChestBlockEntity || be instanceof BarrelBlockEntity)
+                    if (isStorage(be)
                             && !BuiltInRegistries.BLOCK.getKey(be.getBlockState().getBlock()).getPath().contains("trapped")
                             && be.getBlockPos().distSqr(c) <= (double) r * r) {
                         list.add(be.getBlockPos().immutable());
@@ -325,7 +325,7 @@ public class CompanionStoreGoal extends Goal {
                 }
                 LevelChunk chunk = level.getChunk(cx, cz);
                 for (BlockEntity be : chunk.getBlockEntities().values()) {
-                    if (!(be instanceof ChestBlockEntity) && !(be instanceof BarrelBlockEntity)) {
+                    if (!isStorage(be)) {
                         continue;
                     }
                     BlockPos pos = be.getBlockPos();
@@ -340,6 +340,12 @@ public class CompanionStoreGoal extends Goal {
         }
         list.sort((a, b) -> Double.compare(a.pos().distSqr(companion.blockPosition()), b.pos().distSqr(companion.blockPosition())));
         return list;
+    }
+
+    // Rương, Thùng, và Tủ (Cabinet) của Farmer's Delight / bản Delight khác (khối có kho đồ, tên có "cabinet").
+    public static boolean isStorage(BlockEntity be) {
+        return be instanceof ChestBlockEntity || be instanceof BarrelBlockEntity
+                || be instanceof Container && BuiltInRegistries.BLOCK.getKey(be.getBlockState().getBlock()).getPath().contains("cabinet");
     }
 
     // Nhãn của rương: chữ trên Biển gắn sát rương (trong 1 khối quanh, kể cả trên nắp).
@@ -394,7 +400,7 @@ public class CompanionStoreGoal extends Goal {
         if (!(level.getBlockEntity(pos) instanceof Container container)) {
             return;
         }
-        boolean barrel = container instanceof BarrelBlockEntity;
+        boolean barrel = !(container instanceof ChestBlockEntity); // Thùng, Tủ: tiếng mở Thùng
         level.playSound(null, pos, barrel ? SoundEvents.BARREL_OPEN : SoundEvents.CHEST_OPEN, SoundSource.BLOCKS, 0.5F, 1.0F);
         companion.swing(InteractionHand.MAIN_HAND, SwingAnimation.DEFAULT, false);
         List<Target> targets = chests(level);

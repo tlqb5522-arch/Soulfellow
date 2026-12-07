@@ -31,7 +31,7 @@ public final class ChatCommands {
 
     public enum Intent { FOLLOW, STAY, AGGRESSIVE, DEFENSIVE, HUNGER, CAMP, SHELTER, WORK, WORK_STOP,
         ROLE_MINER, ROLE_BUILDER, ROLE_GUARD, ROLE_AUTO, HOME_SET, HOME_CANCEL,
-        JOB_COOK, JOB_FARMER, JOB_ARMORER, JOB_FLETCHER, JOB_NONE, MONUMENT, UNKNOWN }
+        JOB_COOK, JOB_FARMER, JOB_ARMORER, JOB_FLETCHER, JOB_NONE, MONUMENT, TILL, TILL_RICH, UNKNOWN }
 
     // Tên gọi chung cho mọi com của chủ.
     private static final String[] GENERIC_NAMES = {"com", "companion"};
@@ -58,7 +58,11 @@ public final class ChatCommands {
     // Beta 1: nghề ở nhà. "thợ làm tên" bắt trước vai trò "thợ...".
     private static final String[] JOB_NONE = {"bo nghe", "thoi nghe", "khong lam nghe", "quit job", "no job"};
     private static final String[] JOB_COOK = {"dau bep", "nau an", "cook", "chef"};
-    private static final String[] JOB_FARMER = {"nong dan", "lam ruong", "farmer"};
+    private static final String[] JOB_FARMER = {"nong dan", "farmer"};
+    // Beta 1: làm ruộng quanh chỗ chủ đứng ("làm đất màu mỡ" bắt trước "làm đất").
+    private static final String[] TILL_RICH = {"dat mau mo", "phan u", "u phan", "rich soil", "compost"};
+    private static final String[] TILL = {"lam ruong", "cuoc dat", "xoi dat", "lam dat", "cay ruong", "mo ruong",
+            "dat canh tac", "till", "farmland"};
     private static final String[] JOB_ARMORER = {"tho ren", "ren giap", "armorer", "smith"};
     private static final String[] JOB_FLETCHER = {"tho lam ten", "lam ten", "lam mui ten", "fletcher"};
     // Beta 1: đi Đền đại dương → com đề nghị bắt Kỳ nhông trước.
@@ -268,6 +272,8 @@ public final class ChatCommands {
         if (containsAny(padded, HOME_CANCEL)) return Intent.HOME_CANCEL;
         if (containsAny(padded, HOME_SET)) return Intent.HOME_SET;
         if (containsAny(padded, JOB_NONE)) return Intent.JOB_NONE;
+        if (containsAny(padded, TILL_RICH)) return Intent.TILL_RICH;
+        if (containsAny(padded, TILL)) return Intent.TILL;
         if (containsAny(padded, JOB_FLETCHER)) return Intent.JOB_FLETCHER;
         if (containsAny(padded, JOB_ARMORER)) return Intent.JOB_ARMORER;
         if (containsAny(padded, JOB_FARMER)) return Intent.JOB_FARMER;
@@ -313,12 +319,14 @@ public final class ChatCommands {
         switch (intent) {
             case FOLLOW -> {
                 companion.setAreaJob(null);
+                companion.setTillJob(null);
                 companion.setCommand(Command.FOLLOW);
                 companion.pauseWork(1200); // gọi đi theo giữa lúc làm: nghỉ việc 1 phút
                 companion.tellOwner(Component.translatable("soulfellow.chat.reply.follow"));
             }
             case STAY -> {
                 companion.setAreaJob(null);
+                companion.setTillJob(null);
                 companion.setCommand(Command.STAY);
                 companion.tellOwner(Component.translatable("soulfellow.chat.reply.stay"));
             }
@@ -368,6 +376,14 @@ public final class ChatCommands {
             case JOB_FLETCHER -> assignJob(companion, com.tranquoc.soulfellow.entity.CompanionProfession.FLETCHER);
             case JOB_NONE -> assignJob(companion, com.tranquoc.soulfellow.entity.CompanionProfession.NONE);
             case HUNGER -> companion.tellOwner(Component.translatable(hungerKey(companion.getHunger().getFoodLevel())));
+            case TILL, TILL_RICH -> {
+                net.minecraft.world.entity.player.Player owner = companion.getOwnerPlayer();
+                if (owner != null) {
+                    boolean rich = intent == Intent.TILL_RICH;
+                    companion.setTillJob(new com.tranquoc.soulfellow.ai.CompanionTillGoal.Job(owner.blockPosition().below(), rich));
+                    companion.tellOwner(Component.translatable(rich ? "soulfellow.till.rich_start" : "soulfellow.till.start"));
+                }
+            }
             case MONUMENT -> {
                 companion.getUnderwaterGear().setWantsAxolotls(true);
                 boolean bucket = com.tranquoc.soulfellow.entity.CompanionCrafting.count(companion.getBag(),

@@ -419,10 +419,11 @@ public class CompanionJobGoal extends Goal {
         boolean hasSeed = anySeed() != null;
         BlockPos best = null;
         double bestDist = Double.MAX_VALUE;
-        for (BlockPos pos : BlockPos.betweenClosed(site.offset(-FARM_RADIUS, -2, -FARM_RADIUS), site.offset(FARM_RADIUS, 2, FARM_RADIUS))) {
+        // Cao tới +5: Cà chua leo Dây thừng chín ở các tầng trên.
+        for (BlockPos pos : BlockPos.betweenClosed(site.offset(-FARM_RADIUS, -2, -FARM_RADIUS), site.offset(FARM_RADIUS, 5, FARM_RADIUS))) {
             BlockState state = level.getBlockState(pos);
             boolean ripe = state.getBlock() instanceof CropBlock crop && crop.isMaxAge(state);
-            boolean empty = hasSeed && state.isAir() && level.getBlockState(pos.below()).is(Blocks.FARMLAND);
+            boolean empty = hasSeed && state.isAir() && isFarmland(level.getBlockState(pos.below()));
             if (!ripe && !empty) {
                 continue;
             }
@@ -446,10 +447,13 @@ public class CompanionJobGoal extends Goal {
             if (pickByHand(level, pos, state)) {
                 return;
             }
+            if (level.getBlockState(pos.below()).is(state.getBlock())) {
+                return; // tầng trên của cây leo (Cà chua trên Dây thừng): không hái tay được thì để yên, không phá cả cây
+            }
             plant = state.getBlock();
             BlockBreaking.breakBlock(companion, level, pos, state);
         }
-        if (!level.getBlockState(pos).isAir() || !level.getBlockState(pos.below()).is(Blocks.FARMLAND)) {
+        if (!level.getBlockState(pos).isAir() || !isFarmland(level.getBlockState(pos.below()))) {
             return;
         }
         List<Block> order = new java.util.ArrayList<>(List.of(plant, Blocks.WHEAT, Blocks.CARROTS, Blocks.POTATOES, Blocks.BEETROOTS));
@@ -479,13 +483,19 @@ public class CompanionJobGoal extends Goal {
         return seed != Items.AIR && count(s -> s.is(seed)) > 0 ? seed : null;
     }
 
-    // Cây trồng (CropBlock) bất kỳ có hạt trong túi, kể cả của mod khác.
+    // Đất trồng: Đất canh tác, và Đất canh tác màu mỡ của Farmer's Delight (cây mau lớn hơn).
+    private static boolean isFarmland(BlockState state) {
+        return state.getBlock() instanceof net.minecraft.world.level.block.FarmlandBlock;
+    }
+
+    // Cây trồng bất kỳ có hạt trong túi, kể cả của mod khác (Cà chua của FD mọc từ khối "budding" chứ không phải CropBlock).
     private Block anySeed() {
         net.minecraft.world.SimpleContainer bag = companion.getBag();
         for (int i = 0; i < bag.getContainerSize(); i++) {
             if (bag.getItem(i).getItem() instanceof net.minecraft.world.item.BlockItem blockItem
-                    && blockItem.getBlock() instanceof CropBlock crop) {
-                return crop;
+                    && (blockItem.getBlock() instanceof CropBlock
+                    || net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(blockItem.getBlock()).getPath().startsWith("budding_"))) {
+                return blockItem.getBlock();
             }
         }
         return null;

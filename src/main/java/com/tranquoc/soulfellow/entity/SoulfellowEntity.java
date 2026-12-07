@@ -584,6 +584,8 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
         // Beta 1: ở nhà, túi gần đầy / lâu chưa cất: đem đồ không dùng cất vào rương theo nhãn biển.
         this.goalSelector.addGoal(2, new com.tranquoc.soulfellow.ai.CompanionOwnerDeathGoal(this)); // Beta 1: giữ hộ đồ chủ
         this.goalSelector.addGoal(2, new com.tranquoc.soulfellow.ai.CompanionJobGoal(this)); // Beta 1: nghề ở nhà
+        this.goalSelector.addGoal(2, new com.tranquoc.soulfellow.ai.CompanionTillGoal(this)); // Beta 1: làm ruộng khi chủ nhờ
+        this.goalSelector.addGoal(2, new com.tranquoc.soulfellow.ai.CompanionForageGoal(this)); // Beta 1: Nông dân hái cây hoang (Farmer's Delight)
         this.goalSelector.addGoal(2, new com.tranquoc.soulfellow.ai.CompanionStoreGoal(this));
         this.goalSelector.addGoal(2, workGoal);
         this.goalSelector.addGoal(2, new com.tranquoc.soulfellow.ai.CompanionSitGoal(this)); // Beta 1: ngồi Đệm lúc rảnh
@@ -2691,6 +2693,8 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
         }
         output.putInt("Generation", generation);
         output.putString("Command", command.name());
+        output.putString("CompostField", compostField.stream().map(p -> Long.toString(p.asLong()))
+                .collect(java.util.stream.Collectors.joining(",")));
         output.putString("Stance", stance.name());
         output.putString("WorkMode", workMode == WorkMode.ASKED ? WorkMode.UNASKED.name() : workMode.name());
         output.putBoolean("WorkDoneAnnounced", workDoneAnnounced);
@@ -2742,6 +2746,15 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
     protected void readAdditionalSaveData(final ValueInput input) {
         super.readAdditionalSaveData(input);
         loadedDataVersion = input.getIntOr("DataVersion", DATA_VERSION);
+        compostField.clear();
+        for (String part : input.getStringOr("CompostField", "").split(",")) {
+            if (!part.isBlank()) {
+                try {
+                    compostField.add(BlockPos.of(Long.parseLong(part.trim())));
+                } catch (NumberFormatException ignored) {
+                }
+            }
+        }
         if (loadedDataVersion > DATA_VERSION) {
             quarantined = true;
             this.setNoAi(true);
@@ -2885,6 +2898,22 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
 
     public void setAreaJob(com.tranquoc.soulfellow.ai.CompanionAreaGoal.Job job) {
         this.areaJob = job;
+    }
+
+    // Beta 1: làm ruộng theo lời chủ (không lưu), và các ô đã đặt Phân ủ hữu cơ chờ thành Đất màu mỡ để cuốc (có lưu).
+    private com.tranquoc.soulfellow.ai.CompanionTillGoal.Job tillJob;
+    private final java.util.Set<BlockPos> compostField = new java.util.LinkedHashSet<>();
+
+    public com.tranquoc.soulfellow.ai.CompanionTillGoal.Job getTillJob() {
+        return tillJob;
+    }
+
+    public void setTillJob(com.tranquoc.soulfellow.ai.CompanionTillGoal.Job job) {
+        this.tillJob = job;
+    }
+
+    public java.util.Set<BlockPos> getCompostField() {
+        return compostField;
     }
 
     public void gainTeamwork(float times) {

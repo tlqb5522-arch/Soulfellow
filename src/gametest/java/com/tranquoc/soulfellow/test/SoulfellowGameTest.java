@@ -2459,4 +2459,41 @@ public class SoulfellowGameTest {
         helper.assertFalse(com.tranquoc.soulfellow.ai.BlockBreaking.isKnife(new ItemStack(Items.IRON_SWORD)), "A sword is not a knife");
         helper.succeed();
     }
+
+    @GameTest
+    public void wildCropsAndCabinetsAreRecognized(GameTestHelper helper) {
+        helper.assertFalse(com.tranquoc.soulfellow.ai.CompanionForageGoal.isWildCrop(Blocks.SHORT_GRASS.defaultBlockState()), "Grass is not a wild crop");
+        helper.assertFalse(com.tranquoc.soulfellow.ai.CompanionForageGoal.isWildCrop(Blocks.WHEAT.defaultBlockState()), "Wheat is not a wild crop");
+        BlockPos chest = new BlockPos(1, 1, 1);
+        helper.setBlock(chest, Blocks.CHEST);
+        helper.assertTrue(com.tranquoc.soulfellow.ai.CompanionStoreGoal.isStorage(helper.getLevel().getBlockEntity(helper.absolutePos(chest))), "Chest is storage");
+        BlockPos furnace = new BlockPos(2, 1, 1);
+        helper.setBlock(furnace, Blocks.FURNACE);
+        helper.assertFalse(com.tranquoc.soulfellow.ai.CompanionStoreGoal.isStorage(helper.getLevel().getBlockEntity(helper.absolutePos(furnace))), "Furnace is not storage");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void tillChatAndHoe(GameTestHelper helper) {
+        helper.assertTrue(com.tranquoc.soulfellow.command.ChatCommands.parse(com.tranquoc.soulfellow.command.ChatCommands.normalize("cuốc đất ở đây"))
+                == com.tranquoc.soulfellow.command.ChatCommands.Intent.TILL, "Till");
+        helper.assertTrue(com.tranquoc.soulfellow.command.ChatCommands.parse(com.tranquoc.soulfellow.command.ChatCommands.normalize("làm ruộng đi"))
+                == com.tranquoc.soulfellow.command.ChatCommands.Intent.TILL, "Make a field");
+        helper.assertTrue(com.tranquoc.soulfellow.command.ChatCommands.parse(com.tranquoc.soulfellow.command.ChatCommands.normalize("làm đất màu mỡ"))
+                == com.tranquoc.soulfellow.command.ChatCommands.Intent.TILL_RICH, "Rich soil");
+        helper.assertTrue(com.tranquoc.soulfellow.command.ChatCommands.parse(com.tranquoc.soulfellow.command.ChatCommands.normalize("làm nông dân"))
+                == com.tranquoc.soulfellow.command.ChatCommands.Intent.JOB_FARMER, "Farmer job");
+        Player owner = helper.makeMockPlayer(GameType.SURVIVAL);
+        SoulfellowEntity c = ownedCompanion(helper, owner);
+        c.getBag().clearContent();
+        c.setItemSlot(EquipmentSlot.MAINHAND, ItemStack.EMPTY);
+        c.getBag().addItem(new ItemStack(Items.COBBLESTONE, 2));
+        c.getBag().addItem(new ItemStack(Items.STICK, 2));
+        c.getBag().addItem(new ItemStack(Items.CRAFTING_TABLE));
+        ItemStack hoe = com.tranquoc.soulfellow.entity.CompanionProgression.craftHoeIfMissing(c, helper.getLevel());
+        helper.assertTrue(hoe.is(Items.STONE_HOE), "Stone Hoe, got " + hoe);
+        helper.assertTrue(com.tranquoc.soulfellow.entity.CompanionProgression.craftHoeIfMissing(c, helper.getLevel()).isEmpty(),
+                "Only one Hoe");
+        helper.succeed();
+    }
 }

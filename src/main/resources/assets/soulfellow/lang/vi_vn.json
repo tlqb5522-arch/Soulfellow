@@ -384,5 +384,15 @@
   "soulfellow.water.monument_no_bucket": "Đi Đền đại dương thì nên bắt Kỳ nhông trước, nhưng mình cần Xô nước để bắt.",
   "soulfellow.water.axolotl_caught": "Bắt được Kỳ nhông rồi! (%s/%s)",
   "soulfellow.water.axolotl_released": "Thả Kỳ nhông ra đánh Guardian nào!",
-  "soulfellow.water.turtle_helmet": "Mình làm được Mũ rùa rồi, lặn lâu hơn chút."
+  "soulfellow.water.turtle_helmet": "Mình làm được Mũ rùa rồi, lặn lâu hơn chút.",
+  "soulfellow.till.start": "Để mình cuốc đất làm ruộng quanh đây!",
+  "soulfellow.till.rich_start": "Để mình làm Đất màu mỡ quanh đây!",
+  "soulfellow.till.no_hoe": "Mình không có Cuốc, cũng không đủ Đá cuội / Ván với Que để chế.",
+  "soulfellow.till.crafted_hoe": "Mình vừa chế %s để làm ruộng.",
+  "soulfellow.till.no_water": "Quanh đây không có nước, mình cần một Xô nước để làm ruộng.",
+  "soulfellow.till.water": "Mình đổ nước ở giữa ruộng nhé.",
+  "soulfellow.till.done": "Ruộng xong rồi: %s ô.",
+  "soulfellow.till.compost": "Mình đặt %s khối Phân ủ hữu cơ, ủ xong thành Đất màu mỡ thì mình cuốc tiếp.",
+  "soulfellow.till.no_compost": "Mình không đủ đồ chế Phân ủ hữu cơ (Đất, Rơm, Bột xương, Vỏ cây hoặc Thịt thối), nên cuốc đất thường.",
+  "soulfellow.till.rich_done": "Đất màu mỡ ủ xong rồi, mình cuốc thành ruộng: %s ô."
 }

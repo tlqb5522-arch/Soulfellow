@@ -451,6 +451,19 @@ public final class CompanionProgression {
         return craft(companion, level, " MM ", 2, 2, IRON, null, st -> st.is(Items.SHEARS));
     }
 
+    // Cuốc làm ruộng khi được nhờ: chưa có Cuốc nào thì chế Cuốc đá (có Đá cuội), không thì Cuốc gỗ.
+    public static ItemStack craftHoeIfMissing(SoulfellowEntity companion, ServerLevel level) {
+        if (companion.getMainHandItem().is(ItemTags.HOES) || companion.getOffhandItem().is(ItemTags.HOES)
+                || count(companion, st -> st.is(ItemTags.HOES)) > 0) {
+            return ItemStack.EMPTY;
+        }
+        ItemStack made = craft(companion, level, "MM S S", 2, 3, STONE, null, st -> st.is(ItemTags.HOES));
+        if (made.isEmpty()) {
+            made = craft(companion, level, "MM S S", 2, 3, PLANK, null, st -> st.is(ItemTags.HOES));
+        }
+        return made;
+    }
+
     private static int countBoats(SoulfellowEntity companion) {
         return count(companion, st -> st.getItem() instanceof net.minecraft.world.item.BoatItem);
     }
