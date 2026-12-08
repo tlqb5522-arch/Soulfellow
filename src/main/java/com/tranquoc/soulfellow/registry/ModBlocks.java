@@ -5,6 +5,7 @@ import com.tranquoc.soulfellow.block.SoulAltarBlock;
 import com.tranquoc.soulfellow.block.SoulAltarBlockEntity;
 import com.tranquoc.soulfellow.block.SoulPedestalBlock;
 import com.tranquoc.soulfellow.block.SoulPedestalBlockEntity;
+import com.tranquoc.soulfellow.block.SeasonalAlmanacBlock;
 import net.fabricmc.fabric.api.creativetab.v1.CreativeModeTabEvents;
 import net.fabricmc.fabric.api.object.builder.v1.block.entity.FabricBlockEntityTypeBuilder;
 import net.minecraft.core.Registry;
@@ -24,6 +25,7 @@ import net.minecraft.world.level.material.MapColor;
 public final class ModBlocks {
     public static final ResourceKey<Block> SOUL_ALTAR_KEY = ResourceKey.create(Registries.BLOCK, Soulfellow.id("soul_altar"));
     public static final ResourceKey<Block> SOUL_PEDESTAL_KEY = ResourceKey.create(Registries.BLOCK, Soulfellow.id("soul_pedestal"));
+    public static final ResourceKey<Block> SEASONAL_ALMANAC_KEY = ResourceKey.create(Registries.BLOCK, Soulfellow.id("seasonal_almanac"));
 
     public static final Block SOUL_ALTAR = new SoulAltarBlock(BlockBehaviour.Properties.of()
             .setId(SOUL_ALTAR_KEY)
@@ -33,6 +35,13 @@ public final class ModBlocks {
             .sound(SoundType.POLISHED_DEEPSLATE)
             .lightLevel(state -> 10)
             .noOcclusion());
+
+    public static final Block SEASONAL_ALMANAC = new SeasonalAlmanacBlock(BlockBehaviour.Properties.of()
+            .setId(SEASONAL_ALMANAC_KEY)
+            .mapColor(MapColor.WOOD)
+            .strength(1.0F)
+            .noOcclusion()
+            .sound(SoundType.WOOD));
 
     public static final Block SOUL_PEDESTAL = new SoulPedestalBlock(BlockBehaviour.Properties.of()
             .setId(SOUL_PEDESTAL_KEY)
@@ -54,11 +63,13 @@ public final class ModBlocks {
     public static void init() {
         register(SOUL_ALTAR_KEY, SOUL_ALTAR);
         register(SOUL_PEDESTAL_KEY, SOUL_PEDESTAL);
+        register(SEASONAL_ALMANAC_KEY, SEASONAL_ALMANAC);
         Registry.register(BuiltInRegistries.BLOCK_ENTITY_TYPE, SOUL_ALTAR_KEY.identifier(), SOUL_ALTAR_ENTITY);
         Registry.register(BuiltInRegistries.BLOCK_ENTITY_TYPE, SOUL_PEDESTAL_KEY.identifier(), SOUL_PEDESTAL_ENTITY);
         CreativeModeTabEvents.modifyOutputEvent(CreativeModeTabs.FUNCTIONAL_BLOCKS).register(output -> {
             output.accept(SOUL_ALTAR);
             output.accept(SOUL_PEDESTAL);
+            output.accept(SEASONAL_ALMANAC);
         });
     }
 

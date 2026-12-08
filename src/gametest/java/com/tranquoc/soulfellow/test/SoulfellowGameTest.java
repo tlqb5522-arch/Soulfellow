@@ -33,6 +33,9 @@ import com.tranquoc.soulfellow.registry.CompanionRecord;
 import com.tranquoc.soulfellow.registry.CompanionRegistry;
 import com.tranquoc.soulfellow.registry.ModEntities;
 import com.tranquoc.soulfellow.registry.RecordState;
+import com.tranquoc.soulfellow.season.Season;
+import com.tranquoc.soulfellow.season.SeasonManager;
+import com.tranquoc.soulfellow.season.CropSeasonRegistry;
 import java.util.List;
 import java.util.UUID;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
@@ -2571,6 +2574,34 @@ public class SoulfellowGameTest {
         net.minecraft.world.item.Item redCandle = itemById("red_candle");
         helper.assertTrue(com.tranquoc.soulfellow.entity.CompanionCrafting.count(c.getBag(), s -> s.is(redCandle)) == 1, "One red candle");
         helper.assertTrue(com.tranquoc.soulfellow.entity.CompanionCrafting.count(c.getBag(), s -> s.is(Items.CANDLE)) == 1, "One plain candle");
+        helper.succeed();
+    }
+
+
+    // ---------- Soulfellow agricultural seasons ----------
+
+    @GameTest
+    public void seasonCalendarRotatesEveryTwentyFourDays(GameTestHelper helper) {
+        helper.assertTrue(SeasonManager.seasonForDay(0) == Season.SPRING, "Day 0 should be spring");
+        helper.assertTrue(SeasonManager.seasonForDay(23) == Season.SPRING, "Day 23 should be spring");
+        helper.assertTrue(SeasonManager.seasonForDay(24) == Season.SUMMER, "Day 24 should be summer");
+        helper.assertTrue(SeasonManager.seasonForDay(48) == Season.AUTUMN, "Day 48 should be autumn");
+        helper.assertTrue(SeasonManager.seasonForDay(72) == Season.WINTER, "Day 72 should be winter");
+        helper.assertTrue(SeasonManager.seasonForDay(96) == Season.SPRING, "Day 96 should start a new year");
+        helper.assertTrue(SeasonManager.seasonForDay(-1) == Season.WINTER, "Negative day should wrap safely");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void cropSeasonTagsControlPlantingEligibility(GameTestHelper helper) {
+        helper.assertTrue(CropSeasonRegistry.isInSeason(Blocks.CARROTS.defaultBlockState(), Season.SPRING),
+                "Carrots should be in season in spring");
+        helper.assertFalse(CropSeasonRegistry.isInSeason(Blocks.CARROTS.defaultBlockState(), Season.SUMMER),
+                "Carrots should be out of season in summer");
+        for (Season season : Season.values()) {
+            helper.assertTrue(CropSeasonRegistry.isInSeason(Blocks.WHEAT.defaultBlockState(), season),
+                    "Wheat should be year-round");
+        }
         helper.succeed();
     }
 }

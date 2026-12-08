@@ -1,0 +1,15 @@
+{
+  "pack": {
+    "description": "Soulfellow — Thanh Độ sáng tối đa: chỗ tối sáng vừa, nguồn sáng vẫn rõ",
+    "pack_format": 46,
+    "min_format": 46,
+    "max_format": [
+      2147483647,
+      0
+    ],
+    "supported_formats": [
+      46,
+      2147483647
+    ]
+  }
+}

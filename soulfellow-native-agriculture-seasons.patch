@@ -1,0 +1,322 @@
+--- /dev/null
++++ b/src/main/java/com/tranquoc/soulfellow/season/Season.java
+@@ -0,0 +1,13 @@
++package com.tranquoc.soulfellow.season;
++
++/** The four agricultural seasons used by Soulfellow's world calendar. */
++public enum Season {
++    SPRING,
++    SUMMER,
++    AUTUMN,
++    WINTER;
++
++    public Season next() {
++        return values()[(ordinal() + 1) % values().length];
++    }
++}
+--- /dev/null
++++ b/src/main/java/com/tranquoc/soulfellow/season/SeasonManager.java
+@@ -0,0 +1,44 @@
++package com.tranquoc.soulfellow.season;
++
++import net.minecraft.server.level.ServerLevel;
++
++/**
++ * World calendar for Soulfellow.
++ *
++ * The Overworld day-time is already persisted by Minecraft, so deriving the
++ * calendar from it avoids maintaining a second, potentially divergent clock.
++ * Commands that change world time intentionally also change the season clock.
++ */
++public final class SeasonManager {
++    public static final long TICKS_PER_DAY = 24_000L;
++    public static final int DAYS_PER_SEASON = 24;
++    public static final int DAYS_PER_YEAR = DAYS_PER_SEASON * 4;
++
++    private SeasonManager() {}
++
++    public static long worldDay(ServerLevel level) {
++        long dayTime = level.getServer().overworld().getDayTime();
++        return Math.floorDiv(dayTime, TICKS_PER_DAY);
++    }
++
++    public static int dayOfYear(long worldDay) {
++        return (int) Math.floorMod(worldDay, DAYS_PER_YEAR);
++    }
++
++    public static Season seasonForDay(long worldDay) {
++        return Season.values()[dayOfYear(worldDay) / DAYS_PER_SEASON];
++    }
++
++    public static Season currentSeason(ServerLevel level) {
++        return seasonForDay(worldDay(level));
++    }
++
++    /** 1-based day within the current season. */
++    public static int dayOfSeason(ServerLevel level) {
++        return dayOfYear(worldDay(level)) % DAYS_PER_SEASON + 1;
++    }
++
++    public static long year(ServerLevel level) {
++        return Math.floorDiv(worldDay(level), DAYS_PER_YEAR) + 1L;
++    }
++}
+--- /dev/null
++++ b/src/main/java/com/tranquoc/soulfellow/season/CropSeasonRegistry.java
+@@ -0,0 +1,56 @@
++package com.tranquoc.soulfellow.season;
++
++import com.tranquoc.soulfellow.Soulfellow;
++import net.minecraft.core.BlockPos;
++import net.minecraft.core.registries.Registries;
++import net.minecraft.server.level.ServerLevel;
++import net.minecraft.tags.TagKey;
++import net.minecraft.world.level.block.Block;
++import net.minecraft.world.level.block.state.BlockState;
++
++/**
++ * Data-pack-extensible crop calendar.
++ *
++ * A crop with no Soulfellow seasonal tag remains year-round for compatibility
++ * with third-party crops. A crop in a seasonal tag can only be planted in
++ * that season unless it is also explicitly tagged year_round.
++ */
++public final class CropSeasonRegistry {
++    public static final TagKey<Block> SPRING_CROPS = tag("crops/spring");
++    public static final TagKey<Block> SUMMER_CROPS = tag("crops/summer");
++    public static final TagKey<Block> AUTUMN_CROPS = tag("crops/autumn");
++    public static final TagKey<Block> WINTER_CROPS = tag("crops/winter");
++    public static final TagKey<Block> YEAR_ROUND_CROPS = tag("crops/year_round");
++
++    private CropSeasonRegistry() {}
++
++    private static TagKey<Block> tag(String path) {
++        return TagKey.create(Registries.BLOCK, Soulfellow.id(path));
++    }
++
++    public static boolean isSeasonTagged(BlockState state) {
++        return state.is(SPRING_CROPS) || state.is(SUMMER_CROPS)
++                || state.is(AUTUMN_CROPS) || state.is(WINTER_CROPS);
++    }
++
++    public static boolean isInSeason(BlockState state, Season season) {
++        if (state.is(YEAR_ROUND_CROPS) || !isSeasonTagged(state)) {
++            return true;
++        }
++        return switch (season) {
++            case SPRING -> state.is(SPRING_CROPS);
++            case SUMMER -> state.is(SUMMER_CROPS);
++            case AUTUMN -> state.is(AUTUMN_CROPS);
++            case WINTER -> state.is(WINTER_CROPS);
++        };
++    }
++
++    public static boolean canPlant(ServerLevel level, Block crop, BlockPos pos) {
++        return isInSeason(crop.defaultBlockState(), SeasonManager.currentSeason(level));
++    }
++
++    /** Lower values are preferred by the Companion farmer. */
++    public static int plantingPriority(ServerLevel level, Block crop) {
++        return isInSeason(crop.defaultBlockState(), SeasonManager.currentSeason(level)) ? 0 : 1;
++    }
++}
+--- /dev/null
++++ b/src/main/java/com/tranquoc/soulfellow/mixin/BlockStateBaseMixin.java
+@@ -0,0 +1,30 @@
++package com.tranquoc.soulfellow.mixin;
++
++import com.tranquoc.soulfellow.season.CropSeasonRegistry;
++import com.tranquoc.soulfellow.season.SeasonManager;
++import net.minecraft.core.BlockPos;
++import net.minecraft.server.level.ServerLevel;
++import net.minecraft.util.RandomSource;
++import net.minecraft.world.level.block.CropBlock;
++import net.minecraft.world.level.block.state.BlockBehaviour;
++import net.minecraft.world.level.block.state.BlockState;
++import org.spongepowered.asm.mixin.Mixin;
++import org.spongepowered.asm.mixin.injection.At;
++import org.spongepowered.asm.mixin.injection.Inject;
++import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
++
++// Intercepts the BlockState random-tick dispatch, before the concrete crop's
++// implementation runs. This also covers crop subclasses that override randomTick.
++@Mixin(BlockBehaviour.BlockStateBase.class)
++public abstract class BlockStateBaseMixin {
++    @Inject(method = "randomTick", at = @At("HEAD"), cancellable = true)
++    private void soulfellow$slowOutOfSeasonCropGrowth(ServerLevel level, BlockPos pos,
++                                                       RandomSource random, CallbackInfo ci) {
++        BlockState state = (BlockState) (Object) this;
++        if (state.getBlock() instanceof CropBlock
++                && !CropSeasonRegistry.isInSeason(state, SeasonManager.currentSeason(level))
++                && random.nextInt(4) != 0) {
++            ci.cancel();
++        }
++    }
++}
+--- a/src/main/java/com/tranquoc/soulfellow/ai/CompanionJobGoal.java
++++ b/src/main/java/com/tranquoc/soulfellow/ai/CompanionJobGoal.java
+@@ -5,6 +5,7 @@
+ import com.tranquoc.soulfellow.entity.CompanionProfession;
+ import com.tranquoc.soulfellow.entity.CompanionProgression;
+ import com.tranquoc.soulfellow.entity.SoulfellowEntity;
++import com.tranquoc.soulfellow.season.CropSeasonRegistry;
+ import java.util.EnumSet;
+ import java.util.List;
+ import java.util.function.Predicate;
+@@ -437,7 +438,7 @@
+         if (site == null) {
+             return null;
+         }
+-        boolean hasSeed = anySeed() != null;
++        boolean hasSeed = anySeed(level) != null;
+         BlockPos best = null;
+         double bestDist = Double.MAX_VALUE;
+         // Cao tới +5: Cà chua leo Dây thừng chín ở các tầng trên.
+@@ -478,13 +479,14 @@
+             return;
+         }
+         List<Block> order = new java.util.ArrayList<>(List.of(plant, Blocks.WHEAT, Blocks.CARROTS, Blocks.POTATOES, Blocks.BEETROOTS));
+-        Block other = anySeed();
++        Block other = anySeed(level);
+         if (other != null) {
+             order.add(other); // hạt cây trồng của mod khác (Bắp cải, Hành... của Farmer's Delight)
+         }
+         for (Block crop : order) {
+             Item seed = seedFor(crop);
+-            if (seed != null && crop.defaultBlockState().canSurvive(level, pos)
++            if (seed != null && CropSeasonRegistry.canPlant(level, crop, pos)
++                    && crop.defaultBlockState().canSurvive(level, pos)
+                     && CompanionCrafting.take(companion.getBag(), s -> s.is(seed), 1)) {
+                 level.setBlockAndUpdate(pos, crop.defaultBlockState());
+                 level.playSound(null, pos, SoundEvents.CROP_PLANTED, SoundSource.BLOCKS, 1.0F, 1.0F);
+@@ -510,12 +512,13 @@
+     }
+ 
+     // Cây trồng bất kỳ có hạt trong túi, kể cả của mod khác (Cà chua của FD mọc từ khối "budding" chứ không phải CropBlock).
+-    private Block anySeed() {
++    private Block anySeed(ServerLevel level) {
+         net.minecraft.world.SimpleContainer bag = companion.getBag();
+         for (int i = 0; i < bag.getContainerSize(); i++) {
+             if (bag.getItem(i).getItem() instanceof net.minecraft.world.item.BlockItem blockItem
+                     && (blockItem.getBlock() instanceof CropBlock
+-                    || net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(blockItem.getBlock()).getPath().startsWith("budding_"))) {
++                    || net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(blockItem.getBlock()).getPath().startsWith("budding_"))
++                    && CropSeasonRegistry.canPlant(level, blockItem.getBlock(), companion.blockPosition())) {
+                 return blockItem.getBlock();
+             }
+         }
+--- a/src/main/java/com/tranquoc/soulfellow/ai/CompanionTillGoal.java
++++ b/src/main/java/com/tranquoc/soulfellow/ai/CompanionTillGoal.java
+@@ -4,6 +4,7 @@
+ import com.tranquoc.soulfellow.entity.CompanionProfession;
+ import com.tranquoc.soulfellow.entity.CompanionProgression;
+ import com.tranquoc.soulfellow.entity.SoulfellowEntity;
++import com.tranquoc.soulfellow.season.CropSeasonRegistry;
+ import java.util.ArrayDeque;
+ import java.util.ArrayList;
+ import java.util.Deque;
+@@ -290,6 +291,7 @@
+         for (int i = 0; i < bag.getContainerSize(); i++) {
+             ItemStack stack = bag.getItem(i);
+             if (stack.getItem() instanceof BlockItem item && isSeedBlock(item.getBlock())
++                    && CropSeasonRegistry.canPlant(level, item.getBlock(), pos)
+                     && item.getBlock().defaultBlockState().canSurvive(level, pos)) {
+                 level.setBlockAndUpdate(pos, item.getBlock().defaultBlockState());
+                 level.playSound(null, pos, SoundEvents.CROP_PLANTED, SoundSource.BLOCKS, 1.0F, 1.0F);
+--- /dev/null
++++ b/src/main/resources/data/soulfellow/tags/block/crops/year_round.json
+@@ -0,0 +1,6 @@
++{
++  "replace": false,
++  "values": [
++    "minecraft:wheat"
++  ]
++}
+--- /dev/null
++++ b/src/main/resources/data/soulfellow/tags/block/crops/autumn.json
+@@ -0,0 +1,9 @@
++{
++  "replace": false,
++  "values": [
++    "minecraft:carrots",
++    "minecraft:beetroots",
++    "minecraft:melon_stem",
++    "minecraft:pumpkin_stem"
++  ]
++}
+--- /dev/null
++++ b/src/main/resources/data/soulfellow/tags/block/crops/summer.json
+@@ -0,0 +1,8 @@
++{
++  "replace": false,
++  "values": [
++    "minecraft:potatoes",
++    "minecraft:melon_stem",
++    "minecraft:pumpkin_stem"
++  ]
++}
+--- /dev/null
++++ b/src/main/resources/data/soulfellow/tags/block/crops/winter.json
+@@ -0,0 +1,7 @@
++{
++  "replace": false,
++  "values": [
++    "minecraft:potatoes",
++    "minecraft:beetroots"
++  ]
++}
+--- /dev/null
++++ b/src/main/resources/data/soulfellow/tags/block/crops/spring.json
+@@ -0,0 +1,7 @@
++{
++  "replace": false,
++  "values": [
++    "minecraft:carrots",
++    "minecraft:beetroots"
++  ]
++}
+--- a/src/gametest/java/com/tranquoc/soulfellow/test/SoulfellowGameTest.java
++++ b/src/gametest/java/com/tranquoc/soulfellow/test/SoulfellowGameTest.java
+@@ -33,6 +33,9 @@
+ import com.tranquoc.soulfellow.registry.CompanionRegistry;
+ import com.tranquoc.soulfellow.registry.ModEntities;
+ import com.tranquoc.soulfellow.registry.RecordState;
++import com.tranquoc.soulfellow.season.Season;
++import com.tranquoc.soulfellow.season.SeasonManager;
++import com.tranquoc.soulfellow.season.CropSeasonRegistry;
+ import java.util.List;
+ import java.util.UUID;
+ import net.fabricmc.fabric.api.gametest.v1.GameTest;
+@@ -2573,4 +2576,32 @@
+         helper.assertTrue(com.tranquoc.soulfellow.entity.CompanionCrafting.count(c.getBag(), s -> s.is(Items.CANDLE)) == 1, "One plain candle");
+         helper.succeed();
+     }
++
++
++    // ---------- Soulfellow agricultural seasons ----------
++
++    @GameTest
++    public void seasonCalendarRotatesEveryTwentyFourDays(GameTestHelper helper) {
++        helper.assertTrue(SeasonManager.seasonForDay(0) == Season.SPRING, "Day 0 should be spring");
++        helper.assertTrue(SeasonManager.seasonForDay(23) == Season.SPRING, "Day 23 should be spring");
++        helper.assertTrue(SeasonManager.seasonForDay(24) == Season.SUMMER, "Day 24 should be summer");
++        helper.assertTrue(SeasonManager.seasonForDay(48) == Season.AUTUMN, "Day 48 should be autumn");
++        helper.assertTrue(SeasonManager.seasonForDay(72) == Season.WINTER, "Day 72 should be winter");
++        helper.assertTrue(SeasonManager.seasonForDay(96) == Season.SPRING, "Day 96 should start a new year");
++        helper.assertTrue(SeasonManager.seasonForDay(-1) == Season.WINTER, "Negative day should wrap safely");
++        helper.succeed();
++    }
++
++    @GameTest
++    public void cropSeasonTagsControlPlantingEligibility(GameTestHelper helper) {
++        helper.assertTrue(CropSeasonRegistry.isInSeason(Blocks.CARROTS.defaultBlockState(), Season.SPRING),
++                "Carrots should be in season in spring");
++        helper.assertFalse(CropSeasonRegistry.isInSeason(Blocks.CARROTS.defaultBlockState(), Season.SUMMER),
++                "Carrots should be out of season in summer");
++        for (Season season : Season.values()) {
++            helper.assertTrue(CropSeasonRegistry.isInSeason(Blocks.WHEAT.defaultBlockState(), season),
++                    "Wheat should be year-round");
++        }
++        helper.succeed();
++    }
+ }

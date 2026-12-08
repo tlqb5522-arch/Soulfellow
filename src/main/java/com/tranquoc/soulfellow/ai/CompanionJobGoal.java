@@ -5,6 +5,7 @@ import com.tranquoc.soulfellow.entity.CompanionCrafting;
 import com.tranquoc.soulfellow.entity.CompanionProfession;
 import com.tranquoc.soulfellow.entity.CompanionProgression;
 import com.tranquoc.soulfellow.entity.SoulfellowEntity;
+import com.tranquoc.soulfellow.season.CropSeasonRegistry;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.function.Predicate;
@@ -437,7 +438,7 @@ public class CompanionJobGoal extends Goal {
         if (site == null) {
             return null;
         }
-        boolean hasSeed = anySeed() != null;
+        boolean hasSeed = anySeed(level) != null;
         BlockPos best = null;
         double bestDist = Double.MAX_VALUE;
         // Cao tới +5: Cà chua leo Dây thừng chín ở các tầng trên.
@@ -478,13 +479,14 @@ public class CompanionJobGoal extends Goal {
             return;
         }
         List<Block> order = new java.util.ArrayList<>(List.of(plant, Blocks.WHEAT, Blocks.CARROTS, Blocks.POTATOES, Blocks.BEETROOTS));
-        Block other = anySeed();
+        Block other = anySeed(level);
         if (other != null) {
             order.add(other); // hạt cây trồng của mod khác (Bắp cải, Hành... của Farmer's Delight)
         }
         for (Block crop : order) {
             Item seed = seedFor(crop);
-            if (seed != null && crop.defaultBlockState().canSurvive(level, pos)
+            if (seed != null && CropSeasonRegistry.canPlant(level, crop, pos)
+                    && crop.defaultBlockState().canSurvive(level, pos)
                     && CompanionCrafting.take(companion.getBag(), s -> s.is(seed), 1)) {
                 level.setBlockAndUpdate(pos, crop.defaultBlockState());
                 level.playSound(null, pos, SoundEvents.CROP_PLANTED, SoundSource.BLOCKS, 1.0F, 1.0F);
@@ -510,12 +512,13 @@ public class CompanionJobGoal extends Goal {
     }
 
     // Cây trồng bất kỳ có hạt trong túi, kể cả của mod khác (Cà chua của FD mọc từ khối "budding" chứ không phải CropBlock).
-    private Block anySeed() {
+    private Block anySeed(ServerLevel level) {
         net.minecraft.world.SimpleContainer bag = companion.getBag();
         for (int i = 0; i < bag.getContainerSize(); i++) {
             if (bag.getItem(i).getItem() instanceof net.minecraft.world.item.BlockItem blockItem
                     && (blockItem.getBlock() instanceof CropBlock
-                    || net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(blockItem.getBlock()).getPath().startsWith("budding_"))) {
+                    || net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(blockItem.getBlock()).getPath().startsWith("budding_"))
+                    && CropSeasonRegistry.canPlant(level, blockItem.getBlock(), companion.blockPosition())) {
                 return blockItem.getBlock();
             }
         }

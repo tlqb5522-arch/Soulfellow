@@ -1,13 +1,14 @@
 {
-	"required": true,
-	"package": "com.tranquoc.soulfellow.mixin",
-	"compatibilityLevel": "JAVA_25",
-	"mixins": [
-		"AbstractCubeMobMixin",
-		"NearestAttackableTargetGoalMixin",
-		"ExperienceOrbAccessor"
-	],
-	"injectors": {
-		"defaultRequire": 1
-	}
+  "required": true,
+  "package": "com.tranquoc.soulfellow.mixin",
+  "compatibilityLevel": "JAVA_25",
+  "mixins": [
+    "AbstractCubeMobMixin",
+    "NearestAttackableTargetGoalMixin",
+    "ExperienceOrbAccessor",
+    "BlockStateBaseMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
 }

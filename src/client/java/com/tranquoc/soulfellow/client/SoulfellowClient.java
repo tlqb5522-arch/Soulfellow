@@ -22,6 +22,15 @@ public class SoulfellowClient implements ClientModInitializer {
 
 	@Override
 	public void onInitializeClient() {
+		// Gói tài nguyên đi kèm (menu Gói tài nguyên): kéo dài thanh Độ sáng như Fullslide nhưng vẫn thấy rõ nguồn sáng.
+		// File trong src/main/resources/resourcepacks/<tên>/ (shader lightmap.fsh của 26.3, chỉ thêm phần nâng sáng).
+		net.fabricmc.loader.api.FabricLoader.getInstance().getModContainer(com.tranquoc.soulfellow.Soulfellow.MOD_ID).ifPresent(mod -> {
+			for (String pack : new String[] {"brighter", "brightest"}) {
+				net.fabricmc.fabric.api.resource.v1.ResourceLoader.registerBuiltinPack(com.tranquoc.soulfellow.Soulfellow.id(pack), mod,
+						net.minecraft.network.chat.Component.translatable("soulfellow.pack." + pack),
+						net.fabricmc.fabric.api.resource.v1.pack.PackActivationType.NORMAL);
+			}
+		});
 		// Lớp mô hình có khớp khuỷu, gối (thân và giáp); đăng ký trước renderer.
 		ModelLayerRegistry.registerModelLayer(SoulfellowModelLayers.BODY, SoulfellowModelLayers::createBodyLayer);
 		ModelLayerRegistry.registerModelLayer(SoulfellowModelLayers.CAPE, SoulfellowModelLayers::createCapeLayer);
@@ -32,6 +41,7 @@ public class SoulfellowClient implements ClientModInitializer {
 		MenuScreens.register(ModMenus.SOULFELLOW, SoulfellowScreen::new);
 		MenuScreens.register(ModMenus.FLETCHING, FletchingScreen::new);
 		CompanionHud.register();
+		CropSeasonDisplay.register();
 		SoulBlocksClient.register();
 
 		// Server bảo mở màn hình Gọi Companion khi người chơi dùng vòng tay chưa gắn.

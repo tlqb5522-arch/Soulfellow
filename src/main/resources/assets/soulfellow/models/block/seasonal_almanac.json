@@ -1,0 +1,40 @@
+
+{
+  "textures": {
+    "particle": "soulfellow:block/seasonal_almanac",
+    "front": "soulfellow:block/seasonal_almanac",
+    "back": "soulfellow:block/seasonal_almanac_back"
+  },
+  "elements": [
+    {
+      "from": [2, 0, 15],
+      "to": [14, 16, 16],
+      "faces": {
+        "north": {
+          "texture": "#front",
+          "uv": [0, 0, 16, 16]
+        },
+        "south": {
+          "texture": "#back",
+          "uv": [0, 0, 1, 16]
+        },
+        "east": {
+          "texture": "#back",
+          "uv": [0, 0, 1, 16]
+        },
+        "west": {
+          "texture": "#back",
+          "uv": [0, 0, 1, 16]
+        },
+        "up": {
+          "texture": "#back",
+          "uv": [0, 0, 12, 1]
+        },
+        "down": {
+          "texture": "#back",
+          "uv": [0, 0, 12, 1]
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "soulfellow:block/seasonal_almanac"
+    },
+    "facing=east": {
+      "model": "soulfellow:block/seasonal_almanac",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "soulfellow:block/seasonal_almanac",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "soulfellow:block/seasonal_almanac",
+      "y": 270
+    }
+  }
+}

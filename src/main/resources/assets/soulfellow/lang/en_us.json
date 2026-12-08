@@ -450,5 +450,19 @@
   "soulfellow.job.claim.beekeeper": "I'll be the Beekeeper at this hive: honey, wax and Candles.",
   "soulfellow.job.assign.beekeeper": "Sure, I'll be the Beekeeper. I'll take any Beehive or Bee Nest.",
   "soulfellow.bee.no_campfire": "A hive is full, but I can't place a Campfire under it to smoke the bees.",
-  "soulfellow.bee.no_tool": "A hive is full, but I have no Shears or Glass Bottle to harvest it."
+  "soulfellow.bee.no_tool": "A hive is full, but I have no Shears or Glass Bottle to harvest it.",
+  "soulfellow.pack.brighter": "Soulfellow: Brighter",
+  "soulfellow.pack.brightest": "Soulfellow: Brightest",
+  "block.soulfellow.seasonal_almanac": "Seasonal Almanac",
+  "soulfellow.season.spring": "Spring",
+  "soulfellow.season.summer": "Summer",
+  "soulfellow.season.autumn": "Autumn",
+  "soulfellow.season.winter": "Winter",
+  "soulfellow.almanac.title": "✦ SOULFELLOW SEASONAL ALMANAC ✦",
+  "soulfellow.almanac.current": "Current: %1$s — Day %2$s/%3$s",
+  "soulfellow.almanac.next": "Next season: %1$s (in %2$s days)",
+  "soulfellow.almanac.crops": "Crops registered in the seasonal calendar:",
+  "soulfellow.almanac.crop_ok": "in season",
+  "soulfellow.almanac.crop_slow": "out of season — slower growth",
+  "soulfellow.almanac.hud_status": "%s • %s"
 }

@@ -4,6 +4,7 @@ import com.tranquoc.soulfellow.entity.CompanionCrafting;
 import com.tranquoc.soulfellow.entity.CompanionProfession;
 import com.tranquoc.soulfellow.entity.CompanionProgression;
 import com.tranquoc.soulfellow.entity.SoulfellowEntity;
+import com.tranquoc.soulfellow.season.CropSeasonRegistry;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
@@ -290,6 +291,7 @@ public class CompanionTillGoal extends Goal {
         for (int i = 0; i < bag.getContainerSize(); i++) {
             ItemStack stack = bag.getItem(i);
             if (stack.getItem() instanceof BlockItem item && isSeedBlock(item.getBlock())
+                    && CropSeasonRegistry.canPlant(level, item.getBlock(), pos)
                     && item.getBlock().defaultBlockState().canSurvive(level, pos)) {
                 level.setBlockAndUpdate(pos, item.getBlock().defaultBlockState());
                 level.playSound(null, pos, SoundEvents.CROP_PLANTED, SoundSource.BLOCKS, 1.0F, 1.0F);
