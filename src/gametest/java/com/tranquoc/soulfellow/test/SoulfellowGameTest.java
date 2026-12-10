@@ -2768,4 +2768,65 @@ public class SoulfellowGameTest {
         helper.assertTrue(com.tranquoc.soulfellow.ai.CompanionStoreGoal.storable(c, new ItemStack(Items.WHEAT)), "Farmer stores wheat");
         helper.succeed();
     }
+
+    // ---------- Cổng Beta 1: đổi chiều không gian / unload chunk ----------
+
+    // Mô phỏng đúng cách game đưa mob qua cổng (hoặc tải lại chunk): lưu bản cũ, xóa bản cũ với lý do tương ứng,
+    // rồi thêm bản sao cùng UUID. Phải còn đúng một Companion, đủ đồ trong túi, đồ giữ hộ chủ và sổ ruộng.
+    private static void leaveAndArrive(GameTestHelper helper, net.minecraft.world.entity.Entity.RemovalReason reason) {
+        Player owner = helper.makeMockPlayer(GameType.SURVIVAL);
+        SoulfellowEntity original = ownedCompanion(helper, owner);
+        original.getBag().setItem(3, new ItemStack(Items.DIAMOND, 5));
+        original.stashOwnerItem(new ItemStack(Items.GOLD_INGOT, 2));
+        BlockPos plot = helper.absolutePos(new BlockPos(2, 0, 2));
+        original.registerFarmPlot(plot);
+        UUID id = original.getCompanionId();
+        helper.runAfterDelay(5, () -> {
+            SoulfellowEntity arrived = loadCopy(helper, save(helper, original)); // cùng UUID, như game sao chép
+            Vec3 at = original.position();
+            original.remove(reason);
+            helper.runAfterDelay(2, () -> {
+                arrived.setPos(at.x, at.y, at.z);
+                helper.assertTrue(helper.getLevel().addFreshEntity(arrived), "Arrived copy is added to the world");
+                helper.runAfterDelay(5, () -> {
+                    helper.assertTrue(arrived.isAlive(), "Arrived copy stays");
+                    helper.assertTrue(registry(helper).findLoaded(helper.getLevel().getServer(), id) == arrived,
+                            "Registry points at the arrived copy");
+                    helper.assertTrue(registry(helper).getRecord(id).state() == RecordState.LOADED, "Record is LOADED again");
+                    long copies = helper.getLevel().getEntitiesOfClass(SoulfellowEntity.class,
+                            arrived.getBoundingBox().inflate(16.0), e -> id.equals(e.getCompanionId())).size();
+                    helper.assertTrue(copies == 1, "Exactly one companion, got " + copies);
+                    helper.assertTrue(arrived.getBag().getItem(3).is(Items.DIAMOND) && arrived.getBag().getItem(3).getCount() == 5,
+                            "Bag kept its diamonds");
+                    helper.assertTrue(arrived.getOwnerStash().size() == 1 && arrived.getOwnerStash().get(0).is(Items.GOLD_INGOT)
+                            && arrived.getOwnerStash().get(0).getCount() == 2, "Owner stash kept");
+                    helper.assertTrue(arrived.getFarmPlots().contains(plot), "Farm plots kept");
+                    helper.succeed();
+                });
+            });
+        });
+    }
+
+    @GameTest(maxTicks = 100)
+    public void dimensionChangeKeepsOneCompanion(GameTestHelper helper) {
+        leaveAndArrive(helper, net.minecraft.world.entity.Entity.RemovalReason.CHANGED_DIMENSION);
+    }
+
+    @GameTest(maxTicks = 100)
+    public void chunkReloadKeepsOneCompanion(GameTestHelper helper) {
+        leaveAndArrive(helper, net.minecraft.world.entity.Entity.RemovalReason.UNLOADED_TO_CHUNK);
+    }
+
+    @GameTest
+    public void portalFollowRules(GameTestHelper helper) {
+        Player owner = helper.makeMockPlayer(GameType.SURVIVAL);
+        SoulfellowEntity c = ownedCompanion(helper, owner);
+        Vec3 near = c.position().add(10.0, 0.0, 0.0);
+        Vec3 far = c.position().add(40.0, 0.0, 0.0);
+        helper.assertTrue(com.tranquoc.soulfellow.ai.PortalFollow.shouldFollow(c, near), "Following companion near the portal follows");
+        helper.assertFalse(com.tranquoc.soulfellow.ai.PortalFollow.shouldFollow(c, far), "Companion 40 blocks away stays");
+        c.setCommand(com.tranquoc.soulfellow.control.Command.STAY);
+        helper.assertFalse(com.tranquoc.soulfellow.ai.PortalFollow.shouldFollow(c, near), "Staying companion stays");
+        helper.succeed();
+    }
 }

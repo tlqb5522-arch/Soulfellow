@@ -50,6 +50,10 @@ public class Soulfellow implements ModInitializer {
 			}
 		});
 
+		// Cổng Beta 1: com qua cổng cùng chủ (chunk chiều cũ ngừng tick nên com không tự đi vào cổng được).
+		net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents.END_SERVER_TICK.register(
+				com.tranquoc.soulfellow.ai.PortalFollow::tick);
+
 		// Hảo cảm: cùng chủ hạ quái / trùm.
 		ServerLivingEntityEvents.AFTER_DEATH.register(CompanionBond::onDeath);
 
