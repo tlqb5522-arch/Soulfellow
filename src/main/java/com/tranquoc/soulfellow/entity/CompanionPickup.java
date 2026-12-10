@@ -32,6 +32,24 @@ public final class CompanionPickup {
         return ItemKnowledge.isUseful(stack) || stack.is(MOB_LOOT);
     }
 
+    // Hạt giống và nông sản thu hoạch (kể cả hạt cây của mod khác: khối cây / thân / "budding_").
+    // Nông dân, hoặc com đang làm ruộng, nhặt những thứ này.
+    public static boolean isFarmItem(ItemStack stack) {
+        if (stack.isEmpty()) {
+            return false;
+        }
+        if (com.tranquoc.soulfellow.ai.CompanionStoreGoal.category(stack) == com.tranquoc.soulfellow.ai.CompanionStoreGoal.Category.FARM) {
+            return true;
+        }
+        if (stack.getItem() instanceof net.minecraft.world.item.BlockItem item) {
+            net.minecraft.world.level.block.Block block = item.getBlock();
+            return block instanceof net.minecraft.world.level.block.CropBlock
+                    || block instanceof net.minecraft.world.level.block.StemBlock
+                    || net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(block).getPath().startsWith("budding_");
+        }
+        return false;
+    }
+
     public static boolean isWeapon(ItemStack stack) {
         return ItemKnowledge.isWeapon(stack);
     }

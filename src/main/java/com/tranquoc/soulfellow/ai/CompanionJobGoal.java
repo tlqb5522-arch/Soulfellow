@@ -42,6 +42,14 @@ import net.minecraft.world.phys.Vec3;
 // - Nông dân (Thùng ủ phân): trong 12 khối quanh thùng: thu Lúa mì / Cà rốt / Khoai tây / Củ dền đã chín, trồng lại;
 //   đất cày còn trống thì gieo hạt có trong túi.
 public class CompanionJobGoal extends Goal {
+    // Nhường cho việc nhặt đồ khi quanh đây có từ chừng này đống hạt / nông sản.
+    private static final int DROPS_TO_COLLECT = 4;
+    private static final double DROP_SCAN = 8.0;
+    // Nhường tối đa chừng này lần liên tiếp (không nhặt được thì thôi, làm tiếp).
+    private static final int MAX_YIELDS = 20;
+    private int yields;
+    // Số tick đi lối trống mà chưa với tới ô ruộng thì mới cho bước vào ruộng.
+    private static final int FARM_SAFE_PATIENCE = 100;
     private static final int CHECK_INTERVAL = 100;
     private static final int CLAIM_RADIUS = 12;
     private static final int FARM_RADIUS = 12;
@@ -152,6 +160,9 @@ public class CompanionJobGoal extends Goal {
             target = BeekeeperWork.findWork(companion, level, site);
             return target != null;
         }
+        if (job == CompanionProfession.FARMER && yieldToDrops(level)) {
+            return false; // nhặt hạt / nông sản vừa rơi trước (CompanionCollectLootGoal)
+        }
         target = job == CompanionProfession.FARMER ? nextCrop(level, site) : hasWork(level, job, site) ? site : null;
         return target != null;
     }
@@ -165,10 +176,17 @@ public class CompanionJobGoal extends Goal {
     public void start() {
         ticks = 0;
         finished = false;
+        // Nông dân thu hoạch / gieo như lúc làm ruộng: đi lối trống, không giẫm lên đất, cây, quả.
+        if (companion.getProfession() == CompanionProfession.FARMER) {
+            companion.setFarmSafeMode(true);
+        }
     }
 
     @Override
     public void stop() {
+        if (companion.getProfession() == CompanionProfession.FARMER || companion.isFarmSafeMode()) {
+            companion.setFarmSafeMode(false);
+        }
         companion.getNavigation().stop();
         target = null;
     }
@@ -193,7 +211,16 @@ public class CompanionJobGoal extends Goal {
             return;
         }
         if (!BlockBreaking.canHit(companion, level, target)) {
-            if (ticks % 20 == 1) {
+            // Ruộng tự làm rộng quá tầm với từ lối đi: sau 5 giây cho đi vào ruộng
+            // (đi bộ không làm nát Đất canh tác, FarmGuard chặn cú đáp làm nát).
+            if (ticks == FARM_SAFE_PATIENCE && companion.isFarmSafeMode()) {
+                companion.setFarmSafeMode(false);
+                companion.getNavigation().stop();
+                com.tranquoc.soulfellow.Soulfellow.LOGGER.info(
+                        "[FarmDebug] Farmer cannot reach from paths, walking into the field: companion={}, target={}",
+                        companion.getUUID(), target.toShortString());
+            }
+            if (ticks % 20 == 1 || ticks == FARM_SAFE_PATIENCE) {
                 companion.getNavigation().moveTo(target.getX() + 0.5, target.getY(), target.getZ() + 0.5, 1.0);
             }
             return;
@@ -218,8 +245,13 @@ public class CompanionJobGoal extends Goal {
             case BEEKEEPER -> BeekeeperWork.service(companion, level, target);
             case FARMER -> {
                 farm(level, target);
+                if (yieldToDrops(level)) {
+                    finished = true; // đồ rơi đủ nhiều: đi nhặt rồi làm tiếp
+                    return;
+                }
                 target = nextCrop(level, companion.getJobSite());
                 ticks = 0;
+                companion.setFarmSafeMode(true); // ô mới: lại thử đi lối trống trước
                 return;
             }
             default -> {
@@ -439,6 +471,30 @@ public class CompanionJobGoal extends Goal {
     }
 
     // ---------- Ruộng ----------
+
+    // Có đủ đồ ruộng rơi quanh đây (com muốn và túi còn chỗ) thì dừng tay để đi nhặt, như người chơi.
+    // Đếm cả đồ vừa rơi còn thời gian chờ nhặt. Nhường liên tiếp quá nhiều lần (không tới được) thì thôi.
+    private boolean yieldToDrops(ServerLevel level) {
+        int drops = 0;
+        for (net.minecraft.world.entity.item.ItemEntity item : level.getEntitiesOfClass(
+                net.minecraft.world.entity.item.ItemEntity.class, companion.getBoundingBox().inflate(DROP_SCAN))) {
+            if (item.isAlive() && !companion.didDrop(item.getUUID())
+                    && com.tranquoc.soulfellow.entity.CompanionPickup.isFarmItem(item.getItem())
+                    && com.tranquoc.soulfellow.entity.BagKeeper.canTake(companion.getBag(), item.getItem())) {
+                drops++;
+            }
+        }
+        if (drops < DROPS_TO_COLLECT) {
+            yields = 0;
+            return false;
+        }
+        if (yields >= MAX_YIELDS) {
+            return false;
+        }
+        yields++;
+        return true;
+    }
+
 
     // Ô ruộng kế tiếp: cây đã chín (thu rồi trồng lại), hoặc đất cày trống mà túi có hạt.
     private BlockPos nextCrop(ServerLevel level, BlockPos site) {

@@ -2676,4 +2676,44 @@ public class SoulfellowGameTest {
                 helper.absolutePos(new BlockPos(5, 1, 5))), "A single centre water is not a reservoir");
         helper.succeed();
     }
+
+    @GameTest
+    public void companionNeverTramplesFarmland(GameTestHelper helper) {
+        helper.assertTrue(com.tranquoc.soulfellow.ai.FarmGuard.shouldCancel(1.2, 65.5, 64.9375), "Jump onto farmland is cancelled");
+        helper.assertFalse(com.tranquoc.soulfellow.ai.FarmGuard.shouldCancel(2.0, 68.0, 64.9375), "A damaging fall still counts");
+        helper.assertFalse(com.tranquoc.soulfellow.ai.FarmGuard.shouldCancel(0.0, 65.0, 64.9375), "Not falling: nothing to do");
+
+        Player owner = helper.makeMockPlayer(GameType.SURVIVAL);
+        SoulfellowEntity c = ownedCompanion(helper, owner);
+        helper.setBlock(new BlockPos(1, 0, 1), Blocks.FARMLAND);
+        BlockPos soil = helper.absolutePos(new BlockPos(1, 0, 1));
+        c.setPos(soil.getX() + 0.5, soil.getY() + 1.6, soil.getZ() + 0.5);
+        c.setOnGround(false);
+        c.fallDistance = 1.0F;
+        com.tranquoc.soulfellow.ai.FarmGuard.preventTrample(c);
+        helper.assertTrue(c.fallDistance < 1.0E-6, "Fall distance cleared above farmland, got " + c.fallDistance);
+
+        c.setPos(soil.getX() + 0.5, soil.getY() + 1.6, soil.getZ() + 0.5);
+        c.setOnGround(false);
+        c.fallDistance = 6.0F;
+        com.tranquoc.soulfellow.ai.FarmGuard.preventTrample(c);
+        helper.assertTrue(c.fallDistance > 5.0, "A long fall keeps its fall distance");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void farmerPicksUpSeedsAndProduce(GameTestHelper helper) {
+        helper.assertTrue(com.tranquoc.soulfellow.entity.CompanionPickup.isFarmItem(new ItemStack(Items.BEETROOT_SEEDS)), "Beetroot seeds are farm items");
+        helper.assertTrue(com.tranquoc.soulfellow.entity.CompanionPickup.isFarmItem(new ItemStack(Items.MELON_SLICE)), "Melon slices are farm items");
+        helper.assertFalse(com.tranquoc.soulfellow.entity.CompanionPickup.isFarmItem(new ItemStack(Items.COBBLESTONE)), "Cobblestone is not");
+        helper.assertTrue(com.tranquoc.soulfellow.ai.CompanionStoreGoal.category(new ItemStack(Items.MELON_SLICE))
+                == com.tranquoc.soulfellow.ai.CompanionStoreGoal.Category.FARM, "Melon slices go to the farm chest");
+        Player owner = helper.makeMockPlayer(GameType.SURVIVAL);
+        SoulfellowEntity c = ownedCompanion(helper, owner);
+        helper.assertFalse(c.wantsForWork(new ItemStack(Items.BEETROOT_SEEDS)), "No profession: seeds are not work items");
+        c.setProfession(com.tranquoc.soulfellow.entity.CompanionProfession.FARMER, true);
+        helper.assertTrue(c.wantsForWork(new ItemStack(Items.BEETROOT_SEEDS)), "Farmer keeps beetroot seeds");
+        helper.assertTrue(c.wantsForWork(new ItemStack(Items.PUMPKIN_SEEDS)), "Farmer keeps pumpkin seeds");
+        helper.succeed();
+    }
 }

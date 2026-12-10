@@ -85,7 +85,7 @@ public class CompanionStoreGoal extends Goal {
                 || stack.is(Items.PUMPKIN_SEEDS) || stack.is(Items.WHEAT) || stack.is(Items.BONE_MEAL)
                 || stack.is(Items.SUGAR_CANE) || stack.is(Items.MELON) || stack.is(Items.PUMPKIN)
                 || stack.is(Items.CARROT) || stack.is(Items.POTATO) || stack.is(Items.BEETROOT)
-                || stack.is(Items.SWEET_BERRIES)) {
+                || stack.is(Items.SWEET_BERRIES) || stack.is(Items.MELON_SLICE)) {
             return Category.FARM;
         }
         if (stack.has(DataComponents.FOOD)) {

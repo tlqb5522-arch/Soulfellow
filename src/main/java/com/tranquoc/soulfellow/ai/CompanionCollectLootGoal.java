@@ -64,12 +64,16 @@ public class CompanionCollectLootGoal extends Goal {
         for (ItemEntity entity : companion.level().getEntitiesOfClass(ItemEntity.class, companion.getBoundingBox().inflate(SEARCH))) {
             if (!entity.isAlive() || entity.hasPickUpDelay()
                     || !(CompanionPickup.wantsToPickUp(entity.getItem()) || companion.isGiftFromOwner(entity)
-                            || companion.wantsForCamp(entity.getItem())) // Que, Hạt giống, Hoa từ cây cỏ vừa đập
+                            || companion.wantsForCamp(entity.getItem()) // Que, Hạt giống, Hoa từ cây cỏ vừa đập
+                            || companion.wantsForWork(entity.getItem())) // đồ làm nghề: hạt giống, nông sản của Nông dân
                     || companion.didDrop(entity.getUUID()) || CompanionPickup.isInHazard(entity)
                     || !BagKeeper.canTake(companion.getBag(), entity.getItem())) {
                 continue;
             }
-            if (owner != null && owner.distanceToSqr(entity) > OWNER_LEASH * OWNER_LEASH) {
+            // Nông dân nhặt đồ quanh khu ruộng ở nhà dù chủ đi xa.
+            boolean nearJob = companion.getJobSite() != null
+                    && companion.getJobSite().distSqr(entity.blockPosition()) <= OWNER_LEASH * OWNER_LEASH;
+            if (owner != null && !nearJob && owner.distanceToSqr(entity) > OWNER_LEASH * OWNER_LEASH) {
                 continue;
             }
             candidates.add(entity);

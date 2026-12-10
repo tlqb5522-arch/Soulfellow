@@ -608,6 +608,7 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
     public void tick() {
         if (!this.level().isClientSide()) {
             tickSwimming(); // A8b
+            com.tranquoc.soulfellow.ai.FarmGuard.preventTrample(this); // không bao giờ giẫm nát Đất canh tác
         } else {
             restPoseO = restPose;
             restPose = Mth.clamp(restPose + (hasStatus(STATUS_RESTING) ? 1 : -1), 0, REST_POSE_TICKS);
@@ -1495,6 +1496,9 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
 
     // Đồ để chế công cụ (lúc đang làm việc) thì nhặt dù bình thường không nhặt: Khúc gỗ, Ván, Que, Đá cuội...
     public boolean wantsForWork(ItemStack stack) {
+        if ((profession == CompanionProfession.FARMER || farmSafeMode) && CompanionPickup.isFarmItem(stack)) {
+            return true; // Nông dân / đang làm ruộng: nhặt hạt giống và nông sản vừa thu hoạch
+        }
         if (profession == CompanionProfession.BEEKEEPER && (stack.is(Items.STRING) || stack.is(Items.HONEYCOMB)
                 || stack.is(Items.GLASS_BOTTLE) || stack.is(Items.GLASS) || stack.is(Items.SHEARS)
                 || stack.is(Items.CAMPFIRE) || stack.getItem() instanceof net.minecraft.world.item.DyeItem)) {

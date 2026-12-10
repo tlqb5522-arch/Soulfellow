@@ -44,7 +44,10 @@ public class CompanionNodeEvaluator extends WalkNodeEvaluator {
                     || occupied.getBlock() instanceof StemBlock
                     || occupied.is(Blocks.PUMPKIN) || occupied.is(Blocks.MELON);
             boolean farmlandFloor = floor.getBlock() instanceof FarmlandBlock;
-            if (cropOrFruit || farmlandFloor) {
+            // Không đứng lên thân cây / quả bí / quả dưa để làm bậc.
+            boolean gourdFloor = floor.getBlock() instanceof StemBlock
+                    || floor.is(Blocks.PUMPKIN) || floor.is(Blocks.MELON);
+            if (cropOrFruit || farmlandFloor || gourdFloor) {
                 return PathType.BLOCKED;
             }
         }

@@ -41,7 +41,9 @@ public final class CompanionFooting {
             boolean cropOrFruit = occupied.getBlock() instanceof CropBlock
                     || occupied.getBlock() instanceof StemBlock
                     || occupied.is(Blocks.PUMPKIN) || occupied.is(Blocks.MELON);
-            if (cropOrFruit || floor.getBlock() instanceof FarmlandBlock) {
+            boolean gourdFloor = floor.getBlock() instanceof StemBlock
+                    || floor.is(Blocks.PUMPKIN) || floor.is(Blocks.MELON);
+            if (cropOrFruit || gourdFloor || floor.getBlock() instanceof FarmlandBlock) {
                 return false;
             }
         }
