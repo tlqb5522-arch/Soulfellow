@@ -91,6 +91,16 @@ public class SoulfellowGameTest {
         return companion;
     }
 
+    private static int countBag(SoulfellowEntity c, net.minecraft.world.item.Item item) {
+        int n = 0;
+        for (int i = 0; i < c.getBag().getContainerSize(); i++) {
+            if (c.getBag().getItem(i).is(item)) {
+                n += c.getBag().getItem(i).getCount();
+            }
+        }
+        return n;
+    }
+
     private static CompoundTag save(GameTestHelper helper, SoulfellowEntity entity) {
         TagValueOutput output = TagValueOutput.createWithContext(ProblemReporter.DISCARDING, helper.getLevel().registryAccess());
         entity.saveWithoutId(output);
@@ -2714,6 +2724,48 @@ public class SoulfellowGameTest {
         c.setProfession(com.tranquoc.soulfellow.entity.CompanionProfession.FARMER, true);
         helper.assertTrue(c.wantsForWork(new ItemStack(Items.BEETROOT_SEEDS)), "Farmer keeps beetroot seeds");
         helper.assertTrue(c.wantsForWork(new ItemStack(Items.PUMPKIN_SEEDS)), "Farmer keeps pumpkin seeds");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void onlyFarmerSowsAfterTilling(GameTestHelper helper) {
+        helper.assertTrue(com.tranquoc.soulfellow.ai.CompanionTillGoal.sowsAfterTill(false, true), "Farmer sows right after tilling");
+        helper.assertTrue(com.tranquoc.soulfellow.ai.CompanionTillGoal.sowsAfterTill(true, false), "Plant all seeds sows for anyone");
+        helper.assertFalse(com.tranquoc.soulfellow.ai.CompanionTillGoal.sowsAfterTill(false, false), "Not a Farmer: only tills");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void farmerTakesSeasonalSeedsFromChest(GameTestHelper helper) {
+        Player owner = helper.makeMockPlayer(GameType.SURVIVAL);
+        SoulfellowEntity c = ownedCompanion(helper, owner);
+        c.getBag().clearContent();
+        c.setProfession(com.tranquoc.soulfellow.entity.CompanionProfession.FARMER, true);
+        BlockPos bed = helper.absolutePos(new BlockPos(2, 1, 2));
+        c.setHome(net.minecraft.core.GlobalPos.of(helper.getLevel().dimension(), bed));
+        c.setHomeBed(bed.east());
+        helper.setBlock(new BlockPos(3, 1, 3), Blocks.CHEST);
+        var chest = (net.minecraft.world.level.block.entity.ChestBlockEntity) helper.getLevel().getBlockEntity(helper.absolutePos(new BlockPos(3, 1, 3)));
+        chest.setItem(0, new ItemStack(Items.WHEAT_SEEDS, 20));
+        chest.setItem(1, new ItemStack(Items.COBBLESTONE, 5));
+        chest.setItem(2, new ItemStack(Items.BEETROOT_SEEDS, 20));
+        chest.setItem(3, new ItemStack(Items.MELON_SEEDS, 20));
+        int taken = com.tranquoc.soulfellow.ai.FarmSeeds.fetchRegularSeeds(c, helper.getLevel(), 10, true);
+        helper.assertTrue(taken == 10, "Took exactly the 10 seeds asked for, got " + taken);
+        helper.assertTrue(countBag(c, Items.WHEAT_SEEDS) == 5 && countBag(c, Items.BEETROOT_SEEDS) == 5,
+                "Seeds are split evenly for intercropping");
+        helper.assertTrue(countBag(c, Items.MELON_SEEDS) == 0, "Melon seeds are not used for the middle field");
+        helper.assertTrue(chest.getItem(1).is(Items.COBBLESTONE), "Other items stay in the chest");
+        int gourd = com.tranquoc.soulfellow.ai.FarmSeeds.fetchGourdSeeds(c, helper.getLevel(), true, 0, 4);
+        helper.assertTrue(gourd == 4 && countBag(c, Items.MELON_SEEDS) == 4, "Only the 4 empty stem tiles, got " + gourd);
+        helper.assertTrue(com.tranquoc.soulfellow.ai.FarmSeeds.fetchGourdSeeds(c, helper.getLevel(), true, 0, 0) == 0,
+                "Stem row already full: no seeds taken");
+
+        helper.assertTrue(com.tranquoc.soulfellow.ai.CompanionStoreGoal.storable(c, new ItemStack(Items.BEETROOT_SEEDS)), "Farmer stores seeds too");
+        helper.assertFalse(com.tranquoc.soulfellow.ai.CompanionStoreGoal.storable(c, new ItemStack(Items.BONE_MEAL)), "Farmer keeps bone meal");
+        helper.assertTrue(com.tranquoc.soulfellow.ai.CompanionStoreGoal.storable(c, new ItemStack(Items.BEETROOT)), "Farmer stores beetroots");
+        helper.assertTrue(com.tranquoc.soulfellow.ai.CompanionStoreGoal.storable(c, new ItemStack(Items.MELON_SLICE)), "Farmer stores melon slices");
+        helper.assertTrue(com.tranquoc.soulfellow.ai.CompanionStoreGoal.storable(c, new ItemStack(Items.WHEAT)), "Farmer stores wheat");
         helper.succeed();
     }
 }

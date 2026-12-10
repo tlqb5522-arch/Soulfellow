@@ -141,6 +141,12 @@ public class CompanionStoreGoal extends Goal {
                 }
             }
         }
+        // Nông dân: cất mọi hạt giống và nông sản vào rương (chỉ giữ Bột xương để bón);
+        // cần gieo thì ra rương lấy vừa đủ (FarmSeeds), không ôm hạt trong túi.
+        if (companion.getProfession() == com.tranquoc.soulfellow.entity.CompanionProfession.FARMER
+                && com.tranquoc.soulfellow.entity.CompanionPickup.isFarmItem(stack)) {
+            return !stack.is(Items.BONE_MEAL);
+        }
         return !companion.wantsForWork(stack) && !companion.wantsForCamp(stack);
     }
 

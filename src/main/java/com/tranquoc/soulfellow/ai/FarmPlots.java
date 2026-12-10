@@ -75,6 +75,15 @@ public final class FarmPlots {
         return null;
     }
 
+    // Mọi ruộng trong sổ của Companion và của các Companion cùng chủ ở gần (không trùng).
+    public static java.util.List<BlockPos> knownPlots(SoulfellowEntity companion, ServerLevel level) {
+        java.util.LinkedHashSet<BlockPos> all = new java.util.LinkedHashSet<>(companion.getFarmPlots());
+        for (SoulfellowEntity mate : sameOwner(companion, level)) {
+            all.addAll(mate.getFarmPlots());
+        }
+        return new java.util.ArrayList<>(all);
+    }
+
     private static BlockPos nearestContaining(Iterable<BlockPos> centers, BlockPos pos) {
         BlockPos best = null;
         double bestDistance = Double.MAX_VALUE;

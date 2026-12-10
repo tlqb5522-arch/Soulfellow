@@ -163,7 +163,20 @@ public class CompanionJobGoal extends Goal {
         if (job == CompanionProfession.FARMER && yieldToDrops(level)) {
             return false; // nhặt hạt / nông sản vừa rơi trước (CompanionCollectLootGoal)
         }
+        if (job == CompanionProfession.FARMER) {
+            // Hạt đúng mùa trong túi ít hơn số ô trống: ra rương nhà lấy cho đủ, chia đều các loại (xen canh).
+            int empty = countEmptyFarmland(level, site);
+            int have = FarmSeeds.countInBag(companion, level, false, false);
+            if (empty > have) {
+                FarmSeeds.fetchRegularSeeds(companion, level, empty - have, false);
+            }
+        }
         target = job == CompanionProfession.FARMER ? nextCrop(level, site) : hasWork(level, job, site) ? site : null;
+        if (job == CompanionProfession.FARMER && target != null) {
+            com.tranquoc.soulfellow.Soulfellow.LOGGER.info("[FarmDebug] Farmer work found: companion={}, target={}, block={}",
+                    companion.getUUID(), target.toShortString(),
+                    net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(level.getBlockState(target).getBlock()));
+        }
         return target != null;
     }
 
@@ -497,6 +510,26 @@ public class CompanionJobGoal extends Goal {
 
 
     // Ô ruộng kế tiếp: cây đã chín (thu rồi trồng lại), hoặc đất cày trống mà túi có hạt.
+    // Vùng ruộng của Nông dân: quanh khối nghề (±12) và mọi ruộng trong sổ ruộng (của mình hoặc com cùng chủ)
+    // nằm trong phạm vi nhà, để Thùng Ủ Phân đặt xa ruộng vẫn chăm được cả ruộng.
+    private List<BlockPos> farmArea(ServerLevel level, BlockPos site) {
+        java.util.LinkedHashSet<BlockPos> area = new java.util.LinkedHashSet<>();
+        // Cao tới +5: Cà chua leo Dây thừng chín ở các tầng trên.
+        for (BlockPos pos : BlockPos.betweenClosed(site.offset(-FARM_RADIUS, -2, -FARM_RADIUS), site.offset(FARM_RADIUS, 5, FARM_RADIUS))) {
+            area.add(pos.immutable());
+        }
+        for (BlockPos center : FarmPlots.knownPlots(companion, level)) {
+            if (!CompanionHome.isInHome(companion, level, Vec3.atCenterOf(center))) {
+                continue;
+            }
+            for (BlockPos pos : BlockPos.betweenClosed(center.offset(-FarmPlots.HALF_X, -1, -FarmPlots.HALF_Z),
+                    center.offset(FarmPlots.HALF_X, 3, FarmPlots.HALF_Z))) {
+                area.add(pos.immutable());
+            }
+        }
+        return new java.util.ArrayList<>(area);
+    }
+
     private BlockPos nextCrop(ServerLevel level, BlockPos site) {
         if (site == null) {
             return null;
@@ -504,8 +537,7 @@ public class CompanionJobGoal extends Goal {
         boolean hasSeed = anySeed(level) != null;
         BlockPos best = null;
         double bestDist = Double.MAX_VALUE;
-        // Cao tới +5: Cà chua leo Dây thừng chín ở các tầng trên.
-        for (BlockPos pos : BlockPos.betweenClosed(site.offset(-FARM_RADIUS, -2, -FARM_RADIUS), site.offset(FARM_RADIUS, 5, FARM_RADIUS))) {
+        for (BlockPos pos : farmArea(level, site)) {
             BlockState state = level.getBlockState(pos);
             boolean ripe = (state.getBlock() instanceof CropBlock crop && crop.isMaxAge(state))
                     || state.is(Blocks.PUMPKIN) || state.is(Blocks.MELON);
@@ -520,6 +552,17 @@ public class CompanionJobGoal extends Goal {
             }
         }
         return best;
+    }
+
+    // Số ô Đất canh tác trống quanh khối nghề (cùng vùng với nextCrop).
+    private int countEmptyFarmland(ServerLevel level, BlockPos site) {
+        int empty = 0;
+        for (BlockPos pos : farmArea(level, site)) {
+            if (level.getBlockState(pos).isAir() && isFarmland(level.getBlockState(pos.below()))) {
+                empty++;
+            }
+        }
+        return empty;
     }
 
     private void farm(ServerLevel level, BlockPos pos) {

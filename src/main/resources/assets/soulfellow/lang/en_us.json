@@ -442,6 +442,8 @@
   "soulfellow.till.too_close": "That's too close to the field we already have and would overlap it. Stand inside the old field to keep working it, or move a bit further away for a new one.",
   "soulfellow.till.sow_done": "I sowed %s tiles.",
   "soulfellow.till.sow_short": "%s tiles are still empty, I'm out of suitable seeds for them.",
+  "soulfellow.till.not_farmer": "I only till, I'm not a Farmer. Give me a Composter job to sow too, or say \"plant all seeds\".",
+  "soulfellow.job.farmer.fetched_seeds": "I took %s seeds from the chest to sow.",
   "soulfellow.handbook.name": "Soulfellow Handbook",
   "soulfellow.handbook.given": "Here's the handbook, everything I understand is in there!",
   "soulfellow.handbook.page.1": "SOULFELLOW HANDBOOK\n\nTalk to a companion in chat: start with its name, or \"com\" to call every companion.\nE.g. com follow\n\nCompanions only understand the phrases in this book.",

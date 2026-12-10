@@ -442,6 +442,8 @@
   "soulfellow.till.too_close": "Chỗ này sát ruộng cũ quá, làm ruộng mới sẽ đè lên ruộng cũ. Bạn đứng trong ruộng cũ để tôi làm tiếp, hoặc ra xa thêm chút để làm ruộng mới.",
   "soulfellow.till.sow_done": "Tôi đã gieo %s ô.",
   "soulfellow.till.sow_short": "Còn %s ô trống vì tôi hết hạt giống phù hợp.",
+  "soulfellow.till.not_farmer": "Tôi chỉ cuốc thôi vì tôi chưa làm Nông Dân. Cho tôi nhận nghề ở Thùng Ủ Phân để tôi gieo luôn, hoặc bảo tôi \"gieo tất cả hạt giống\".",
+  "soulfellow.job.farmer.fetched_seeds": "Tôi lấy %s hạt giống trong rương để gieo.",
   "soulfellow.handbook.name": "Sổ Tay Soulfellow",
   "soulfellow.handbook.given": "Đây là sổ tay, mọi điều tôi biết đều được ghi trong đó!",
   "soulfellow.handbook.page.1": "SỔ TAY SOULFELLOW\n\nTrò chuyện với bạn đồng hành: bắt đầu bằng tên của nó hoặc dùng \"com\" để gọi tất cả.\nVí dụ: com follow\n\nBạn đồng hành chỉ hiểu những cụm từ được ghi trong sách này.",

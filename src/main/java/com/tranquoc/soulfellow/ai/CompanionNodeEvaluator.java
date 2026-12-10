@@ -32,6 +32,9 @@ public class CompanionNodeEvaluator extends WalkNodeEvaluator {
     // Ô phải bò. Đi bộ thường không dùng loại này nên mượn BREACH; com đặt chi phí riêng.
     public static final PathType CRAWL = PathType.BREACH;
     private static final float JUMP_COST = 1.0F;
+    // Lúc làm ruộng: ô Đất canh tác / cây non không chặn hẳn mà rất đắt (chi phí như bụi gai),
+    // com đi lối trống khi có, hết đường mới bước vào ruộng (đi bộ không làm nát đất, FarmGuard chặn cú đáp).
+    public static final PathType FARM_WALK = PathType.DAMAGE_CAUTIOUS;
 
     @Override
     public PathType getPathTypeOfMob(final PathfindingContext context, final int x, final int y, final int z, final Mob mob) {
@@ -40,15 +43,18 @@ public class CompanionNodeEvaluator extends WalkNodeEvaluator {
             BlockPos feet = new BlockPos(x, y, z);
             BlockState occupied = context.level().getBlockState(feet);
             BlockState floor = context.level().getBlockState(feet.below());
-            boolean cropOrFruit = occupied.getBlock() instanceof CropBlock
-                    || occupied.getBlock() instanceof StemBlock
-                    || occupied.is(Blocks.PUMPKIN) || occupied.is(Blocks.MELON);
-            boolean farmlandFloor = floor.getBlock() instanceof FarmlandBlock;
-            // Không đứng lên thân cây / quả bí / quả dưa để làm bậc.
-            boolean gourdFloor = floor.getBlock() instanceof StemBlock
+            // Thân bí / dưa và quả: không bước vào, không đứng lên làm bậc.
+            boolean gourd = occupied.getBlock() instanceof StemBlock
+                    || occupied.is(Blocks.PUMPKIN) || occupied.is(Blocks.MELON)
+                    || floor.getBlock() instanceof StemBlock
                     || floor.is(Blocks.PUMPKIN) || floor.is(Blocks.MELON);
-            if (cropOrFruit || farmlandFloor || gourdFloor) {
+            if (gourd) {
                 return PathType.BLOCKED;
+            }
+            // Đất canh tác, cây non: tránh nếu có lối khác (trước đây chặn hẳn khiến com tự nhốt mình giữa ruộng vừa cuốc).
+            boolean field = occupied.getBlock() instanceof CropBlock || floor.getBlock() instanceof FarmlandBlock;
+            if (field && type != PathType.BLOCKED) {
+                return FARM_WALK;
             }
         }
         // Đang đứng (thân cao 2 ô) mà ô trên đầu chặn: xem bò qua được không. Đang bò thì game đã tính thân 1 ô.

@@ -55,6 +55,8 @@ public class CompanionTillGoal extends Goal {
     private static final int RADIUS = 4;
     private static final int GIVE_UP_TICKS = 7200;
     private static final int TILE_TIMEOUT = 400;
+    // Số lần thử đổ nước (mỗi lần cách 20 tick) trước khi bỏ ô nước: 30 lần = 30 giây.
+    private static final int WATER_PATIENCE = 30;
     private static final int COMPOST_CHECK = 200;
     private static final double COMPOST_RANGE = 32.0;
 
@@ -78,6 +80,10 @@ public class CompanionTillGoal extends Goal {
     private boolean sowModeChosen;
     private boolean gourdFarm;
     private boolean forceSowAll;
+    // Cuốc xong thì gieo luôn hạt đúng mùa trong túi.
+    private boolean sowAfterTill;
+    // Xen canh: loại cây của từng hàng ruộng giữa, chốt khi bắt đầu gieo (hàng i trồng rowCrops[i % n]).
+    private List<Block> rowCrops;
     private int compostLeft;
     private int placed;
     private int tilled;
@@ -100,6 +106,9 @@ public class CompanionTillGoal extends Goal {
     private int sowMelon;
     // Ô đất canh tác bị bỏ qua vì túi không còn hạt hợp vùng.
     private int sowNoSeed;
+    // Số lần đổ nước liên tiếp không được (chưa nạp lại được xô) và số ô bỏ qua vì không tới được.
+    private int waterFails;
+    private int skipped;
     private FarmPlots.Source plotSource;
 
     public CompanionTillGoal(SoulfellowEntity companion) {
@@ -204,6 +213,9 @@ public class CompanionTillGoal extends Goal {
         sowPumpkin = 0;
         sowMelon = 0;
         sowNoSeed = 0;
+        rowCrops = null;
+        waterFails = 0;
+        skipped = 0;
         plotSource = null;
         pendingBlockLogged = false;
         pendingWaitChecks = 0;
@@ -232,6 +244,7 @@ public class CompanionTillGoal extends Goal {
                     companion.getProfession(), companion.getCommand());
         }
         forceSowAll = job != null && job.forceSowAll();
+        sowAfterTill = sowsAfterTill(forceSowAll, companion.getProfession() == CompanionProfession.FARMER);
         if (!ensureHoe(level)) {
             com.tranquoc.soulfellow.Soulfellow.LOGGER.info(
                     "[FarmDebug] Goal aborted: companion={}, reason=NO_HOE", companion.getUUID());
@@ -249,6 +262,11 @@ public class CompanionTillGoal extends Goal {
             return;
         }
         farmCenter = farmAnchor;
+        // Nông dân: lấy hạt bí / dưa trong rương vừa đủ ô còn trống trên hàng thân (để mở hai dải bí / dưa).
+        if (companion.getProfession() == CompanionProfession.FARMER) {
+            FarmSeeds.fetchGourdSeeds(companion, level, forceSowAll,
+                    stemRowNeed(level, farmAnchor, -7), stemRowNeed(level, farmAnchor, 7));
+        }
         boolean centerAlreadyWater = isWaterSource(level, farmAnchor);
         naturalRefillSource = findNaturalRefillSource(level, farmAnchor);
         BlockPos existingReservoir = findExistingReservoir(level, farmAnchor);
@@ -391,16 +409,25 @@ public class CompanionTillGoal extends Goal {
         // Farmland có sẵn không nằm trong plan cuốc (tillable chỉ nhận Dirt/Grass/Path),
         // nhưng vẫn phải được đưa vào pha gieo, đặc biệt với lệnh "plant all seeds".
         int existingFarmlandCount = 0;
-        if (companion.getProfession() == CompanionProfession.FARMER || forceSowAll) {
+        if (sowAfterTill) {
             existingFarmland.removeIf(soil -> !nearWater(level, soil) && !nearPlannedWater(soil, irrigationSources));
             existingFarmland.sort((a, b) -> Double.compare(a.distSqr(finalWaterCenter), b.distSqr(finalWaterCenter)));
             existingFarmlandCount = existingFarmland.size();
             sowTiles.addAll(existingFarmland);
         }
+        // Nông dân: hạt cây thường trong túi ít hơn số ô ruộng giữa sẽ gieo thì ra rương lấy cho đủ,
+        // chia đều mọi loại hạt có trong rương để mỗi hàng một loại cây (xen canh).
+        if (sowAfterTill && companion.getProfession() == CompanionProfession.FARMER) {
+            int need = countZone(tiles, farmAnchor, 0) + countZone(sowTiles, farmAnchor, 0)
+                    - FarmSeeds.countInBag(companion, level, forceSowAll, false);
+            if (need > 0) {
+                FarmSeeds.fetchRegularSeeds(companion, level, need, forceSowAll);
+            }
+        }
         com.tranquoc.soulfellow.Soulfellow.LOGGER.info(
-                "[FarmDebug] Plan ready: companion={}, waterCenter={}, plotSource={}, tillTiles={}, existingFarmlandForSow={}, queuedSow={}, forceSowAll={}, profession={}, inventorySeeds={}",
+                "[FarmDebug] Plan ready: companion={}, waterCenter={}, plotSource={}, tillTiles={}, existingFarmlandForSow={}, queuedSow={}, sowAfterTill={}, forceSowAll={}, profession={}, inventorySeeds={}",
                 companion.getUUID(), farmAnchor.toShortString(), plotSource, tiles.size(), existingFarmlandCount,
-                sowTiles.size(), forceSowAll, companion.getProfession(), seedInventorySummary());
+                sowTiles.size(), sowAfterTill, forceSowAll, companion.getProfession(), seedInventorySummary());
         com.tranquoc.soulfellow.Soulfellow.LOGGER.info(
                 "[FarmDebug] Plan zones: companion={}, centerTill={}, centerSow={}, pumpkinStemTill={}, pumpkinStemSow={}, melonStemTill={}, melonStemSow={}, fruitSoilReady={}, pumpkinSide={}, melonSide={}, waterQueued[reservoir={}, center={}, irrigation={}]",
                 companion.getUUID(),
@@ -416,9 +443,9 @@ public class CompanionTillGoal extends Goal {
         companion.setFarmSafeMode(false);
         companion.getNavigation().stop();
         com.tranquoc.soulfellow.Soulfellow.LOGGER.info(
-                "[FarmDebug] Goal stopped: companion={}, farmCenter={}, ticks={}, tilled={}, compostPlaced={}, waterPlaced={}, sowAttempts={}, sowSuccesses={} [center={}, pumpkin={}, melon={}], sowNoCandidate={}, sowNoSeed={}, remainingTill={}, remainingSow={}, waterPending={}, reason={}",
+                "[FarmDebug] Goal stopped: companion={}, farmCenter={}, ticks={}, tilled={}, compostPlaced={}, waterPlaced={}, sowAttempts={}, sowSuccesses={} [center={}, pumpkin={}, melon={}], sowNoCandidate={}, sowNoSeed={}, skipped={}, remainingTill={}, remainingSow={}, waterPending={}, reason={}",
                 companion.getUUID(), farmCenter != null ? farmCenter.toShortString() : "-", ticks, tilled, placed, waterPlaced,
-                sowAttempts, sowSuccesses, sowCentral, sowPumpkin, sowMelon, sowNoCandidate, sowNoSeed,
+                sowAttempts, sowSuccesses, sowCentral, sowPumpkin, sowMelon, sowNoCandidate, sowNoSeed, skipped,
                 tiles.size(), sowTiles.size(), water != null,
                 companion.getTarget() != null ? "INTERRUPTED_BY_TARGET"
                         : companion.isDowned() ? "DOWNED" : ticks >= GIVE_UP_TICKS ? "TIMEOUT" : "QUEUE_EMPTY_OR_STOPPED");
@@ -434,6 +461,9 @@ public class CompanionTillGoal extends Goal {
         }
         if (tilled > 0) {
             companion.tellOwner(Component.translatable(compostRound ? "soulfellow.till.rich_done" : "soulfellow.till.done", tilled));
+            if (!compostRound && !sowAfterTill && companion.level() instanceof ServerLevel level && hasSeasonalSeed(level)) {
+                companion.tellOwner(Component.translatable("soulfellow.till.not_farmer")); // nhắc: không phải Nông dân thì chỉ cuốc
+            }
             if (!compostRound) {
                 companion.gainTeamwork(1.0F); // làm ruộng cùng chủ
             }
@@ -491,10 +521,20 @@ public class CompanionTillGoal extends Goal {
         pause = 6;
         if (pos.equals(water)) {
             if (!pourWater(level, pos)) {
-                // Không bỏ qua vị trí tưới nếu chưa thể nạp xô từ trạm.
+                // Chưa nạp được xô từ trạm: chờ một lúc (nước trong bể 2x2 cần vài tick để thành nguồn),
+                // quá lâu thì bỏ ô nước này, không kẹt cả lượt làm ruộng.
                 pause = 20;
+                if (++waterFails >= WATER_PATIENCE) {
+                    com.tranquoc.soulfellow.Soulfellow.LOGGER.info(
+                            "[FarmDebug] Water tile skipped: companion={}, pos={}, waterBuckets={}, reason=NO_BUCKET_OR_REFILL",
+                            companion.getUUID(), pos.toShortString(), waterBucketCount());
+                    waterFails = 0;
+                    skipped++;
+                    water = waterTiles.pollFirst();
+                }
                 return;
             }
+            waterFails = 0;
             water = waterTiles.pollFirst();
         } else if (!tiles.isEmpty()) {
             work(level, pos);
@@ -508,6 +548,12 @@ public class CompanionTillGoal extends Goal {
     }
 
     private void skip() {
+        BlockPos stuck = water != null ? water : !tiles.isEmpty() ? tiles.peekFirst() : sowTiles.peekFirst();
+        skipped++;
+        com.tranquoc.soulfellow.Soulfellow.LOGGER.info(
+                "[FarmDebug] Tile skipped (cannot reach): companion={}, pos={}, phase={}",
+                companion.getUUID(), stuck != null ? stuck.toShortString() : "-",
+                water != null ? "WATER" : !tiles.isEmpty() ? "TILL" : "SOW");
         if (water != null) {
             water = waterTiles.pollFirst();
         } else if (!tiles.isEmpty()) {
@@ -545,7 +591,7 @@ public class CompanionTillGoal extends Goal {
         if (till(level, pos)) {
             tilled++;
             companion.getCompostField().remove(pos);
-            if (companion.getProfession() == CompanionProfession.FARMER || forceSowAll) {
+            if (sowAfterTill) {
                 sowTiles.addLast(pos.immutable());
             }
         }
@@ -614,8 +660,17 @@ public class CompanionTillGoal extends Goal {
         // dành riêng cho thân bí (trái) và thân dưa (phải); ô quả mọc không gieo.
         if (Math.abs(dx) <= RADIUS) {
             if (!regular.isEmpty()) {
-                int row = Math.floorMod(farmCenter == null ? pos.getZ() : pos.getZ() - farmCenter.getZ(), regular.size());
-                selected = regular.get(row);
+                // Chốt loại cây cho từng hàng ở lần gieo đầu: thứ tự cố định theo tên, hàng nào cũng giữ một loại.
+                if (rowCrops == null || rowCrops.isEmpty()) {
+                    rowCrops = new ArrayList<>(regular);
+                    rowCrops.sort(java.util.Comparator.comparing(b -> BuiltInRegistries.BLOCK.getKey(b).toString()));
+                    com.tranquoc.soulfellow.Soulfellow.LOGGER.info("[FarmDebug] Intercrop rows: companion={}, crops={}",
+                            companion.getUUID(), rowCrops.stream().map(b -> BuiltInRegistries.BLOCK.getKey(b).getPath()).toList());
+                }
+                int rowIndex = farmCenter == null ? pos.getZ() : pos.getZ() - farmCenter.getZ();
+                Block preferred = rowCrops.get(Math.floorMod(rowIndex, rowCrops.size()));
+                // Hết hạt loại của hàng này thì trồng loại khác còn hạt, không để trống.
+                selected = regular.contains(preferred) ? preferred : regular.get(Math.floorMod(rowIndex, regular.size()));
             }
         } else if (dx == -7) {
             selected = gourds.stream().filter(c -> c == Blocks.PUMPKIN_STEM).findFirst().orElse(null);
@@ -713,7 +768,7 @@ public class CompanionTillGoal extends Goal {
 
     // Hạt vanilla như cà rốt, khoai tây, bí và dưa không nhất thiết là BlockItem.
     // Ánh xạ trực tiếp item sang block cây để AI nhận diện và tiêu thụ đúng loại hạt.
-    private static Block cropBlockFor(ItemStack stack) {
+    static Block cropBlockFor(ItemStack stack) {
         if (stack.isEmpty()) {
             return null;
         }
@@ -726,11 +781,17 @@ public class CompanionTillGoal extends Goal {
         return stack.getItem() instanceof BlockItem item ? item.getBlock() : null;
     }
 
+    // Chỉ Nông dân cuốc xong mới gieo luôn (hạt đúng mùa, cả ô Đất canh tác trống sẵn có).
+    // Com khác chỉ cuốc, trừ khi chủ bảo "gieo tất cả hạt giống".
+    public static boolean sowsAfterTill(boolean sowAllCommand, boolean farmer) {
+        return sowAllCommand || farmer;
+    }
+
     private static boolean isGourd(Block block) {
         return block == Blocks.PUMPKIN_STEM || block == Blocks.MELON_STEM;
     }
 
-    private static boolean isSeedBlock(Block block) {
+    static boolean isSeedBlock(Block block) {
         return block instanceof CropBlock || block instanceof StemBlock
                 || BuiltInRegistries.BLOCK.getKey(block).getPath().startsWith("budding_");
     }
@@ -941,6 +1002,23 @@ public class CompanionTillGoal extends Goal {
     private static boolean canGrowFruit(ServerLevel level, BlockPos pos) {
         BlockState state = level.getBlockState(pos);
         return (tillable(state) || state.getBlock() instanceof FarmlandBlock) && level.getBlockState(pos.above()).isAir();
+    }
+
+    // Số ô trên hàng thân (dx = ±7) còn trồng được thân mới: chưa có thân bí / dưa, đất cuốc được hoặc Đất canh tác trống.
+    private static int stemRowNeed(ServerLevel level, BlockPos center, int dx) {
+        int need = 0;
+        for (int dz = -RADIUS; dz <= RADIUS; dz++) {
+            BlockPos soil = center.offset(dx, 0, dz);
+            BlockState above = level.getBlockState(soil.above());
+            if (above.getBlock() instanceof StemBlock || above.is(Blocks.ATTACHED_PUMPKIN_STEM) || above.is(Blocks.ATTACHED_MELON_STEM)) {
+                continue;
+            }
+            BlockState state = level.getBlockState(soil);
+            if ((tillable(state) || state.getBlock() instanceof FarmlandBlock) && clearAbove(level, soil)) {
+                need++;
+            }
+        }
+        return need;
     }
 
     // Đếm số ô trong một vùng: zoneDx = 0 là ruộng giữa (|dx| <= 4), ±7 là hàng thân bí/dưa.
