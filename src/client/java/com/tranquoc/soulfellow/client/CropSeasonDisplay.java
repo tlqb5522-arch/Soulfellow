@@ -8,7 +8,6 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
-import net.minecraft.world.level.block.CropBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
@@ -34,7 +33,10 @@ public final class CropSeasonDisplay {
 
         BlockPos pos = hit.getBlockPos();
         BlockState state = client.level.getBlockState(pos);
-        if (!(state.getBlock() instanceof CropBlock) || !CropSeasonRegistry.isKnown(state)) {
+        // Use the season tags as the source of truth instead of CropBlock class checks.
+        // MelonStemBlock and PumpkinStemBlock are not CropBlock instances, but
+        // they are seasonal crops and must receive the same HUD information.
+        if (!CropSeasonRegistry.isKnown(state)) {
             return;
         }
 

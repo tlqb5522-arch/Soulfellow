@@ -28,6 +28,9 @@ public class CompanionMoveControl extends MoveControl<SoulfellowEntity> {
 
     @Override
     public void setWantedPosition(double x, double y, double z, double speedModifier) {
+        if (companion.isFarmSafeMode()) {
+            speedModifier = Math.min(speedModifier, 1.0);
+        }
         if (!companion.getHunger().hasEnoughFood()) {
             speedModifier = Math.min(speedModifier, HUNGRY_MAX_SPEED);
         }

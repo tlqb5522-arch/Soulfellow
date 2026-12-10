@@ -566,6 +566,8 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
         // Đánh xong, quanh đây hết quái: đi nhặt đồ rơi (chiến lợi phẩm, đồ dùng được).
         this.goalSelector.addGoal(2, new CompanionCollectLootGoal(this));
         this.goalSelector.addGoal(2, new CompanionGiveLootGoal(this)); // trả đồ thừa cho chủ
+        // Làm ruộng theo lệnh: ưu tiên hơn các goal MOVE nền cùng mức 2 để không bị nhặt đồ / ngồi / việc phụ chiếm quyền.
+        this.goalSelector.addGoal(1, new com.tranquoc.soulfellow.ai.CompanionTillGoal(this));
         // Chia đồ trong nhóm (Đá cuội, công cụ thừa, thỏi dư): mức 1 để chen được lúc đang làm việc (chỉ khi yên, vài giây).
         this.goalSelector.addGoal(1, new CompanionShareGoal(this));
         // Đêm cắm trại: ngồi bên lửa / lên Đệm, nướng đồ, kể chuyện. Phải ưu tiên hơn goal đi theo
@@ -585,7 +587,6 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
         this.goalSelector.addGoal(2, new com.tranquoc.soulfellow.ai.CompanionOwnerDeathGoal(this)); // Beta 1: giữ hộ đồ chủ
         this.goalSelector.addGoal(2, new com.tranquoc.soulfellow.ai.CompanionJobGoal(this)); // Beta 1: nghề ở nhà
         this.goalSelector.addGoal(2, new com.tranquoc.soulfellow.ai.CompanionPassStringGoal(this)); // Beta 1: đưa Chỉ cho Thợ nuôi ong
-        this.goalSelector.addGoal(2, new com.tranquoc.soulfellow.ai.CompanionTillGoal(this)); // Beta 1: làm ruộng khi chủ nhờ
         this.goalSelector.addGoal(2, new com.tranquoc.soulfellow.ai.CompanionForageGoal(this)); // Beta 1: Nông dân hái cây hoang (Farmer's Delight)
         this.goalSelector.addGoal(2, new com.tranquoc.soulfellow.ai.CompanionStoreGoal(this));
         this.goalSelector.addGoal(2, workGoal);
@@ -918,6 +919,10 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
     // Như ServerPlayer.jumpFromGround: nhảy 0.05, vừa chạy vừa nhảy 0.2.
     @Override
     public void jumpFromGround() {
+        if (farmSafeMode) {
+            this.setDeltaMovement(this.getDeltaMovement().x, 0.0, this.getDeltaMovement().z);
+            return;
+        }
         super.jumpFromGround();
         if (!this.level().isClientSide()) {
             hunger.addExhaustion(companionMoveControl.isRunningFast()
@@ -2703,6 +2708,8 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
         output.putString("Command", command.name());
         output.putString("CompostField", compostField.stream().map(p -> Long.toString(p.asLong()))
                 .collect(java.util.stream.Collectors.joining(",")));
+        output.putString("FarmPlots", farmPlots.stream().map(p -> Long.toString(p.asLong()))
+                .collect(java.util.stream.Collectors.joining(",")));
         output.putString("Stance", stance.name());
         output.putString("WorkMode", workMode == WorkMode.ASKED ? WorkMode.UNASKED.name() : workMode.name());
         output.putBoolean("WorkDoneAnnounced", workDoneAnnounced);
@@ -2759,6 +2766,15 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
             if (!part.isBlank()) {
                 try {
                     compostField.add(BlockPos.of(Long.parseLong(part.trim())));
+                } catch (NumberFormatException ignored) {
+                }
+            }
+        }
+        farmPlots.clear();
+        for (String part : input.getStringOr("FarmPlots", "").split(",")) {
+            if (!part.isBlank()) {
+                try {
+                    farmPlots.add(BlockPos.of(Long.parseLong(part.trim())));
                 } catch (NumberFormatException ignored) {
                 }
             }
@@ -2910,6 +2926,21 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
 
     // Beta 1: làm ruộng theo lời chủ (không lưu), và các ô đã đặt Phân ủ hữu cơ chờ thành Đất màu mỡ để cuốc (có lưu).
     private com.tranquoc.soulfellow.ai.CompanionTillGoal.Job tillJob;
+    // Khi làm ruộng: cấm nhảy/chạy nước rút để tránh giẫm nát Farmland.
+    private boolean farmSafeMode;
+
+    public boolean isFarmSafeMode() {
+        return farmSafeMode;
+    }
+
+    public void setFarmSafeMode(boolean enabled) {
+        this.farmSafeMode = enabled;
+        if (enabled) {
+            this.setSprinting(false);
+            this.getGapJump().cancel(this);
+        }
+    }
+
     private final java.util.Set<BlockPos> compostField = new java.util.LinkedHashSet<>();
 
     public com.tranquoc.soulfellow.ai.CompanionTillGoal.Job getTillJob() {
@@ -2922,6 +2953,25 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
 
     public java.util.Set<BlockPos> getCompostField() {
         return compostField;
+    }
+
+    // Sổ ruộng (có lưu): tâm các ruộng Companion đã làm, cũ nhất đứng đầu.
+    private final java.util.Set<BlockPos> farmPlots = new java.util.LinkedHashSet<>();
+
+    public java.util.Set<BlockPos> getFarmPlots() {
+        return java.util.Collections.unmodifiableSet(farmPlots);
+    }
+
+    // Ghi nhận (hoặc làm mới) một ruộng; vượt giới hạn thì quên ruộng cũ nhất.
+    public void registerFarmPlot(BlockPos center) {
+        BlockPos key = center.immutable();
+        farmPlots.remove(key);
+        farmPlots.add(key);
+        while (farmPlots.size() > com.tranquoc.soulfellow.ai.FarmPlots.MAX_PER_COMPANION) {
+            java.util.Iterator<BlockPos> oldest = farmPlots.iterator();
+            oldest.next();
+            oldest.remove();
+        }
     }
 
     public void gainTeamwork(float times) {

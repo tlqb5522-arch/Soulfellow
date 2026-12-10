@@ -16,7 +16,7 @@ import net.minecraft.world.item.component.WrittenBookContent;
 // Khi có bộ giao tiếp thông minh hơn: bỏ lời gọi Handbook.give trong SoulfellowEntity.bindTo, ý định HANDBOOK
 // trong ChatCommands, rồi xóa lớp này và các khóa soulfellow.handbook.* trong file ngôn ngữ.
 public final class Handbook {
-    public static final int PAGES = 8;
+    public static final int PAGES = 10;
 
     private Handbook() {
     }

@@ -5,6 +5,11 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.pathfinder.PathType;
 import net.minecraft.world.level.pathfinder.WalkNodeEvaluator;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.CropBlock;
+import net.minecraft.world.level.block.StemBlock;
+import net.minecraft.world.level.block.FarmlandBlock;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 
 // A3i: lùi/né (strafe) mà không bước ra mép vực, vào lava, lửa, xương rồng...
@@ -30,6 +35,16 @@ public final class CompanionFooting {
         }
         Vec3 step = direction.normalize();
         BlockPos feet = BlockPos.containing(companion.getX() + step.x, companion.getY() + 0.1, companion.getZ() + step.z);
+        if (companion.isFarmSafeMode()) {
+            BlockState occupied = companion.level().getBlockState(feet);
+            BlockState floor = companion.level().getBlockState(feet.below());
+            boolean cropOrFruit = occupied.getBlock() instanceof CropBlock
+                    || occupied.getBlock() instanceof StemBlock
+                    || occupied.is(Blocks.PUMPKIN) || occupied.is(Blocks.MELON);
+            if (cropOrFruit || floor.getBlock() instanceof FarmlandBlock) {
+                return false;
+            }
+        }
         PathType type = WalkNodeEvaluator.getPathTypeStatic(companion, feet);
         if (isHarmful(type)) {
             return false;

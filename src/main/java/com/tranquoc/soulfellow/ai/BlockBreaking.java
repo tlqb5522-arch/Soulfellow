@@ -184,6 +184,9 @@ public final class BlockBreaking {
 
     // Với tới được và nhìn thấy (không đập xuyên tường).
     public static boolean canHit(SoulfellowEntity companion, Level level, BlockPos pos) {
+        if (companion == null || level == null || pos == null) {
+            return false;
+        }
         Vec3 eye = companion.getEyePosition();
         if (eye.distanceToSqr(Vec3.atCenterOf(pos)) > REACH * REACH) {
             return false;
@@ -194,6 +197,9 @@ public final class BlockBreaking {
     // Nhìn thấy khối như người chơi: thấy được một phần mặt nào là thấy. Thử tia tới tâm khối, rồi tới tâm từng mặt
     // lộ ra (khối bên cạnh không chắn), vì tia tới tâm hay bị góc khối bên cạnh che dù mặt khối vẫn lộ.
     public static boolean visible(SoulfellowEntity companion, Level level, Vec3 eye, BlockPos pos) {
+        if (companion == null || level == null || eye == null || pos == null) {
+            return false;
+        }
         Vec3 center = Vec3.atCenterOf(pos);
         if (rayReaches(companion, level, eye, center, pos)) {
             return true;

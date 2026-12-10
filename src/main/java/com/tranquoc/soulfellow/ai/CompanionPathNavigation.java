@@ -26,6 +26,11 @@ public class CompanionPathNavigation extends GroundPathNavigation {
     @Override
     protected void followThePath() {
         if (this.mob instanceof SoulfellowEntity companion && this.path != null) {
+            if (companion.isFarmSafeMode()) {
+                companion.getGapJump().cancel(companion);
+                super.followThePath();
+                return;
+            }
             GapJump jump = companion.getGapJump();
             if (jump.isActive()) {
                 if (jump.isAirborne() || jump.follows(this.path)) {

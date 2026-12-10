@@ -78,6 +78,16 @@ public class CompanionStoreGoal extends Goal {
     // ---------- Phân loại ----------
 
     public static Category category(ItemStack stack) {
+        // Nông sản thô luôn thuộc FARM, kể cả khi Minecraft cũng đánh dấu chúng là FOOD.
+        // Phải kiểm tra trước DataComponents.FOOD để dưa hấu/cà rốt/khoai tây không bị
+        // chuyển nhầm sang rương Đồ ăn.
+        if (stack.is(Items.WHEAT_SEEDS) || stack.is(Items.BEETROOT_SEEDS) || stack.is(Items.MELON_SEEDS)
+                || stack.is(Items.PUMPKIN_SEEDS) || stack.is(Items.WHEAT) || stack.is(Items.BONE_MEAL)
+                || stack.is(Items.SUGAR_CANE) || stack.is(Items.MELON) || stack.is(Items.PUMPKIN)
+                || stack.is(Items.CARROT) || stack.is(Items.POTATO) || stack.is(Items.BEETROOT)
+                || stack.is(Items.SWEET_BERRIES)) {
+            return Category.FARM;
+        }
         if (stack.has(DataComponents.FOOD)) {
             return Category.FOOD;
         }
@@ -93,11 +103,6 @@ public class CompanionStoreGoal extends Goal {
         }
         if (CompanionPickup.isFillerBlock(stack)) {
             return Category.STONE;
-        }
-        if (stack.is(Items.WHEAT_SEEDS) || stack.is(Items.BEETROOT_SEEDS) || stack.is(Items.MELON_SEEDS)
-                || stack.is(Items.PUMPKIN_SEEDS) || stack.is(Items.WHEAT) || stack.is(Items.BONE_MEAL)
-                || stack.is(Items.SUGAR_CANE)) {
-            return Category.FARM;
         }
         if (stack.is(CompanionPickup.MOB_LOOT)) {
             return Category.MOB_LOOT;
@@ -125,17 +130,32 @@ public class CompanionStoreGoal extends Goal {
                 || Block.byItem(stack.getItem()) == net.minecraft.world.level.block.Blocks.STRAW_BED) {
             return false;
         }
-        switch (ItemKnowledge.role(stack)) {
-            case WEAPON, ARMOR, TOOL, FOOD, EMERGENCY_FOOD, REVIVAL_ITEM, RESERVED, DANGEROUS, HARMFUL_FOOD -> {
-                return false;
-            }
-            default -> {
+        // Nông sản thu hoạch được phép cất dù đồng thời có vai trò FOOD (ví dụ dưa hấu).
+        // Các thực phẩm khác vẫn được giữ lại cho Companion sử dụng.
+        if (category(stack) != Category.FARM) {
+            switch (ItemKnowledge.role(stack)) {
+                case WEAPON, ARMOR, TOOL, FOOD, EMERGENCY_FOOD, REVIVAL_ITEM, RESERVED, DANGEROUS, HARMFUL_FOOD -> {
+                    return false;
+                }
+                default -> {
+                }
             }
         }
         return !companion.wantsForWork(stack) && !companion.wantsForCamp(stack);
     }
 
     // ---------- Xét ----------
+
+    private boolean hasFarmItems() {
+        SimpleContainer bag = companion.getBag();
+        for (int i = 0; i < bag.getContainerSize(); i++) {
+            ItemStack stack = bag.getItem(i);
+            if (!stack.isEmpty() && category(stack) == Category.FARM && storable(companion, stack)) {
+                return true;
+            }
+        }
+        return false;
+    }
 
     private int freeSlotsTrigger() {
         if (companion.strength(Trait.TIDY) > 0.0F) {
@@ -161,7 +181,9 @@ public class CompanionStoreGoal extends Goal {
         }
         int free = BagKeeper.freeSlots(companion.getBag());
         boolean due = companion.strength(Trait.MESSY) <= 0.0F && level.getGameTime() - lastTrip >= TRIP_INTERVAL;
-        if (free > freeSlotsTrigger() && !due) {
+        boolean hasHarvest = hasFarmItems();
+        // Nông sản vừa thu hoạch được cất theo chuyến riêng, không phải chờ túi gần đầy/đến hạn.
+        if (free > freeSlotsTrigger() && !due && !hasHarvest) {
             return false;
         }
         chest = nextChest(level);

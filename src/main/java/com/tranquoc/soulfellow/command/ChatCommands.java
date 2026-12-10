@@ -17,6 +17,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.GlobalPos;
 import net.fabricmc.fabric.api.message.v1.ServerMessageEvents;
 import net.minecraft.network.chat.Component;
@@ -31,7 +32,7 @@ public final class ChatCommands {
 
     public enum Intent { FOLLOW, STAY, AGGRESSIVE, DEFENSIVE, HUNGER, CAMP, SHELTER, WORK, WORK_STOP,
         ROLE_MINER, ROLE_BUILDER, ROLE_GUARD, ROLE_AUTO, HOME_SET, HOME_CANCEL,
-        JOB_COOK, JOB_FARMER, JOB_ARMORER, JOB_FLETCHER, JOB_BEEKEEPER, JOB_NONE, MONUMENT, TILL, TILL_RICH, HANDBOOK, UNKNOWN }
+        JOB_COOK, JOB_FARMER, JOB_ARMORER, JOB_FLETCHER, JOB_BEEKEEPER, JOB_NONE, MONUMENT, TILL, TILL_RICH, TILL_ALL_SEEDS, HANDBOOK, SEASON_QUERY, WEATHER_QUERY, CROP_QUERY, WORK_QUERY, STATUS_QUERY, UNKNOWN }
 
     // Tên gọi chung cho mọi com của chủ.
     private static final String[] GENERIC_NAMES = {"com", "companion"};
@@ -62,6 +63,7 @@ public final class ChatCommands {
     // Beta 1: làm ruộng quanh chỗ chủ đứng ("làm đất màu mỡ" bắt trước "làm đất").
     // Tạm thời: xin lại Sổ tay lệnh.
     private static final String[] HANDBOOK = {"so tay", "cac lenh", "nhung lenh", "lenh gi", "handbook", "commands"};
+    private static final String[] TILL_ALL_SEEDS = {"trong tat ca hat giong", "trong het hat giong", "gieo tat ca hat giong", "gieo het hat giong", "plant all seeds", "plant every seed"};
     private static final String[] TILL_RICH = {"dat mau mo", "phan u", "u phan", "rich soil", "compost"};
     private static final String[] TILL = {"lam ruong", "cuoc dat", "xoi dat", "lam dat", "cay ruong", "mo ruong",
             "dat canh tac", "till", "farmland"};
@@ -70,6 +72,13 @@ public final class ChatCommands {
     private static final String[] JOB_FLETCHER = {"tho lam ten", "lam ten", "lam mui ten", "fletcher"};
     // Beta 1: đi Đền đại dương → com đề nghị bắt Kỳ nhông trước.
     private static final String[] MONUMENT = {"den dai duong", "den duoi bien", "ocean monument", "monument", "danh guardian"};
+    private static final String[] SEASON_QUERY = {"day la mua gi", "bay gio la mua gi", "hom nay la mua gi",
+            "mua gi hien tai", "hien tai la mua nao", "dang la mua nao", "mua hien tai", "what season is it",
+            "what season", "which season", "current season"};
+    private static final String[] WEATHER_QUERY = {"thoi tiet the nao", "troi the nao", "ngoai troi the nao", "co mua khong", "dang mua a", "troi co mua khong", "weather", "how is the weather", "is it raining"};
+    private static final String[] CROP_QUERY = {"mua nay trong cay gi", "nen trong cay gi", "cay gi hop mua", "cay nao hop mua", "trong gi bay gio", "what should we plant", "what crops are in season", "what can we grow"};
+    private static final String[] WORK_QUERY = {"dang lam gi", "dang lam viec gi", "cong viec the nao", "tien do cong viec", "co dang lam viec khong", "are you working", "what are you doing", "how is work"};
+    private static final String[] STATUS_QUERY = {"tinh trang cua ban", "ban the nao roi", "suc khoe cua ban", "ban co on khong", "ban con bao nhieu mau", "how are you", "your status", "how is your health"};
     private static final String[] HUNGER = {"doi khong", "doi chua", "co doi", "an gi chua", "hungry"};
     private static final String[] DEFENSIVE = {"phong thu", "dung danh", "defend", "defensive", "dont attack", "don t attack"};
     private static final String[] AGGRESSIVE = {"tan cong", "danh di", "danh het", "attack", "aggressive", "fight"};
@@ -276,6 +285,7 @@ public final class ChatCommands {
         if (containsAny(padded, HOME_SET)) return Intent.HOME_SET;
         if (containsAny(padded, JOB_NONE)) return Intent.JOB_NONE;
         if (containsAny(padded, HANDBOOK)) return Intent.HANDBOOK;
+        if (containsAny(padded, TILL_ALL_SEEDS)) return Intent.TILL_ALL_SEEDS;
         if (containsAny(padded, TILL_RICH)) return Intent.TILL_RICH;
         if (containsAny(padded, TILL)) return Intent.TILL;
         if (containsAny(padded, JOB_BEEKEEPER)) return Intent.JOB_BEEKEEPER;
@@ -284,6 +294,11 @@ public final class ChatCommands {
         if (containsAny(padded, JOB_FARMER)) return Intent.JOB_FARMER;
         if (containsAny(padded, JOB_COOK)) return Intent.JOB_COOK;
         if (containsAny(padded, MONUMENT)) return Intent.MONUMENT;
+        if (containsAny(padded, SEASON_QUERY)) return Intent.SEASON_QUERY;
+        if (containsAny(padded, WEATHER_QUERY)) return Intent.WEATHER_QUERY;
+        if (containsAny(padded, CROP_QUERY)) return Intent.CROP_QUERY;
+        if (containsAny(padded, WORK_QUERY)) return Intent.WORK_QUERY;
+        if (containsAny(padded, STATUS_QUERY)) return Intent.STATUS_QUERY;
         if (containsAny(padded, HUNGER)) return Intent.HUNGER;
         if (containsAny(padded, ROLE_AUTO)) return Intent.ROLE_AUTO;
         if (containsAny(padded, ROLE_GUARD)) return Intent.ROLE_GUARD;
@@ -382,6 +397,38 @@ public final class ChatCommands {
             case JOB_BEEKEEPER -> assignJob(companion, com.tranquoc.soulfellow.entity.CompanionProfession.BEEKEEPER);
             case JOB_NONE -> assignJob(companion, com.tranquoc.soulfellow.entity.CompanionProfession.NONE);
             case HUNGER -> companion.tellOwner(Component.translatable(hungerKey(companion.getHunger().getFoodLevel())));
+            case SEASON_QUERY -> {
+                com.tranquoc.soulfellow.season.Season season =
+                        com.tranquoc.soulfellow.season.SeasonManager.currentSeason(companion.level());
+                String seasonKey = "soulfellow.season." + season.name().toLowerCase(java.util.Locale.ROOT);
+                companion.tellOwner(Component.translatable("soulfellow.chat.reply.season", Component.translatable(seasonKey)));
+            }
+            case WEATHER_QUERY -> {
+                String key = companion.level().isThundering() ? "soulfellow.chat.reply.weather.thunder"
+                        : companion.level().isRaining() ? "soulfellow.chat.reply.weather.rain"
+                        : "soulfellow.chat.reply.weather.clear";
+                companion.tellOwner(Component.translatable(key));
+            }
+            case CROP_QUERY -> {
+                com.tranquoc.soulfellow.season.Season season =
+                        com.tranquoc.soulfellow.season.SeasonManager.currentSeason(companion.level());
+                String seasonKey = "soulfellow.season." + season.name().toLowerCase(java.util.Locale.ROOT);
+                String cropKey = "soulfellow.chat.reply.crops." + season.name().toLowerCase(java.util.Locale.ROOT);
+                companion.tellOwner(Component.translatable("soulfellow.chat.reply.crops", Component.translatable(seasonKey), Component.translatable(cropKey)));
+            }
+            case WORK_QUERY -> {
+                String key = switch (companion.getWorkMode()) {
+                    case WORK -> companion.isWorkPaused() ? "soulfellow.chat.reply.work.paused" : "soulfellow.chat.reply.work.active";
+                    case ASKED -> "soulfellow.chat.reply.work.asked";
+                    case OFF -> "soulfellow.chat.reply.work.off";
+                    default -> "soulfellow.chat.reply.work.idle";
+                };
+                companion.tellOwner(Component.translatable(key));
+            }
+            case STATUS_QUERY -> {
+                companion.tellOwner(Component.translatable("soulfellow.chat.reply.status",
+                        Math.round(companion.getHealth()), Math.round(companion.getMaxHealth()), companion.getHunger().getFoodLevel()));
+            }
             case HANDBOOK -> {
                 net.minecraft.world.entity.player.Player owner = companion.getOwnerPlayer();
                 if (owner != null) {
@@ -389,12 +436,20 @@ public final class ChatCommands {
                     companion.tellOwner(Component.translatable("soulfellow.handbook.given"));
                 }
             }
-            case TILL, TILL_RICH -> {
+            case TILL, TILL_RICH, TILL_ALL_SEEDS -> {
                 net.minecraft.world.entity.player.Player owner = companion.getOwnerPlayer();
                 if (owner != null) {
                     boolean rich = intent == Intent.TILL_RICH;
-                    companion.setTillJob(new com.tranquoc.soulfellow.ai.CompanionTillGoal.Job(owner.blockPosition().below(), rich));
-                    companion.tellOwner(Component.translatable(rich ? "soulfellow.till.rich_start" : "soulfellow.till.start"));
+                    boolean allSeeds = intent == Intent.TILL_ALL_SEEDS;
+                    BlockPos commandCenter = owner.blockPosition().below();
+                    companion.setTillJob(new com.tranquoc.soulfellow.ai.CompanionTillGoal.Job(
+                            commandCenter, rich, allSeeds));
+                    com.tranquoc.soulfellow.Soulfellow.LOGGER.info(
+                            "[FarmDebug] Command accepted: companion={}, owner={}, intent={}, requestedCenter={}, forceSowAll={}, profession={}, command={}",
+                            companion.getUUID(), owner.getUUID(), intent, commandCenter.toShortString(),
+                            allSeeds, companion.getProfession(), companion.getCommand());
+                    companion.tellOwner(Component.translatable(allSeeds ? "soulfellow.till.all_seeds_start"
+                            : rich ? "soulfellow.till.rich_start" : "soulfellow.till.start"));
                 }
             }
             case MONUMENT -> {

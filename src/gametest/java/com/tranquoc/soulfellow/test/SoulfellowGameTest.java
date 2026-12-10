@@ -2335,6 +2335,15 @@ public class SoulfellowGameTest {
         helper.succeed();
     }
 
+    @GameTest
+    public void companionConversationQueriesAreRecognized(GameTestHelper helper) {
+        helper.assertTrue(com.tranquoc.soulfellow.command.ChatCommands.parse(com.tranquoc.soulfellow.command.ChatCommands.normalize("thời tiết thế nào")) == com.tranquoc.soulfellow.command.ChatCommands.Intent.WEATHER_QUERY, "Weather question");
+        helper.assertTrue(com.tranquoc.soulfellow.command.ChatCommands.parse(com.tranquoc.soulfellow.command.ChatCommands.normalize("mùa này trồng cây gì")) == com.tranquoc.soulfellow.command.ChatCommands.Intent.CROP_QUERY, "Seasonal crop question");
+        helper.assertTrue(com.tranquoc.soulfellow.command.ChatCommands.parse(com.tranquoc.soulfellow.command.ChatCommands.normalize("đang làm gì")) == com.tranquoc.soulfellow.command.ChatCommands.Intent.WORK_QUERY, "Work status question");
+        helper.assertTrue(com.tranquoc.soulfellow.command.ChatCommands.parse(com.tranquoc.soulfellow.command.ChatCommands.normalize("tình trạng của bạn")) == com.tranquoc.soulfellow.command.ChatCommands.Intent.STATUS_QUERY, "Companion status question");
+        helper.succeed();
+    }
+
     // ---------- Beta 1: dưới nước nâng cao ----------
 
     @GameTest
@@ -2602,6 +2611,69 @@ public class SoulfellowGameTest {
             helper.assertTrue(CropSeasonRegistry.isInSeason(Blocks.WHEAT.defaultBlockState(), season),
                     "Wheat should be year-round");
         }
+        helper.succeed();
+    }
+
+    // ---------- Sổ ruộng ----------
+
+    @GameTest
+    public void farmPlotFootprint(GameTestHelper helper) {
+        BlockPos c = new BlockPos(100, 64, 100);
+        helper.assertTrue(com.tranquoc.soulfellow.ai.FarmPlots.contains(c, c.offset(4, 0, 4)), "Central field corner is inside");
+        helper.assertTrue(com.tranquoc.soulfellow.ai.FarmPlots.contains(c, c.offset(-8, 1, 0)), "Pumpkin water row is inside");
+        helper.assertTrue(com.tranquoc.soulfellow.ai.FarmPlots.contains(c, c.offset(1, 0, 5)), "Path beside the field is inside");
+        helper.assertFalse(com.tranquoc.soulfellow.ai.FarmPlots.contains(c, c.offset(10, 0, 0)), "Past the water row is outside");
+        helper.assertFalse(com.tranquoc.soulfellow.ai.FarmPlots.contains(c, c.offset(0, 0, 6)), "Past the path is outside");
+        helper.assertFalse(com.tranquoc.soulfellow.ai.FarmPlots.contains(c, c.offset(0, 5, 0)), "Another floor is outside");
+        helper.assertTrue(com.tranquoc.soulfellow.ai.FarmPlots.overlaps(c, c.offset(12, 0, 0)), "A field 12 blocks east would overlap");
+        helper.assertFalse(com.tranquoc.soulfellow.ai.FarmPlots.overlaps(c, c.offset(19, 0, 0)), "A field 19 blocks east is clear");
+        helper.assertFalse(com.tranquoc.soulfellow.ai.FarmPlots.overlaps(c, c.offset(0, 0, 11)), "A field 11 blocks south is clear");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void farmPlotSurvivesReloadAndIsFound(GameTestHelper helper) {
+        Player owner = helper.makeMockPlayer(GameType.SURVIVAL);
+        SoulfellowEntity c = ownedCompanion(helper, owner);
+        BlockPos center = helper.absolutePos(new BlockPos(2, 0, 2));
+        c.registerFarmPlot(center);
+        SoulfellowEntity copy = loadCopy(helper, save(helper, c));
+        helper.assertTrue(copy.getFarmPlots().contains(center), "Farm plot survives saving");
+
+        var near = com.tranquoc.soulfellow.ai.FarmPlots.find(c, helper.getLevel(), center.offset(1, 0, -3));
+        helper.assertTrue(near != null && near.center().equals(center)
+                && near.source() == com.tranquoc.soulfellow.ai.FarmPlots.Source.REGISTERED,
+                "A command from a shifted spot reuses the old centre, got " + near);
+        helper.assertTrue(com.tranquoc.soulfellow.ai.FarmPlots.find(c, helper.getLevel(), center.offset(30, 0, 0)) == null,
+                "Far away is a new field");
+
+        SoulfellowEntity mate = helper.spawnWithNoFreeWill(ModEntities.SOULFELLOW, 2, 1, 1);
+        mate.bindTo(owner);
+        var shared = com.tranquoc.soulfellow.ai.FarmPlots.find(mate, helper.getLevel(), center.offset(-2, 0, 0));
+        helper.assertTrue(shared != null && shared.center().equals(center)
+                && shared.source() == com.tranquoc.soulfellow.ai.FarmPlots.Source.SHARED,
+                "Another companion of the same owner finds the field, got " + shared);
+
+        for (int i = 1; i <= com.tranquoc.soulfellow.ai.FarmPlots.MAX_PER_COMPANION; i++) {
+            c.registerFarmPlot(center.offset(i * 40, 0, 0));
+        }
+        helper.assertTrue(c.getFarmPlots().size() == com.tranquoc.soulfellow.ai.FarmPlots.MAX_PER_COMPANION
+                && !c.getFarmPlots().contains(center), "Oldest field is forgotten past the limit");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void reservoirIsNotAFieldCentre(GameTestHelper helper) {
+        floor(helper);
+        for (BlockPos p : java.util.List.of(new BlockPos(1, 1, 1), new BlockPos(2, 1, 1), new BlockPos(1, 1, 2), new BlockPos(2, 1, 2))) {
+            helper.setBlock(p, Blocks.WATER);
+        }
+        helper.setBlock(new BlockPos(5, 0, 5), Blocks.STONE);
+        helper.setBlock(new BlockPos(5, 1, 5), Blocks.WATER);
+        helper.assertTrue(com.tranquoc.soulfellow.ai.CompanionTillGoal.isReservoirCell(helper.getLevel(),
+                helper.absolutePos(new BlockPos(2, 1, 2))), "2x2 pool is a reservoir");
+        helper.assertFalse(com.tranquoc.soulfellow.ai.CompanionTillGoal.isReservoirCell(helper.getLevel(),
+                helper.absolutePos(new BlockPos(5, 1, 5))), "A single centre water is not a reservoir");
         helper.succeed();
     }
 }

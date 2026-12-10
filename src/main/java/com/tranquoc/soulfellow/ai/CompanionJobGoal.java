@@ -185,6 +185,13 @@ public class CompanionJobGoal extends Goal {
             return;
         }
         ticks++;
+        // Mục tiêu có thể bị thu hoạch/phá bởi tick trước hoặc tác nhân khác.
+        // GoalSelector có thể gọi tick thêm một nhịp trước khi dừng goal.
+        if (target == null) {
+            finished = true;
+            companion.getNavigation().stop();
+            return;
+        }
         if (!BlockBreaking.canHit(companion, level, target)) {
             if (ticks % 20 == 1) {
                 companion.getNavigation().moveTo(target.getX() + 0.5, target.getY(), target.getZ() + 0.5, 1.0);
@@ -444,7 +451,8 @@ public class CompanionJobGoal extends Goal {
         // Cao tới +5: Cà chua leo Dây thừng chín ở các tầng trên.
         for (BlockPos pos : BlockPos.betweenClosed(site.offset(-FARM_RADIUS, -2, -FARM_RADIUS), site.offset(FARM_RADIUS, 5, FARM_RADIUS))) {
             BlockState state = level.getBlockState(pos);
-            boolean ripe = state.getBlock() instanceof CropBlock crop && crop.isMaxAge(state);
+            boolean ripe = (state.getBlock() instanceof CropBlock crop && crop.isMaxAge(state))
+                    || state.is(Blocks.PUMPKIN) || state.is(Blocks.MELON);
             boolean empty = hasSeed && state.isAir() && isFarmland(level.getBlockState(pos.below()));
             if (!ripe && !empty) {
                 continue;
@@ -460,6 +468,14 @@ public class CompanionJobGoal extends Goal {
 
     private void farm(ServerLevel level, BlockPos pos) {
         BlockState state = level.getBlockState(pos);
+        // Bí ngô / dưa hấu là quả mọc cạnh Stem, không phải CropBlock.
+        // Thu quả bằng cách phá block quả; giữ nguyên Stem để nó tiếp tục ra quả.
+        if (state.is(Blocks.PUMPKIN) || state.is(Blocks.MELON)) {
+            if (BlockBreaking.mayBreak(companion, level, pos, state)) {
+                BlockBreaking.breakBlock(companion, level, pos, state);
+            }
+            return;
+        }
         Block plant = Blocks.WHEAT;
         if (state.getBlock() instanceof CropBlock crop && crop.isMaxAge(state)) {
             if (!BlockBreaking.mayBreak(companion, level, pos, state)) {
@@ -483,11 +499,20 @@ public class CompanionJobGoal extends Goal {
         if (other != null) {
             order.add(other); // hạt cây trồng của mod khác (Bắp cải, Hành... của Farmer's Delight)
         }
+        // Loại trùng lặp, sau đó ưu tiên cây đúng mùa thay vì phụ thuộc thứ tự cố định.
+        List<Block> candidates = new java.util.ArrayList<>();
         for (Block crop : order) {
+            if (!candidates.contains(crop) && seedFor(crop) != null
+                    && CropSeasonRegistry.canPlant(level, crop, pos)
+                    && crop.defaultBlockState().canSurvive(level, pos)) {
+                candidates.add(crop);
+            }
+        }
+        candidates.sort((a, b) -> Integer.compare(
+                CropSeasonRegistry.plantingPriority(level, a), CropSeasonRegistry.plantingPriority(level, b)));
+        for (Block crop : candidates) {
             Item seed = seedFor(crop);
-            if (seed != null && CropSeasonRegistry.canPlant(level, crop, pos)
-                    && crop.defaultBlockState().canSurvive(level, pos)
-                    && CompanionCrafting.take(companion.getBag(), s -> s.is(seed), 1)) {
+            if (seed != null && CompanionCrafting.take(companion.getBag(), s -> s.is(seed), 1)) {
                 level.setBlockAndUpdate(pos, crop.defaultBlockState());
                 level.playSound(null, pos, SoundEvents.CROP_PLANTED, SoundSource.BLOCKS, 1.0F, 1.0F);
                 // Có Bột xương thì bón luôn cho mau lớn (như người chơi).

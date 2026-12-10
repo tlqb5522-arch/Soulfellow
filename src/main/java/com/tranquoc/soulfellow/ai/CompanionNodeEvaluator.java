@@ -7,6 +7,10 @@ import net.minecraft.world.entity.Mob;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import net.minecraft.world.level.block.FenceGateBlock;
+import net.minecraft.world.level.block.CropBlock;
+import net.minecraft.world.level.block.StemBlock;
+import net.minecraft.world.level.block.FarmlandBlock;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.pathfinder.Node;
 import net.minecraft.world.level.pathfinder.PathType;
@@ -32,6 +36,18 @@ public class CompanionNodeEvaluator extends WalkNodeEvaluator {
     @Override
     public PathType getPathTypeOfMob(final PathfindingContext context, final int x, final int y, final int z, final Mob mob) {
         PathType type = super.getPathTypeOfMob(context, x, y, z, mob);
+        if (mob instanceof SoulfellowEntity companion && companion.isFarmSafeMode()) {
+            BlockPos feet = new BlockPos(x, y, z);
+            BlockState occupied = context.level().getBlockState(feet);
+            BlockState floor = context.level().getBlockState(feet.below());
+            boolean cropOrFruit = occupied.getBlock() instanceof CropBlock
+                    || occupied.getBlock() instanceof StemBlock
+                    || occupied.is(Blocks.PUMPKIN) || occupied.is(Blocks.MELON);
+            boolean farmlandFloor = floor.getBlock() instanceof FarmlandBlock;
+            if (cropOrFruit || farmlandFloor) {
+                return PathType.BLOCKED;
+            }
+        }
         // Đang đứng (thân cao 2 ô) mà ô trên đầu chặn: xem bò qua được không. Đang bò thì game đã tính thân 1 ô.
         if (type == PathType.BLOCKED && mob instanceof SoulfellowEntity && this.entityHeight > 1 && canCrawlAt(context, x, y, z)) {
             return CRAWL;
