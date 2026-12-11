@@ -29,7 +29,6 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.SwingAnimation;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.gameevent.GameEvent;
 import net.minecraft.world.phys.AABB;
@@ -706,8 +705,7 @@ public class CompanionRecoverGoal extends Goal {
         breakProgress++;
         if (breakProgress % 4 == 1) {
             companion.swing(InteractionHand.MAIN_HAND, SwingAnimation.DEFAULT, false);
-            SoundType sound = level.getBlockState(breaking).getSoundType();
-            level.playSound(null, breaking, sound.getHitSound(), SoundSource.BLOCKS, (sound.getVolume() + 1.0F) / 8.0F, sound.getPitch() * 0.5F);
+            BlockSounds.playHit(level, breaking, level.getBlockState(breaking));
         }
         int stage = Math.min(9, (int) (breakProgress * 10.0F / breakNeeded));
         level.destroyBlockProgress(companion.getId(), breaking, stage);
@@ -812,8 +810,7 @@ public class CompanionRecoverGoal extends Goal {
         if (track) {
             t().placed.add(pos.immutable());
         }
-        SoundType sound = state.getSoundType();
-        level.playSound(null, pos, sound.getPlaceSound(), SoundSource.BLOCKS, (sound.getVolume() + 1.0F) / 2.0F, sound.getPitch() * 0.8F);
+        BlockSounds.playPlace(level, pos, state);
         level.gameEvent(companion, GameEvent.BLOCK_PLACE, pos);
         companion.swing(InteractionHand.MAIN_HAND, SwingAnimation.DEFAULT, false);
         companion.getLookControl().setLookAt(Vec3.atCenterOf(pos));

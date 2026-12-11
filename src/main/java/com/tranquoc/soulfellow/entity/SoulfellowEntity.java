@@ -611,7 +611,7 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
             com.tranquoc.soulfellow.ai.FarmGuard.preventTrample(this); // không bao giờ giẫm nát Đất canh tác
         } else {
             restPoseO = restPose;
-            restPose = Mth.clamp(restPose + (hasStatus(STATUS_RESTING) ? 1 : -1), 0, REST_POSE_TICKS);
+            restPose = Math.clamp(restPose + (hasStatus(STATUS_RESTING) ? 1 : -1), 0, REST_POSE_TICKS);
         }
         if (this.level() instanceof ServerLevel serverLevel) {
             CompanionRegistry registry = CompanionRegistry.get(serverLevel.getServer());
@@ -1106,7 +1106,7 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
             return rest;
         }
         int length = hasStatus(STATUS_SLOW_RISE) ? SUMMON_RISE_TICKS : RISE_TICKS;
-        float t = Mth.clamp((rise - partialTicks) / length, 0.0F, 1.0F);
+        float t = Math.clamp((rise - partialTicks) / length, 0.0F, 1.0F);
         return Math.max(rest, t * t * (3.0F - 2.0F * t));
     }
 
@@ -1578,7 +1578,7 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
             return false;
         }
         net.minecraft.world.level.block.state.BlockState state = blockItem.getBlock().defaultBlockState();
-        return state.getSoundType() == net.minecraft.world.level.block.SoundType.GRASS && !state.canOcclude()
+        return com.tranquoc.soulfellow.ai.BlockSounds.isGrass(state) && !state.canOcclude()
                 && !state.is(net.minecraft.tags.BlockTags.LEAVES) && !stack.is(ItemTags.SAPLINGS);
     }
 
@@ -1625,7 +1625,7 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
         }
         level.setBlock(spot, Blocks.CAMPFIRE.defaultBlockState()
                 .setValue(CampfireBlock.FACING, Direction.fromYRot(owner.getYRot()).getOpposite()), 3);
-        level.playSound(null, spot, SoundEvents.WOOD_PLACE, SoundSource.BLOCKS, 1.0F, 0.9F);
+        com.tranquoc.soulfellow.ai.BlockSounds.play(level, spot, SoundEvents.WOOD.placeSound(), SoundSource.BLOCKS, 1.0F, 0.9F);
         this.swing(InteractionHand.MAIN_HAND, SwingAnimation.DEFAULT, false);
         this.getLookControl().setLookAt(spot.getX() + 0.5, spot.getY(), spot.getZ() + 0.5);
         this.campPos = spot;
@@ -1728,7 +1728,7 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
                 this.getLookControl().setLookAt(cushion);
                 this.swing(InteractionHand.MAIN_HAND, SwingAnimation.DEFAULT, false);
                 ItemStack item = cushion.getPickResult();
-                level.playSound(null, cushion.getX(), cushion.getY(), cushion.getZ(), SoundEvents.WOOL_BREAK, SoundSource.NEUTRAL, 1.0F, 1.0F);
+                SoundEvents.WOOL.breakSound().ifPresent(s -> level.playSound(null, cushion.getX(), cushion.getY(), cushion.getZ(), s, SoundSource.NEUTRAL, 1.0F, 1.0F));
                 cushion.discard();
                 CompanionCrafting.give(this, item);
             }
@@ -2244,10 +2244,11 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
 
     // A1f: game chỉ trừ độ bền khiên cho người chơi; Companion tự trừ theo cùng công thức.
     @Override
-    public float applyItemBlocking(ServerLevel level, DamageSource source, float damage) {
+    public java.util.Optional<Float> applyItemBlocking(ServerLevel level, DamageSource source, float damage) {
         ItemStack shield = this.getItemBlockingWith();
         int damageBefore = shield != null ? shield.getDamageValue() : 0;
-        float blocked = super.applyItemBlocking(level, source, damage);
+        java.util.Optional<Float> result = super.applyItemBlocking(level, source, damage);
+        float blocked = result.orElse(0.0F);
         if (shield != null && !shield.isEmpty() && blocked >= 3.0F && shield.getDamageValue() == damageBefore) {
             shield.hurtAndBreak(1 + Mth.floor(blocked), this, this.getUsedItemHand());
         }
@@ -2257,7 +2258,7 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
                 gainTeamwork(1.0F); // Beta 1: đỡ đòn thay chủ
             }
         }
-        return blocked;
+        return result;
     }
 
     // Chết thật thì rơi toàn bộ đồ trên người và trong túi, như người chơi.

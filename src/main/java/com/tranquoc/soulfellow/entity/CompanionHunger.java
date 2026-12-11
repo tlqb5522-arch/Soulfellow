@@ -25,8 +25,8 @@ public class CompanionHunger {
     private float exhaustionScale = 1.0F;
 
     private void add(int food, float saturation) {
-        this.foodLevel = Mth.clamp(food + this.foodLevel, 0, FoodConstants.MAX_FOOD);
-        this.saturationLevel = Mth.clamp(saturation + this.saturationLevel, 0.0F, this.foodLevel);
+        this.foodLevel = Math.clamp(food + this.foodLevel, 0, FoodConstants.MAX_FOOD);
+        this.saturationLevel = Math.clamp(saturation + this.saturationLevel, 0.0F, this.foodLevel);
     }
 
     public void eat(FoodProperties food) {
@@ -36,7 +36,7 @@ public class CompanionHunger {
     // A7c: bão hòa cộng thêm (không vượt quá độ no hiện tại, như game).
     public void addSaturation(float amount) {
         if (amount > 0.0F) {
-            this.saturationLevel = Mth.clamp(this.saturationLevel + amount, 0.0F, this.foodLevel);
+            this.saturationLevel = Math.clamp(this.saturationLevel + amount, 0.0F, this.foodLevel);
         }
     }
 
@@ -161,7 +161,7 @@ public class CompanionHunger {
     }
 
     public void setFoodLevel(int food) {
-        this.foodLevel = Mth.clamp(food, 0, FoodConstants.MAX_FOOD);
+        this.foodLevel = Math.clamp(food, 0, FoodConstants.MAX_FOOD);
     }
 
     public void setSaturation(float saturation) {

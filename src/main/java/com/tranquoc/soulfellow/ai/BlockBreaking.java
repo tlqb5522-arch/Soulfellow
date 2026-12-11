@@ -19,7 +19,6 @@ import net.minecraft.world.item.component.SwingAnimation;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.gamerules.GameRules;
@@ -96,7 +95,7 @@ public final class BlockBreaking {
                 || state.is(BlockTags.FIRE) || state.getBlock().asItem().getDefaultInstance().is(ItemTags.SAPLINGS)) {
             return false; // cây trồng (Lúa mì...) có tiếng riêng, không "thay được" nên không bị tính
         }
-        return state.canBeReplaced() || state.getSoundType() == SoundType.GRASS;
+        return state.canBeReplaced() || BlockSounds.isGrass(state);
     }
 
     // Trước khi đặt: có cây cỏ thì đập đi như người chơi (Bụi cây khô ra Que, Cỏ ra Hạt giống lúa mì, Hoa rơi ra),
@@ -113,9 +112,7 @@ public final class BlockBreaking {
         clearForPlace(companion, level, pos);
         level.setBlock(pos, state, 3);
         level.gameEvent(GameEvent.BLOCK_PLACE, pos, GameEvent.Context.of(companion, state));
-        SoundType sound = state.getSoundType();
-        level.playSound(null, pos, sound.getPlaceSound(), SoundSource.BLOCKS, (sound.getVolume() + 1.0F) / 2.0F,
-                sound.getPitch() * 0.8F);
+        BlockSounds.playPlace(level, pos, state);
         companion.swing(InteractionHand.MAIN_HAND, SwingAnimation.DEFAULT, false);
     }
 
@@ -144,9 +141,7 @@ public final class BlockBreaking {
             companion.swing(InteractionHand.MAIN_HAND, SwingAnimation.DEFAULT, false);
         }
         if (ticks % 4 == 1) {
-            SoundType sound = state.getSoundType();
-            level.playSound(null, pos, sound.getHitSound(), SoundSource.BLOCKS, (sound.getVolume() + 1.0F) / 8.0F,
-                    sound.getPitch() * 0.5F);
+            BlockSounds.playHit(level, pos, state);
         }
         float next = progress + destroyDelta(level, pos, state, companion.getMainHandItem(), companion.onGround());
         int stage = Math.min(9, (int) (next * 10.0F));

@@ -3,7 +3,7 @@ package com.tranquoc.soulfellow.block;
 import com.tranquoc.soulfellow.registry.ModBlocks;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.HolderLookup;
+import net.minecraft.core.HolderGetter;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.state.BlockState;
@@ -56,7 +56,7 @@ public class SoulAltarBlockEntity extends SoulItemHolderBlockEntity {
     }
 
     @Override
-    public CompoundTag getUpdateTag(final HolderLookup.Provider registries) {
+    public CompoundTag getUpdateTag(final HolderGetter.Provider registries) {
         CompoundTag tag = super.getUpdateTag(registries);
         tag.putInt("SoulTier", this.soulTier);
         return tag;

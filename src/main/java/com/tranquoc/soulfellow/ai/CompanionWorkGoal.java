@@ -39,7 +39,6 @@ import net.minecraft.world.level.block.AbstractFurnaceBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.AbstractFurnaceBlockEntity;
 import net.minecraft.world.level.block.LeavesBlock;
-import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
@@ -299,9 +298,7 @@ public class CompanionWorkGoal extends Goal {
             companion.swing(InteractionHand.MAIN_HAND, SwingAnimation.DEFAULT, false);
         }
         if (ticks % 4 == 1) {
-            SoundType sound = state.getSoundType();
-            level.playSound(null, target, sound.getHitSound(), SoundSource.BLOCKS,
-                    (sound.getVolume() + 1.0F) / 8.0F, sound.getPitch() * 0.5F);
+            BlockSounds.playHit(level, target, state);
         }
         progress += destroyDelta(level, target, state, companion.getMainHandItem(), companion.onGround());
         int stage = Math.min(9, (int) (progress * 10.0F));

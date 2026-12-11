@@ -162,7 +162,7 @@ public final class SoulRitual {
     }
 
     public static int clampTier(int tier) {
-        return Mth.clamp(tier, MIN_TIER, MAX_TIER);
+        return Math.clamp(tier, MIN_TIER, MAX_TIER);
     }
 
     public static Offering offering(int tier, Role role) {

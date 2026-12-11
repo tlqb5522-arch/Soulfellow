@@ -16,7 +16,12 @@ import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.client.rendering.v1.ModelLayerRegistry;
 import net.minecraft.client.gui.screens.MenuScreens;
+import com.tranquoc.soulfellow.menu.FletchingMenu;
+import com.tranquoc.soulfellow.menu.SoulfellowMenu;
 import net.minecraft.client.renderer.entity.EntityRenderers;
+import net.minecraft.client.core.registries.BuiltInClientRegistries;
+import net.minecraft.core.Registry;
+import net.minecraft.core.registries.BuiltInRegistries;
 
 public class SoulfellowClient implements ClientModInitializer {
 
@@ -37,9 +42,12 @@ public class SoulfellowClient implements ClientModInitializer {
 		// Áo choàng từ file: rời thế giới thì quên, lần sau vào đọc lại (đổi file áo không cần tắt game).
 		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> CapeTextures.clear());
 		ModelLayerRegistry.registerArmorModelLayers(SoulfellowModelLayers.ARMOR, SoulfellowModelLayers::createArmorLayers);
-		EntityRenderers.register(ModEntities.SOULFELLOW, SoulfellowRenderer::new);
-		MenuScreens.register(ModMenus.SOULFELLOW, SoulfellowScreen::new);
-		MenuScreens.register(ModMenus.FLETCHING, FletchingScreen::new);
+		// 26.4: renderer và màn hình nằm trong registry phía client.
+		EntityRenderers.register(BuiltInClientRegistries.ENTITY_RENDERER, ModEntities.SOULFELLOW, SoulfellowRenderer::new);
+		MenuScreens.ScreenConstructor<SoulfellowMenu, SoulfellowScreen> soulfellowScreen = SoulfellowScreen::new;
+		Registry.register(BuiltInClientRegistries.MENU_SCREEN, BuiltInRegistries.MENU.getKey(ModMenus.SOULFELLOW), soulfellowScreen);
+		MenuScreens.ScreenConstructor<FletchingMenu, FletchingScreen> fletchingScreen = FletchingScreen::new;
+		Registry.register(BuiltInClientRegistries.MENU_SCREEN, BuiltInRegistries.MENU.getKey(ModMenus.FLETCHING), fletchingScreen);
 		CompanionHud.register();
 		CropSeasonDisplay.register();
 		SoulBlocksClient.register();

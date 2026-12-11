@@ -16,8 +16,8 @@ import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.CreativeModeTabs;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.entity.BlockEntityType;
+import net.minecraft.world.level.block.sounds.BlockSoundSets;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.material.MapColor;
 
@@ -32,7 +32,7 @@ public final class ModBlocks {
             .mapColor(MapColor.COLOR_BLACK)
             .strength(3.0F, 6.0F)
             .requiresCorrectToolForDrops()
-            .sound(SoundType.POLISHED_DEEPSLATE)
+            .sound(BlockSoundSets.POLISHED_DEEPSLATE)
             .lightLevel(state -> 10)
             .noOcclusion());
 
@@ -41,14 +41,14 @@ public final class ModBlocks {
             .mapColor(MapColor.WOOD)
             .strength(1.0F)
             .noOcclusion()
-            .sound(SoundType.WOOD));
+            .sound(BlockSoundSets.WOOD));
 
     public static final Block SOUL_PEDESTAL = new SoulPedestalBlock(BlockBehaviour.Properties.of()
             .setId(SOUL_PEDESTAL_KEY)
             .mapColor(MapColor.COLOR_BLACK)
             .strength(2.0F, 6.0F)
             .requiresCorrectToolForDrops()
-            .sound(SoundType.POLISHED_DEEPSLATE)
+            .sound(BlockSoundSets.POLISHED_DEEPSLATE)
             .lightLevel(state -> state.getValue(SoulPedestalBlock.LIT) ? 12 : 6)
             .noOcclusion());
 

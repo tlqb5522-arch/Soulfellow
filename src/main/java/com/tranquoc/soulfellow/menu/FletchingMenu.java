@@ -57,25 +57,25 @@ public class FletchingMenu extends AbstractContainerMenu {
     public FletchingMenu(final int containerId, final Inventory inventory, final ContainerLevelAccess access) {
         super(ModMenus.FLETCHING, containerId);
         this.access = access;
-        this.addSlot(new Slot(this.inputs, HEAD_SLOT, 30, 35) {
+        this.addSlot(new Slot(this.inputs, HEAD_SLOT, 30, 35, Slot.Section.INPUT) {
             @Override
             public boolean mayPlace(final ItemStack stack) {
                 return isHead(stack);
             }
         });
-        this.addSlot(new Slot(this.inputs, SHAFT_SLOT, 48, 35) {
+        this.addSlot(new Slot(this.inputs, SHAFT_SLOT, 48, 35, Slot.Section.INPUT) {
             @Override
             public boolean mayPlace(final ItemStack stack) {
                 return isShaft(stack);
             }
         });
-        this.addSlot(new Slot(this.inputs, TAIL_SLOT, 66, 35) {
+        this.addSlot(new Slot(this.inputs, TAIL_SLOT, 66, 35, Slot.Section.INPUT) {
             @Override
             public boolean mayPlace(final ItemStack stack) {
                 return isTail(stack);
             }
         });
-        this.addSlot(new Slot(this.result, 0, 124, 35) {
+        this.addSlot(new Slot(this.result, 0, 124, 35, Slot.Section.RESULT) {
             @Override
             public boolean mayPlace(final ItemStack stack) {
                 return false;

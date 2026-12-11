@@ -18,7 +18,7 @@ public class CompanionFloatGoal extends net.minecraft.world.entity.ai.goal.Goal 
         if (companion.isDiving() || companion.isDescending()) { // Beta 1: đang theo thác nước xuống vực thì để chìm
             return false;
         }
-        return companion.isInFluidDeeperThan(companion.getFluidJumpThreshold(), FluidTags.ENTITY_FLOATABLE) || companion.isInLava();
+        return (companion.isInFloatableFluid() && companion.getFluidHeight(FluidTags.ENTITY_FLOATABLE) > companion.getFluidJumpThreshold()) || companion.isInLava();
     }
 
     @Override

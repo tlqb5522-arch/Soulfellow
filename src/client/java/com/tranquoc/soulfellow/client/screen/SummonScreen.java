@@ -12,7 +12,7 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.gui.screens.inventory.InventoryScreen;
+import net.minecraft.client.gui.screens.social.EntityPortraitWidget;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.EntitySpawnReason;
@@ -162,7 +162,7 @@ public class SummonScreen extends Screen {
     }
 
     @Override
-    public void extractRenderState(final GuiGraphicsExtractor graphics, final int mouseX, final int mouseY, final float a) {
+    public void extractRenderState(final GuiGraphicsExtractor graphics) {
         int left = (this.width - PANEL_W) / 2;
         int top = (this.height - PANEL_H) / 2;
         int cx = left + 120;
@@ -177,12 +177,13 @@ public class SummonScreen extends Screen {
         graphics.text(this.font, Component.translatable("soulfellow.summon.appearance", skin.displayName()), cx, top + 124, GRAY, false);
 
         // Nút, ô nhập
-        super.extractRenderState(graphics, mouseX, mouseY, a);
+        super.extractRenderState(graphics);
 
         // Xem trước 3D, xoay theo chuột như trong túi đồ
         if (preview != null) {
-            InventoryScreen.extractEntityInInventoryFollowsMouse(graphics,
-                    left + 10, top + 25, left + 110, top + 190, 60, 0.0625F, mouseX, mouseY, preview);
+            // 26.4: hàm chuyển sang EntityPortraitWidget và tự lấy vị trí chuột.
+            EntityPortraitWidget.extractEntityInInventoryFollowsMouse(graphics,
+                    left + 10, top + 25, left + 110, top + 190, 60.0F, 0.0625F, preview);
         }
     }
 

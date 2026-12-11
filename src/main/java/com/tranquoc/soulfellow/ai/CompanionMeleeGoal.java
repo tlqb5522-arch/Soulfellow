@@ -547,7 +547,7 @@ public class CompanionMeleeGoal extends Goal {
             Vec3 to = e.getBoundingBox().getCenter().subtract(origin);
             if (combo.angle() > 0.0 && combo.angle() < 360.0) {
                 double cos = to.normalize().dot(facing);
-                if (Math.toDegrees(Math.acos(Mth.clamp(cos, -1.0, 1.0))) > combo.angle() / 2.0) {
+                if (Math.toDegrees(Math.acos(Math.clamp(cos, -1.0, 1.0))) > combo.angle() / 2.0) {
                     continue;
                 }
             }

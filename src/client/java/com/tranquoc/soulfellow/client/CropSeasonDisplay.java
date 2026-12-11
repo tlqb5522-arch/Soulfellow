@@ -23,7 +23,7 @@ public final class CropSeasonDisplay {
         HudElementRegistry.addLast(Soulfellow.id("crop_season_hud"), CropSeasonDisplay::render);
     }
 
-    private static void render(GuiGraphicsExtractor graphics, net.minecraft.client.DeltaTracker deltaTracker) {
+    private static void render(GuiGraphicsExtractor graphics) {
         Minecraft client = Minecraft.getInstance();
         if (client.player == null || client.level == null || client.gui.hud.isHidden()
                 || !(client.hitResult instanceof BlockHitResult hit)

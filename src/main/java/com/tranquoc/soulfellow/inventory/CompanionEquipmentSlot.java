@@ -13,7 +13,7 @@ public class CompanionEquipmentSlot extends Slot {
     private final EquipmentSlot equipmentSlot;
 
     public CompanionEquipmentSlot(Container container, int index, int x, int y, EquipmentSlot equipmentSlot) {
-        super(container, index, x, y);
+        super(container, index, x, y, Slot.Section.EQUIPMENT);
         this.equipmentSlot = equipmentSlot;
     }
 

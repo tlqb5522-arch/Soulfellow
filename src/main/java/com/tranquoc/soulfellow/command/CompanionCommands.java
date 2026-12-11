@@ -19,7 +19,12 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
-import net.minecraft.commands.SharedSuggestionProvider;
+import net.minecraft.commands.arguments.IntegerArgument;
+import net.minecraft.commands.suggestions.SuggestionContext;
+import net.minecraft.commands.suggestions.SuggestionProviders;
+import net.minecraft.commands.arguments.StringArgument;
+import net.minecraft.server.permissions.PermissionCheck;
+import net.minecraft.server.permissions.Permissions;
 import net.minecraft.commands.arguments.EntityArgument;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
@@ -40,40 +45,39 @@ public final class CompanionCommands {
     }
 
     // Gợi ý mã Companion của chính người gõ lệnh.
-    private static final SuggestionProvider<CommandSourceStack> OWN_IDS = (ctx, builder) -> {
-        ServerPlayer player = ctx.getSource().getPlayer();
+    private static final SuggestionProvider<CommandSourceStack> OWN_IDS = SuggestionProviders.serverOnly((server, ctx, builder) -> {
         List<String> ids = new ArrayList<>();
-        if (player != null) {
-            for (CompanionRecord r : CompanionRegistry.get(ctx.getSource().getServer()).allRecords()) {
+        if (ctx.getSource().entity() instanceof ServerPlayer player) {
+            for (CompanionRecord r : CompanionRegistry.get(server).allRecords()) {
                 if (player.getUUID().equals(r.owner()) && r.state() != RecordState.DEAD) {
                     ids.add(shortId(r.companionId()));
                 }
             }
         }
-        return SharedSuggestionProvider.suggest(ids, builder);
-    };
+        return SuggestionContext.suggest(ids, builder);
+    });
 
     // Gợi ý mã của mọi Companion (cho admin).
-    private static final SuggestionProvider<CommandSourceStack> ALL_IDS = (ctx, builder) -> {
+    private static final SuggestionProvider<CommandSourceStack> ALL_IDS = SuggestionProviders.serverOnly((server, ctx, builder) -> {
         List<String> ids = new ArrayList<>();
-        for (CompanionRecord r : CompanionRegistry.get(ctx.getSource().getServer()).allRecords()) {
+        for (CompanionRecord r : CompanionRegistry.get(server).allRecords()) {
             ids.add(shortId(r.companionId()));
         }
-        return SharedSuggestionProvider.suggest(ids, builder);
-    };
+        return SuggestionContext.suggest(ids, builder);
+    });
 
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
         dispatcher.register(Commands.literal("companion")
                 .then(Commands.literal("list")
                         .executes(ctx -> listOwn(ctx.getSource())))
                 .then(Commands.literal("info")
-                        .then(Commands.argument("id", StringArgumentType.word()).suggests(OWN_IDS)
+                        .then(Commands.argument("id", StringArgument.word()).suggests(OWN_IDS)
                                 .executes(ctx -> info(ctx.getSource(), StringArgumentType.getString(ctx, "id")))))
                 .then(Commands.literal("recover")
-                        .then(Commands.argument("id", StringArgumentType.word()).suggests(OWN_IDS)
+                        .then(Commands.argument("id", StringArgument.word()).suggests(OWN_IDS)
                                 .executes(ctx -> recover(ctx.getSource(), StringArgumentType.getString(ctx, "id")))))
                 .then(Commands.literal("stance")
-                        .then(Commands.argument("id", StringArgumentType.word()).suggests(OWN_IDS)
+                        .then(Commands.argument("id", StringArgument.word()).suggests(OWN_IDS)
                                 .then(Commands.literal("aggressive")
                                         .executes(ctx -> setStance(ctx.getSource(),
                                                 StringArgumentType.getString(ctx, "id"), Stance.AGGRESSIVE)))
@@ -81,18 +85,18 @@ public final class CompanionCommands {
                                         .executes(ctx -> setStance(ctx.getSource(),
                                                 StringArgumentType.getString(ctx, "id"), Stance.DEFENSIVE)))))
                 .then(Commands.literal("cape")
-                        .then(Commands.argument("id", StringArgumentType.word()).suggests(OWN_IDS)
+                        .then(Commands.argument("id", StringArgument.word()).suggests(OWN_IDS)
                                 .executes(ctx -> setCape(ctx.getSource(), StringArgumentType.getString(ctx, "id"), null))
                                 .then(Commands.literal("off")
                                         .executes(ctx -> setCape(ctx.getSource(), StringArgumentType.getString(ctx, "id"), "")))
                                 .then(Commands.literal("owner")
                                         .executes(ctx -> setCape(ctx.getSource(), StringArgumentType.getString(ctx, "id"), "owner")))
                                 .then(Commands.literal("file")
-                                        .then(Commands.argument("name", StringArgumentType.word())
+                                        .then(Commands.argument("name", StringArgument.word())
                                                 .executes(ctx -> setCape(ctx.getSource(), StringArgumentType.getString(ctx, "id"),
                                                         "file:" + StringArgumentType.getString(ctx, "name")))))))
                 .then(Commands.literal("role")
-                        .then(Commands.argument("id", StringArgumentType.word()).suggests(OWN_IDS)
+                        .then(Commands.argument("id", StringArgument.word()).suggests(OWN_IDS)
                                 .then(Commands.literal("miner")
                                         .executes(ctx -> setRole(ctx.getSource(), StringArgumentType.getString(ctx, "id"),
                                                 CompanionRole.MINER, true)))
@@ -108,11 +112,11 @@ public final class CompanionCommands {
                 .then(Commands.literal("debug")
                         .executes(ctx -> toggleDebug(ctx.getSource())))
                 .then(Commands.literal("admin")
-                        .requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
+                        .requires(Commands.hasPermission(new PermissionCheck.Require(Permissions.COMMANDS_GAMEMASTER)))
                         .then(Commands.literal("list")
                                 .executes(ctx -> listAll(ctx.getSource())))
                         .then(Commands.literal("setowner")
-                                .then(Commands.argument("id", StringArgumentType.word()).suggests(ALL_IDS)
+                                .then(Commands.argument("id", StringArgument.word()).suggests(ALL_IDS)
                                         .then(Commands.argument("player", EntityArgument.player())
                                                 .executes(ctx -> setOwner(ctx.getSource(),
                                                         StringArgumentType.getString(ctx, "id"),
@@ -122,8 +126,8 @@ public final class CompanionCommands {
                         .then(Commands.literal("reload")
                                 .executes(ctx -> reloadConfig(ctx.getSource())))
                         .then(Commands.literal("bond")
-                                .then(Commands.argument("id", StringArgumentType.word()).suggests(ALL_IDS)
-                                        .then(Commands.argument("affinity", IntegerArgumentType.integer(0, SoulfellowEntity.MAX_AFFINITY))
+                                .then(Commands.argument("id", StringArgument.word()).suggests(ALL_IDS)
+                                        .then(Commands.argument("affinity", IntegerArgument.integer(0, SoulfellowEntity.MAX_AFFINITY))
                                                 .executes(ctx -> setBond(ctx.getSource(),
                                                         StringArgumentType.getString(ctx, "id"),
                                                         IntegerArgumentType.getInteger(ctx, "affinity"))))))));
