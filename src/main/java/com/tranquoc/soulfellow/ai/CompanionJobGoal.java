@@ -6,6 +6,10 @@ import com.tranquoc.soulfellow.entity.CompanionProfession;
 import com.tranquoc.soulfellow.entity.CompanionProgression;
 import com.tranquoc.soulfellow.entity.SoulfellowEntity;
 import com.tranquoc.soulfellow.season.CropSeasonRegistry;
+import com.tranquoc.soulfellow.season.SeasonManager;
+import com.tranquoc.soulfellow.season.Season;
+import com.tranquoc.soulfellow.Soulfellow;
+import net.minecraft.core.registries.BuiltInRegistries;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.function.Predicate;
@@ -542,7 +546,9 @@ public class CompanionJobGoal extends Goal {
             boolean ripe = (state.getBlock() instanceof CropBlock crop && crop.isMaxAge(state))
                     || state.is(Blocks.PUMPKIN) || state.is(Blocks.MELON);
             boolean empty = hasSeed && state.isAir() && isFarmland(level.getBlockState(pos.below()));
-            if (!ripe && !empty) {
+            // Có hạt đúng mùa thì nhổ cây trái mùa không lớn được nữa / còn non đầu mùa để trồng lại.
+            boolean uproot = hasSeed && !ripe && shouldUproot(level, pos, state);
+            if (!ripe && !empty && !uproot) {
                 continue;
             }
             double d = companion.distanceToSqr(Vec3.atCenterOf(pos));
@@ -576,7 +582,17 @@ public class CompanionJobGoal extends Goal {
             return;
         }
         Block plant = Blocks.WHEAT;
-        if (state.getBlock() instanceof CropBlock crop && crop.isMaxAge(state)) {
+        if (shouldUproot(level, pos, state)) {
+            if (!BlockBreaking.mayBreak(companion, level, pos, state)) {
+                return;
+            }
+            // Cây non bị nhổ rơi lại hạt / củ như người chơi phá; trồng cây đúng mùa vào chỗ đó.
+            Soulfellow.LOGGER.info("[Farm] Uprooted out-of-season crop: companion={}, crop={}, pos={}, season={}, day={}",
+                    companion.getName().getString(), BuiltInRegistries.BLOCK.getKey(state.getBlock()), pos.toShortString(),
+                    SeasonManager.currentSeason(level), SeasonManager.dayOfSeason(level));
+            BlockBreaking.breakBlock(companion, level, pos, state);
+            state = level.getBlockState(pos);
+        } else if (state.getBlock() instanceof CropBlock crop && crop.isMaxAge(state)) {
             if (!BlockBreaking.mayBreak(companion, level, pos, state)) {
                 return;
             }
@@ -609,6 +625,14 @@ public class CompanionJobGoal extends Goal {
         }
         candidates.sort((a, b) -> Integer.compare(
                 CropSeasonRegistry.plantingPriority(level, a), CropSeasonRegistry.plantingPriority(level, b)));
+        // Mấy ngày cuối mùa: chuẩn bị cho mùa sau, chỉ gieo cây còn đúng mùa sang mùa sau (nếu có hạt).
+        Season season = SeasonManager.currentSeason(level);
+        if (CropSeasonRegistry.seasonEnding(SeasonManager.dayOfSeason(level))) {
+            List<Block> lasting = candidates.stream().filter(crop -> CropSeasonRegistry.lastsIntoNext(crop, season)).toList();
+            if (!lasting.isEmpty()) {
+                candidates = new java.util.ArrayList<>(lasting);
+            }
+        }
         for (Block crop : candidates) {
             Item seed = seedFor(crop);
             if (seed != null && CompanionCrafting.take(companion.getBag(), s -> s.is(seed), 1)) {
@@ -622,6 +646,31 @@ public class CompanionJobGoal extends Goal {
                 return;
             }
         }
+    }
+
+    // Cây trái mùa nên nhổ để trồng lại (xem CropSeasonRegistry.shouldUproot). Chỉ cây có tuổi (age) như CropBlock.
+    static boolean shouldUproot(ServerLevel level, BlockPos pos, BlockState state) {
+        // Chỉ cây trên Đất canh tác (nhổ xong trồng lại được); Lúa dưới nước của Farmer's Delight thì để yên.
+        if (!(state.getBlock() instanceof CropBlock) || !CropSeasonRegistry.isKnown(state)
+                || !isFarmland(level.getBlockState(pos.below()))) {
+            return false;
+        }
+        int age = -1;
+        int maxAge = -1;
+        for (net.minecraft.world.level.block.state.properties.Property<?> property : state.getProperties()) {
+            if (property instanceof net.minecraft.world.level.block.state.properties.IntegerProperty ints
+                    && property.getName().equals("age")) {
+                age = state.getValue(ints);
+                for (Integer value : ints.getPossibleValues()) {
+                    maxAge = Math.max(maxAge, value);
+                }
+            }
+        }
+        if (age < 0) {
+            return false;
+        }
+        return CropSeasonRegistry.shouldUproot(state, SeasonManager.currentSeason(level), SeasonManager.dayOfSeason(level),
+                level.canSeeSky(pos.above()), age, maxAge);
     }
 
     // Hạt của cây trồng là vật phẩm đặt ra khối cây đó (Hạt lúa mì → Lúa mì, Cà rốt, Hạt bắp cải → Bắp cải...).

@@ -41,23 +41,37 @@ public final class CropSeasonDisplay {
         }
 
         Season season = SeasonManager.currentSeason(client.level);
-        boolean inSeason = CropSeasonRegistry.isInSeason(state, season);
+        CropSeasonRegistry.Growth growth = CropSeasonRegistry.growth(client.level, pos, state);
+        boolean inSeason = growth == CropSeasonRegistry.Growth.NORMAL;
         Component cropName = state.getBlock().getName();
         Component seasonName = Component.translatable("soulfellow.season." + season.name().toLowerCase());
-        Component status = Component.translatable(inSeason
-                ? "soulfellow.almanac.crop_ok"
-                : "soulfellow.almanac.crop_slow");
+        // Mùa Đông: cây trái mùa ngoài trời ngừng lớn; dưới mái che vẫn lớn chậm.
+        String statusKey = switch (growth) {
+            case NORMAL -> "soulfellow.almanac.crop_ok";
+            case SLOW -> season == Season.WINTER ? "soulfellow.almanac.crop_roofed" : "soulfellow.almanac.crop_slow";
+            case STOPPED -> "soulfellow.almanac.crop_stopped";
+        };
+        Component status = Component.translatable(statusKey);
+        int accent = switch (growth) {
+            case NORMAL -> 0xFF65B85A;
+            case SLOW -> 0xFFE0A13A;
+            case STOPPED -> 0xFFE05A4A;
+        };
+        int textColor = switch (growth) {
+            case NORMAL -> 0xFF9FE59A;
+            case SLOW -> 0xFFFFD080;
+            case STOPPED -> 0xFFFF8A80;
+        };
 
         int centerX = graphics.guiWidth() / 2;
         int top = graphics.guiHeight() / 2 + 18;
-        int width = Math.max(150, Math.max(client.font.width(cropName), client.font.width(status)) + 20);
+        Component statusLine = Component.translatable("soulfellow.almanac.hud_status", seasonName, status);
+        int width = Math.max(150, Math.max(client.font.width(cropName), client.font.width(statusLine)) + 20);
         int left = centerX - width / 2;
 
         graphics.fill(left, top, left + width, top + 38, 0xB0000000);
-        graphics.fill(left, top, left + width, top + 1, inSeason ? 0xFF65B85A : 0xFFE0A13A);
+        graphics.fill(left, top, left + width, top + 1, accent);
         graphics.centeredText(client.font, cropName.getVisualOrderText(), centerX, top + 5, 0xFFFFFFFF);
-        graphics.centeredText(client.font,
-                Component.translatable("soulfellow.almanac.hud_status", seasonName, status).getVisualOrderText(),
-                centerX, top + 20, inSeason ? 0xFF9FE59A : 0xFFFFD080);
+        graphics.centeredText(client.font, statusLine.getVisualOrderText(), centerX, top + 20, textColor);
     }
 }

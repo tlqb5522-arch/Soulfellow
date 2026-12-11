@@ -2,6 +2,25 @@
   "replace": false,
   "values": [
     "minecraft:melon_stem",
-    "minecraft:pumpkin_stem"
+    "minecraft:pumpkin_stem",
+    "minecraft:sweet_berry_bush",
+    "minecraft:cocoa",
+    "minecraft:sugar_cane",
+    {
+      "id": "farmersdelight:budding_tomatoes",
+      "required": false
+    },
+    {
+      "id": "farmersdelight:tomatoes",
+      "required": false
+    },
+    {
+      "id": "farmersdelight:rice",
+      "required": false
+    },
+    {
+      "id": "farmersdelight:rice_panicles",
+      "required": false
+    }
   ]
 }

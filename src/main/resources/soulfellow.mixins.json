@@ -6,7 +6,8 @@
     "AbstractCubeMobMixin",
     "NearestAttackableTargetGoalMixin",
     "ExperienceOrbAccessor",
-    "BlockStateBaseMixin"
+    "BlockStateBaseMixin",
+    "BundleContentsMixin"
   ],
   "injectors": {
     "defaultRequire": 1

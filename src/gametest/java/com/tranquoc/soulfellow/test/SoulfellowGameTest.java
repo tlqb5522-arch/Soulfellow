@@ -2827,6 +2827,85 @@ public class SoulfellowGameTest {
         helper.assertFalse(com.tranquoc.soulfellow.ai.PortalFollow.shouldFollow(c, far), "Companion 40 blocks away stays");
         c.setCommand(com.tranquoc.soulfellow.control.Command.STAY);
         helper.assertFalse(com.tranquoc.soulfellow.ai.PortalFollow.shouldFollow(c, near), "Staying companion stays");
+        helper.assertFalse(c.canUsePortal(false), "Companion never walks through a portal on its own");
+        helper.succeed();
+    }
+
+    // ---------- Mùa vụ: tốc độ lớn, cuối mùa, nhổ cây trái mùa ----------
+
+    @GameTest
+    public void seasonalGrowthRules(GameTestHelper helper) {
+        var carrots = Blocks.CARROTS.defaultBlockState();
+        var melonStem = Blocks.MELON_STEM.defaultBlockState();
+        var berries = Blocks.SWEET_BERRY_BUSH.defaultBlockState();
+        helper.assertTrue(CropSeasonRegistry.growth(carrots, Season.SPRING, true) == CropSeasonRegistry.Growth.NORMAL, "Carrots in spring: normal");
+        helper.assertTrue(CropSeasonRegistry.growth(carrots, Season.SUMMER, true) == CropSeasonRegistry.Growth.SLOW, "Carrots in summer: slow");
+        // Thân bí/dưa không phải CropBlock nhưng vẫn theo lịch mùa.
+        helper.assertTrue(CropSeasonRegistry.growth(melonStem, Season.WINTER, true) == CropSeasonRegistry.Growth.STOPPED, "Melon stem outdoors in winter: stopped");
+        helper.assertTrue(CropSeasonRegistry.growth(melonStem, Season.WINTER, false) == CropSeasonRegistry.Growth.SLOW, "Melon stem under a roof in winter: slow");
+        helper.assertTrue(CropSeasonRegistry.growth(berries, Season.SUMMER, true) == CropSeasonRegistry.Growth.NORMAL, "Sweet berries in summer: normal");
+        helper.assertTrue(CropSeasonRegistry.growth(berries, Season.SPRING, true) == CropSeasonRegistry.Growth.SLOW, "Sweet berries in spring: slow");
+        helper.assertTrue(CropSeasonRegistry.growth(Blocks.SUGAR_CANE.defaultBlockState(), Season.SPRING, true) == CropSeasonRegistry.Growth.NORMAL, "Sugar cane in spring: normal");
+        helper.assertTrue(CropSeasonRegistry.growth(Blocks.COCOA.defaultBlockState(), Season.WINTER, true) == CropSeasonRegistry.Growth.STOPPED, "Cocoa outdoors in winter: stopped");
+        for (Season season : Season.values()) {
+            helper.assertTrue(CropSeasonRegistry.growth(Blocks.WHEAT.defaultBlockState(), season, true) == CropSeasonRegistry.Growth.NORMAL, "Wheat grows all year");
+            helper.assertTrue(CropSeasonRegistry.growth(Blocks.STONE.defaultBlockState(), season, true) == CropSeasonRegistry.Growth.NORMAL, "Non-crops are untouched");
+        }
+        var random = net.minecraft.util.RandomSource.create(1L);
+        int slowTicks = 0;
+        for (int i = 0; i < 400; i++) {
+            helper.assertTrue(CropSeasonRegistry.allowsTick(CropSeasonRegistry.Growth.NORMAL, random), "Normal always ticks");
+            helper.assertFalse(CropSeasonRegistry.allowsTick(CropSeasonRegistry.Growth.STOPPED, random), "Stopped never ticks");
+            if (CropSeasonRegistry.allowsTick(CropSeasonRegistry.Growth.SLOW, random)) {
+                slowTicks++;
+            }
+        }
+        helper.assertTrue(slowTicks > 50 && slowTicks < 150, "Slow growth is about 1/4, got " + slowTicks + "/400");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void seasonalCalendarListsNewCrops(GameTestHelper helper) {
+        var summer = CropSeasonRegistry.plantableIn(Season.SUMMER);
+        helper.assertTrue(summer.contains(Blocks.MELON_STEM) && summer.contains(Blocks.PUMPKIN_STEM), "Gourds in summer");
+        helper.assertTrue(summer.contains(Blocks.SWEET_BERRY_BUSH) && summer.contains(Blocks.COCOA) && summer.contains(Blocks.SUGAR_CANE), "Berries, cocoa, cane in summer");
+        helper.assertTrue(summer.contains(Blocks.WHEAT), "Wheat every season");
+        helper.assertFalse(summer.contains(Blocks.CARROTS), "No carrots in summer");
+        helper.assertTrue(CropSeasonRegistry.knownCrops().contains(Blocks.SUGAR_CANE), "Calendar knows sugar cane");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void farmerSeasonChangeRules(GameTestHelper helper) {
+        helper.assertFalse(CropSeasonRegistry.seasonEnding(21), "Day 21 is not the season end");
+        helper.assertTrue(CropSeasonRegistry.seasonEnding(22), "Last 3 days are the season end");
+        helper.assertTrue(CropSeasonRegistry.lastsIntoNext(Blocks.POTATOES, Season.AUTUMN), "Potatoes last into winter");
+        helper.assertFalse(CropSeasonRegistry.lastsIntoNext(Blocks.PUMPKIN_STEM, Season.AUTUMN), "Pumpkins do not last into winter");
+        var carrots = Blocks.CARROTS.defaultBlockState();
+        // Đầu mùa: nhổ cây non trái mùa (chưa quá nửa đời); cây đã lớn để yên cho chín chậm.
+        helper.assertTrue(CropSeasonRegistry.shouldUproot(carrots, Season.SUMMER, 2, true, 2, 7), "Young carrots early in summer: uproot");
+        helper.assertFalse(CropSeasonRegistry.shouldUproot(carrots, Season.SUMMER, 5, true, 2, 7), "After the first days: keep");
+        helper.assertFalse(CropSeasonRegistry.shouldUproot(carrots, Season.SUMMER, 2, true, 5, 7), "Grown carrots: keep");
+        helper.assertFalse(CropSeasonRegistry.shouldUproot(carrots, Season.SPRING, 1, true, 0, 7), "In season: keep");
+        helper.assertFalse(CropSeasonRegistry.shouldUproot(carrots, Season.SUMMER, 1, true, 7, 7), "Ripe crops are harvested, not uprooted");
+        // Mùa Đông: ngoài trời cây trái mùa ngừng lớn → nhổ; dưới mái che vẫn lớn → để yên.
+        var stem = Blocks.PUMPKIN_STEM.defaultBlockState();
+        helper.assertTrue(CropSeasonRegistry.shouldUproot(stem, Season.WINTER, 10, true, 6, 7), "Outdoors in winter: uproot");
+        helper.assertFalse(CropSeasonRegistry.shouldUproot(stem, Season.WINTER, 10, false, 6, 7), "Greenhouse in winter: keep");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void braceletFitsInBundleWithOtherItems(GameTestHelper helper) {
+        var contents = new net.minecraft.world.item.component.BundleContents.Mutable();
+        for (int i = 0; i < 3; i++) {
+            helper.assertTrue(contents.tryInsert(new net.minecraft.world.item.ItemStack(com.tranquoc.soulfellow.registry.ModItems.BOND_BRACELET)) == 1,
+                    "Bracelet " + (i + 1) + " goes into the bundle");
+        }
+        helper.assertTrue(contents.tryInsert(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.TORCH, 16)) == 16,
+                "Torches still fit next to the bracelets");
+        helper.assertTrue(contents.weight().compareTo(org.apache.commons.lang3.math.Fraction.getFraction(7, 16)) == 0,
+                "3 bracelets (3/16) + 16 torches (4/16) = 7/16, got " + contents.weight());
         helper.succeed();
     }
 }

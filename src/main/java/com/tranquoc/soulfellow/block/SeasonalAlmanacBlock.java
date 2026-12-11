@@ -6,7 +6,9 @@ import com.tranquoc.soulfellow.season.SeasonManager;
 import net.minecraft.core.BlockPos;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
-import net.minecraft.server.level.ServerLevel;
+import com.tranquoc.soulfellow.network.OpenAlmanacScreenPayload;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.context.BlockPlaceContext;
@@ -23,9 +25,8 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 import net.minecraft.core.Direction;
 
 /**
- * Wall-mounted seasonal almanac. The world calendar is authoritative on the server.
- * Right-click currently prints the live calendar to chat; a dedicated screen is a
- * follow-up once the first in-game block prototype is validated.
+ * Wall-mounted seasonal almanac. Right-click opens the almanac screen
+ * (client/screen/AlmanacScreen), which reads the world calendar on the client.
  */
 public class SeasonalAlmanacBlock extends HorizontalDirectionalBlock {
     // Must match the model geometry: from [2, 0, 15] to [14, 16, 16].
@@ -76,46 +77,13 @@ public class SeasonalAlmanacBlock extends HorizontalDirectionalBlock {
         };
     }
 
+    // Bấm vào Lịch: mở màn hình lịch mùa (client tự tính theo đồng hồ thế giới).
     @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos,
                                                Player player, BlockHitResult hit) {
         if (level.isClientSide()) return InteractionResult.SUCCESS;
-        if (!(level instanceof ServerLevel serverLevel)) return InteractionResult.PASS;
-
-        long worldDay = SeasonManager.worldDay(serverLevel);
-        int dayOfYear = SeasonManager.dayOfYear(worldDay) + 1;
-        int dayOfSeason = SeasonManager.dayOfSeason(serverLevel);
-        int daysUntilNext = SeasonManager.DAYS_PER_SEASON - dayOfSeason;
-        Season season = SeasonManager.currentSeason(serverLevel);
-
-        player.sendSystemMessage(Component.translatable("soulfellow.almanac.title"));
-        player.sendSystemMessage(Component.translatable(
-                "soulfellow.almanac.current",
-                coloredSeasonName(season),
-                dayOfYear,
-                SeasonManager.DAYS_PER_YEAR
-        ));
-        player.sendSystemMessage(Component.translatable(
-                "soulfellow.almanac.next",
-                coloredSeasonName(season.next()),
-                daysUntilNext
-        ));
-        player.sendSystemMessage(Component.translatable("soulfellow.almanac.crops"));
-        net.minecraft.world.level.block.Block[] crops = {
-                net.minecraft.world.level.block.Blocks.WHEAT,
-                net.minecraft.world.level.block.Blocks.CARROTS,
-                net.minecraft.world.level.block.Blocks.POTATOES,
-                net.minecraft.world.level.block.Blocks.BEETROOTS,
-                net.minecraft.world.level.block.Blocks.MELON_STEM,
-                net.minecraft.world.level.block.Blocks.PUMPKIN_STEM
-        };
-        for (var crop : crops) {
-            var cropState = crop.defaultBlockState();
-            if (!CropSeasonRegistry.isKnown(cropState)) continue;
-            Component status = Component.translatable(CropSeasonRegistry.isInSeason(cropState, season)
-                    ? "soulfellow.almanac.crop_ok" : "soulfellow.almanac.crop_slow");
-            player.sendSystemMessage(Component.literal("• ").append(crop.getName())
-                    .append(Component.literal(" — ")).append(status));
+        if (player instanceof ServerPlayer serverPlayer) {
+            ServerPlayNetworking.send(serverPlayer, OpenAlmanacScreenPayload.INSTANCE);
         }
         return InteractionResult.SUCCESS;
     }

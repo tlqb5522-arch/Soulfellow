@@ -5,6 +5,16 @@
     "minecraft:beetroots",
     "minecraft:potatoes",
     "minecraft:pumpkin_stem",
-    "minecraft:melon_stem"
+    "minecraft:melon_stem",
+    "minecraft:sweet_berry_bush",
+    "minecraft:cocoa",
+    {
+      "id": "farmersdelight:cabbages",
+      "required": false
+    },
+    {
+      "id": "farmersdelight:onions",
+      "required": false
+    }
   ]
 }

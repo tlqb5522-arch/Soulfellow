@@ -413,8 +413,17 @@ public final class ChatCommands {
                 com.tranquoc.soulfellow.season.Season season =
                         com.tranquoc.soulfellow.season.SeasonManager.currentSeason(companion.level());
                 String seasonKey = "soulfellow.season." + season.name().toLowerCase(java.util.Locale.ROOT);
-                String cropKey = "soulfellow.chat.reply.crops." + season.name().toLowerCase(java.util.Locale.ROOT);
-                companion.tellOwner(Component.translatable("soulfellow.chat.reply.crops", Component.translatable(seasonKey), Component.translatable(cropKey)));
+                // Lấy từ lịch mùa (tag), nên cây của mod khác thêm vào tag cũng được kể.
+                net.minecraft.network.chat.MutableComponent crops = Component.empty();
+                java.util.List<net.minecraft.world.level.block.Block> list =
+                        com.tranquoc.soulfellow.season.CropSeasonRegistry.plantableIn(season);
+                for (int i = 0; i < list.size(); i++) {
+                    if (i > 0) {
+                        crops.append(Component.literal(", "));
+                    }
+                    crops.append(new net.minecraft.world.item.ItemStack(list.get(i).asItem()).getHoverName());
+                }
+                companion.tellOwner(Component.translatable("soulfellow.chat.reply.crops", Component.translatable(seasonKey), crops));
             }
             case WORK_QUERY -> {
                 String key = switch (companion.getWorkMode()) {
