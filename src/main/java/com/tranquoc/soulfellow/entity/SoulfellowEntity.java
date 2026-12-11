@@ -2501,6 +2501,13 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
                 && explosionCausedBy.is(net.minecraft.world.entity.EntityTypes.WIND_CHARGE), this.position());
     }
 
+    // Com không tự dùng cổng như mob thường: chỉ qua cổng cùng chủ (PortalFollow đưa sang, xuất hiện cạnh chủ).
+    // Tránh trường hợp lỡ bước vào Cổng Nether một mình, hoặc qua cổng thoát End rồi bị đưa về điểm sinh thế giới.
+    @Override
+    public boolean canUsePortal(final boolean ignorePassenger) {
+        return false;
+    }
+
     @Override
     public boolean removeWhenFarAway(double distanceToClosestPlayer) {
         return false;

@@ -32,6 +32,9 @@ public final class PortalFollow {
     private record Seen(ResourceKey<Level> dimension, Vec3 pos, boolean nearPortal, boolean alive) {}
 
     private static final Map<UUID, Seen> LAST = new HashMap<>();
+    // Người chơi đang xem phần kết (đã đưa com về chỗ hồi sinh), tránh làm lại mỗi tick.
+    private static final java.util.Set<UUID> CREDITS_HANDLED = new java.util.HashSet<>();
+    private static final java.util.Set<UUID> CREDITS_SENT = new java.util.HashSet<>();
 
     private PortalFollow() {}
 
@@ -39,15 +42,37 @@ public final class PortalFollow {
     public static void tick(MinecraftServer server) {
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {
             ServerLevel level = (ServerLevel) player.level();
+            // Qua cổng thoát End lần đầu: game rút người chơi khỏi End để chiếu phần kết, tới khi bấm qua mới đưa về
+            // Overworld. Trong lúc đó chunk ở End không còn ai nên bị dỡ, com bị lưu xuống đĩa và không theo được nữa.
+            // Vì vậy đưa com về trước, đúng chỗ người chơi sẽ hồi sinh (cách cổng thoát End của game tính cho người chơi).
+            if (player.isRemoved() && !player.isDeadOrDying() && level.dimension() == Level.END) {
+                if (CREDITS_HANDLED.add(player.getUUID())) {
+                    com.tranquoc.soulfellow.Soulfellow.LOGGER.info("[Portal] Owner left the End for the credits: owner={}, pos={}, nearPortal={}",
+                            player.getUUID(), player.blockPosition().toShortString(), nearPortal(level, player.blockPosition()));
+                }
+                if (CREDITS_HANDLED.contains(player.getUUID()) && nearPortal(level, player.blockPosition())
+                        && !CREDITS_SENT.contains(player.getUUID()) && CREDITS_SENT.add(player.getUUID())) {
+                    TeleportTransition home = player.findRespawnPositionAndUseSpawnBlock(false, TeleportTransition.DO_NOTHING);
+                    if (home != null) {
+                        sendCompanions(server, player, level, player.position(), home.newLevel(), home.position(), player.getYRot());
+                    }
+                }
+                continue;
+            }
+            CREDITS_HANDLED.remove(player.getUUID());
+            CREDITS_SENT.remove(player.getUUID());
             Seen before = LAST.get(player.getUUID());
             if (before != null && before.dimension() != level.dimension() && before.nearPortal() && before.alive()) {
                 bringCompanions(server, player, before);
             }
+            // "Còn sống" theo máu, không theo isAlive(): qua cổng thoát End lần đầu, game rút người chơi khỏi thế giới
+            // để chiếu phần kết (isAlive() = false) rồi mới đưa về Overworld - đó vẫn là đi qua cổng, không phải chết.
             LAST.put(player.getUUID(), new Seen(level.dimension(), player.position(),
-                    nearPortal(level, player.blockPosition()), player.isAlive() && !player.isDeadOrDying()));
+                    nearPortal(level, player.blockPosition()), !player.isDeadOrDying()));
         }
         if (server.getTickCount() % 1200 == 0) {
             LAST.keySet().removeIf(id -> server.getPlayerList().getPlayer(id) == null);
+            CREDITS_HANDLED.removeIf(id -> server.getPlayerList().getPlayer(id) == null);
         }
     }
 
@@ -71,10 +96,15 @@ public final class PortalFollow {
 
     private static void bringCompanions(MinecraftServer server, ServerPlayer player, Seen before) {
         ServerLevel origin = server.getLevel(before.dimension());
-        ServerLevel destination = (ServerLevel) player.level();
         if (origin == null) {
             return;
         }
+        sendCompanions(server, player, origin, before.pos(), (ServerLevel) player.level(), player.position(), player.getYRot());
+    }
+
+    // Đưa mọi com của chủ đang ở `origin`, gần `from`, sang `destination` quanh `arrival`.
+    private static void sendCompanions(MinecraftServer server, ServerPlayer player, ServerLevel origin, Vec3 from,
+                                       ServerLevel destination, Vec3 arrival, float yRot) {
         CompanionRegistry registry = CompanionRegistry.get(server);
         int index = 0;
         for (CompanionRecord record : registry.allRecords()) {
@@ -82,24 +112,24 @@ public final class PortalFollow {
                 continue;
             }
             SoulfellowEntity companion = registry.findLoaded(server, record.companionId());
-            if (companion == null || companion.level() != origin || !shouldFollow(companion, before.pos())) {
+            if (companion == null || companion.level() != origin || !shouldFollow(companion, from)) {
                 continue;
             }
             if (companion.isPassenger()) {
                 companion.stopRiding(); // đang ngồi Đệm / ngồi xe: đứng dậy rồi đi theo
             }
             // Xuất hiện quanh chủ, mỗi com lệch một chút cho khỏi chồng lên nhau.
-            double angle = Math.toRadians(player.getYRot() + 180.0 + index * 40.0);
-            Vec3 spot = player.position().add(-Math.sin(angle) * 1.2, 0.0, Math.cos(angle) * 1.2);
+            double angle = Math.toRadians(yRot + 180.0 + index * 40.0);
+            Vec3 spot = arrival.add(-Math.sin(angle) * 1.2, 0.0, Math.cos(angle) * 1.2);
             if (!destination.noCollision(companion, companion.getDimensions(companion.getPose()).makeBoundingBox(spot))) {
-                spot = player.position();
+                spot = arrival;
             }
             companion.getNavigation().stop();
             var arrived = companion.teleport(new TeleportTransition(destination, spot, Vec3.ZERO,
-                    player.getYRot(), 0.0F, TeleportTransition.PLACE_PORTAL_TICKET));
+                    yRot, 0.0F, TeleportTransition.PLACE_PORTAL_TICKET));
             com.tranquoc.soulfellow.Soulfellow.LOGGER.info(
                     "[Portal] Companion followed through portal: companion={}, from={}, to={}, ok={}",
-                    record.companionId(), before.dimension().identifier(), destination.dimension().identifier(), arrived != null);
+                    record.companionId(), origin.dimension().identifier(), destination.dimension().identifier(), arrived != null);
             index++;
         }
     }

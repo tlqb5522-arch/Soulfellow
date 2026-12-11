@@ -80,6 +80,12 @@ public class CompanionRegistry extends SavedData {
         }
 
         liveEntities.put(id, entity.getUUID());
+        if (record.dimension() != entity.level().dimension()) {
+            // Cổng Beta 1: com xuất hiện ở chiều không gian khác với lần cuối sổ ghi nhận.
+            Soulfellow.LOGGER.info("[Portal] Companion now in another dimension: companion={}, from={} {}, to={} {}",
+                    id, record.dimension().identifier(), record.lastPos().toShortString(),
+                    entity.level().dimension().identifier(), entity.blockPosition().toShortString());
+        }
         record.updateFrom(entity, state);
         this.setDirty();
         return true;
@@ -93,6 +99,10 @@ public class CompanionRegistry extends SavedData {
             return; // bản cũ / bản trùng đã bị xóa, không đụng vào sổ
         }
         liveEntities.remove(id);
+        // Cổng Beta 1: ghi lý do com rời thế giới (đổi chiều qua cổng, unload chunk, chết, bị xóa).
+        Soulfellow.LOGGER.info("[Portal] Companion left level: companion={}, level={}, pos={}, reason={}, health={}",
+                id, entity.level().dimension().identifier(), entity.blockPosition().toShortString(),
+                entity.getRemovalReason(), entity.getHealth());
         CompanionRecord record = records.get(id);
         if (record != null) {
             RecordState state = entity.isAlive() ? RecordState.UNLOADED : RecordState.DEAD;
