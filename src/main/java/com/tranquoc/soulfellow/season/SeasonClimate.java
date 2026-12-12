@@ -7,7 +7,6 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.IceBlock;
 import net.minecraft.world.level.block.SnowLayerBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import org.jspecify.annotations.Nullable;
@@ -60,14 +59,14 @@ public final class SeasonClimate {
 
     // ---------- Nhiệt độ ----------
 
-    // Cộng vào nhiệt độ quần xã. Mưa thành tuyết dưới 0,15: Đồng bằng (0,8) mùa Đông còn 0,0 nên có tuyết; Sa mạc,
-    // Xavan (2,0) vẫn nóng; Rừng rậm (0,95) vừa chớm, vẫn mưa.
+    // Cộng vào nhiệt độ quần xã. Mưa thành tuyết dưới 0,15: Đồng bằng (0,8) mùa Đông còn 0,05 nên có tuyết; Sa mạc,
+    // Xavan (2,0) vẫn nóng; Rừng rậm (0,95) còn 0,2: vẫn mưa (cả trên ngọn cây cao), không lấm tấm tuyết.
     public static float temperatureOffset(Season season) {
         return switch (season) {
             case SPRING -> 0.0F;
             case SUMMER -> 0.2F;
             case AUTUMN -> -0.2F;
-            case WINTER -> -0.8F;
+            case WINTER -> -0.75F;
         };
     }
 
@@ -107,7 +106,7 @@ public final class SeasonClimate {
                     : Blocks.AIR.defaultBlockState());
         }
         if (level.getBlockState(below).is(Blocks.ICE)) {
-            level.setBlockAndUpdate(below, IceBlock.meltsInto());
+            level.setBlockAndUpdate(below, Blocks.WATER.defaultBlockState()); // như IceBlock tan (26.4 đổi meltsInto thành hàm thường)
         }
     }
 

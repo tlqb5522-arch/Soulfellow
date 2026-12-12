@@ -166,14 +166,16 @@ public final class SeasonTint {
         return kind == Kind.SPRUCE ? base : SeasonClimate.mix(base, DULL, 0.35F);
     }
 
-    // Chỗ này mùa này lạnh đủ để có tuyết không (theo nhiệt độ đã tính mùa).
+    // Chỗ này mùa này lạnh đủ để có tuyết không (theo nhiệt độ đã tính mùa). Xét ở mực nước biển chứ không ở đúng độ
+    // cao của khối lá: game lạnh dần theo độ cao, xét từng khối thì cùng một cây ngọn trắng gốc xanh, lốm đốm.
     private static boolean snowy(BlockPos pos) {
         ClientLevel level = Minecraft.getInstance().level;
         if (level == null) {
             return false;
         }
         Biome biome = level.getBiome(pos).value();
-        return biome.hasPrecipitation() && biome.coldEnoughToSnow(pos, level.getSeaLevel());
+        int sea = level.getSeaLevel();
+        return biome.hasPrecipitation() && biome.coldEnoughToSnow(new BlockPos(pos.getX(), sea, pos.getZ()), sea);
     }
 
     private static boolean isDappled(BlockPos pos) {
