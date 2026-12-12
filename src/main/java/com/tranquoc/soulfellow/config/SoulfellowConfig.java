@@ -28,6 +28,7 @@ public final class SoulfellowConfig {
     public Movement movement = new Movement();
     public Base base = new Base();
     public Talk talk = new Talk();
+    public Seasons seasons = new Seasons();
 
     // Hảo cảm và bậc vòng.
     public static final class Bond {
@@ -91,6 +92,14 @@ public final class SoulfellowConfig {
         public int torchesToCollect = 4;
         // Chỗ dưới mái / trong hang có ánh đuốc, lửa từ mức này trở xuống thì com cắm Đuốc lên vách (0–15).
         public int torchLightLevel = 7;
+        // Lò nung nhanh gấp chừng này so với vanilla, chỉ ở Lò nung, Lò luyện kim, Lò hun khói (1 = như vanilla).
+        // Thời gian nung chia theo công thức nên đồ của mod khác cũng nhanh theo, Lò nung vẫn chậm bằng nửa hai lò kia.
+        // Lò bạn đồng hành dùng (lò đặt lúc làm việc, mẻ bạn ấy bỏ vào khối nghề) theo companionSmeltSpeed, mọi lò khác
+        // theo playerSmeltSpeed. Nhiên liệu mỗi món vẫn như vanilla (1 Than nung 8 món).
+        public double companionSmeltSpeed = 100.0;
+        public double playerSmeltSpeed = 50.0;
+        // Thấy quặng quý (Vàng, Đá đỏ, Lưu ly, Kim cương, Ngọc lục bảo) là đào mang về, dù không cần cho đồ của mình.
+        public boolean mineValuableOres = true;
     }
 
     // Chòi trú đêm (chưa có giường): chòi 3x3 bằng Đá cuội / Đất, Lửa trại, đào bậc thang tìm quặng.
@@ -135,6 +144,16 @@ public final class SoulfellowConfig {
         public int clutchTier = 4;
         // Chỉ chống rơi khi đoán sẽ mất từ chừng này máu trở lên (2 = 1 tim), hoặc khi cú rơi đủ chết.
         public int clutchMinDamage = 4;
+    }
+
+    // Mùa: cảnh vật và thời tiết đổi theo mùa (lịch mùa vụ vẫn chạy dù tắt các mục này).
+    public static final class Seasons {
+        // Màu cỏ, lá đổi theo mùa (Xuân xanh non, Thu vàng cam, Đông xỉn). Chỉ phía người chơi (client).
+        public boolean colors = true;
+        // Nhiệt độ đổi theo mùa: mùa Đông vùng ôn đới có tuyết, nước đóng băng; sang mùa ấm tuyết băng đó tan dần.
+        public boolean winterSnow = true;
+        // Mưa nắng theo mùa: Xuân mưa nhiều, Hạ nắng dài hay có giông, Đông ít giông.
+        public boolean weather = true;
     }
 
     // Trò chuyện: com tự lên tiếng (tầng 1) và chat tự do qua OpenAI (tầng 2, tắt sẵn).
@@ -234,6 +253,13 @@ public final class SoulfellowConfig {
         }
         if (talk.ai == null) {
             talk.ai = new Ai();
+        }
+        if (seasons == null) {
+            seasons = new Seasons();
+        }
+        if (work != null) {
+            work.companionSmeltSpeed = Math.max(1.0, Math.min(200.0, work.companionSmeltSpeed));
+            work.playerSmeltSpeed = Math.max(1.0, Math.min(200.0, work.playerSmeltSpeed));
         }
         talk.idleMinutes = clamp(talk.idleMinutes, 0, 120);
         talk.minGapSeconds = clamp(talk.minGapSeconds, 0, 3600);

@@ -98,7 +98,11 @@ public class CompanionStoreGoal extends Goal {
                 || stack.is(Items.COPPER_INGOT) || stack.is(Items.GOLD_INGOT) || stack.is(Items.COAL) || stack.is(Items.CHARCOAL)
                 || stack.is(Items.DIAMOND) || stack.is(Items.EMERALD) || stack.is(Items.LAPIS_LAZULI) || stack.is(Items.REDSTONE)
                 || stack.is(Items.QUARTZ) || stack.is(Items.IRON_NUGGET) || stack.is(Items.GOLD_NUGGET)
-                || stack.is(Items.NETHERITE_SCRAP) || stack.is(Items.AMETHYST_SHARD)) {
+                || stack.is(Items.NETHERITE_SCRAP) || stack.is(Items.AMETHYST_SHARD)
+                || com.tranquoc.soulfellow.entity.CompanionProgression.COPPER_BLOCK.test(stack) || stack.is(Items.IRON_BLOCK) || stack.is(Items.GOLD_BLOCK)
+                || stack.is(Items.RAW_COPPER_BLOCK) || stack.is(Items.RAW_IRON_BLOCK) || stack.is(Items.RAW_GOLD_BLOCK)
+                || stack.is(Items.COAL_BLOCK) || stack.is(Items.REDSTONE_BLOCK) || stack.is(Items.LAPIS_BLOCK)
+                || stack.is(Items.DIAMOND_BLOCK) || stack.is(Items.EMERALD_BLOCK)) {
             return Category.ORE;
         }
         if (CompanionPickup.isFillerBlock(stack)) {

@@ -54,6 +54,8 @@ public final class CompanionTalk {
     private int thunder = -1;
     private int dark = -1;
     private Season season;
+    private int frostCheck;
+    private String frostWarned = ""; // "năm/mùa/loại" đã nhắc
     private int greetIn = -1; // số lần kiểm tra (giây) nữa thì chào lần đầu
 
     public static void register() {
@@ -218,6 +220,45 @@ public final class CompanionTalk {
             event(companion, Topic.SEASON, SeasonAnnouncer.seasonName(now));
         }
         season = now;
+        tickFarmFrost(companion, level, now);
+    }
+
+    // Ruộng của mình: cuối Thu nhắc nước ruộng ngoài trời sắp đóng băng; vào Đông thấy đã đóng băng thì báo.
+    // Mỗi loại nhắc một lần mỗi mùa. (Tự làm mái che / cắm đèn thì để gộp vào phần xây theo bản vẽ.)
+    private void tickFarmFrost(SoulfellowEntity companion, ServerLevel level, Season now) {
+        if (++frostCheck < 30 || companion.getFarmPlots().isEmpty()
+                || !com.tranquoc.soulfellow.season.SeasonClimate.snowEnabled()) {
+            return;
+        }
+        frostCheck = 0;
+        boolean autumnEnd = now == Season.AUTUMN
+                && SeasonManager.dayOfSeason(level) > SeasonManager.DAYS_PER_SEASON - 3;
+        if (!autumnEnd && now != Season.WINTER) {
+            return;
+        }
+        var worst = com.tranquoc.soulfellow.season.SeasonClimate.Frost.NONE;
+        for (BlockPos center : companion.getFarmPlots()) {
+            if (!level.isLoaded(center)) {
+                continue;
+            }
+            var frost = com.tranquoc.soulfellow.season.SeasonClimate.farmFrost(level, center,
+                    com.tranquoc.soulfellow.ai.FarmPlots.HALF_X, com.tranquoc.soulfellow.ai.FarmPlots.HALF_Z,
+                    com.tranquoc.soulfellow.ai.FarmPlots.MAX_DY);
+            if (frost.ordinal() > worst.ordinal()) {
+                worst = frost;
+            }
+        }
+        String kind = worst == com.tranquoc.soulfellow.season.SeasonClimate.Frost.FROZEN ? "frozen"
+                : worst == com.tranquoc.soulfellow.season.SeasonClimate.Frost.AT_RISK && autumnEnd ? "soon" : null;
+        if (kind == null) {
+            return;
+        }
+        String key = SeasonManager.year(level) + "/" + now + "/" + kind;
+        if (key.equals(frostWarned)) {
+            return;
+        }
+        frostWarned = key;
+        companion.tellOwner(Component.translatable("soulfellow.farm.frost." + kind));
     }
 
     private void tickBiome(SoulfellowEntity companion, ServerLevel level, Player owner) {

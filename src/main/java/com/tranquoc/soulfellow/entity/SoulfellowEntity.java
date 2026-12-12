@@ -696,6 +696,12 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
             syncHudData();
             if (ownerUuid != null && this.isAlive() && this.level() instanceof ServerLevel talkLevel) {
                 talk.tick(this, talkLevel); // trò chuyện tầng 1: tự lên tiếng khi có chuyện, nói vu vơ
+                if (this.tickCount % 20 == 0) {
+                    // Lò mình đang dùng nung nhanh hơn người chơi (config work.companionSmeltSpeed).
+                    if (getWorkFurnace() != null) {
+                        com.tranquoc.soulfellow.ai.CompanionSmelting.mark(talkLevel, getWorkFurnace());
+                    }
+                }
             }
             controller.tick();
             shieldControl.tick();
@@ -1521,8 +1527,14 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
         return workMode == WorkMode.WORK && (stack.is(ItemTags.LOGS) || stack.is(ItemTags.PLANKS)
                 || stack.is(Items.STICK) || stack.is(ItemTags.STONE_TOOL_MATERIALS)
                 || stack.is(ItemTags.STONE_CRAFTING_MATERIALS) || stack.is(Items.CRAFTING_TABLE)
-                || stack.is(Items.FURNACE) || stack.is(ItemTags.COALS) || stack.is(Items.RAW_COPPER)
+                || stack.is(Items.FURNACE) || stack.is(Items.BLAST_FURNACE) || stack.is(Items.SMOOTH_STONE)
+                || stack.is(Items.STONE) || stack.is(ItemTags.COALS) || stack.is(Items.RAW_COPPER)
                 || stack.is(Items.RAW_IRON) || stack.is(Items.COPPER_INGOT) || stack.is(Items.IRON_INGOT)
+                // quặng, thỏi ép thành khối cho đỡ chật túi
+                || com.tranquoc.soulfellow.entity.CompanionProgression.COPPER_BLOCK.test(stack) || stack.is(Items.IRON_BLOCK) || stack.is(Items.RAW_COPPER_BLOCK)
+                || stack.is(Items.RAW_IRON_BLOCK) || stack.is(Items.RAW_GOLD_BLOCK) || stack.is(Items.GOLD_BLOCK)
+                || stack.is(Items.GOLD_INGOT) || stack.is(Items.COAL_BLOCK) || stack.is(Items.REDSTONE_BLOCK)
+                || stack.is(Items.LAPIS_BLOCK) || stack.is(Items.DIAMOND_BLOCK) || stack.is(Items.EMERALD_BLOCK)
                 || stack.is(ItemTags.SAPLINGS) // Chồi cây: làm nhiên liệu (không trồng lại)
                 || stack.is(Items.TORCH) || stack.is(Items.CAMPFIRE)
                 // quặng quý gặp lúc đào bậc thang: giữ cho chủ (lấy trong túi)

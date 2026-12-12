@@ -121,10 +121,14 @@ public class CompanionJobGoal extends Goal {
         }
     }
 
+    // Khối nghề của com khác, hoặc lò com nào đó đặt tạm lúc làm việc (Lò luyện kim mang theo) thì không nhận.
     private static boolean claimedByOther(SoulfellowEntity companion, ServerLevel level, BlockPos pos) {
+        if (pos.equals(companion.getWorkFurnace())) {
+            return true;
+        }
         for (SoulfellowEntity other : level.getEntitiesOfClass(SoulfellowEntity.class, companion.getBoundingBox().inflate(64.0),
                 o -> o != companion)) {
-            if (pos.equals(other.getJobSite())) {
+            if (pos.equals(other.getJobSite()) || pos.equals(other.getWorkFurnace())) {
                 return true;
             }
         }
@@ -335,6 +339,7 @@ public class CompanionJobGoal extends Goal {
                 amount = Math.min(amount, CompanionProgression.fuelHalves(furnace.getItem(1)) / 2); // đủ nhiên liệu tới đâu bỏ tới đó
                 if (amount > 0 && CompanionCrafting.take(companion.getBag(), s -> s.is(item), amount)) {
                     furnace.setItem(0, new ItemStack(item, amount));
+                    com.tranquoc.soulfellow.ai.CompanionSmelting.markBatch(level, site, item); // mẻ này nung nhanh
                 }
             }
         }
@@ -436,6 +441,7 @@ public class CompanionJobGoal extends Goal {
                             int height, int iron) {}
 
     private ArmorJob armorWanted(ServerLevel level) {
+        com.tranquoc.soulfellow.entity.CompanionProgression.unpack(companion, level, Items.IRON_INGOT, 8); // Khối sắt → thỏi
         int iron = count(s -> s.is(Items.IRON_INGOT));
         for (SoulfellowEntity mate : level.getEntitiesOfClass(SoulfellowEntity.class, companion.getBoundingBox().inflate(24.0),
                 m -> m.getOwnerUuid() != null && m.getOwnerUuid().equals(companion.getOwnerUuid()))) {

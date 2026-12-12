@@ -8,7 +8,10 @@
     "ExperienceOrbAccessor",
     "BlockStateBaseMixin",
     "BundleContentsMixin",
-    "EnderDragonCompanionDamageMixin"
+    "EnderDragonCompanionDamageMixin",
+    "AbstractFurnaceBlockEntityMixin",
+    "BiomeSeasonMixin",
+    "ServerLevelSeasonMixin"
   ],
   "injectors": {
     "defaultRequire": 1

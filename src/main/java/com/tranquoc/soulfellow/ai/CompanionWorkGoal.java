@@ -127,6 +127,13 @@ public class CompanionWorkGoal extends Goal {
                 job = clearIfHome(level);
                 target = job == Job.NONE ? null : find(level, job);
             }
+            // Thiếu gỗ cho đủ mẻ mà quanh đây không có cây (trong hang): còn chút nhiên liệu thì cứ nung phần đó trước.
+            if (target == null && job == Job.WOOD && CompanionProgression.canSmeltNow(companion)
+                    && CompanionProgression.placeFurnace(companion, level)) {
+                announceSmelting(level);
+                job = Job.NONE;
+            }
+            askForNeed(level, target == null ? job : Job.NONE);
         } else {
             job = CompanionProgression.furnaceNeedsService(companion) ? Job.FURNACE : Job.NONE;
             target = job == Job.NONE ? null : find(level, job);
@@ -422,6 +429,7 @@ public class CompanionWorkGoal extends Goal {
     }
 
     private void craftAll(ServerLevel level) {
+        CompanionProgression.packIngots(companion, level); // thỏi dư ép thành khối, thiếu thì tách ra (không báo)
         for (int i = 0; i < 8; i++) {
             ItemStack made = CompanionProgression.craftNext(companion, level);
             if (made.isEmpty()) {
@@ -481,16 +489,68 @@ public class CompanionWorkGoal extends Goal {
         }
         for (int i = 0; i < 3; i++) {
             Job next = CompanionProgression.nextJob(companion);
+            if (next == Job.NONE && companion.getActiveRole() != CompanionRole.BUILDER && cfg().mineValuableOres) {
+                Player owner = companion.getOwnerPlayer();
+                if (owner != null && findOre(level, owner) != null) {
+                    return Job.ORE; // hết việc làm đồ mà thấy quặng (quý) trong tầm mắt: đi đào
+                }
+            }
             if (next != Job.SMELT) {
                 return roleFilter(next);
             }
             if (!CompanionProgression.placeFurnace(companion, level)) {
                 return Job.NONE; // quanh đây không có chỗ đặt lò: chờ lần sau
             }
-            companion.tellOwner(Component.translatable("soulfellow.work.smelting"));
+            announceSmelting(level);
         }
         return Job.NONE;
     }
+
+    // Báo chủ lúc đặt lò, nhưng không lặp mỗi mẻ: cùng loại lò thì 5 phút mới nói lại một lần.
+    private long lastSmeltNotice = -100000L;
+    private boolean lastNoticeBlast;
+
+    private void announceSmelting(ServerLevel level) {
+        net.minecraft.world.level.block.entity.AbstractFurnaceBlockEntity placed = CompanionProgression.placedFurnace(companion);
+        boolean blast = placed != null && placed.getBlockState().is(net.minecraft.world.level.block.Blocks.BLAST_FURNACE);
+        long now = level.getGameTime();
+        if (blast == lastNoticeBlast && now - lastSmeltNotice < SMELT_NOTICE_TICKS) {
+            return;
+        }
+        lastSmeltNotice = now;
+        lastNoticeBlast = blast;
+        companion.tellOwner(Component.translatable(blast ? "soulfellow.work.smelting_blast" : "soulfellow.work.smelting"));
+    }
+
+    private static final int SMELT_NOTICE_TICKS = 6000;
+
+    // Thiếu món gì mà quanh đây không có (không cây, không đá, không thấy quặng, hết nhiên liệu): thiếu liền
+    // 1 phút thì xin chủ; cùng một món thì 10 phút mới xin lại.
+    private String needKey;
+    private long needSince;
+    private final java.util.Map<String, Long> lastAsk = new java.util.HashMap<>();
+
+    private void askForNeed(ServerLevel level, Job blocked) {
+        CompanionProgression.Need need = CompanionProgression.missing(companion, blocked);
+        long now = level.getGameTime();
+        if (need == null) {
+            needKey = null;
+            return;
+        }
+        if (!need.key().equals(needKey)) {
+            needKey = need.key();
+            needSince = now;
+            return;
+        }
+        if (now - needSince < NEED_WAIT_TICKS || now - lastAsk.getOrDefault(needKey, -100000L) < NEED_ASK_TICKS) {
+            return;
+        }
+        lastAsk.put(needKey, now);
+        companion.tellOwner(Component.translatable("soulfellow.work.need_" + needKey, need.amount()));
+    }
+
+    private static final int NEED_WAIT_TICKS = 1200;
+    private static final int NEED_ASK_TICKS = 12000;
 
     // Thợ xây (khi có từ 2 com): làm đồ gỗ, đồ đá như mọi com, nhưng không đi tìm quặng; thay vào đó gom Đá cuội
     // để dựng chòi (đào đá tự nhiên lộ ra, việc STONE) tới roles.builderBlockStock khối. Thợ mỏ làm như com đơn lẻ.
@@ -590,7 +650,8 @@ public class CompanionWorkGoal extends Goal {
         boolean copper = pick >= 2 && CompanionProgression.wantsCopper(companion); // Đồng, Sắt cần cuốc đá trở lên
         boolean iron = pick >= 2 && CompanionProgression.wantsIron(companion);
         boolean coal = pick >= 1 && CompanionProgression.wantsCoal(companion);
-        if (!copper && !iron && !coal) {
+        boolean valuable = pick >= 1 && cfg().mineValuableOres; // Vàng, Đá đỏ, Lưu ly, Kim cương, Ngọc lục bảo: thấy là đào
+        if (!copper && !iron && !coal && !valuable) {
             return null;
         }
         BlockPos from = companion.blockPosition();
@@ -601,14 +662,15 @@ public class CompanionWorkGoal extends Goal {
         for (BlockPos pos : BlockPos.betweenClosed(from.offset(-ORE_SIGHT, -6, -ORE_SIGHT), from.offset(ORE_SIGHT, 6, ORE_SIGHT))) {
             BlockState state = level.getBlockState(pos);
             boolean wanted = copper && state.is(BlockTags.COPPER_ORES) || iron && state.is(BlockTags.IRON_ORES)
-                    || coal && state.is(COAL_ORES);
+                    || coal && state.is(COAL_ORES)
+                    || valuable && VALUABLE_ORE.test(state) && CompanionProgression.canHarvest(companion, state);
             if (!wanted || unreachable.contains(pos)
                     || owner.distanceToSqr(Vec3.atCenterOf(pos)) > ownerRange * ownerRange) {
                 continue;
             }
-            // Đồng xếp trước (đang cần làm đồ), rồi Sắt, rồi Than.
-            double score = eye.distanceToSqr(Vec3.atCenterOf(pos))
-                    + (state.is(BlockTags.COPPER_ORES) ? 0.0 : state.is(BlockTags.IRON_ORES) ? 25.0 : 50.0);
+            // Quặng quý trước, rồi Đồng (đang cần làm đồ), Sắt, Than.
+            double score = eye.distanceToSqr(Vec3.atCenterOf(pos)) + (VALUABLE_ORE.test(state) ? -25.0
+                    : state.is(BlockTags.COPPER_ORES) ? 0.0 : state.is(BlockTags.IRON_ORES) ? 25.0 : 50.0);
             if (score >= bestScore || !isMineable(level, pos, state, owner, ORE) || inShelter(pos)
                     || !sees(level, eye, pos) || !BlockBreaking.mayBreak(companion, level, pos, state)) {
                 continue;
@@ -724,8 +786,13 @@ public class CompanionWorkGoal extends Goal {
 
     private static final TagKey<Block> COAL_ORES = BlockItemTags.COAL_ORES.block();
     private static final java.util.function.Predicate<BlockState> NATURAL_STONE = s -> s.is(BlockTags.BASE_STONE_OVERWORLD);
+    // Quặng quý: không cần cho đồ của bạn đồng hành, nhưng thấy là đào mang về cho chủ (cần đúng cuốc, vd. Kim cương
+    // phải cuốc sắt).
+    private static final java.util.function.Predicate<BlockState> VALUABLE_ORE = s -> s.is(BlockItemTags.GOLD_ORES.block())
+            || s.is(BlockItemTags.REDSTONE_ORES.block()) || s.is(BlockItemTags.LAPIS_ORES.block())
+            || s.is(BlockItemTags.DIAMOND_ORES.block()) || s.is(BlockItemTags.EMERALD_ORES.block());
     private static final java.util.function.Predicate<BlockState> ORE = s -> s.is(BlockTags.COPPER_ORES)
-            || s.is(BlockTags.IRON_ORES) || s.is(COAL_ORES);
+            || s.is(BlockTags.IRON_ORES) || s.is(COAL_ORES) || VALUABLE_ORE.test(s);
 
     public static boolean isMineable(Level level, BlockPos pos, BlockState state, Player owner) {
         return isMineable(level, pos, state, owner, NATURAL_STONE);

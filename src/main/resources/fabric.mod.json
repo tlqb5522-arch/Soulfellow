@@ -38,6 +38,7 @@
 	},
 	"suggests": {
 		"swiftvein": "*",
+		"swifttimber": "*",
 		"bettercombat": "*"
 	}
 }

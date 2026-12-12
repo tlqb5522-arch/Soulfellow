@@ -49,6 +49,10 @@ public final class CompanionProgression {
     public static final int COAL_STOCK = 16;
     public static final int TORCH_STOCK = 32;    // có Than / Than củi là làm Đuốc tới chừng này
     private static final int SMELT_BATCH = 16;   // mỗi lần nung tối đa chừng này quặng (đỡ tốn nhiên liệu Ván)
+    // Lò luyện kim (chỉ nung quặng, vanilla nhanh gấp đôi Lò nung): 5 Thỏi sắt + Lò nung + 3 Đá nhẵn. Có Sắt là ưu tiên làm.
+    public static final int BLAST_IRON = 5;
+    public static final int BLAST_SMOOTH_STONE = 3;
+    public static final Predicate<ItemStack> SMOOTH_STONE = s -> s.is(Items.SMOOTH_STONE);
 
     private static final BlockState LOG = Blocks.OAK_LOG.defaultBlockState();
     private static final BlockState STONE_BLOCK = Blocks.STONE.defaultBlockState();
@@ -59,11 +63,16 @@ public final class CompanionProgression {
     public static final Predicate<ItemStack> STONE = s -> s.is(ItemTags.STONE_TOOL_MATERIALS);
     public static final Predicate<ItemStack> FURNACE_STONE = s -> s.is(ItemTags.STONE_CRAFTING_MATERIALS);
     public static final Predicate<ItemStack> COPPER = s -> s.is(Items.COPPER_INGOT);
+    // Khối đồng: trong 26.3 hằng Khối đồng của Items là cả bộ các mức gỉ (WeatheringCopperCollection), nên so theo id.
+    private static final net.minecraft.resources.ResourceKey<Item> COPPER_BLOCK_KEY = net.minecraft.resources.ResourceKey.create(
+            net.minecraft.core.registries.Registries.ITEM, net.minecraft.resources.Identifier.withDefaultNamespace("copper_block"));
+    public static final Predicate<ItemStack> COPPER_BLOCK = s -> s.is(COPPER_BLOCK_KEY);
     public static final Predicate<ItemStack> IRON = s -> s.is(Items.IRON_INGOT);
     public static final Predicate<ItemStack> COAL = s -> s.is(ItemTags.COALS);
     public static final Predicate<ItemStack> SAPLING = s -> s.is(ItemTags.SAPLINGS);
+    public static final int FUEL_ASK_ORE = 8;        // còn từ chừng này quặng thô mà hết nhiên liệu thì xin chủ
     public static final int SAPLINGS_FOR_FUEL = 8;   // có từ chừng này Chồi cây thì mới đem đốt
-    public static final Predicate<ItemStack> RAW_ORE = s -> s.is(Items.RAW_COPPER) || s.is(Items.RAW_IRON);
+    public static final Predicate<ItemStack> RAW_ORE = s -> s.is(Items.RAW_COPPER) || s.is(Items.RAW_IRON) || s.is(Items.RAW_GOLD);
 
     private static final EquipmentSlot[] ARMOR = {EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.HEAD, EquipmentSlot.FEET};
 
@@ -94,6 +103,16 @@ public final class CompanionProgression {
             }
         }
         return best;
+    }
+
+    // Có cuốc đào được khối này ra đồ không (vd. Quặng kim cương cần cuốc sắt trở lên).
+    public static boolean canHarvest(SoulfellowEntity companion, BlockState state) {
+        for (ItemStack stack : allItems(companion)) {
+            if (stack.is(ItemTags.PICKAXES) && stack.isCorrectToolForDrops(state)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     // 0 = không có, 1 = chậm hơn rìu đá, 2 = rìu đá, 3 = bằng rìu đồng trở lên.
@@ -215,7 +234,46 @@ public final class CompanionProgression {
     }
 
     public static boolean hasFurnaceItem(SoulfellowEntity companion) {
-        return count(companion, s -> s.is(Items.FURNACE)) > 0;
+        return count(companion, s -> s.is(Items.FURNACE) || s.is(Items.BLAST_FURNACE)) > 0;
+    }
+
+    // ---------- Lò luyện kim ----------
+
+    public static boolean hasBlastFurnace(SoulfellowEntity companion) {
+        if (count(companion, s -> s.is(Items.BLAST_FURNACE)) > 0) {
+            return true;
+        }
+        AbstractFurnaceBlockEntity placed = placedFurnace(companion);
+        return placed != null && placed.getBlockState().is(Blocks.BLAST_FURNACE);
+    }
+
+    // Đã có Sắt (đủ 5 thỏi, tính cả quặng thô và đồ đang nung) mà chưa có Lò luyện kim: ưu tiên làm.
+    public static boolean wantsBlastFurnace(SoulfellowEntity companion) {
+        return stoneAgeDone(companion) && !hasBlastFurnace(companion) && ironStock(companion) >= BLAST_IRON;
+    }
+
+    // Sắt chừa lại cho Lò luyện kim (Xô, công cụ sắt, Kéo chờ sau).
+    public static int blastReserve(SoulfellowEntity companion) {
+        return wantsBlastFurnace(companion) ? BLAST_IRON : 0;
+    }
+
+    // Đá nhẵn còn thiếu cho Lò luyện kim (tính cả đang nung).
+    public static int smoothStoneShort(SoulfellowEntity companion) {
+        if (!wantsBlastFurnace(companion)) {
+            return 0;
+        }
+        return Math.max(0, BLAST_SMOOTH_STONE - count(companion, SMOOTH_STONE) - inFurnace(companion, Items.SMOOTH_STONE));
+    }
+
+    // Thứ đem nung để ra Đá nhẵn: Đá → Đá nhẵn, Đá cuội → Đá (nung hai lần). null nếu không cần / không có.
+    public static Item stoneToSmelt(SoulfellowEntity companion) {
+        if (smoothStoneShort(companion) <= 0) {
+            return null;
+        }
+        if (count(companion, s -> s.is(Items.STONE)) > 0) {
+            return Items.STONE;
+        }
+        return count(companion, s -> s.is(Items.COBBLESTONE)) > 0 ? Items.COBBLESTONE : null;
     }
 
     public static boolean hasFurnace(SoulfellowEntity companion) {
@@ -254,12 +312,14 @@ public final class CompanionProgression {
     // Đồng còn thiếu sau khi tính cả thỏi, quặng thô và đồ đang nung.
     public static int copperShort(SoulfellowEntity companion) {
         int have = count(companion, COPPER) + count(companion, s -> s.is(Items.RAW_COPPER))
+                + 9 * count(companion, s -> COPPER_BLOCK.test(s) || s.is(Items.RAW_COPPER_BLOCK))
                 + inFurnace(companion, Items.RAW_COPPER) + inFurnace(companion, Items.COPPER_INGOT);
         return Math.max(0, copperNeeded(companion) - have);
     }
 
     public static int ironStock(SoulfellowEntity companion) {
         return count(companion, IRON) + count(companion, s -> s.is(Items.RAW_IRON))
+                + 9 * count(companion, s -> s.is(Items.IRON_BLOCK) || s.is(Items.RAW_IRON_BLOCK))
                 + inFurnace(companion, Items.RAW_IRON) + inFurnace(companion, Items.IRON_INGOT);
     }
 
@@ -285,8 +345,53 @@ public final class CompanionProgression {
         return ironStock(companion) < IRON_STOCK;
     }
 
+    // Than để dành, cộng thêm đủ Than cho đống quặng thô đang mang (1 Than nung 8 món, tối đa thêm 1 chồng).
     public static boolean wantsCoal(SoulfellowEntity companion) {
-        return count(companion, COAL) < COAL_STOCK;
+        int forOre = Math.min(64, (count(companion, RAW_ORE) + 9 * rawBlocks(companion) + 7) / 8);
+        return count(companion, COAL) + 9 * count(companion, s -> s.is(Items.COAL_BLOCK)) < COAL_STOCK + forOre;
+    }
+
+    // Còn quặng thô mà hết sạch nhiên liệu (không Than, không gỗ dư, chưa đặt lò): xin chủ ít Than / gỗ.
+    public static boolean outOfFuel(SoulfellowEntity companion) {
+        return count(companion, RAW_ORE) >= FUEL_ASK_ORE && hasFurnaceItem(companion)
+                && companion.getWorkFurnace() == null && fuelCapacity(companion) < 1;
+    }
+
+    // Món còn thiếu để xin chủ (khóa lời nhắn + số lượng), khi việc đang làm không tìm thấy gì quanh đây.
+    public record Need(String key, int amount) {}
+
+    public static Need missing(SoulfellowEntity companion, Job blocked) {
+        if (outOfFuel(companion)) {
+            return new Need("fuel", count(companion, RAW_ORE));
+        }
+        if (blocked == Job.WOOD) {
+            int planks = planksForTools(companion) + planksForFuel(companion) - woodAvailable(companion);
+            return planks > 0 ? new Need("wood", (planks + 3) / 4) : null;
+        }
+        if (blocked == Job.STONE) {
+            int stone = stoneNeeded(companion) - count(companion, STONE);
+            return stone > 0 ? new Need("stone", stone) : null;
+        }
+        if (blocked == Job.ORE) {
+            if (copperShort(companion) > 0) {
+                return new Need("copper", copperShort(companion));
+            }
+            if (!hasShield(companion) && ironStock(companion) == 0) {
+                return new Need("iron", 1);
+            }
+            if (count(companion, COAL) == 0 && torchCount(companion) < TORCH_ASK) {
+                return new Need("coal", 4);
+            }
+        }
+        return null;
+    }
+
+    private static final int TORCH_ASK = 8;
+
+    // Còn quặng thô (hoặc đá cần nung) và có nhiên liệu cho ít nhất 1 món: nung được ngay, dù gỗ chưa đủ cả mẻ.
+    public static boolean canSmeltNow(SoulfellowEntity companion) {
+        return hasFurnaceItem(companion) && companion.getWorkFurnace() == null
+                && (count(companion, RAW_ORE) > 0 || stoneToSmelt(companion) != null) && fuelCapacity(companion) >= 1;
     }
 
     private static int sticksNeeded(SoulfellowEntity companion) {
@@ -330,6 +435,7 @@ public final class CompanionProgression {
         if (pickaxeLevel(companion) < 2) n += 3;
         if (axeLevel(companion) < 2) n += 3;
         if (!hasFurnace(companion)) n += 8;
+        n += smoothStoneShort(companion); // Đá cuội để nung ra Đá nhẵn cho Lò luyện kim
         return n;
     }
 
@@ -344,8 +450,7 @@ public final class CompanionProgression {
         if (pickaxeLevel(companion) >= 1 && count(companion, STONE) < stoneNeeded(companion)) {
             return Job.STONE;
         }
-        if (hasFurnaceItem(companion) && companion.getWorkFurnace() == null && count(companion, RAW_ORE) > 0
-                && fuelCapacity(companion) >= 1) {
+        if (canSmeltNow(companion)) {
             return Job.SMELT;
         }
         if (stoneAgeDone(companion) && (wantsCopper(companion) || wantsIron(companion) || wantsCoal(companion))) {
@@ -384,6 +489,9 @@ public final class CompanionProgression {
                 && !(made = craft(companion, level, "MMMM MMMM", 3, 3, FURNACE_STONE, null, s -> s.is(Items.FURNACE))).isEmpty()) {
             return made;
         }
+        if (!(made = craftBlastFurnace(companion, level)).isEmpty()) {
+            return made; // ưu tiên: Lò riêng cho quặng
+        }
         if (!hasGoodSword(companion)
                 && !(made = craft(companion, level, "MMS", 1, 3, COPPER, null, s -> s.is(ItemTags.SWORDS))).isEmpty()) {
             return made;
@@ -417,7 +525,7 @@ public final class CompanionProgression {
             return made;
         }
         // Beta 1: có Khiên rồi, dư 3 thỏi Sắt thì làm Xô (múc nước để dập lửa, chống rơi).
-        if (hasShield(companion) && !hasBucket(companion) && count(companion, IRON) >= 3
+        if (hasShield(companion) && !hasBucket(companion) && count(companion, IRON) >= 3 + blastReserve(companion)
                 && !(made = craft(companion, level, "M M M ", 3, 2, IRON, null, s -> s.is(Items.BUCKET))).isEmpty()) {
             return made;
         }
@@ -444,7 +552,7 @@ public final class CompanionProgression {
         int keep = (hasShield(companion) ? 0 : 1) + (hasBucket(companion) ? 0 : 3)
                 + (hasAtLeast(companion, ItemTags.PICKAXES, Items.IRON_PICKAXE) ? 0 : 3)
                 + (hasAtLeast(companion, ItemTags.SWORDS, Items.IRON_SWORD) ? 0 : 2)
-                + (hasAtLeast(companion, ItemTags.AXES, Items.IRON_AXE) ? 0 : 3);
+                + (hasAtLeast(companion, ItemTags.AXES, Items.IRON_AXE) ? 0 : 3) + blastReserve(companion);
         if (count(companion, IRON) < 2 + keep) {
             return ItemStack.EMPTY;
         }
@@ -476,7 +584,7 @@ public final class CompanionProgression {
     private static final Predicate<ItemStack> DIAMOND = st -> st.is(Items.DIAMOND);
 
     private static ItemStack craftToolUpgrades(SoulfellowEntity companion, ServerLevel level) {
-        int reserve = (hasShield(companion) ? 0 : 1) + (hasBucket(companion) ? 0 : 3);
+        int reserve = (hasShield(companion) ? 0 : 1) + (hasBucket(companion) ? 0 : 3) + blastReserve(companion);
         ItemStack made;
         Object[][] tiers = {
                 {IRON, Items.IRON_PICKAXE, Items.IRON_SWORD, Items.IRON_AXE, reserve},
@@ -604,12 +712,149 @@ public final class CompanionProgression {
             grid.add(cell);
         }
         ItemStack result = CompanionCrafting.result(level, w, h, grid);
-        if (result.isEmpty() || !expect.test(result)) {
+        if (result.isEmpty() || !expect.test(result) || !roomFor(companion, result, used)) {
             return ItemStack.EMPTY;
         }
         for (ItemStack u : used) {
             CompanionCrafting.take(bag, s -> ItemStack.isSameItemSameComponents(s, u), 1);
         }
+        CompanionCrafting.give(companion, result);
+        companion.swing(InteractionHand.MAIN_HAND, SwingAnimation.DEFAULT, false);
+        return result.copy();
+    }
+
+    // Túi còn chỗ cho món sắp làm không (tính cả ô sẽ trống ra khi lấy hết nguyên liệu). Túi đầy mà vẫn làm thì món đó
+    // rơi xuống đất, lần sau lại tưởng chưa có rồi làm tiếp (từng làm cả chục Khiên).
+    private static boolean roomFor(SoulfellowEntity companion, ItemStack result, List<ItemStack> used) {
+        SimpleContainer bag = companion.getBag();
+        if (bag.canAddItem(result)) {
+            return true;
+        }
+        for (ItemStack u : used) {
+            int total = CompanionCrafting.count(bag, s -> ItemStack.isSameItemSameComponents(s, u));
+            long taken = used.stream().filter(o -> ItemStack.isSameItemSameComponents(o, u)).count();
+            if (taken >= total) {
+                return true; // nguyên liệu này dùng hết: ô của nó trống ra
+            }
+        }
+        return false;
+    }
+
+    // ---------- Ép quặng, thỏi thành khối ----------
+
+    // Đồ nhiều ép thành khối cho đỡ chật túi (9 món → 1 khối; Hạt sắt / Hạt vàng → Thỏi), chừa lại `keep` món chưa ép;
+    // xuống dưới `low` món mà còn khối thì tách khối ra. Không báo chủ.
+    // Quặng thô (Đồng, Sắt, Vàng): chừa 1 chồng để nung, nung bớt còn dưới 16 thì tách Khối quặng thô ra nung tiếp.
+    // Than: chừa đủ làm Đuốc và nung đống quặng thô đang mang. Thỏi: chừa đủ cho đồ còn thiếu.
+    // Không ép đồ ép rồi không tách lại được (Thạch anh, Mảnh thạch anh tím).
+    private record Pack(Item small, Predicate<ItemStack> big, java.util.function.ToIntFunction<SoulfellowEntity> keep,
+                        java.util.function.ToIntFunction<SoulfellowEntity> low) {}
+
+    private static final java.util.function.ToIntFunction<SoulfellowEntity> NONE_KEPT = c -> 0;
+    private static final java.util.function.ToIntFunction<SoulfellowEntity> RAW_KEEP = c -> 64;
+    private static final java.util.function.ToIntFunction<SoulfellowEntity> RAW_LOW = c -> SMELT_BATCH;
+
+    private static final List<Pack> PACKS = List.of(
+            new Pack(Items.RAW_COPPER, st -> st.is(Items.RAW_COPPER_BLOCK), RAW_KEEP, RAW_LOW),
+            new Pack(Items.RAW_IRON, st -> st.is(Items.RAW_IRON_BLOCK), RAW_KEEP, RAW_LOW),
+            new Pack(Items.RAW_GOLD, st -> st.is(Items.RAW_GOLD_BLOCK), RAW_KEEP, RAW_LOW),
+            new Pack(Items.IRON_NUGGET, st -> st.is(Items.IRON_INGOT), NONE_KEPT, NONE_KEPT),
+            new Pack(Items.GOLD_NUGGET, st -> st.is(Items.GOLD_INGOT), NONE_KEPT, NONE_KEPT),
+            new Pack(Items.COPPER_INGOT, COPPER_BLOCK, c -> copperNeeded(c) + 3, c -> copperNeeded(c) + 3),
+            new Pack(Items.IRON_INGOT, st -> st.is(Items.IRON_BLOCK), CompanionProgression::ironToKeep, CompanionProgression::ironToKeep),
+            new Pack(Items.GOLD_INGOT, st -> st.is(Items.GOLD_BLOCK), NONE_KEPT, NONE_KEPT),
+            new Pack(Items.COAL, st -> st.is(Items.COAL_BLOCK), CompanionProgression::coalToKeep, CompanionProgression::coalToKeep),
+            new Pack(Items.REDSTONE, st -> st.is(Items.REDSTONE_BLOCK), NONE_KEPT, NONE_KEPT),
+            new Pack(Items.LAPIS_LAZULI, st -> st.is(Items.LAPIS_BLOCK), NONE_KEPT, NONE_KEPT),
+            new Pack(Items.DIAMOND, st -> st.is(Items.DIAMOND_BLOCK), CompanionProgression::diamondToKeep, CompanionProgression::diamondToKeep),
+            new Pack(Items.EMERALD, st -> st.is(Items.EMERALD_BLOCK), NONE_KEPT, NONE_KEPT));
+
+    public static boolean packIngots(SoulfellowEntity companion, ServerLevel level) {
+        boolean changed = false;
+        for (Pack pack : PACKS) {
+            Item small = pack.small();
+            Predicate<ItemStack> big = pack.big();
+            int have = count(companion, s -> s.is(small));
+            int low = pack.low().applyAsInt(companion);
+            if (have < low) {
+                changed |= unpack(companion, level, small, low);
+                continue;
+            }
+            int keep = pack.keep().applyAsInt(companion);
+            for (int i = 0; i < 8 && count(companion, s -> s.is(small)) - keep >= 9; i++) {
+                if (craft(companion, level, "MMMMMMMMM", 3, 3, s -> s.is(small), null, big).isEmpty()) {
+                    break;
+                }
+                changed = true;
+            }
+        }
+        return changed;
+    }
+
+    // Tách khối ra cho tới khi có ít nhất `need` món `small` (hoặc hết khối).
+    public static boolean unpack(SoulfellowEntity companion, ServerLevel level, Item small, int need) {
+        Predicate<ItemStack> big = null;
+        for (Pack pack : PACKS) {
+            if (pack.small() == small) {
+                big = pack.big();
+            }
+        }
+        if (big == null) {
+            return false;
+        }
+        final Predicate<ItemStack> from = big;
+        boolean changed = false;
+        while (count(companion, s -> s.is(small)) < need && count(companion, from) > 0) {
+            if (craft(companion, level, "M", 1, 1, from, null, s -> s.is(small)).isEmpty()) {
+                break;
+            }
+            changed = true;
+        }
+        return changed;
+    }
+
+    // Thỏi sắt giữ lại: Khiên, Xô, cuốc / kiếm / rìu sắt, Kéo, Lò luyện kim còn thiếu, cộng chút dư.
+    private static int ironToKeep(SoulfellowEntity companion) {
+        return (hasShield(companion) ? 0 : 1) + (hasBucket(companion) ? 0 : 3)
+                + (hasAtLeast(companion, ItemTags.PICKAXES, Items.IRON_PICKAXE) ? 0 : 3)
+                + (hasAtLeast(companion, ItemTags.SWORDS, Items.IRON_SWORD) ? 0 : 2)
+                + (hasAtLeast(companion, ItemTags.AXES, Items.IRON_AXE) ? 0 : 3)
+                + (count(companion, st -> st.is(Items.SHEARS)) > 0 ? 0 : 2) + blastReserve(companion) + 3;
+    }
+
+    // Than giữ lại: đủ làm Đuốc và nung đống quặng thô đang mang (như wantsCoal).
+    private static int coalToKeep(SoulfellowEntity companion) {
+        return COAL_STOCK + Math.min(64, (count(companion, RAW_ORE) + 9 * rawBlocks(companion) + 7) / 8);
+    }
+
+    // Kim cương giữ lại cho cuốc / kiếm / rìu kim cương còn thiếu.
+    private static int diamondToKeep(SoulfellowEntity companion) {
+        return (hasAtLeast(companion, ItemTags.PICKAXES, Items.DIAMOND_PICKAXE) ? 0 : 3)
+                + (hasAtLeast(companion, ItemTags.SWORDS, Items.DIAMOND_SWORD) ? 0 : 2)
+                + (hasAtLeast(companion, ItemTags.AXES, Items.DIAMOND_AXE) ? 0 : 3);
+    }
+
+    private static int rawBlocks(SoulfellowEntity companion) {
+        return count(companion, s -> s.is(Items.RAW_COPPER_BLOCK) || s.is(Items.RAW_IRON_BLOCK) || s.is(Items.RAW_GOLD_BLOCK));
+    }
+
+    // Lò luyện kim: 5 Thỏi sắt quanh Lò nung, hàng dưới 3 Đá nhẵn (cần Bàn chế tạo). Lò nung đang đặt thì chờ lấy về.
+    private static ItemStack craftBlastFurnace(SoulfellowEntity companion, ServerLevel level) {
+        if (!wantsBlastFurnace(companion) || count(companion, IRON) < BLAST_IRON
+                || count(companion, SMOOTH_STONE) < BLAST_SMOOTH_STONE || count(companion, s -> s.is(Items.FURNACE)) < 1
+                || !CompanionCrafting.ensureTable(companion, level)) {
+            return ItemStack.EMPTY;
+        }
+        ItemStack iron = new ItemStack(Items.IRON_INGOT);
+        ItemStack smooth = new ItemStack(Items.SMOOTH_STONE);
+        List<ItemStack> grid = List.of(iron, iron, iron, iron, new ItemStack(Items.FURNACE), iron, smooth, smooth, smooth);
+        ItemStack result = CompanionCrafting.result(level, 3, 3, grid);
+        if (!result.is(Items.BLAST_FURNACE) || !companion.getBag().canAddItem(result)) {
+            return ItemStack.EMPTY;
+        }
+        CompanionCrafting.take(companion.getBag(), IRON, BLAST_IRON);
+        CompanionCrafting.take(companion.getBag(), SMOOTH_STONE, BLAST_SMOOTH_STONE);
+        CompanionCrafting.take(companion.getBag(), s -> s.is(Items.FURNACE), 1);
         CompanionCrafting.give(companion, result);
         companion.swing(InteractionHand.MAIN_HAND, SwingAnimation.DEFAULT, false);
         return result.copy();
@@ -734,13 +979,20 @@ public final class CompanionProgression {
                 || owner.distanceToSqr(Vec3.atCenterOf(pos)) > range * range);
     }
 
-    // Đặt Lò nung ở ô trống cạnh mình rồi bỏ quặng và nhiên liệu vào. Trả về true nếu đã đặt.
+    // Đặt lò ở ô trống cạnh mình rồi bỏ quặng và nhiên liệu vào. Quặng thì dùng Lò luyện kim nếu có;
+    // nung Đá / Đá cuội (làm Đá nhẵn) hoặc không có Lò luyện kim thì dùng Lò nung. Trả về true nếu đã đặt.
     public static boolean placeFurnace(SoulfellowEntity companion, ServerLevel level) {
         BlockPos spot = findFurnaceSpot(companion, level);
-        if (spot == null || !CompanionCrafting.take(companion.getBag(), s -> s.is(Items.FURNACE), 1)) {
+        if (spot == null) {
             return false;
         }
-        BlockState state = Blocks.FURNACE.defaultBlockState()
+        boolean blast = count(companion, s -> s.is(Items.BLAST_FURNACE)) > 0 && count(companion, RAW_ORE) > 0
+                && (stoneToSmelt(companion) == null || count(companion, s -> s.is(Items.FURNACE)) == 0);
+        Item item = blast ? Items.BLAST_FURNACE : Items.FURNACE;
+        if (!CompanionCrafting.take(companion.getBag(), s -> s.is(item), 1)) {
+            return false;
+        }
+        BlockState state = (blast ? Blocks.BLAST_FURNACE : Blocks.FURNACE).defaultBlockState()
                 .setValue(AbstractFurnaceBlock.FACING, companion.getDirection().getOpposite());
         level.setBlock(spot, state, 3);
         level.gameEvent(GameEvent.BLOCK_PLACE, spot, GameEvent.Context.of(companion, state));
@@ -789,10 +1041,16 @@ public final class CompanionProgression {
         int rawOre = count(companion, RAW_ORE);
         Item chosen;
         int room;
+        boolean blast = furnace.getBlockState().is(Blocks.BLAST_FURNACE); // Lò luyện kim chỉ nung quặng
+        Item stone = blast ? null : stoneToSmelt(companion);
         if (!input.isEmpty()) {
             chosen = input.getItem();
-            room = input.is(ItemTags.LOGS) ? 0 : Math.max(0, SMELT_BATCH - input.getCount());
-        } else if (rawOre > 0 && count(companion, COAL) == 0 && charcoalLogs(companion) > 0) {
+            room = input.is(ItemTags.LOGS) || input.is(Items.STONE) || input.is(Items.COBBLESTONE)
+                    ? 0 : Math.max(0, SMELT_BATCH - input.getCount());
+        } else if (stone != null) {
+            chosen = stone; // Đá nhẵn cho Lò luyện kim trước (Đá cuội → Đá → Đá nhẵn)
+            room = smoothStoneShort(companion);
+        } else if (!blast && rawOre > 0 && count(companion, COAL) == 0 && charcoalLogs(companion) > 0) {
             ItemStack log = CompanionCrafting.findStack(bag, s -> s.is(ItemTags.LOGS));
             chosen = log.getItem();
             room = charcoalLogs(companion);
@@ -802,6 +1060,9 @@ public final class CompanionProgression {
             room = SMELT_BATCH;
         } else if (count(companion, s -> s.is(Items.RAW_IRON)) > 0) {
             chosen = Items.RAW_IRON;
+            room = SMELT_BATCH;
+        } else if (count(companion, s -> s.is(Items.RAW_GOLD)) > 0) {
+            chosen = Items.RAW_GOLD; // Vàng không dùng làm đồ: nung sau cùng, Thỏi vàng để dành cho chủ
             room = SMELT_BATCH;
         } else {
             return false;

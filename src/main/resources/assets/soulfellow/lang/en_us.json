@@ -831,6 +831,8 @@
   "soulfellow.handbook.work.jobs.title": "Jobs",
   "soulfellow.handbook.work.jobs.1": "§lJOBS§r\nIt claims a free job block at home:\nCook: Smoker\nFarmer: Composter\nArmorer: Blast Furnace\nFletcher: Fletching Table\nBeekeeper: Beehive",
   "soulfellow.handbook.work.jobs.2": "Assign a job:\n<name> cook\n<name> farmer\n<name> armorer\n<name> fletcher\n<name> beekeeper\n<name> quit job\n\nSit on a Cushion and it sits beside you.",
+  "soulfellow.handbook.work.mods.title": "Companion mods",
+  "soulfellow.handbook.work.mods.1": "§lCOMPANION MODS§r\n\nWith Swift Vein: mining one ore block breaks the whole vein.\n\nWith Swift Timber: chopping one log fells the whole tree, even bare-handed, and the leaves drop at once.\n\nDrops land at its feet.",
   "soulfellow.handbook.farm.name": "Handbook: Farming",
   "soulfellow.handbook.farm.subtitle": "Fields, the Farmer and the four seasons.",
   "soulfellow.handbook.farm.given": "Our first field! I wrote down farming and the seasons for you.",
@@ -847,5 +849,14 @@
   "soulfellow.handbook.travel.camp.title": "Camping",
   "soulfellow.handbook.travel.camp.1": "§lCAMPING§r\n\nAt night it makes camp, lights a fire, places a Straw Bed or builds a shelter. It points out loot chests for you and keeps your items when you die.\n\n<name> camp\n<name> campfire\n<name> shelter",
   "soulfellow.handbook.travel.areas.title": "Areas",
-  "soulfellow.handbook.travel.areas.1": "§lAREAS§r\n\nName a place: it puts up a Sign and remembers the way.\n\n<name> this area is <name>\n<name> list areas\n<name> lead me to <name>\n<name> forget area <name>"
+  "soulfellow.handbook.travel.areas.1": "§lAREAS§r\n\nName a place: it puts up a Sign and remembers the way.\n\n<name> this area is <name>\n<name> list areas\n<name> lead me to <name>\n<name> forget area <name>",
+  "soulfellow.work.smelting_blast": "I'll set up a Blast Furnace here to smelt ore while I keep working.",
+  "soulfellow.work.need_fuel": "I still have %1$s raw ore but nothing to fuel the furnace. Could you give me some coal or wood?",
+  "soulfellow.work.need_wood": "I need about %1$s more logs but there are no trees around. Could you give me some wood?",
+  "soulfellow.work.need_stone": "I need %1$s more cobblestone but there's no stone to dig here. Could you spare some?",
+  "soulfellow.work.need_copper": "I'm still %1$s copper ingots short for my gear and I can't see any ore. Got any raw copper or ingots for me?",
+  "soulfellow.work.need_iron": "I need an iron ingot for a shield but I can't see any iron ore. Could you give me one?",
+  "soulfellow.work.need_coal": "I'm out of coal for torches and there's no coal ore around. Could you give me some?",
+  "soulfellow.farm.frost.soon": "Winter's coming, and the water in our open-air field will freeze. A roof or a light right by the water will keep the field moist!",
+  "soulfellow.farm.frost.frozen": "The field's water has frozen, so the soil will dry out. A roof or a light by the water will thaw it; otherwise we wait for spring."
 }

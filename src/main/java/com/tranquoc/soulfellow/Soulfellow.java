@@ -57,6 +57,9 @@ public class Soulfellow implements ModInitializer {
 		// Mùa vụ: báo khi sang mùa mới.
 		net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents.END_SERVER_TICK.register(
 				com.tranquoc.soulfellow.season.SeasonAnnouncer::tick);
+		// Mùa: khí hậu (nhiệt độ, mưa nắng) theo mùa của Thế giới chính.
+		net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents.END_SERVER_TICK.register(
+				com.tranquoc.soulfellow.season.SeasonClimate::serverTick);
 
 		// Hảo cảm: cùng chủ hạ quái / trùm.
 		ServerLivingEntityEvents.AFTER_DEATH.register(CompanionBond::onDeath);

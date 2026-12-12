@@ -44,6 +44,12 @@ public class SoulfellowClient implements ClientModInitializer {
 		MenuScreens.register(ModMenus.FLETCHING, FletchingScreen::new);
 		CompanionHud.register();
 		CropSeasonDisplay.register();
+		// Mùa: màu cỏ / lá theo mùa. Sang mùa mới thì báo vẽ lại (khối đã vẽ đổi màu khi được vẽ lại).
+		net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.END_CLIENT_TICK.register(client -> {
+			if (client.level != null && com.tranquoc.soulfellow.season.SeasonClimate.clientTick(client.level)) {
+				SeasonRefresh.refresh(client);
+			}
+		});
 		SoulBlocksClient.register();
 
 		// Server bảo mở màn hình Gọi Companion khi người chơi dùng vòng tay chưa gắn.
