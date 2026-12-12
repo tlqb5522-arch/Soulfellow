@@ -100,6 +100,7 @@ public final class CompanionHome {
         companion.setHomeRejected(null);
         companion.setHomeBed(null);
         companion.tellOwner(Component.translatable("soulfellow.home.set"));
+        com.tranquoc.soulfellow.item.Handbook.unlock(companion, com.tranquoc.soulfellow.item.Handbook.Book.WORK);
     }
 
     public static void rejectHome(SoulfellowEntity companion) {

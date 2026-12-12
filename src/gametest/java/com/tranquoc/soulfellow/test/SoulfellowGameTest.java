@@ -2521,10 +2521,30 @@ public class SoulfellowGameTest {
 
     @GameTest
     public void handbookListsCommands(GameTestHelper helper) {
-        ItemStack book = com.tranquoc.soulfellow.item.Handbook.create();
-        helper.assertTrue(book.is(Items.WRITTEN_BOOK), "Handbook is a written book");
-        var content = book.get(net.minecraft.core.component.DataComponents.WRITTEN_BOOK_CONTENT);
-        helper.assertTrue(content != null && content.pages().size() == com.tranquoc.soulfellow.item.Handbook.PAGES, "All pages");
+        for (com.tranquoc.soulfellow.item.Handbook.Book b : com.tranquoc.soulfellow.item.Handbook.Book.values()) {
+            ItemStack book = com.tranquoc.soulfellow.item.Handbook.create(b);
+            helper.assertTrue(book.is(Items.WRITTEN_BOOK), "Handbook is a written book");
+            var content = book.get(net.minecraft.core.component.DataComponents.WRITTEN_BOOK_CONTENT);
+            helper.assertTrue(content != null && content.pages().size() == b.pageCount(), b + ": all pages");
+            helper.assertTrue(b.firstPage(b.sections().get(0)) == 2, b + ": cover, then section 1");
+            helper.assertTrue(helper.getLevel().getServer().getAdvancements().get(Soulfellow.id(b.advancement())) != null,
+                    b + ": once-only advancement exists");
+        }
+        helper.assertTrue(com.tranquoc.soulfellow.command.ChatCommands.parse(com.tranquoc.soulfellow.command.ChatCommands.normalize("sổ tay"))
+                == com.tranquoc.soulfellow.command.ChatCommands.Intent.HANDBOOK, "Ask for the handbook");
+        helper.assertTrue(com.tranquoc.soulfellow.command.ChatCommands.parse(com.tranquoc.soulfellow.command.ChatCommands.normalize("làm ruộng ở đây"))
+                == com.tranquoc.soulfellow.command.ChatCommands.Intent.TILL, "Field here is not Stay");
+        for (String lang : new String[]{"vi_vn", "en_us"}) {
+            com.google.gson.JsonObject json;
+            try (var in = Soulfellow.class.getResourceAsStream("/assets/soulfellow/lang/" + lang + ".json")) {
+                json = com.google.gson.JsonParser.parseReader(new java.io.InputStreamReader(in, java.nio.charset.StandardCharsets.UTF_8)).getAsJsonObject();
+            } catch (Exception e) {
+                throw new IllegalStateException("Cannot read " + lang, e);
+            }
+            for (String key : com.tranquoc.soulfellow.item.Handbook.langKeys()) {
+                helper.assertTrue(json.has(key), lang + " missing " + key);
+            }
+        }
         helper.assertTrue(com.tranquoc.soulfellow.command.ChatCommands.parse(com.tranquoc.soulfellow.command.ChatCommands.normalize("sổ tay"))
                 == com.tranquoc.soulfellow.command.ChatCommands.Intent.HANDBOOK, "Ask for the handbook");
         helper.assertTrue(com.tranquoc.soulfellow.command.ChatCommands.parse(com.tranquoc.soulfellow.command.ChatCommands.normalize("làm ruộng ở đây"))
@@ -2827,6 +2847,516 @@ public class SoulfellowGameTest {
         helper.assertFalse(com.tranquoc.soulfellow.ai.PortalFollow.shouldFollow(c, far), "Companion 40 blocks away stays");
         c.setCommand(com.tranquoc.soulfellow.control.Command.STAY);
         helper.assertFalse(com.tranquoc.soulfellow.ai.PortalFollow.shouldFollow(c, near), "Staying companion stays");
+        helper.assertFalse(c.canUsePortal(false), "Companion never walks through a portal on its own");
+        helper.succeed();
+    }
+
+    // ---------- Mùa vụ: tốc độ lớn, cuối mùa, nhổ cây trái mùa ----------
+
+    @GameTest
+    public void seasonalGrowthRules(GameTestHelper helper) {
+        var carrots = Blocks.CARROTS.defaultBlockState();
+        var melonStem = Blocks.MELON_STEM.defaultBlockState();
+        var berries = Blocks.SWEET_BERRY_BUSH.defaultBlockState();
+        helper.assertTrue(CropSeasonRegistry.growth(carrots, Season.SPRING, true) == CropSeasonRegistry.Growth.NORMAL, "Carrots in spring: normal");
+        helper.assertTrue(CropSeasonRegistry.growth(carrots, Season.SUMMER, true) == CropSeasonRegistry.Growth.SLOW, "Carrots in summer: slow");
+        // Thân bí/dưa không phải CropBlock nhưng vẫn theo lịch mùa.
+        helper.assertTrue(CropSeasonRegistry.growth(melonStem, Season.WINTER, true) == CropSeasonRegistry.Growth.STOPPED, "Melon stem outdoors in winter: stopped");
+        helper.assertTrue(CropSeasonRegistry.growth(melonStem, Season.WINTER, false) == CropSeasonRegistry.Growth.SLOW, "Melon stem under a roof in winter: slow");
+        helper.assertTrue(CropSeasonRegistry.growth(berries, Season.SUMMER, true) == CropSeasonRegistry.Growth.NORMAL, "Sweet berries in summer: normal");
+        helper.assertTrue(CropSeasonRegistry.growth(berries, Season.SPRING, true) == CropSeasonRegistry.Growth.SLOW, "Sweet berries in spring: slow");
+        helper.assertTrue(CropSeasonRegistry.growth(Blocks.SUGAR_CANE.defaultBlockState(), Season.SPRING, true) == CropSeasonRegistry.Growth.NORMAL, "Sugar cane in spring: normal");
+        helper.assertTrue(CropSeasonRegistry.growth(Blocks.COCOA.defaultBlockState(), Season.WINTER, true) == CropSeasonRegistry.Growth.STOPPED, "Cocoa outdoors in winter: stopped");
+        for (Season season : Season.values()) {
+            helper.assertTrue(CropSeasonRegistry.growth(Blocks.WHEAT.defaultBlockState(), season, true) == CropSeasonRegistry.Growth.NORMAL, "Wheat grows all year");
+            helper.assertTrue(CropSeasonRegistry.growth(Blocks.STONE.defaultBlockState(), season, true) == CropSeasonRegistry.Growth.NORMAL, "Non-crops are untouched");
+        }
+        var random = net.minecraft.util.RandomSource.create(1L);
+        int slowTicks = 0;
+        for (int i = 0; i < 400; i++) {
+            helper.assertTrue(CropSeasonRegistry.allowsTick(CropSeasonRegistry.Growth.NORMAL, random), "Normal always ticks");
+            helper.assertFalse(CropSeasonRegistry.allowsTick(CropSeasonRegistry.Growth.STOPPED, random), "Stopped never ticks");
+            if (CropSeasonRegistry.allowsTick(CropSeasonRegistry.Growth.SLOW, random)) {
+                slowTicks++;
+            }
+        }
+        helper.assertTrue(slowTicks > 50 && slowTicks < 150, "Slow growth is about 1/4, got " + slowTicks + "/400");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void seasonalCalendarListsNewCrops(GameTestHelper helper) {
+        var summer = CropSeasonRegistry.plantableIn(Season.SUMMER);
+        helper.assertTrue(summer.contains(Blocks.MELON_STEM) && summer.contains(Blocks.PUMPKIN_STEM), "Gourds in summer");
+        helper.assertTrue(summer.contains(Blocks.SWEET_BERRY_BUSH) && summer.contains(Blocks.COCOA) && summer.contains(Blocks.SUGAR_CANE), "Berries, cocoa, cane in summer");
+        helper.assertTrue(summer.contains(Blocks.WHEAT), "Wheat every season");
+        helper.assertFalse(summer.contains(Blocks.CARROTS), "No carrots in summer");
+        helper.assertTrue(CropSeasonRegistry.knownCrops().contains(Blocks.SUGAR_CANE), "Calendar knows sugar cane");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void farmerSeasonChangeRules(GameTestHelper helper) {
+        helper.assertFalse(CropSeasonRegistry.seasonEnding(21), "Day 21 is not the season end");
+        helper.assertTrue(CropSeasonRegistry.seasonEnding(22), "Last 3 days are the season end");
+        helper.assertTrue(CropSeasonRegistry.lastsIntoNext(Blocks.POTATOES, Season.AUTUMN), "Potatoes last into winter");
+        helper.assertFalse(CropSeasonRegistry.lastsIntoNext(Blocks.PUMPKIN_STEM, Season.AUTUMN), "Pumpkins do not last into winter");
+        var carrots = Blocks.CARROTS.defaultBlockState();
+        // Đầu mùa: nhổ cây non trái mùa (chưa quá nửa đời); cây đã lớn để yên cho chín chậm.
+        helper.assertTrue(CropSeasonRegistry.shouldUproot(carrots, Season.SUMMER, 2, true, 2, 7), "Young carrots early in summer: uproot");
+        helper.assertFalse(CropSeasonRegistry.shouldUproot(carrots, Season.SUMMER, 5, true, 2, 7), "After the first days: keep");
+        helper.assertFalse(CropSeasonRegistry.shouldUproot(carrots, Season.SUMMER, 2, true, 5, 7), "Grown carrots: keep");
+        helper.assertFalse(CropSeasonRegistry.shouldUproot(carrots, Season.SPRING, 1, true, 0, 7), "In season: keep");
+        helper.assertFalse(CropSeasonRegistry.shouldUproot(carrots, Season.SUMMER, 1, true, 7, 7), "Ripe crops are harvested, not uprooted");
+        // Mùa Đông: ngoài trời cây trái mùa ngừng lớn → nhổ; dưới mái che vẫn lớn → để yên.
+        var stem = Blocks.PUMPKIN_STEM.defaultBlockState();
+        helper.assertTrue(CropSeasonRegistry.shouldUproot(stem, Season.WINTER, 10, true, 6, 7), "Outdoors in winter: uproot");
+        helper.assertFalse(CropSeasonRegistry.shouldUproot(stem, Season.WINTER, 10, false, 6, 7), "Greenhouse in winter: keep");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void braceletFitsInBundleWithOtherItems(GameTestHelper helper) {
+        var contents = new net.minecraft.world.item.component.BundleContents.Mutable();
+        for (int i = 0; i < 3; i++) {
+            helper.assertTrue(contents.tryInsert(new net.minecraft.world.item.ItemStack(com.tranquoc.soulfellow.registry.ModItems.BOND_BRACELET)) == 1,
+                    "Bracelet " + (i + 1) + " goes into the bundle");
+        }
+        helper.assertTrue(contents.tryInsert(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.TORCH, 16)) == 16,
+                "Torches still fit next to the bracelets");
+        helper.assertTrue(contents.weight().compareTo(org.apache.commons.lang3.math.Fraction.getFraction(7, 16)) == 0,
+                "3 bracelets (3/16) + 16 torches (4/16) = 7/16, got " + contents.weight());
+        helper.succeed();
+    }
+
+    // ---------- Đánh rồng Ender ----------
+
+    @GameTest
+    public void companionDamagesDragonHead(GameTestHelper helper) {
+        SoulfellowEntity companion = helper.spawnWithNoFreeWill(ModEntities.SOULFELLOW, 1, 1, 1);
+        // Thuộc tính của kiếm chỉ được cộng ở tick sau, nên đặt thẳng sát thương gốc 8 (như Kiếm kim cương + chút).
+        companion.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_DAMAGE).setBaseValue(8.0);
+        var dragon = helper.spawnWithNoFreeWill(EntityTypes.ENDER_DRAGON, 3, 3, 3);
+        float before = dragon.getHealth();
+        companion.doHurtTarget(helper.getLevel(), dragon.head);
+        float afterHead = dragon.getHealth();
+        dragon.discard();
+        // Trước đây rồng bỏ qua mọi đòn không phải của người chơi; giờ đòn của Companion trừ máu như người chơi.
+        helper.assertTrue(afterHead < before, "Companion hit on the dragon head must hurt it: " + before + " -> " + afterHead);
+        // Đầu nhận đủ 8; nếu bị tính như thân thì chỉ 8/4 + 1 = 3.
+        helper.assertTrue(before - afterHead >= 7.5F, "Head takes full damage (8), got " + (before - afterHead));
+        helper.succeed();
+    }
+
+    @GameTest
+    public void dragonFightRules(GameTestHelper helper) {
+        helper.assertTrue(com.tranquoc.soulfellow.ai.DragonFight.TAKEOFF_DAMAGE == 50.0F, "Dragon takes off after 1/4 of 200 HP");
+        helper.assertTrue(com.tranquoc.soulfellow.ai.DragonFight.BED_TIER == 5, "Bed one-cycle unlocks at Emerald");
+        helper.assertTrue(com.tranquoc.soulfellow.ai.CompanionDragonGoal.horizontal(3, 1) == net.minecraft.core.Direction.EAST, "East");
+        helper.assertTrue(com.tranquoc.soulfellow.ai.CompanionDragonGoal.horizontal(-1, -4) == net.minecraft.core.Direction.NORTH, "North");
+        floor(helper);
+        var crystal = helper.spawn(EntityTypes.END_CRYSTAL, 2, 2, 2);
+        helper.assertFalse(com.tranquoc.soulfellow.ai.DragonFight.isCaged(helper.getLevel(), crystal), "Open crystal is not caged");
+        helper.setBlock(3, 2, 2, Blocks.IRON_BARS);
+        helper.assertTrue(com.tranquoc.soulfellow.ai.DragonFight.isCaged(helper.getLevel(), crystal), "Iron Bars around: caged, owner's job");
+        crystal.discard();
+        helper.succeed();
+    }
+
+    // ---------- Trò chuyện ----------
+
+    @GameTest
+    public void talkIntentsParse(GameTestHelper helper) {
+        java.util.function.Function<String, com.tranquoc.soulfellow.command.ChatCommands.Intent> p =
+                t -> com.tranquoc.soulfellow.command.ChatCommands.parse(com.tranquoc.soulfellow.command.ChatCommands.normalize(t));
+        helper.assertTrue(p.apply("") == com.tranquoc.soulfellow.command.ChatCommands.Intent.GREET, "chỉ gọi tên = chào");
+        helper.assertTrue(p.apply("ơi") == com.tranquoc.soulfellow.command.ChatCommands.Intent.GREET, "ơi");
+        helper.assertTrue(p.apply("cảm ơn nhé") == com.tranquoc.soulfellow.command.ChatCommands.Intent.THANKS, "cảm ơn");
+        helper.assertTrue(p.apply("giỏi lắm") == com.tranquoc.soulfellow.command.ChatCommands.Intent.PRAISE, "giỏi lắm");
+        helper.assertTrue(p.apply("đồ ngốc") == com.tranquoc.soulfellow.command.ChatCommands.Intent.SCOLD, "đồ ngốc");
+        helper.assertTrue(p.apply("chúc ngủ ngon") == com.tranquoc.soulfellow.command.ChatCommands.Intent.GOODNIGHT, "ngủ ngon");
+        helper.assertTrue(p.apply("kể chuyện cười đi") == com.tranquoc.soulfellow.command.ChatCommands.Intent.JOKE, "chuyện cười");
+        helper.assertTrue(p.apply("kể chuyện đi") == com.tranquoc.soulfellow.command.ChatCommands.Intent.STORY, "kể chuyện");
+        helper.assertTrue(p.apply("mình buồn quá") == com.tranquoc.soulfellow.command.ChatCommands.Intent.COMFORT, "buồn");
+        helper.assertTrue(p.apply("bạn thích gì") == com.tranquoc.soulfellow.command.ChatCommands.Intent.LIKE, "thích gì");
+        helper.assertTrue(p.apply("giỏi lắm, đi theo mình") == com.tranquoc.soulfellow.command.ChatCommands.Intent.FOLLOW, "lệnh thắng câu xã giao");
+        helper.assertTrue(p.apply("hôm qua bạn mơ thấy gì") == com.tranquoc.soulfellow.command.ChatCommands.Intent.UNKNOWN, "câu lạ để AI");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void talkVoicesAndLinesComplete(GameTestHelper helper) {
+        helper.assertTrue(com.tranquoc.soulfellow.talk.Voice.of(TraitView.of(Trait.GRUMPY, Trait.TALKATIVE))
+                == com.tranquoc.soulfellow.talk.Voice.GRUMPY, "Cộc cằn quyết định giọng");
+        helper.assertTrue(com.tranquoc.soulfellow.talk.Voice.of(TraitView.of(Trait.QUIET))
+                == com.tranquoc.soulfellow.talk.Voice.QUIET, "Ít nói");
+        helper.assertTrue(com.tranquoc.soulfellow.talk.Voice.chattiness(TraitView.of(Trait.TALKATIVE)) < 1.0F
+                && com.tranquoc.soulfellow.talk.Voice.chattiness(TraitView.of(Trait.QUIET)) > 1.0F, "Nói nhiều / Ít nói đổi nhịp");
+        for (String lang : new String[]{"vi_vn", "en_us"}) {
+            com.google.gson.JsonObject json;
+            try (var in = Soulfellow.class.getResourceAsStream("/assets/soulfellow/lang/" + lang + ".json")) {
+                json = com.google.gson.JsonParser.parseReader(new java.io.InputStreamReader(in, java.nio.charset.StandardCharsets.UTF_8)).getAsJsonObject();
+            } catch (Exception e) {
+                throw new IllegalStateException("Cannot read " + lang, e);
+            }
+            for (com.tranquoc.soulfellow.talk.Topic topic : com.tranquoc.soulfellow.talk.Topic.values()) {
+                for (com.tranquoc.soulfellow.talk.Voice voice : com.tranquoc.soulfellow.talk.Voice.values()) {
+                    for (int v = 1; v <= topic.variants(); v++) {
+                        String key = topic.langKey(voice, v);
+                        helper.assertTrue(json.has(key), lang + " missing " + key);
+                    }
+                }
+            }
+            for (com.tranquoc.soulfellow.entity.CompanionMemories.Kind kind : com.tranquoc.soulfellow.entity.CompanionMemories.Kind.values()) {
+                String key = "soulfellow.talk.recall." + kind.name().toLowerCase(java.util.Locale.ROOT);
+                helper.assertTrue(json.has(key), lang + " missing " + key);
+            }
+        }
+        helper.succeed();
+    }
+
+    @GameTest
+    public void talkAiReplyParsing(GameTestHelper helper) {
+        var r = com.tranquoc.soulfellow.talk.CompanionChatAI.parseContent("{\"say\": \"Đi thôi!\", \"action\": \"follow\"}");
+        helper.assertTrue(r != null && r.say().equals("Đi thôi!") && r.action().equals("FOLLOW"), "JSON reply");
+        helper.assertTrue(com.tranquoc.soulfellow.talk.CompanionChatAI.toIntent(r.action())
+                == com.tranquoc.soulfellow.command.ChatCommands.Intent.FOLLOW, "action → lệnh");
+        helper.assertTrue(com.tranquoc.soulfellow.talk.CompanionChatAI.toIntent("TILL_ALL_SEEDS") == null, "lệnh ngoài danh sách bị bỏ");
+        helper.assertTrue(com.tranquoc.soulfellow.talk.CompanionChatAI.toIntent("NONE") == null, "NONE");
+        var plain = com.tranquoc.soulfellow.talk.CompanionChatAI.parseContent("Chào bạn");
+        helper.assertTrue(plain != null && plain.say().equals("Chào bạn") && plain.action().equals("NONE"), "chữ thường");
+        String body = "{\"choices\":[{\"message\":{\"content\":\"{\\\"say\\\":\\\"Ừ\\\",\\\"action\\\":\\\"NONE\\\"}\"}}]}";
+        var full = com.tranquoc.soulfellow.talk.CompanionChatAI.parse(body);
+        helper.assertTrue(full != null && full.say().equals("Ừ"), "Chat Completions body");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void talkMutedAndSaves(GameTestHelper helper) {
+        Player owner = helper.makeMockPlayer(GameType.SURVIVAL);
+        SoulfellowEntity c = ownedCompanion(helper, owner);
+        c.runMuted(() -> c.tellOwner(net.minecraft.network.chat.Component.literal("x")));
+        c.getTalk().reply(c, com.tranquoc.soulfellow.talk.Topic.GREET);
+        SoulfellowEntity copy = loadCopy(helper, save(helper, c));
+        helper.assertTrue(copy.getTalk().seenBiomes().equals(c.getTalk().seenBiomes()), "Biomes survive saving");
+        helper.succeed();
+    }
+
+    // ---------- Xưng hô ----------
+
+    @GameTest
+    public void addressFollowsOwner(GameTestHelper helper) {
+        var em = com.tranquoc.soulfellow.talk.CompanionAddress.detect("Kit em đi theo anh nhé", "Kit");
+        helper.assertTrue(em != null && em.pair() == com.tranquoc.soulfellow.entity.PronounPair.EM_ANH_CHI && em.ownerTitle().equals("anh"),
+                "em đi theo anh → em – anh");
+        var anh = com.tranquoc.soulfellow.talk.CompanionAddress.detect("chị ơi đợi em với", "Kit");
+        helper.assertTrue(anh != null && anh.pair() == com.tranquoc.soulfellow.entity.PronounPair.ANH_CHI_EM, "chị ơi đợi em → chị – em");
+        var cau = com.tranquoc.soulfellow.talk.CompanionAddress.detect("cậu đi theo tớ", "Kit");
+        helper.assertTrue(cau != null && cau.pair() == com.tranquoc.soulfellow.entity.PronounPair.TO_CAU, "tớ – cậu");
+        var may = com.tranquoc.soulfellow.talk.CompanionAddress.detect("mày đi theo tao", "Kit");
+        helper.assertTrue(may != null && may.pair() == com.tranquoc.soulfellow.entity.PronounPair.TAO_MAY, "tao – mày");
+        helper.assertTrue(com.tranquoc.soulfellow.talk.CompanionAddress.detect("Kit đi theo", "Kit") == null, "không rõ thì giữ nguyên");
+        helper.assertTrue(com.tranquoc.soulfellow.talk.CompanionAddress.detect("Anh ơi", "Anh") == null, "tên bạn đồng hành không tính");
+        var callMe = com.tranquoc.soulfellow.talk.CompanionAddress.explicit("Kit gọi mình là chị nhé");
+        helper.assertTrue(callMe != null && callMe.pair() == com.tranquoc.soulfellow.entity.PronounPair.EM_ANH_CHI && callMe.ownerTitle().equals("chị"),
+                "gọi mình là chị");
+        var self = com.tranquoc.soulfellow.talk.CompanionAddress.explicit("Kit xưng tớ đi");
+        helper.assertTrue(self != null && self.pair() == com.tranquoc.soulfellow.entity.PronounPair.TO_CAU, "xưng tớ");
+        helper.assertTrue(com.tranquoc.soulfellow.entity.PronounPair.byTraits(com.tranquoc.soulfellow.talk.Voice.GRUMPY)
+                == com.tranquoc.soulfellow.entity.PronounPair.TAO_MAY, "Cộc cằn mặc định tao – mày");
+
+        Player owner = helper.makeMockPlayer(GameType.SURVIVAL);
+        SoulfellowEntity c = ownedCompanion(helper, owner);
+        c.setAddress(com.tranquoc.soulfellow.entity.PronounPair.EM_ANH_CHI, "chị");
+        var out = com.tranquoc.soulfellow.talk.CompanionAddress.personalize(c,
+                net.minecraft.network.chat.Component.translatable("soulfellow.till.sow_done", 5));
+        var tc = (net.minecraft.network.chat.contents.TranslatableContents) out.getContents();
+        helper.assertTrue(tc.getArgs().length == 14 && tc.getArgs()[0].equals(5) && "em".equals(tc.getArgs()[10])
+                && "Em".equals(tc.getArgs()[11]) && "chị".equals(tc.getArgs()[12]) && "Chị".equals(tc.getArgs()[13]), "Pronouns filled after own args");
+        SoulfellowEntity copy = loadCopy(helper, save(helper, c));
+        helper.assertTrue(copy.getPronouns() == com.tranquoc.soulfellow.entity.PronounPair.EM_ANH_CHI && copy.getOwnerTitle().equals("chị"),
+                "Address survives saving");
+        helper.succeed();
+    }
+
+    // ---------- Lò luyện kim ----------
+
+    @GameTest
+    public void blastFurnaceComesFirstOnceThereIsIron(GameTestHelper helper) {
+        Player owner = helper.makeMockPlayer(GameType.SURVIVAL);
+        SoulfellowEntity companion = ownedCompanion(helper, owner);
+        companion.getBag().clearContent();
+        companion.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.STONE_PICKAXE));
+        companion.getBag().addItem(new ItemStack(Items.STONE_AXE));
+        companion.getBag().addItem(new ItemStack(Items.FURNACE));
+        companion.getBag().addItem(new ItemStack(Items.CRAFTING_TABLE));
+        companion.getBag().addItem(new ItemStack(Items.COBBLESTONE, 5));
+        companion.getBag().addItem(new ItemStack(Items.IRON_INGOT, 8));
+        companion.getBag().addItem(new ItemStack(Items.OAK_LOG, 16)); // đủ gỗ cho đồ và nhiên liệu
+        helper.assertTrue(com.tranquoc.soulfellow.entity.CompanionProgression.wantsBlastFurnace(companion), "Iron in hand: wants a Blast Furnace");
+        helper.assertTrue(com.tranquoc.soulfellow.entity.CompanionProgression.smoothStoneShort(companion) == 3, "Needs 3 Smooth Stone");
+        helper.assertTrue(com.tranquoc.soulfellow.entity.CompanionProgression.stoneToSmelt(companion) == Items.COBBLESTONE,
+                "Smelts Cobblestone first");
+        helper.assertTrue(com.tranquoc.soulfellow.entity.CompanionProgression.nextJob(companion)
+                == com.tranquoc.soulfellow.entity.CompanionProgression.Job.SMELT, "Goes to smelt stone");
+        companion.getBag().addItem(new ItemStack(Items.SMOOTH_STONE, 3));
+        ItemStack made = com.tranquoc.soulfellow.entity.CompanionProgression.craftNext(companion, helper.getLevel());
+        helper.assertTrue(made.is(Items.BLAST_FURNACE), "Blast Furnace is crafted before iron gear, got " + made);
+        helper.assertTrue(!com.tranquoc.soulfellow.entity.CompanionProgression.wantsBlastFurnace(companion), "Done");
+        helper.assertTrue(com.tranquoc.soulfellow.entity.CompanionProgression.stoneAgeDone(companion), "Blast Furnace counts as a furnace");
+        helper.succeed();
+    }
+
+    // Mùa: Đông lạnh đi (vùng ôn đới có tuyết), Hạ ấm lên; sang Xuân tuyết, băng do mùa Đông tan; mưa nắng nhân theo mùa;
+    // màu lá Thu ngả cam.
+    @GameTest
+    public void seasonsChangeClimate(GameTestHelper helper) {
+        var autumn = com.tranquoc.soulfellow.season.Season.AUTUMN;
+        var summer = com.tranquoc.soulfellow.season.Season.SUMMER;
+        helper.assertTrue(com.tranquoc.soulfellow.season.SeasonClimate.rainDelay(summer) > 1.0
+                && com.tranquoc.soulfellow.season.SeasonClimate.thunderDelay(summer) < 1.0, "Summer: long dry spells, more storms");
+        helper.assertTrue(com.tranquoc.soulfellow.season.SeasonClimate.rainDuration(com.tranquoc.soulfellow.season.Season.SPRING) > 1.0,
+                "Spring: longer rain");
+        int orange = com.tranquoc.soulfellow.season.SeasonClimate.mix(0xFF48B518, 0xD4782A, 0.55F);
+        helper.assertTrue(((orange >> 16) & 0xFF) > ((orange >> 8) & 0xFF) - 40 && (orange >>> 24) == 0xFF,
+                "Autumn leaves turn orange, alpha kept: " + Integer.toHexString(orange));
+        helper.assertTrue(com.tranquoc.soulfellow.season.SeasonClimate.temperatureOffset(autumn) < 0, "Autumn is cooler");
+        var level = helper.getLevel();
+        BlockPos rel = new BlockPos(1, 1, 1);
+        BlockPos abs = helper.absolutePos(rel);
+        var biome = level.getBiome(abs).value();
+        int sea = level.getSeaLevel();
+        try {
+            if (biome.getBaseTemperature() > 0.3F && biome.getBaseTemperature() < 0.9F) { // quần xã ôn đới (Đồng bằng...)
+                com.tranquoc.soulfellow.season.SeasonClimate.setOverride(com.tranquoc.soulfellow.season.Season.WINTER);
+                helper.assertTrue(!biome.warmEnoughToRain(abs, sea), "Winter: snow instead of rain");
+                helper.assertTrue(com.tranquoc.soulfellow.season.SeasonClimate.warmWithoutSeason(biome, abs, sea),
+                        "Without the season the biome is still warm");
+                com.tranquoc.soulfellow.season.SeasonClimate.setOverride(com.tranquoc.soulfellow.season.Season.SPRING);
+                helper.assertTrue(biome.warmEnoughToRain(abs, sea), "Spring: rain again");
+                helper.setBlock(rel, Blocks.ICE);
+                helper.setBlock(rel.above(), Blocks.SNOW);
+                com.tranquoc.soulfellow.season.SeasonClimate.meltAt(level, abs.above(), abs);
+                helper.assertBlockPresent(Blocks.AIR, rel.above());
+                helper.assertBlockPresent(Blocks.WATER, rel);
+                // Nước ruộng lộ trời sẽ đóng băng; có đèn sát bên thì không.
+                BlockPos waterRel = new BlockPos(3, 1, 3);
+                helper.setBlock(waterRel, Blocks.WATER);
+                var frost = com.tranquoc.soulfellow.season.SeasonClimate.farmFrost(level, helper.absolutePos(waterRel), 0, 0, 0);
+                helper.assertTrue(frost == com.tranquoc.soulfellow.season.SeasonClimate.Frost.AT_RISK, "Open water will freeze, got " + frost);
+                helper.setBlock(waterRel.east(), Blocks.GLOWSTONE);
+                helper.runAfterDelay(5, () -> {
+                    var lit = com.tranquoc.soulfellow.season.SeasonClimate.farmFrost(level, helper.absolutePos(waterRel), 0, 0, 0);
+                    helper.assertTrue(lit == com.tranquoc.soulfellow.season.SeasonClimate.Frost.NONE, "A light keeps it open, got " + lit);
+                    helper.succeed();
+                });
+                return;
+            }
+        } finally {
+            com.tranquoc.soulfellow.season.SeasonClimate.setOverride(null);
+        }
+        helper.succeed();
+    }
+
+    // Vàng thô cũng đem nung (sau Đồng, Sắt) và chừa 1 chồng chưa ép để nung.
+    @GameTest
+    public void rawGoldGetsSmelted(GameTestHelper helper) {
+        Player owner = helper.makeMockPlayer(GameType.SURVIVAL);
+        SoulfellowEntity companion = ownedCompanion(helper, owner);
+        var level = helper.getLevel();
+        var bag = companion.getBag();
+        bag.clearContent();
+        bag.addItem(new ItemStack(Items.CRAFTING_TABLE));
+        bag.addItem(new ItemStack(Items.FURNACE));
+        bag.addItem(new ItemStack(Items.COAL, 4));
+        bag.addItem(new ItemStack(Items.RAW_GOLD, 40));
+        com.tranquoc.soulfellow.entity.CompanionProgression.packIngots(companion, level);
+        helper.assertTrue(com.tranquoc.soulfellow.entity.CompanionCrafting.count(bag, st -> st.is(Items.RAW_GOLD)) == 40,
+                "Raw gold under a stack stays unpacked for smelting");
+        helper.assertTrue(com.tranquoc.soulfellow.entity.CompanionProgression.canSmeltNow(companion), "Raw gold is smeltable");
+        BlockPos rel = new BlockPos(1, 1, 1);
+        helper.setBlock(rel, Blocks.FURNACE);
+        var furnace = (net.minecraft.world.level.block.entity.AbstractFurnaceBlockEntity) level.getBlockEntity(helper.absolutePos(rel));
+        com.tranquoc.soulfellow.entity.CompanionProgression.loadFurnace(companion, level, furnace);
+        helper.assertTrue(furnace.getItem(0).is(Items.RAW_GOLD) && !furnace.getItem(1).isEmpty(),
+                "Loads raw gold with fuel, got " + furnace.getItem(0) + " / " + furnace.getItem(1));
+        helper.succeed();
+    }
+
+    // Mọi loại quặng nhiều đều ép thành khối: quặng thô chừa 1 chồng để nung, Kim cương chừa cho đồ kim cương,
+    // Ngọc lục bảo ép hết; quặng thô nung còn ít thì tách khối ra.
+    @GameTest
+    public void allOresPackIntoBlocks(GameTestHelper helper) {
+        Player owner = helper.makeMockPlayer(GameType.SURVIVAL);
+        SoulfellowEntity companion = ownedCompanion(helper, owner);
+        var level = helper.getLevel();
+        var bag = companion.getBag();
+        bag.clearContent();
+        bag.addItem(new ItemStack(Items.CRAFTING_TABLE));
+        bag.addItem(new ItemStack(Items.RAW_COPPER, 64));
+        bag.addItem(new ItemStack(Items.RAW_COPPER, 64));
+        bag.addItem(new ItemStack(Items.RAW_COPPER, 19));
+        bag.addItem(new ItemStack(Items.DIAMOND, 20));
+        bag.addItem(new ItemStack(Items.EMERALD, 10));
+        com.tranquoc.soulfellow.entity.CompanionProgression.packIngots(companion, level);
+        int rawBlocks = com.tranquoc.soulfellow.entity.CompanionCrafting.count(bag, st -> st.is(Items.RAW_COPPER_BLOCK));
+        int raw = com.tranquoc.soulfellow.entity.CompanionCrafting.count(bag, st -> st.is(Items.RAW_COPPER));
+        helper.assertTrue(rawBlocks == 8 && raw == 75, "147 raw copper: keeps a stack, packs the rest, got " + rawBlocks + " blocks, " + raw);
+        helper.assertTrue(com.tranquoc.soulfellow.entity.CompanionCrafting.count(bag, st -> st.is(Items.DIAMOND_BLOCK)) == 1
+                && com.tranquoc.soulfellow.entity.CompanionCrafting.count(bag, st -> st.is(Items.DIAMOND)) == 11,
+                "Keeps 8 diamonds for diamond tools");
+        helper.assertTrue(com.tranquoc.soulfellow.entity.CompanionCrafting.count(bag, st -> st.is(Items.EMERALD_BLOCK)) == 1
+                && com.tranquoc.soulfellow.entity.CompanionCrafting.count(bag, st -> st.is(Items.EMERALD)) == 1, "Emeralds packed");
+        com.tranquoc.soulfellow.entity.CompanionCrafting.take(bag, st -> st.is(Items.RAW_COPPER), 70); // nung gần hết
+        com.tranquoc.soulfellow.entity.CompanionProgression.packIngots(companion, level);
+        raw = com.tranquoc.soulfellow.entity.CompanionCrafting.count(bag, st -> st.is(Items.RAW_COPPER));
+        helper.assertTrue(raw >= 16, "Low on raw copper: unpacks blocks to keep smelting, got " + raw);
+        helper.succeed();
+    }
+
+    // Quặng quý: chỉ đào khi có cuốc đúng loại (Kim cương cần cuốc sắt, Lưu ly cuốc đá là được).
+    @GameTest
+    public void valuableOresNeedTheRightPickaxe(GameTestHelper helper) {
+        Player owner = helper.makeMockPlayer(GameType.SURVIVAL);
+        SoulfellowEntity companion = ownedCompanion(helper, owner);
+        companion.getBag().clearContent();
+        companion.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.STONE_PICKAXE));
+        var diamond = Blocks.DIAMOND_ORE.defaultBlockState();
+        var lapis = Blocks.DEEPSLATE_LAPIS_ORE.defaultBlockState();
+        helper.assertTrue(!com.tranquoc.soulfellow.entity.CompanionProgression.canHarvest(companion, diamond), "Stone pickaxe: no diamonds");
+        helper.assertTrue(com.tranquoc.soulfellow.entity.CompanionProgression.canHarvest(companion, lapis), "Stone pickaxe: lapis is fine");
+        companion.getBag().addItem(new ItemStack(Items.IRON_PICKAXE));
+        helper.assertTrue(com.tranquoc.soulfellow.entity.CompanionProgression.canHarvest(companion, diamond), "Iron pickaxe in the bag: diamonds");
+        helper.succeed();
+    }
+
+    // Thỏi dư ép thành Khối (chừa đủ thỏi cho đồ còn thiếu), thiếu thì tách ra; túi đầy thì không làm đồ (khỏi rơi đồ
+    // rồi làm lại mãi, như từng làm 6 cái Khiên).
+    @GameTest
+    public void ingotsPackIntoBlocksAndFullBagSkipsCrafting(GameTestHelper helper) {
+        Player owner = helper.makeMockPlayer(GameType.SURVIVAL);
+        SoulfellowEntity companion = ownedCompanion(helper, owner);
+        var level = helper.getLevel();
+        var bag = companion.getBag();
+        bag.clearContent();
+        bag.addItem(new ItemStack(Items.CRAFTING_TABLE));
+        bag.addItem(new ItemStack(Items.IRON_INGOT, 44));
+        com.tranquoc.soulfellow.entity.CompanionProgression.packIngots(companion, level);
+        int blocks = com.tranquoc.soulfellow.entity.CompanionCrafting.count(bag, st -> st.is(Items.IRON_BLOCK));
+        int ingots = com.tranquoc.soulfellow.entity.CompanionCrafting.count(bag, st -> st.is(Items.IRON_INGOT));
+        helper.assertTrue(blocks == 3 && ingots == 17, "Keeps 17 ingots for gear, packs the rest: " + blocks + " blocks, " + ingots + " ingots");
+        helper.assertTrue(com.tranquoc.soulfellow.entity.CompanionProgression.ironStock(companion) == 44, "Blocks still count as iron");
+        com.tranquoc.soulfellow.entity.CompanionProgression.unpack(companion, level, Items.IRON_INGOT, 30);
+        ingots = com.tranquoc.soulfellow.entity.CompanionCrafting.count(bag, st -> st.is(Items.IRON_INGOT));
+        helper.assertTrue(ingots == 35, "Unpacks blocks until 30 ingots, got " + ingots);
+
+        bag.clearContent();
+        bag.addItem(new ItemStack(Items.CRAFTING_TABLE));
+        bag.addItem(new ItemStack(Items.OAK_PLANKS, 64));
+        bag.addItem(new ItemStack(Items.IRON_INGOT, 64));
+        for (int i = 0; i < bag.getContainerSize(); i++) {
+            if (bag.getItem(i).isEmpty()) {
+                bag.setItem(i, new ItemStack(Items.COBBLESTONE, 64));
+            }
+        }
+        companion.setItemSlot(EquipmentSlot.OFFHAND, ItemStack.EMPTY);
+        ItemStack made = com.tranquoc.soulfellow.entity.CompanionProgression.craftNext(companion, level);
+        helper.assertTrue(!made.has(net.minecraft.core.component.DataComponents.BLOCKS_ATTACKS),
+                "Full bag: no Shield crafted to drop on the ground, got " + made);
+        helper.succeed();
+    }
+
+    // Đống quặng thô lớn: muốn thêm Than cho đủ nung hết; hết sạch nhiên liệu thì xin chủ; có chút Than là nung được ngay.
+    // Thiếu món gì mà việc đó không tìm thấy gì quanh đây thì biết xin món đó.
+    @GameTest
+    public void companionAsksForWhatIsMissing(GameTestHelper helper) {
+        Player owner = helper.makeMockPlayer(GameType.SURVIVAL);
+        SoulfellowEntity companion = ownedCompanion(helper, owner);
+        companion.getBag().clearContent();
+        companion.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.STONE_PICKAXE));
+        companion.getBag().addItem(new ItemStack(Items.FURNACE));
+        companion.getBag().addItem(new ItemStack(Items.RAW_COPPER, 64));
+        companion.getBag().addItem(new ItemStack(Items.RAW_COPPER, 64));
+        companion.getBag().addItem(new ItemStack(Items.COAL, 16));
+        helper.assertTrue(com.tranquoc.soulfellow.entity.CompanionProgression.wantsCoal(companion),
+                "16 Coal is not enough for 128 raw ore");
+        companion.getBag().clearContent();
+        companion.getBag().addItem(new ItemStack(Items.FURNACE));
+        companion.getBag().addItem(new ItemStack(Items.RAW_COPPER, 40));
+        helper.assertTrue(com.tranquoc.soulfellow.entity.CompanionProgression.outOfFuel(companion), "No fuel at all: asks the owner");
+        helper.assertTrue(!com.tranquoc.soulfellow.entity.CompanionProgression.canSmeltNow(companion), "Cannot smelt without fuel");
+        var need = com.tranquoc.soulfellow.entity.CompanionProgression.missing(companion,
+                com.tranquoc.soulfellow.entity.CompanionProgression.Job.NONE);
+        helper.assertTrue(need != null && need.key().equals("fuel") && need.amount() == 40, "Asks for fuel for 40 ore, got " + need);
+        companion.getBag().addItem(new ItemStack(Items.COAL, 2));
+        helper.assertTrue(!com.tranquoc.soulfellow.entity.CompanionProgression.outOfFuel(companion), "Has Coal now");
+        helper.assertTrue(com.tranquoc.soulfellow.entity.CompanionProgression.canSmeltNow(companion), "Smelts what the Coal covers");
+        companion.getBag().clearContent();
+        companion.setItemSlot(EquipmentSlot.MAINHAND, ItemStack.EMPTY);
+        var wood = com.tranquoc.soulfellow.entity.CompanionProgression.missing(companion,
+                com.tranquoc.soulfellow.entity.CompanionProgression.Job.WOOD);
+        helper.assertTrue(wood != null && wood.key().equals("wood") && wood.amount() > 0, "No tree around: asks for wood, got " + wood);
+        helper.assertTrue(com.tranquoc.soulfellow.entity.CompanionProgression.missing(companion,
+                com.tranquoc.soulfellow.entity.CompanionProgression.Job.NONE) == null, "Nothing blocked: asks nothing");
+        helper.succeed();
+    }
+
+    // Nung nhanh: Lò nung của bạn đồng hành 2 tick một món, của người chơi 4 tick; Lò hun khói nhanh gấp đôi Lò nung;
+    // 1 Than vẫn chỉ nung 8 món.
+    @GameTest(maxTicks = 80)
+    public void companionFurnaceSmeltsFaster(GameTestHelper helper) {
+        BlockPos fast = new BlockPos(1, 1, 1);
+        BlockPos normal = new BlockPos(4, 1, 1);
+        BlockPos smoker = new BlockPos(1, 1, 4);
+        helper.setBlock(fast, Blocks.FURNACE);
+        helper.setBlock(normal, Blocks.FURNACE);
+        helper.setBlock(smoker, Blocks.SMOKER);
+        for (BlockPos p : new BlockPos[]{fast, normal, smoker}) {
+            var furnace = (net.minecraft.world.level.block.entity.AbstractFurnaceBlockEntity) helper.getLevel().getBlockEntity(helper.absolutePos(p));
+            furnace.setItem(0, new ItemStack(p == smoker ? Items.BEEF : Items.RAW_IRON, 12));
+            furnace.setItem(1, new ItemStack(Items.COAL, 1));
+        }
+        com.tranquoc.soulfellow.ai.CompanionSmelting.mark(helper.getLevel(), helper.absolutePos(fast), Long.MAX_VALUE);
+        helper.runAfterDelay(12, () -> {
+            int ca = output(helper, fast);
+            int cb = output(helper, normal);
+            int cs = output(helper, smoker);
+            helper.assertTrue(ca >= 4, "Companion Furnace: about 1 ingot per 2 ticks, got " + ca);
+            helper.assertTrue(cb >= 2 && cb < ca, "Player Furnace: about half as fast, got " + cb + " vs " + ca);
+            helper.assertTrue(cs > cb, "Player Smoker beats player Furnace, got " + cs + " vs " + cb);
+        });
+        helper.runAfterDelay(70, () -> {
+            helper.assertTrue(output(helper, fast) == 8, "One Coal still smelts 8, got " + output(helper, fast));
+            helper.assertTrue(output(helper, normal) == 8, "Player: one Coal smelts 8, got " + output(helper, normal));
+            helper.assertTrue(output(helper, smoker) == 8, "Smoker: one Coal cooks 8, got " + output(helper, smoker));
+            helper.succeed();
+        });
+    }
+
+    private static int output(GameTestHelper helper, BlockPos rel) {
+        var furnace = (net.minecraft.world.level.block.entity.AbstractFurnaceBlockEntity) helper.getLevel().getBlockEntity(helper.absolutePos(rel));
+        return furnace.getItem(2).getCount();
+    }
+
+    // Khối nghề: chỉ mẻ bạn đồng hành bỏ vào mới nhanh; người chơi đổi đồ khác vào thì về tốc độ thường.
+    @GameTest
+    public void jobFurnaceFastOnlyForCompanionBatch(GameTestHelper helper) {
+        BlockPos rel = new BlockPos(1, 1, 1);
+        helper.setBlock(rel, Blocks.SMOKER);
+        var level = helper.getLevel();
+        BlockPos pos = helper.absolutePos(rel);
+        var smoker = (net.minecraft.world.level.block.entity.AbstractFurnaceBlockEntity) level.getBlockEntity(pos);
+        smoker.setItem(0, new ItemStack(Items.BEEF, 4));
+        helper.assertTrue(!com.tranquoc.soulfellow.ai.CompanionSmelting.isCompanionSmelting(level, pos, smoker), "Player's own batch: normal speed");
+        com.tranquoc.soulfellow.ai.CompanionSmelting.markBatch(level, pos, Items.BEEF);
+        helper.assertTrue(com.tranquoc.soulfellow.ai.CompanionSmelting.isCompanionSmelting(level, pos, smoker), "Companion's batch: fast");
+        smoker.setItem(0, new ItemStack(Items.PORKCHOP, 4)); // người chơi đổi đồ khác vào
+        helper.assertTrue(!com.tranquoc.soulfellow.ai.CompanionSmelting.isCompanionSmelting(level, pos, smoker), "Swapped: normal speed");
+        com.tranquoc.soulfellow.ai.CompanionSmelting.markBatch(level, pos, Items.PORKCHOP);
+        smoker.setItem(0, ItemStack.EMPTY);
+        helper.assertTrue(!com.tranquoc.soulfellow.ai.CompanionSmelting.isCompanionSmelting(level, pos, smoker), "Batch done: normal speed");
+        smoker.setItem(0, new ItemStack(Items.PORKCHOP, 4));
+        helper.assertTrue(!com.tranquoc.soulfellow.ai.CompanionSmelting.isCompanionSmelting(level, pos, smoker), "Next player batch stays normal");
         helper.succeed();
     }
 }

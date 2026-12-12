@@ -50,6 +50,15 @@ public final class ModAdvancements {
         return true;
     }
 
+    // Người chơi đã có tiến trình này chưa (vd. đã nhận quyển sổ tay nào).
+    public static boolean isDone(Player player, String name) {
+        if (!(player instanceof ServerPlayer serverPlayer)) {
+            return false;
+        }
+        AdvancementHolder holder = serverPlayer.level().getServer().getAdvancements().get(Soulfellow.id(name));
+        return holder != null && serverPlayer.getAdvancements().getOrStartProgress(holder).isDone();
+    }
+
     // Trao cho chủ theo UUID nếu đang trực tuyến (vd. nghi lễ do người khác làm hộ).
     public static void award(MinecraftServer server, UUID playerId, String name) {
         if (playerId != null) {

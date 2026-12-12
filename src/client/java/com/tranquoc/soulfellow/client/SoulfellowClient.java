@@ -7,7 +7,9 @@ import com.tranquoc.soulfellow.client.render.SoulfellowRenderer;
 import com.tranquoc.soulfellow.client.screen.FletchingScreen;
 import com.tranquoc.soulfellow.client.screen.SoulfellowScreen;
 import com.tranquoc.soulfellow.client.screen.SummonScreen;
+import com.tranquoc.soulfellow.network.OpenAlmanacScreenPayload;
 import com.tranquoc.soulfellow.network.OpenSummonScreenPayload;
+import com.tranquoc.soulfellow.client.screen.AlmanacScreen;
 import com.tranquoc.soulfellow.registry.ModEntities;
 import com.tranquoc.soulfellow.registry.ModMenus;
 import com.tranquoc.soulfellow.client.CompanionHud;
@@ -50,10 +52,19 @@ public class SoulfellowClient implements ClientModInitializer {
 		Registry.register(BuiltInClientRegistries.MENU_SCREEN, BuiltInRegistries.MENU.getKey(ModMenus.FLETCHING), fletchingScreen);
 		CompanionHud.register();
 		CropSeasonDisplay.register();
+		// Mùa: màu cỏ / lá theo mùa. Sang mùa mới thì báo vẽ lại (khối đã vẽ đổi màu khi được vẽ lại).
+		net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.END_CLIENT_TICK.register(client -> {
+			if (client.level != null && com.tranquoc.soulfellow.season.SeasonClimate.clientTick(client.level)) {
+				SeasonRefresh.refresh(client);
+			}
+		});
 		SoulBlocksClient.register();
 
 		// Server bảo mở màn hình Gọi Companion khi người chơi dùng vòng tay chưa gắn.
 		ClientPlayNetworking.registerGlobalReceiver(OpenSummonScreenPayload.TYPE,
 				(payload, context) -> context.client().gui.setScreen(new SummonScreen(payload.mainHand())));
+		// Bấm Lịch Mùa Vụ: mở màn hình lịch.
+		ClientPlayNetworking.registerGlobalReceiver(OpenAlmanacScreenPayload.TYPE,
+				(payload, context) -> context.client().gui.setScreen(new AlmanacScreen()));
 	}
 }

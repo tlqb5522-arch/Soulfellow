@@ -6,7 +6,12 @@
     "AbstractCubeMobMixin",
     "NearestAttackableTargetGoalMixin",
     "ExperienceOrbAccessor",
-    "BlockStateBaseMixin"
+    "BlockStateBaseMixin",
+    "BundleContentsMixin",
+    "EnderDragonCompanionDamageMixin",
+    "AbstractFurnaceBlockEntityMixin",
+    "BiomeSeasonMixin",
+    "ServerLevelSeasonMixin"
   ],
   "injectors": {
     "defaultRequire": 1

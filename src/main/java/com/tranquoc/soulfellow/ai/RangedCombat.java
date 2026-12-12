@@ -245,6 +245,11 @@ public final class RangedCombat {
 
     // Bắn một mũi tên với lực kéo `power` (0..1). Trả về false nếu hết tên.
     public static boolean shootBow(SoulfellowEntity companion, LivingEntity target, float power) {
+        return shootBowAt(companion, new Vec3(target.getX(), target.getY(0.5), target.getZ()), power);
+    }
+
+    // Bắn vào một điểm (Pha lê End, đầu rồng: không phải LivingEntity). Bù độ rơi theo khoảng cách.
+    public static boolean shootBowAt(SoulfellowEntity companion, Vec3 aim, float power) {
         if (!(companion.level() instanceof ServerLevel level)) {
             return false;
         }
@@ -267,9 +272,9 @@ public final class RangedCombat {
         }
 
         // Ngắm: bù độ rơi của tên theo khoảng cách (tên bay nhanh như người chơi kéo căng).
-        double xd = target.getX() - companion.getX();
-        double yd = target.getY(0.5) - arrow.getY();
-        double zd = target.getZ() - companion.getZ();
+        double xd = aim.x - companion.getX();
+        double yd = aim.y - arrow.getY();
+        double zd = aim.z - companion.getZ();
         double horizontal = Math.sqrt(xd * xd + zd * zd);
         float velocity = power * 3.0F;
         double drop = horizontal * horizontal * 0.0035 / Math.max(0.3, power * power);

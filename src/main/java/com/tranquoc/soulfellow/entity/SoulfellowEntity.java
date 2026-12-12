@@ -246,6 +246,8 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
     private int restPoseO;
     private BlockPos campPos;               // Lửa trại com tự dựng (dập đi khi trời sáng / chủ đi khỏi)
     private final CompanionMemories memories = new CompanionMemories();
+    private final com.tranquoc.soulfellow.talk.CompanionTalk talk = new com.tranquoc.soulfellow.talk.CompanionTalk();
+    private boolean muteTell; // AI đã nói thay câu xác nhận của lệnh
     // A5b3: đang trốn trong hộp tự xây để hồi máu.
     private boolean sheltered;
     private boolean fortified; // A5b4: đang cố thủ trong hộp (không lưu: tải lại thì thôi)
@@ -262,6 +264,7 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
     private boolean identityRolled = false;
     private Gender gender = Gender.MALE;
     private PronounPair pronouns = PronounPair.MINH_BAN;
+    private String ownerTitle = ""; // chủ muốn được gọi là "anh" hay "chị" (cặp em – anh/chị)
     private final List<Trait> traits = new ArrayList<>();
     // A7a: mức của từng nét (thiếu = bình thường) và đặc tính cốt lõi bốc riêng.
     private final EnumMap<Trait, TraitLevel> traitLevels = new EnumMap<>(Trait.class);
@@ -549,6 +552,8 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
         this.goalSelector.addGoal(0, recoverGoal);
         // A5b4: cố thủ trong hộp — trông chừng creeper, lấp hố, thôi cố thủ khi hết quái.
         this.goalSelector.addGoal(0, new CompanionFortGoal(this, recoverGoal));
+        // Đánh rồng Ender: phá pha lê, bắn đầu khi rồng bay, chém đầu / nổ giường khi rồng đậu, né hơi thở.
+        this.goalSelector.addGoal(0, new com.tranquoc.soulfellow.ai.CompanionDragonGoal(this));
         this.goalSelector.addGoal(1, new CompanionMeleeGoal(this, 1.2));
         this.goalSelector.addGoal(1, new CompanionRangedGoal(this, 1.0));
         this.goalSelector.addGoal(2, new StayGoal(this));
@@ -689,6 +694,15 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
                 tickTorchHand();
             }
             syncHudData();
+            if (ownerUuid != null && this.isAlive() && this.level() instanceof ServerLevel talkLevel) {
+                talk.tick(this, talkLevel); // trò chuyện tầng 1: tự lên tiếng khi có chuyện, nói vu vơ
+                if (this.tickCount % 20 == 0) {
+                    // Lò mình đang dùng nung nhanh hơn người chơi (config work.companionSmeltSpeed).
+                    if (getWorkFurnace() != null) {
+                        com.tranquoc.soulfellow.ai.CompanionSmelting.mark(talkLevel, getWorkFurnace());
+                    }
+                }
+            }
             controller.tick();
             shieldControl.tick();
             tickThrownTrident();
@@ -826,11 +840,17 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
         boolean hit = super.doHurtTarget(level, target);
         if (hit) {
             hunger.addExhaustion(FoodConstants.EXHAUSTION_ATTACK); // A5a: như Player.attack
+            if (target instanceof net.minecraft.world.entity.monster.Enemy) {
+                com.tranquoc.soulfellow.item.Handbook.unlock(this, com.tranquoc.soulfellow.item.Handbook.Book.COMBAT);
+            }
         }
-        if (hit && !weapon.isEmpty() && target instanceof LivingEntity living) {
+        // Đánh vào một phần của rồng (đầu, thân...): tính như đánh chính con rồng.
+        LivingEntity victim = target instanceof net.minecraft.world.entity.boss.enderdragon.EnderDragonPart part
+                ? part.parentMob : target instanceof LivingEntity living ? living : null;
+        if (hit && !weapon.isEmpty() && victim != null) {
             // Mob.doHurtTarget đã gọi hurtEnemy; chỉ còn thiếu bước trừ độ bền như Player.
             if (weapon.has(DataComponents.WEAPON)) {
-                weapon.postHurtEnemy(living, this); // kiếm -1, rìu/công cụ -2, có tính Unbreaking
+                weapon.postHurtEnemy(victim, this); // kiếm -1, rìu/công cụ -2, có tính Unbreaking
             }
         }
         return hit;
@@ -1507,8 +1527,14 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
         return workMode == WorkMode.WORK && (stack.is(ItemTags.LOGS) || stack.is(ItemTags.PLANKS)
                 || stack.is(Items.STICK) || stack.is(ItemTags.STONE_TOOL_MATERIALS)
                 || stack.is(ItemTags.STONE_CRAFTING_MATERIALS) || stack.is(Items.CRAFTING_TABLE)
-                || stack.is(Items.FURNACE) || stack.is(ItemTags.COALS) || stack.is(Items.RAW_COPPER)
+                || stack.is(Items.FURNACE) || stack.is(Items.BLAST_FURNACE) || stack.is(Items.SMOOTH_STONE)
+                || stack.is(Items.STONE) || stack.is(ItemTags.COALS) || stack.is(Items.RAW_COPPER)
                 || stack.is(Items.RAW_IRON) || stack.is(Items.COPPER_INGOT) || stack.is(Items.IRON_INGOT)
+                // quặng, thỏi ép thành khối cho đỡ chật túi
+                || com.tranquoc.soulfellow.entity.CompanionProgression.COPPER_BLOCK.test(stack) || stack.is(Items.IRON_BLOCK) || stack.is(Items.RAW_COPPER_BLOCK)
+                || stack.is(Items.RAW_IRON_BLOCK) || stack.is(Items.RAW_GOLD_BLOCK) || stack.is(Items.GOLD_BLOCK)
+                || stack.is(Items.GOLD_INGOT) || stack.is(Items.COAL_BLOCK) || stack.is(Items.REDSTONE_BLOCK)
+                || stack.is(Items.LAPIS_BLOCK) || stack.is(Items.DIAMOND_BLOCK) || stack.is(Items.EMERALD_BLOCK)
                 || stack.is(ItemTags.SAPLINGS) // Chồi cây: làm nhiên liệu (không trồng lại)
                 || stack.is(Items.TORCH) || stack.is(Items.CAMPFIRE)
                 // quặng quý gặp lúc đào bậc thang: giữ cho chủ (lấy trong túi)
@@ -1584,6 +1610,8 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
 
     public CompanionMemories getMemories() { return memories; }
 
+    public com.tranquoc.soulfellow.talk.CompanionTalk getTalk() { return talk; }
+
     // Ngày trong game (đồng hồ Thế giới chính), dùng cho kỷ niệm và trần hảo cảm.
     public long currentDay() {
         return this.level() instanceof ServerLevel serverLevel ? serverLevel.getOverworldClockTime() / 24000L : 0L;
@@ -1601,6 +1629,7 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
         if (!(this.level() instanceof ServerLevel level)) {
             return;
         }
+        com.tranquoc.soulfellow.item.Handbook.unlock(this, com.tranquoc.soulfellow.item.Handbook.Book.TRAVEL);
         Player owner = getOwnerPlayer();
         if (owner == null) {
             return;
@@ -2039,6 +2068,10 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
         if (owner == null) {
             return;
         }
+        // Kinh nghiệm của rồng (đảo chính End) để chủ nhặt hết.
+        if (com.tranquoc.soulfellow.ai.DragonFight.nearDragonPodium(level, this.position())) {
+            return;
+        }
         int total = 0;
         for (ExperienceOrb orb : level.getEntitiesOfClass(ExperienceOrb.class, this.getBoundingBox().inflate(1.0, 0.5, 1.0))) {
             if (orb.isRemoved()) {
@@ -2388,6 +2421,10 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
     public void setProfession(CompanionProfession profession, boolean manual) {
         this.profession = profession;
         this.professionManual = manual;
+        if (profession != CompanionProfession.NONE && this.tickCount > 20) {
+            com.tranquoc.soulfellow.item.Handbook.unlock(this, profession == CompanionProfession.FARMER
+                    ? com.tranquoc.soulfellow.item.Handbook.Book.FARM : com.tranquoc.soulfellow.item.Handbook.Book.WORK);
+        }
     }
     public BlockPos getJobSite() { return jobSite; }
     // Nghề ghi cạnh tên khi ở nhà (thay vai trò đi xa); null nếu không có.
@@ -2442,9 +2479,23 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
 
     // Com nói với chủ trong khung chat, dạng <Tên> câu nói.
     public void tellOwner(Component text) {
+        if (muteTell) {
+            return;
+        }
         Player owner = getOwnerPlayer();
         if (owner != null) {
-            owner.sendSystemMessage(Component.translatable("soulfellow.chat.say", this.getDisplayName(), text));
+            // Câu nói tiếng Việt điền đại từ theo cách xưng hô hiện tại (tôi/mình/tớ/em... – bạn/cậu/anh...).
+            owner.sendSystemMessage(Component.translatable("soulfellow.chat.say", this.getDisplayName(),
+                    com.tranquoc.soulfellow.talk.CompanionAddress.personalize(this, text)));
+        }
+    }
+
+    public void runMuted(Runnable action) {
+        muteTell = true;
+        try {
+            action.run();
+        } finally {
+            muteTell = false;
         }
     }
 
@@ -2531,12 +2582,15 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
         this.coreTrait = CoreTrait.roll(this.random);
         this.affinity = this.random.nextInt(11); // 0–10
         this.identityRolled = true;
+        if (this.pronouns == PronounPair.AUTO) {
+            this.pronouns = PronounPair.byTraits(com.tranquoc.soulfellow.talk.Voice.of(this)); // theo tính cách vừa bốc
+        }
     }
 
     // Prototype: chưa có màn hình chọn thì bốc ngẫu nhiên hết.
     public void rollRandomIdentity() {
         Gender g = this.random.nextBoolean() ? Gender.MALE : Gender.FEMALE;
-        setupIdentity(g, PronounPair.MINH_BAN, null, DefaultSkin.random(this.random));
+        setupIdentity(g, PronounPair.AUTO, null, DefaultSkin.random(this.random));
     }
 
     public DefaultSkin getSkin() {
@@ -2693,10 +2747,9 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
         this.ownerUuid = player.getUUID();
         if (firstBond) {
             playSummonAnimation(); // lần đầu gọi ra / kết bạn bằng vòng tay
-            if (ModAdvancements.award(player, ModAdvancements.FIRST_COMPANION)) {
-                com.tranquoc.soulfellow.item.Handbook.give(player); // tạm thời: sổ ghi các câu chat com hiểu
-            }
+            ModAdvancements.award(player, ModAdvancements.FIRST_COMPANION);
             memories.record(CompanionMemories.Kind.MET, currentDay(), "");
+            talk.greetSoon(); // câu chào đầu tiên, nói sau hiệu ứng triệu hồi
         }
         this.command = Command.FOLLOW;
         this.getNavigation().stop();
@@ -2735,6 +2788,7 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
         output.putBoolean("IdentityRolled", identityRolled);
         output.putString("Gender", gender.name());
         output.putString("Pronouns", pronouns.name());
+        output.putString("OwnerTitle", ownerTitle);
         output.putString("Skin", getSkin().name());
         // A7a: "BRAVE:NORMAL,LAZY:LESS"; bản cũ chỉ có tên nét (đọc vào thành mức bình thường).
         output.putString("Traits", traits.stream().map(t -> t.name() + ":" + getTraitLevel(t).name())
@@ -2753,6 +2807,7 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
         output.putInt("AnnouncedUnlock", announcedUnlock);
         bond.save(output);
         memories.save(output);
+        talk.save(output);
         if (campPos != null) {
             output.putLong("CampPos", campPos.asLong());
         }
@@ -2825,6 +2880,10 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
         thrownTridentEntity = null;
         gender = Gender.fromName(input.getStringOr("Gender", "MALE"));
         pronouns = PronounPair.fromName(input.getStringOr("Pronouns", "MINH_BAN"));
+        if (pronouns == PronounPair.AUTO) {
+            pronouns = PronounPair.byTraits(com.tranquoc.soulfellow.talk.Voice.of(this));
+        }
+        ownerTitle = input.getStringOr("OwnerTitle", "");
         setSkin(DefaultSkin.fromName(input.getStringOr("Skin", "STEVE")));
         traits.clear();
         traitLevels.clear();
@@ -2854,6 +2913,7 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
         announcedUnlock = input.getIntOr("AnnouncedUnlock", 0);
         bond.load(input);
         memories.load(input);
+        talk.load(input);
         long camp = input.getLongOr("CampPos", Long.MIN_VALUE);
         campPos = camp == Long.MIN_VALUE ? null : BlockPos.of(camp);
         campCushions.clear();
@@ -2905,6 +2965,13 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
     public SimpleContainer getBag() { return bag; }
     public Gender getGender() { return gender; }
     public PronounPair getPronouns() { return pronouns; }
+
+    public String getOwnerTitle() { return ownerTitle; }
+
+    public void setAddress(PronounPair pair, String ownerTitle) {
+        this.pronouns = pair == PronounPair.AUTO ? PronounPair.byTraits(com.tranquoc.soulfellow.talk.Voice.of(this)) : pair;
+        this.ownerTitle = ownerTitle == null ? "" : ownerTitle;
+    }
     public List<Trait> getTraits() { return List.copyOf(traits); }
     public int getAffinity() { return affinity; }
 

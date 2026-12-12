@@ -41,6 +41,7 @@ public class Soulfellow implements ModInitializer {
 		CommandRegistrationCallback.EVENT.register(
 				(dispatcher, buildContext, selection) -> CompanionCommands.register(dispatcher));
 		ChatCommands.register();
+		com.tranquoc.soulfellow.talk.CompanionTalk.register();
 		UseBlockCallback.EVENT.register(FletchingMenu::onUseBlock); // Beta 1: giao diện Bàn làm tên
 		com.tranquoc.soulfellow.compat.BetterCombatCompat.init(); // Beta 1: Better Combat (không bắt buộc)
 
@@ -53,6 +54,12 @@ public class Soulfellow implements ModInitializer {
 		// Cổng Beta 1: com qua cổng cùng chủ (chunk chiều cũ ngừng tick nên com không tự đi vào cổng được).
 		net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents.END_SERVER_TICK.register(
 				com.tranquoc.soulfellow.ai.PortalFollow::tick);
+		// Mùa vụ: báo khi sang mùa mới.
+		net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents.END_SERVER_TICK.register(
+				com.tranquoc.soulfellow.season.SeasonAnnouncer::tick);
+		// Mùa: khí hậu (nhiệt độ, mưa nắng) theo mùa của Thế giới chính.
+		net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents.END_SERVER_TICK.register(
+				com.tranquoc.soulfellow.season.SeasonClimate::serverTick);
 
 		// Hảo cảm: cùng chủ hạ quái / trùm.
 		ServerLivingEntityEvents.AFTER_DEATH.register(CompanionBond::onDeath);

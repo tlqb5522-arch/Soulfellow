@@ -3,6 +3,10 @@
   "values": [
     "minecraft:carrots",
     "minecraft:beetroots",
-    "minecraft:potatoes"
+    "minecraft:potatoes",
+    {
+      "id": "farmersdelight:cabbages",
+      "required": false
+    }
   ]
 }

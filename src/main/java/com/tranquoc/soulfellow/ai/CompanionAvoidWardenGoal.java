@@ -102,8 +102,7 @@ public class CompanionAvoidWardenGoal extends Goal {
         lastWarned = now;
         Player owner = companion.getOwnerPlayer();
         if (owner != null) {
-            owner.sendSystemMessage(Component.translatable("soulfellow.chat.say", companion.getDisplayName(),
-                    Component.translatable("soulfellow.chat.warden")));
+            companion.tellOwner(Component.translatable("soulfellow.chat.warden"));
         }
     }
 

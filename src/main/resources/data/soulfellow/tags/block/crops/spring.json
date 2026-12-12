@@ -3,6 +3,23 @@
   "values": [
     "minecraft:carrots",
     "minecraft:beetroots",
-    "minecraft:melon_stem"
+    "minecraft:melon_stem",
+    "minecraft:sugar_cane",
+    {
+      "id": "farmersdelight:cabbages",
+      "required": false
+    },
+    {
+      "id": "farmersdelight:onions",
+      "required": false
+    },
+    {
+      "id": "farmersdelight:rice",
+      "required": false
+    },
+    {
+      "id": "farmersdelight:rice_panicles",
+      "required": false
+    }
   ]
 }

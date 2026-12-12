@@ -73,6 +73,7 @@ public class CompanionDowned {
 
     public void enter(DamageSource source) {
         downed = true;
+        com.tranquoc.soulfellow.item.Handbook.unlock(companion, com.tranquoc.soulfellow.item.Handbook.Book.COMBAT);
         cause = source;
         // A7b: Dẻo dai +20 giây, Mảnh mai −10 giây (nhân theo mức), không dưới 10 giây.
         int seconds = BASE_SECONDS + SECONDS_PER_FOOD * companion.getHunger().getFoodLevel()

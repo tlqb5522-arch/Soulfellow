@@ -27,6 +27,8 @@ public final class SoulfellowConfig {
     public Roles roles = new Roles();
     public Movement movement = new Movement();
     public Base base = new Base();
+    public Talk talk = new Talk();
+    public Seasons seasons = new Seasons();
 
     // Hảo cảm và bậc vòng.
     public static final class Bond {
@@ -90,6 +92,14 @@ public final class SoulfellowConfig {
         public int torchesToCollect = 4;
         // Chỗ dưới mái / trong hang có ánh đuốc, lửa từ mức này trở xuống thì com cắm Đuốc lên vách (0–15).
         public int torchLightLevel = 7;
+        // Lò nung nhanh gấp chừng này so với vanilla, chỉ ở Lò nung, Lò luyện kim, Lò hun khói (1 = như vanilla).
+        // Thời gian nung chia theo công thức nên đồ của mod khác cũng nhanh theo, Lò nung vẫn chậm bằng nửa hai lò kia.
+        // Lò bạn đồng hành dùng (lò đặt lúc làm việc, mẻ bạn ấy bỏ vào khối nghề) theo companionSmeltSpeed, mọi lò khác
+        // theo playerSmeltSpeed. Nhiên liệu mỗi món vẫn như vanilla (1 Than nung 8 món).
+        public double companionSmeltSpeed = 100.0;
+        public double playerSmeltSpeed = 50.0;
+        // Thấy quặng quý (Vàng, Đá đỏ, Lưu ly, Kim cương, Ngọc lục bảo) là đào mang về, dù không cần cho đồ của mình.
+        public boolean mineValuableOres = true;
     }
 
     // Chòi trú đêm (chưa có giường): chòi 3x3 bằng Đá cuội / Đất, Lửa trại, đào bậc thang tìm quặng.
@@ -134,6 +144,45 @@ public final class SoulfellowConfig {
         public int clutchTier = 4;
         // Chỉ chống rơi khi đoán sẽ mất từ chừng này máu trở lên (2 = 1 tim), hoặc khi cú rơi đủ chết.
         public int clutchMinDamage = 4;
+    }
+
+    // Mùa: cảnh vật và thời tiết đổi theo mùa (lịch mùa vụ vẫn chạy dù tắt các mục này).
+    public static final class Seasons {
+        // Màu cỏ, lá đổi theo mùa (Xuân xanh non, Thu vàng cam, Đông xỉn). Chỉ phía người chơi (client).
+        public boolean colors = true;
+        // Nhiệt độ đổi theo mùa: mùa Đông vùng ôn đới có tuyết, nước đóng băng; sang mùa ấm tuyết băng đó tan dần.
+        public boolean winterSnow = true;
+        // Mưa nắng theo mùa: Xuân mưa nhiều, Hạ nắng dài hay có giông, Đông ít giông.
+        public boolean weather = true;
+    }
+
+    // Trò chuyện: com tự lên tiếng (tầng 1) và chat tự do qua OpenAI (tầng 2, tắt sẵn).
+    public static final class Talk {
+        public boolean enabled = true;
+        // Com tự nói khi có chuyện (chủ sắp chết, trời mưa, trời tối, quần xã mới, kim cương, sang mùa).
+        public boolean eventLines = true;
+        // Khoảng trung bình giữa hai câu nói vu vơ (phút đời thực, 0 = tắt). Nói nhiều thì dày hơn, Ít nói thì thưa hơn.
+        public int idleMinutes = 6;
+        // Hai câu tự nói cách nhau ít nhất chừng này giây (chuyện gấp như chủ sắp chết thì không tính).
+        public int minGapSeconds = 30;
+        public Ai ai = new Ai();
+    }
+
+    // Tầng 2: câu chủ nói mà com không hiểu thì hỏi OpenAI. Cần khóa API của chính bạn (tính tiền theo lượt).
+    public static final class Ai {
+        public boolean enabled = false;
+        public String apiKey = "";
+        public String model = "gpt-5.6-luna";
+        // Để trống nếu model không có chế độ suy luận; với model suy luận nên để "low" cho nhanh và rẻ.
+        public String reasoningEffort = "low";
+        public String endpoint = "https://api.openai.com/v1/chat/completions";
+        public int timeoutSeconds = 20;
+        public int maxReplyChars = 220;
+        public int maxOutputTokens = 800;
+        // Số lượt hỏi đáp gần nhất gửi kèm để com nhớ mạch chuyện.
+        public int historyTurns = 6;
+        // Mỗi chủ hỏi cách nhau ít nhất chừng này giây.
+        public int cooldownSeconds = 3;
     }
 
     public static SoulfellowConfig get() {
@@ -199,6 +248,31 @@ public final class SoulfellowConfig {
         if (base == null) {
             base = new Base();
         }
+        if (talk == null) {
+            talk = new Talk();
+        }
+        if (talk.ai == null) {
+            talk.ai = new Ai();
+        }
+        if (seasons == null) {
+            seasons = new Seasons();
+        }
+        if (work != null) {
+            work.companionSmeltSpeed = Math.max(1.0, Math.min(200.0, work.companionSmeltSpeed));
+            work.playerSmeltSpeed = Math.max(1.0, Math.min(200.0, work.playerSmeltSpeed));
+        }
+        talk.idleMinutes = clamp(talk.idleMinutes, 0, 120);
+        talk.minGapSeconds = clamp(talk.minGapSeconds, 0, 3600);
+        Ai ad = new Ai();
+        if (talk.ai.apiKey == null) talk.ai.apiKey = "";
+        if (talk.ai.model == null || talk.ai.model.isBlank()) talk.ai.model = ad.model;
+        if (talk.ai.reasoningEffort == null) talk.ai.reasoningEffort = "";
+        if (talk.ai.endpoint == null || talk.ai.endpoint.isBlank()) talk.ai.endpoint = ad.endpoint;
+        talk.ai.timeoutSeconds = clamp(talk.ai.timeoutSeconds, 3, 120);
+        talk.ai.maxReplyChars = clamp(talk.ai.maxReplyChars, 40, 1000);
+        talk.ai.maxOutputTokens = clamp(talk.ai.maxOutputTokens, 50, 8000);
+        talk.ai.historyTurns = clamp(talk.ai.historyTurns, 0, 30);
+        talk.ai.cooldownSeconds = clamp(talk.ai.cooldownSeconds, 0, 600);
         base.radius = clamp(base.radius, 8, 128);
         base.clearRadius = clamp(base.clearRadius, 0, 64);
         movement.clutchTier = clamp(movement.clutchTier, 1, 7);
