@@ -21,6 +21,7 @@ import net.minecraft.client.gui.screens.MenuScreens;
 import net.minecraft.client.renderer.entity.EntityRenderers;
 
 public class SoulfellowClient implements ClientModInitializer {
+	private static net.minecraft.client.multiplayer.ClientLevel seasonLevel;
 
 	@Override
 	public void onInitializeClient() {
@@ -46,6 +47,10 @@ public class SoulfellowClient implements ClientModInitializer {
 		CropSeasonDisplay.register();
 		// Mùa: màu cỏ / lá theo mùa. Sang mùa mới thì báo vẽ lại (khối đã vẽ đổi màu khi được vẽ lại).
 		net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.END_CLIENT_TICK.register(client -> {
+			if (client.level != seasonLevel) {
+				seasonLevel = client.level; // vào thế giới / chiều khác: quên thông tin cột cũ
+				SeasonTint.clear();
+			}
 			if (client.level != null && com.tranquoc.soulfellow.season.SeasonClimate.clientTick(client.level)) {
 				SeasonRefresh.refresh(client);
 			}

@@ -166,21 +166,53 @@ public final class SeasonTint {
         return kind == Kind.SPRUCE ? base : SeasonClimate.mix(base, DULL, 0.35F);
     }
 
-    // Chỗ này mùa này lạnh đủ để có tuyết không (theo nhiệt độ đã tính mùa). Xét ở mực nước biển chứ không ở đúng độ
-    // cao của khối lá: game lạnh dần theo độ cao, xét từng khối thì cùng một cây ngọn trắng gốc xanh, lốm đốm.
-    private static boolean snowy(BlockPos pos) {
+    // Thông tin theo cột (x, z): lạnh có tuyết không, có phải Rừng lốm đốm không. Tra quần xã cho từng mặt của từng khối
+    // lá rất tốn (mỗi khối gọi nhiều lần lúc dựng chunk), nên nhớ theo cột; sang mùa / đổi config thì xóa (clear).
+    private static final int COMPUTED = 1;
+    private static final int SNOWY = 2;
+    private static final int DAPPLED = 4;
+    private static final int MAX_COLUMNS = 262_144;
+    private static final java.util.concurrent.ConcurrentHashMap<Long, Integer> COLUMNS = new java.util.concurrent.ConcurrentHashMap<>();
+
+    public static void clear() {
+        COLUMNS.clear();
+    }
+
+    private static int column(BlockPos pos) {
+        long key = (pos.getX() & 0xFFFFFFFFL) | ((long) pos.getZ() << 32);
+        Integer cached = COLUMNS.get(key);
+        if (cached != null) {
+            return cached;
+        }
         ClientLevel level = Minecraft.getInstance().level;
         if (level == null) {
-            return false;
+            return COMPUTED;
         }
-        Biome biome = level.getBiome(pos).value();
+        // Xét ở mực nước biển chứ không ở đúng độ cao của khối: game lạnh dần theo độ cao, xét từng khối thì cùng một
+        // cây ngọn trắng gốc xanh.
         int sea = level.getSeaLevel();
-        return biome.hasPrecipitation() && biome.coldEnoughToSnow(new BlockPos(pos.getX(), sea, pos.getZ()), sea);
+        BlockPos ground = new BlockPos(pos.getX(), sea, pos.getZ());
+        var holder = level.getBiome(ground);
+        Biome biome = holder.value();
+        int flags = COMPUTED;
+        if (biome.hasPrecipitation() && biome.coldEnoughToSnow(ground, sea)) {
+            flags |= SNOWY;
+        }
+        if (holder.unwrapKey().map(key2 -> key2.identifier().getPath().equals("dappled_forest")).orElse(false)) {
+            flags |= DAPPLED;
+        }
+        if (COLUMNS.size() > MAX_COLUMNS) {
+            COLUMNS.clear();
+        }
+        COLUMNS.put(key, flags);
+        return flags;
+    }
+
+    private static boolean snowy(BlockPos pos) {
+        return (column(pos) & SNOWY) != 0;
     }
 
     private static boolean isDappled(BlockPos pos) {
-        ClientLevel level = Minecraft.getInstance().level;
-        return level != null && level.getBiome(pos).unwrapKey()
-                .map(key -> key.identifier().getPath().equals("dappled_forest")).orElse(false);
+        return (column(pos) & DAPPLED) != 0;
     }
 }
