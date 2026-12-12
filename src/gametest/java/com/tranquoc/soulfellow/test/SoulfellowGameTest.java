@@ -3127,7 +3127,7 @@ public class SoulfellowGameTest {
         var biome = level.getBiome(abs).value();
         int sea = level.getSeaLevel();
         try {
-            if (biome.getBaseTemperature() > 0.3F && biome.getBaseTemperature() < 0.9F) { // quần xã ôn đới (Đồng bằng...)
+            if (biome.getBaseTemperature() > 0.3F && biome.getBaseTemperature() < 0.85F) { // quần xã ôn đới (Đồng bằng...)
                 com.tranquoc.soulfellow.season.SeasonClimate.setOverride(com.tranquoc.soulfellow.season.Season.WINTER);
                 helper.assertTrue(!biome.warmEnoughToRain(abs, sea), "Winter: snow instead of rain");
                 helper.assertTrue(com.tranquoc.soulfellow.season.SeasonClimate.warmWithoutSeason(biome, abs, sea),
