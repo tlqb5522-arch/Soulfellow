@@ -41,6 +41,7 @@ public class Soulfellow implements ModInitializer {
 		CommandRegistrationCallback.EVENT.register(
 				(dispatcher, buildContext, selection) -> CompanionCommands.register(dispatcher));
 		ChatCommands.register();
+		com.tranquoc.soulfellow.talk.CompanionTalk.register();
 		UseBlockCallback.EVENT.register(FletchingMenu::onUseBlock); // Beta 1: giao diện Bàn làm tên
 		com.tranquoc.soulfellow.compat.BetterCombatCompat.init(); // Beta 1: Better Combat (không bắt buộc)
 

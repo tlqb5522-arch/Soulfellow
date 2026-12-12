@@ -179,6 +179,9 @@ public final class BlockBreaking {
             }
             // Có Swift Vein: quặng thì phá cả mạch như người chơi ngồi xổm đào.
             com.tranquoc.soulfellow.compat.SwiftVeinCompat.afterBreak(companion, level, pos, state);
+            if (com.tranquoc.soulfellow.talk.CompanionTalk.isDiamond(state)) {
+                companion.getTalk().event(companion, com.tranquoc.soulfellow.talk.Topic.DIAMOND);
+            }
         }
     }
 

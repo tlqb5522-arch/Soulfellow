@@ -2521,10 +2521,30 @@ public class SoulfellowGameTest {
 
     @GameTest
     public void handbookListsCommands(GameTestHelper helper) {
-        ItemStack book = com.tranquoc.soulfellow.item.Handbook.create();
-        helper.assertTrue(book.is(Items.WRITTEN_BOOK), "Handbook is a written book");
-        var content = book.get(net.minecraft.core.component.DataComponents.WRITTEN_BOOK_CONTENT);
-        helper.assertTrue(content != null && content.pages().size() == com.tranquoc.soulfellow.item.Handbook.PAGES, "All pages");
+        for (com.tranquoc.soulfellow.item.Handbook.Book b : com.tranquoc.soulfellow.item.Handbook.Book.values()) {
+            ItemStack book = com.tranquoc.soulfellow.item.Handbook.create(b);
+            helper.assertTrue(book.is(Items.WRITTEN_BOOK), "Handbook is a written book");
+            var content = book.get(net.minecraft.core.component.DataComponents.WRITTEN_BOOK_CONTENT);
+            helper.assertTrue(content != null && content.pages().size() == b.pageCount(), b + ": all pages");
+            helper.assertTrue(b.firstPage(b.sections().get(0)) == 2, b + ": cover, then section 1");
+            helper.assertTrue(helper.getLevel().getServer().getAdvancements().get(Soulfellow.id(b.advancement())) != null,
+                    b + ": once-only advancement exists");
+        }
+        helper.assertTrue(com.tranquoc.soulfellow.command.ChatCommands.parse(com.tranquoc.soulfellow.command.ChatCommands.normalize("sổ tay"))
+                == com.tranquoc.soulfellow.command.ChatCommands.Intent.HANDBOOK, "Ask for the handbook");
+        helper.assertTrue(com.tranquoc.soulfellow.command.ChatCommands.parse(com.tranquoc.soulfellow.command.ChatCommands.normalize("làm ruộng ở đây"))
+                == com.tranquoc.soulfellow.command.ChatCommands.Intent.TILL, "Field here is not Stay");
+        for (String lang : new String[]{"vi_vn", "en_us"}) {
+            com.google.gson.JsonObject json;
+            try (var in = Soulfellow.class.getResourceAsStream("/assets/soulfellow/lang/" + lang + ".json")) {
+                json = com.google.gson.JsonParser.parseReader(new java.io.InputStreamReader(in, java.nio.charset.StandardCharsets.UTF_8)).getAsJsonObject();
+            } catch (Exception e) {
+                throw new IllegalStateException("Cannot read " + lang, e);
+            }
+            for (String key : com.tranquoc.soulfellow.item.Handbook.langKeys()) {
+                helper.assertTrue(json.has(key), lang + " missing " + key);
+            }
+        }
         helper.assertTrue(com.tranquoc.soulfellow.command.ChatCommands.parse(com.tranquoc.soulfellow.command.ChatCommands.normalize("sổ tay"))
                 == com.tranquoc.soulfellow.command.ChatCommands.Intent.HANDBOOK, "Ask for the handbook");
         helper.assertTrue(com.tranquoc.soulfellow.command.ChatCommands.parse(com.tranquoc.soulfellow.command.ChatCommands.normalize("làm ruộng ở đây"))
@@ -2906,6 +2926,156 @@ public class SoulfellowGameTest {
                 "Torches still fit next to the bracelets");
         helper.assertTrue(contents.weight().compareTo(org.apache.commons.lang3.math.Fraction.getFraction(7, 16)) == 0,
                 "3 bracelets (3/16) + 16 torches (4/16) = 7/16, got " + contents.weight());
+        helper.succeed();
+    }
+
+    // ---------- Đánh rồng Ender ----------
+
+    @GameTest
+    public void companionDamagesDragonHead(GameTestHelper helper) {
+        SoulfellowEntity companion = helper.spawnWithNoFreeWill(ModEntities.SOULFELLOW, 1, 1, 1);
+        // Thuộc tính của kiếm chỉ được cộng ở tick sau, nên đặt thẳng sát thương gốc 8 (như Kiếm kim cương + chút).
+        companion.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_DAMAGE).setBaseValue(8.0);
+        var dragon = helper.spawnWithNoFreeWill(EntityTypes.ENDER_DRAGON, 3, 3, 3);
+        float before = dragon.getHealth();
+        companion.doHurtTarget(helper.getLevel(), dragon.head);
+        float afterHead = dragon.getHealth();
+        dragon.discard();
+        // Trước đây rồng bỏ qua mọi đòn không phải của người chơi; giờ đòn của Companion trừ máu như người chơi.
+        helper.assertTrue(afterHead < before, "Companion hit on the dragon head must hurt it: " + before + " -> " + afterHead);
+        // Đầu nhận đủ 8; nếu bị tính như thân thì chỉ 8/4 + 1 = 3.
+        helper.assertTrue(before - afterHead >= 7.5F, "Head takes full damage (8), got " + (before - afterHead));
+        helper.succeed();
+    }
+
+    @GameTest
+    public void dragonFightRules(GameTestHelper helper) {
+        helper.assertTrue(com.tranquoc.soulfellow.ai.DragonFight.TAKEOFF_DAMAGE == 50.0F, "Dragon takes off after 1/4 of 200 HP");
+        helper.assertTrue(com.tranquoc.soulfellow.ai.DragonFight.BED_TIER == 5, "Bed one-cycle unlocks at Emerald");
+        helper.assertTrue(com.tranquoc.soulfellow.ai.CompanionDragonGoal.horizontal(3, 1) == net.minecraft.core.Direction.EAST, "East");
+        helper.assertTrue(com.tranquoc.soulfellow.ai.CompanionDragonGoal.horizontal(-1, -4) == net.minecraft.core.Direction.NORTH, "North");
+        floor(helper);
+        var crystal = helper.spawn(EntityTypes.END_CRYSTAL, 2, 2, 2);
+        helper.assertFalse(com.tranquoc.soulfellow.ai.DragonFight.isCaged(helper.getLevel(), crystal), "Open crystal is not caged");
+        helper.setBlock(3, 2, 2, Blocks.IRON_BARS);
+        helper.assertTrue(com.tranquoc.soulfellow.ai.DragonFight.isCaged(helper.getLevel(), crystal), "Iron Bars around: caged, owner's job");
+        crystal.discard();
+        helper.succeed();
+    }
+
+    // ---------- Trò chuyện ----------
+
+    @GameTest
+    public void talkIntentsParse(GameTestHelper helper) {
+        java.util.function.Function<String, com.tranquoc.soulfellow.command.ChatCommands.Intent> p =
+                t -> com.tranquoc.soulfellow.command.ChatCommands.parse(com.tranquoc.soulfellow.command.ChatCommands.normalize(t));
+        helper.assertTrue(p.apply("") == com.tranquoc.soulfellow.command.ChatCommands.Intent.GREET, "chỉ gọi tên = chào");
+        helper.assertTrue(p.apply("ơi") == com.tranquoc.soulfellow.command.ChatCommands.Intent.GREET, "ơi");
+        helper.assertTrue(p.apply("cảm ơn nhé") == com.tranquoc.soulfellow.command.ChatCommands.Intent.THANKS, "cảm ơn");
+        helper.assertTrue(p.apply("giỏi lắm") == com.tranquoc.soulfellow.command.ChatCommands.Intent.PRAISE, "giỏi lắm");
+        helper.assertTrue(p.apply("đồ ngốc") == com.tranquoc.soulfellow.command.ChatCommands.Intent.SCOLD, "đồ ngốc");
+        helper.assertTrue(p.apply("chúc ngủ ngon") == com.tranquoc.soulfellow.command.ChatCommands.Intent.GOODNIGHT, "ngủ ngon");
+        helper.assertTrue(p.apply("kể chuyện cười đi") == com.tranquoc.soulfellow.command.ChatCommands.Intent.JOKE, "chuyện cười");
+        helper.assertTrue(p.apply("kể chuyện đi") == com.tranquoc.soulfellow.command.ChatCommands.Intent.STORY, "kể chuyện");
+        helper.assertTrue(p.apply("mình buồn quá") == com.tranquoc.soulfellow.command.ChatCommands.Intent.COMFORT, "buồn");
+        helper.assertTrue(p.apply("bạn thích gì") == com.tranquoc.soulfellow.command.ChatCommands.Intent.LIKE, "thích gì");
+        helper.assertTrue(p.apply("giỏi lắm, đi theo mình") == com.tranquoc.soulfellow.command.ChatCommands.Intent.FOLLOW, "lệnh thắng câu xã giao");
+        helper.assertTrue(p.apply("hôm qua bạn mơ thấy gì") == com.tranquoc.soulfellow.command.ChatCommands.Intent.UNKNOWN, "câu lạ để AI");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void talkVoicesAndLinesComplete(GameTestHelper helper) {
+        helper.assertTrue(com.tranquoc.soulfellow.talk.Voice.of(TraitView.of(Trait.GRUMPY, Trait.TALKATIVE))
+                == com.tranquoc.soulfellow.talk.Voice.GRUMPY, "Cộc cằn quyết định giọng");
+        helper.assertTrue(com.tranquoc.soulfellow.talk.Voice.of(TraitView.of(Trait.QUIET))
+                == com.tranquoc.soulfellow.talk.Voice.QUIET, "Ít nói");
+        helper.assertTrue(com.tranquoc.soulfellow.talk.Voice.chattiness(TraitView.of(Trait.TALKATIVE)) < 1.0F
+                && com.tranquoc.soulfellow.talk.Voice.chattiness(TraitView.of(Trait.QUIET)) > 1.0F, "Nói nhiều / Ít nói đổi nhịp");
+        for (String lang : new String[]{"vi_vn", "en_us"}) {
+            com.google.gson.JsonObject json;
+            try (var in = Soulfellow.class.getResourceAsStream("/assets/soulfellow/lang/" + lang + ".json")) {
+                json = com.google.gson.JsonParser.parseReader(new java.io.InputStreamReader(in, java.nio.charset.StandardCharsets.UTF_8)).getAsJsonObject();
+            } catch (Exception e) {
+                throw new IllegalStateException("Cannot read " + lang, e);
+            }
+            for (com.tranquoc.soulfellow.talk.Topic topic : com.tranquoc.soulfellow.talk.Topic.values()) {
+                for (com.tranquoc.soulfellow.talk.Voice voice : com.tranquoc.soulfellow.talk.Voice.values()) {
+                    for (int v = 1; v <= topic.variants(); v++) {
+                        String key = topic.langKey(voice, v);
+                        helper.assertTrue(json.has(key), lang + " missing " + key);
+                    }
+                }
+            }
+            for (com.tranquoc.soulfellow.entity.CompanionMemories.Kind kind : com.tranquoc.soulfellow.entity.CompanionMemories.Kind.values()) {
+                String key = "soulfellow.talk.recall." + kind.name().toLowerCase(java.util.Locale.ROOT);
+                helper.assertTrue(json.has(key), lang + " missing " + key);
+            }
+        }
+        helper.succeed();
+    }
+
+    @GameTest
+    public void talkAiReplyParsing(GameTestHelper helper) {
+        var r = com.tranquoc.soulfellow.talk.CompanionChatAI.parseContent("{\"say\": \"Đi thôi!\", \"action\": \"follow\"}");
+        helper.assertTrue(r != null && r.say().equals("Đi thôi!") && r.action().equals("FOLLOW"), "JSON reply");
+        helper.assertTrue(com.tranquoc.soulfellow.talk.CompanionChatAI.toIntent(r.action())
+                == com.tranquoc.soulfellow.command.ChatCommands.Intent.FOLLOW, "action → lệnh");
+        helper.assertTrue(com.tranquoc.soulfellow.talk.CompanionChatAI.toIntent("TILL_ALL_SEEDS") == null, "lệnh ngoài danh sách bị bỏ");
+        helper.assertTrue(com.tranquoc.soulfellow.talk.CompanionChatAI.toIntent("NONE") == null, "NONE");
+        var plain = com.tranquoc.soulfellow.talk.CompanionChatAI.parseContent("Chào bạn");
+        helper.assertTrue(plain != null && plain.say().equals("Chào bạn") && plain.action().equals("NONE"), "chữ thường");
+        String body = "{\"choices\":[{\"message\":{\"content\":\"{\\\"say\\\":\\\"Ừ\\\",\\\"action\\\":\\\"NONE\\\"}\"}}]}";
+        var full = com.tranquoc.soulfellow.talk.CompanionChatAI.parse(body);
+        helper.assertTrue(full != null && full.say().equals("Ừ"), "Chat Completions body");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void talkMutedAndSaves(GameTestHelper helper) {
+        Player owner = helper.makeMockPlayer(GameType.SURVIVAL);
+        SoulfellowEntity c = ownedCompanion(helper, owner);
+        c.runMuted(() -> c.tellOwner(net.minecraft.network.chat.Component.literal("x")));
+        c.getTalk().reply(c, com.tranquoc.soulfellow.talk.Topic.GREET);
+        SoulfellowEntity copy = loadCopy(helper, save(helper, c));
+        helper.assertTrue(copy.getTalk().seenBiomes().equals(c.getTalk().seenBiomes()), "Biomes survive saving");
+        helper.succeed();
+    }
+
+    // ---------- Xưng hô ----------
+
+    @GameTest
+    public void addressFollowsOwner(GameTestHelper helper) {
+        var em = com.tranquoc.soulfellow.talk.CompanionAddress.detect("Kit em đi theo anh nhé", "Kit");
+        helper.assertTrue(em != null && em.pair() == com.tranquoc.soulfellow.entity.PronounPair.EM_ANH_CHI && em.ownerTitle().equals("anh"),
+                "em đi theo anh → em – anh");
+        var anh = com.tranquoc.soulfellow.talk.CompanionAddress.detect("chị ơi đợi em với", "Kit");
+        helper.assertTrue(anh != null && anh.pair() == com.tranquoc.soulfellow.entity.PronounPair.ANH_CHI_EM, "chị ơi đợi em → chị – em");
+        var cau = com.tranquoc.soulfellow.talk.CompanionAddress.detect("cậu đi theo tớ", "Kit");
+        helper.assertTrue(cau != null && cau.pair() == com.tranquoc.soulfellow.entity.PronounPair.TO_CAU, "tớ – cậu");
+        var may = com.tranquoc.soulfellow.talk.CompanionAddress.detect("mày đi theo tao", "Kit");
+        helper.assertTrue(may != null && may.pair() == com.tranquoc.soulfellow.entity.PronounPair.TAO_MAY, "tao – mày");
+        helper.assertTrue(com.tranquoc.soulfellow.talk.CompanionAddress.detect("Kit đi theo", "Kit") == null, "không rõ thì giữ nguyên");
+        helper.assertTrue(com.tranquoc.soulfellow.talk.CompanionAddress.detect("Anh ơi", "Anh") == null, "tên bạn đồng hành không tính");
+        var callMe = com.tranquoc.soulfellow.talk.CompanionAddress.explicit("Kit gọi mình là chị nhé");
+        helper.assertTrue(callMe != null && callMe.pair() == com.tranquoc.soulfellow.entity.PronounPair.EM_ANH_CHI && callMe.ownerTitle().equals("chị"),
+                "gọi mình là chị");
+        var self = com.tranquoc.soulfellow.talk.CompanionAddress.explicit("Kit xưng tớ đi");
+        helper.assertTrue(self != null && self.pair() == com.tranquoc.soulfellow.entity.PronounPair.TO_CAU, "xưng tớ");
+        helper.assertTrue(com.tranquoc.soulfellow.entity.PronounPair.byTraits(com.tranquoc.soulfellow.talk.Voice.GRUMPY)
+                == com.tranquoc.soulfellow.entity.PronounPair.TAO_MAY, "Cộc cằn mặc định tao – mày");
+
+        Player owner = helper.makeMockPlayer(GameType.SURVIVAL);
+        SoulfellowEntity c = ownedCompanion(helper, owner);
+        c.setAddress(com.tranquoc.soulfellow.entity.PronounPair.EM_ANH_CHI, "chị");
+        var out = com.tranquoc.soulfellow.talk.CompanionAddress.personalize(c,
+                net.minecraft.network.chat.Component.translatable("soulfellow.till.sow_done", 5));
+        var tc = (net.minecraft.network.chat.contents.TranslatableContents) out.getContents();
+        helper.assertTrue(tc.getArgs().length == 14 && tc.getArgs()[0].equals(5) && "em".equals(tc.getArgs()[10])
+                && "Em".equals(tc.getArgs()[11]) && "chị".equals(tc.getArgs()[12]) && "Chị".equals(tc.getArgs()[13]), "Pronouns filled after own args");
+        SoulfellowEntity copy = loadCopy(helper, save(helper, c));
+        helper.assertTrue(copy.getPronouns() == com.tranquoc.soulfellow.entity.PronounPair.EM_ANH_CHI && copy.getOwnerTitle().equals("chị"),
+                "Address survives saving");
         helper.succeed();
     }
 }

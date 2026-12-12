@@ -150,6 +150,22 @@ public class WeaponSwitcher {
         return best;
     }
 
+    // Đánh rồng: cầm cung lên (từ túi) nếu có cung còn tên. Trả về true khi đang cầm cung bắn được.
+    public boolean equipBow() {
+        if (RangedCombat.isBow(companion.getMainHandItem()) && RangedCombat.canFire(companion, companion.getMainHandItem())) {
+            return true;
+        }
+        SimpleContainer bag = companion.getBag();
+        for (int i = 0; i < bag.getContainerSize(); i++) {
+            ItemStack stack = bag.getItem(i);
+            if (RangedCombat.isBow(stack) && RangedCombat.canFire(companion, stack)) {
+                swapWithBag(i);
+                return true;
+            }
+        }
+        return false;
+    }
+
     // Ưu tiên nỏ đã nạp sẵn (bắn ngay được), rồi tới cung/nỏ còn đạn.
     private int findRangedReady() {
         SimpleContainer bag = companion.getBag();

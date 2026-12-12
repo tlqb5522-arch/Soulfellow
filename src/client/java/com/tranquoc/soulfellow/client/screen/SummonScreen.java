@@ -31,7 +31,7 @@ public class SummonScreen extends Screen {
 
     // Lựa chọn hiện tại, giữ qua các lần dựng lại giao diện (đổi cỡ cửa sổ).
     private Gender gender = null;
-    private PronounPair pronouns = PronounPair.MINH_BAN;
+    private PronounPair pronouns = PronounPair.AUTO; // mặc định theo tính cách
     private String name = "";
     private DefaultSkin skin;
 
@@ -145,7 +145,10 @@ public class SummonScreen extends Screen {
 
     private Component pronounLabel() {
         String key = switch (pronouns) {
+            case AUTO -> "auto";
             case MINH_BAN -> "minh_ban";
+            case TOI_BAN -> "toi_ban";
+            case TAO_MAY -> "tao_may";
             case TO_CAU -> "to_cau";
             case EM_ANH_CHI -> "em_anh_chi";
             case ANH_CHI_EM -> gender == Gender.FEMALE ? "anh_chi_em.female" : gender == Gender.MALE ? "anh_chi_em.male" : "anh_chi_em.any";

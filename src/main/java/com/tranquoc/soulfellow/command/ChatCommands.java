@@ -32,7 +32,8 @@ public final class ChatCommands {
 
     public enum Intent { FOLLOW, STAY, AGGRESSIVE, DEFENSIVE, HUNGER, CAMP, SHELTER, WORK, WORK_STOP,
         ROLE_MINER, ROLE_BUILDER, ROLE_GUARD, ROLE_AUTO, HOME_SET, HOME_CANCEL,
-        JOB_COOK, JOB_FARMER, JOB_ARMORER, JOB_FLETCHER, JOB_BEEKEEPER, JOB_NONE, MONUMENT, TILL, TILL_RICH, TILL_ALL_SEEDS, HANDBOOK, SEASON_QUERY, WEATHER_QUERY, CROP_QUERY, WORK_QUERY, STATUS_QUERY, UNKNOWN }
+        JOB_COOK, JOB_FARMER, JOB_ARMORER, JOB_FLETCHER, JOB_BEEKEEPER, JOB_NONE, MONUMENT, TILL, TILL_RICH, TILL_ALL_SEEDS, HANDBOOK, SEASON_QUERY, WEATHER_QUERY, CROP_QUERY, WORK_QUERY, STATUS_QUERY,
+        GREET, THANKS, PRAISE, SCOLD, GOODNIGHT, COMFORT, JOKE, STORY, LIKE, UNKNOWN }
 
     // Tên gọi chung cho mọi com của chủ.
     private static final String[] GENERIC_NAMES = {"com", "companion"};
@@ -87,6 +88,21 @@ public final class ChatCommands {
     private static final String[] FOLLOW = {"di theo", "theo minh", "theo to", "theo tao", "lai day", "den day", "qua day",
             "xuong day", "len day", "di nao", "di thoi", "theo nao", "boi nao", "boi theo", "leo len", "leo xuong", "follow", "come"};
 
+    // Trò chuyện xã giao (kiểm tra sau mọi lệnh: "com giỏi lắm, đi theo nào" vẫn là Đi theo).
+    private static final String[] JOKE = {"ke chuyen cuoi", "noi dua", "pha tro", "ke gi vui", "joke", "tell me a joke", "make me laugh"};
+    private static final String[] STORY = {"ke chuyen", "ke cho minh nghe", "ke cho to nghe", "tell me a story", "story"};
+    private static final String[] GOODNIGHT = {"ngu ngon", "chuc ngu ngon", "di ngu thoi", "good night", "goodnight", "nite"};
+    private static final String[] SCOLD = {"do ngoc", "ngoc qua", "ngoc the", "do ngu", "ngu the", "ngu vay", "te qua", "kem qua",
+            "vo dung", "bad", "stupid", "idiot", "useless"};
+    private static final String[] PRAISE = {"gioi lam", "gioi qua", "gioi the", "tot lam", "tuyet voi", "dinh qua", "xin qua",
+            "good job", "well done", "nice", "great job", "good boy", "good girl"};
+    private static final String[] PRAISE_LAM = {"gioi lam", "tot lam", "ngoan lam", "hay lam", "dep lam", "tuyet lam", "vui lam", "xin lam"};
+    private static final String[] THANKS = {"cam on", "thank", "thanks", "thank you", "thx", "tks"};
+    private static final String[] COMFORT = {"buon qua", "chan qua", "met qua", "buon ghe", "toi buon", "minh buon", "sad",
+            "bored", "tired", "i m sad", "i m tired"};
+    private static final String[] LIKE = {"thich gi", "thich lam gi", "thich cai gi", "what do you like", "what s your favorite"};
+    private static final String[] GREET = {"chao", "xin chao", "oi", "hello", "hi", "hey", "alo", "yo"};
+
     // Beta 1: khu vực ghi nhớ. Đọc trên câu gốc để giữ đúng tên chủ gõ (có dấu, hoa thường).
     private static final Pattern AREA_MARK = Pattern.compile("(?iu)(?:khu vực này là|khu vuc nay la|khu này là|khu nay la"
             + "|chỗ này là|cho nay la|đánh dấu khu|danh dau khu|this area is|this place is|mark this as|mark area)\\s+(.+)");
@@ -136,6 +152,8 @@ public final class ChatCommands {
             }));
             return;
         }
+        boolean ai = com.tranquoc.soulfellow.talk.CompanionChatAI.available();
+        List<SoulfellowEntity> confused = new ArrayList<>();
         for (CompanionRecord record : registry.allRecords()) {
             if (!sender.getUUID().equals(record.owner()) || record.state() == RecordState.DEAD) {
                 continue;
@@ -146,7 +164,24 @@ public final class ChatCommands {
             }
             String rest = addressedPart(said, companion.getDisplayName().getString());
             if (rest != null) {
+                // Xưng hô: chủ đặt thẳng ("gọi mình là chị", "xưng tớ đi") thì đổi và xác nhận;
+                // không thì học theo cách chủ đang nói ("em đi theo anh") trước khi trả lời.
+                com.tranquoc.soulfellow.talk.CompanionAddress.Choice choice = com.tranquoc.soulfellow.talk.CompanionAddress.explicit(text);
+                if (choice != null) {
+                    com.tranquoc.soulfellow.talk.CompanionAddress.apply(companion, choice);
+                    server.schedule(server.wrapRunnable(() -> {
+                        if (!companion.isRemoved()) {
+                            companion.tellOwner(Component.translatable("soulfellow.address.set"));
+                        }
+                    }));
+                    continue;
+                }
+                com.tranquoc.soulfellow.talk.CompanionAddress.learn(companion, text);
                 Intent intent = parse(rest);
+                if (intent == Intent.UNKNOWN && ai && !companion.isDowned()) {
+                    confused.add(companion); // tầng 2: chỉ com gần nhất hỏi AI, com khác im
+                    continue;
+                }
                 // Sự kiện chạy trước khi game phát câu của chủ: xếp câu trả lời vào lượt sau để nó hiện bên dưới.
                 server.schedule(server.wrapRunnable(() -> {
                     if (!companion.isRemoved()) {
@@ -157,6 +192,18 @@ public final class ChatCommands {
                     }
                 }));
             }
+        }
+        if (!confused.isEmpty()) {
+            SoulfellowEntity nearest = confused.stream().min(Comparator.comparingDouble(c -> c.distanceToSqr(sender))).get();
+            server.schedule(server.wrapRunnable(() -> {
+                if (!nearest.isRemoved()) {
+                    if (com.tranquoc.soulfellow.talk.CompanionChatAI.ask(nearest, sender, text)) {
+                        ModAdvancements.award(sender, ModAdvancements.TALK);
+                    } else {
+                        apply(nearest, Intent.UNKNOWN);
+                    }
+                }
+            }));
         }
     }
 
@@ -217,6 +264,7 @@ public final class ChatCommands {
             companion.tellOwner(old != null
                     ? Component.translatable("soulfellow.area.renamed", old.name(), name)
                     : Component.translatable("soulfellow.area.marked", name));
+            com.tranquoc.soulfellow.item.Handbook.unlock(companion, com.tranquoc.soulfellow.item.Handbook.Book.TRAVEL);
             return;
         }
         name = areaName(AREA_LEAD, raw);
@@ -280,7 +328,12 @@ public final class ChatCommands {
     }
 
     public static Intent parse(String normalizedRest) {
-        String padded = " " + normalizedRest + " ";
+        String full = " " + normalizedRest + " ";
+        // Bỏ dấu thì "giỏi lắm đi theo" chứa "lam di" (= "làm đi"): gạt các câu khen "... lắm" ra trước khi dò lệnh.
+        String padded = full;
+        for (String praise : PRAISE_LAM) {
+            padded = padded.replace(" " + praise + " ", " ");
+        }
         if (containsAny(padded, HOME_CANCEL)) return Intent.HOME_CANCEL;
         if (containsAny(padded, HOME_SET)) return Intent.HOME_SET;
         if (containsAny(padded, JOB_NONE)) return Intent.JOB_NONE;
@@ -312,6 +365,16 @@ public final class ChatCommands {
         if (containsAny(padded, AGGRESSIVE)) return Intent.AGGRESSIVE;
         if (containsAny(padded, STAY)) return Intent.STAY;
         if (containsAny(padded, FOLLOW)) return Intent.FOLLOW;
+        if (normalizedRest.isBlank()) return Intent.GREET; // chỉ gọi tên
+        if (containsAny(full, JOKE)) return Intent.JOKE;
+        if (containsAny(full, STORY)) return Intent.STORY;
+        if (containsAny(full, GOODNIGHT)) return Intent.GOODNIGHT;
+        if (containsAny(full, SCOLD)) return Intent.SCOLD;
+        if (containsAny(full, PRAISE)) return Intent.PRAISE;
+        if (containsAny(full, THANKS)) return Intent.THANKS;
+        if (containsAny(full, COMFORT)) return Intent.COMFORT;
+        if (containsAny(full, LIKE)) return Intent.LIKE;
+        if (containsAny(full, GREET)) return Intent.GREET;
         return Intent.UNKNOWN;
     }
 
@@ -331,7 +394,36 @@ public final class ChatCommands {
         return s.replaceAll("[^a-z0-9]+", " ").trim();
     }
 
+    // Sổ tay: chủ nói chuyện với com là có quyển Bạn đồng hành (thế giới cũ chưa có); lần đầu giao việc lớn
+    // thì com đưa quyển về việc đó. Mỗi quyển chỉ đưa một lần.
+    private static void unlockHandbook(SoulfellowEntity companion, Intent intent) {
+        if (intent == Intent.HANDBOOK) {
+            return; // giveUnlocked tự lo, khỏi đưa trùng
+        }
+        com.tranquoc.soulfellow.item.Handbook.unlock(companion, com.tranquoc.soulfellow.item.Handbook.Book.COMPANION);
+        com.tranquoc.soulfellow.item.Handbook.Book book = switch (intent) {
+            case WORK, ROLE_MINER, ROLE_BUILDER, ROLE_GUARD, ROLE_AUTO, JOB_COOK, JOB_ARMORER, JOB_FLETCHER, JOB_BEEKEEPER ->
+                    com.tranquoc.soulfellow.item.Handbook.Book.WORK;
+            case TILL, TILL_RICH, TILL_ALL_SEEDS, JOB_FARMER -> com.tranquoc.soulfellow.item.Handbook.Book.FARM;
+            case SHELTER -> com.tranquoc.soulfellow.item.Handbook.Book.TRAVEL;
+            default -> null;
+        };
+        if (book != null && !companion.isDowned()) {
+            com.tranquoc.soulfellow.item.Handbook.unlock(companion, book);
+        }
+    }
+
+    // Tầng 2: AI chọn lệnh. muted: com đã nói bằng lời của AI nên không nói thêm câu xác nhận.
+    public static void applyAction(SoulfellowEntity companion, Intent intent, boolean muted) {
+        if (muted) {
+            companion.runMuted(() -> apply(companion, intent));
+        } else {
+            apply(companion, intent);
+        }
+    }
+
     private static void apply(SoulfellowEntity companion, Intent intent) {
+        unlockHandbook(companion, intent);
         if (companion.isDowned()) {
             companion.tellOwner(Component.translatable("soulfellow.chat.reply.downed"));
             return;
@@ -439,11 +531,7 @@ public final class ChatCommands {
                         Math.round(companion.getHealth()), Math.round(companion.getMaxHealth()), companion.getHunger().getFoodLevel()));
             }
             case HANDBOOK -> {
-                net.minecraft.world.entity.player.Player owner = companion.getOwnerPlayer();
-                if (owner != null) {
-                    com.tranquoc.soulfellow.item.Handbook.give(owner);
-                    companion.tellOwner(Component.translatable("soulfellow.handbook.given"));
-                }
+                com.tranquoc.soulfellow.item.Handbook.giveUnlocked(companion);
             }
             case TILL, TILL_RICH, TILL_ALL_SEEDS -> {
                 net.minecraft.world.entity.player.Player owner = companion.getOwnerPlayer();
@@ -466,6 +554,24 @@ public final class ChatCommands {
                 boolean bucket = com.tranquoc.soulfellow.entity.CompanionCrafting.count(companion.getBag(),
                         s -> s.is(net.minecraft.world.item.Items.WATER_BUCKET) || s.is(net.minecraft.world.item.Items.AXOLOTL_BUCKET)) > 0;
                 companion.tellOwner(Component.translatable(bucket ? "soulfellow.water.monument" : "soulfellow.water.monument_no_bucket"));
+            }
+            case GREET -> companion.getTalk().reply(companion, com.tranquoc.soulfellow.talk.Topic.GREET);
+            case THANKS -> companion.getTalk().reply(companion, com.tranquoc.soulfellow.talk.Topic.THANKS);
+            case PRAISE -> companion.getTalk().reply(companion, com.tranquoc.soulfellow.talk.Topic.PRAISE);
+            case SCOLD -> companion.getTalk().reply(companion, com.tranquoc.soulfellow.talk.Topic.SCOLD);
+            case GOODNIGHT -> companion.getTalk().reply(companion, com.tranquoc.soulfellow.talk.Topic.GOODNIGHT);
+            case COMFORT -> companion.getTalk().reply(companion, com.tranquoc.soulfellow.talk.Topic.COMFORT);
+            case JOKE -> companion.getTalk().reply(companion, com.tranquoc.soulfellow.talk.Topic.JOKE);
+            case LIKE -> {
+                List<com.tranquoc.soulfellow.personality.Trait> traits = companion.getTraits();
+                Component trait = traits.isEmpty() ? Component.translatable("soulfellow.talk.like.none")
+                        : Component.translatable(traits.get(companion.getRandom().nextInt(traits.size())).translationKey());
+                companion.getTalk().reply(companion, com.tranquoc.soulfellow.talk.Topic.LIKE, trait);
+            }
+            case STORY -> {
+                for (Component line : companion.getMemories().nextStory(companion.getRandom(), companion, companion.currentDay())) {
+                    companion.tellOwner(line);
+                }
             }
             case UNKNOWN -> companion.tellOwner(Component.translatable("soulfellow.chat.reply.unknown"));
         }
