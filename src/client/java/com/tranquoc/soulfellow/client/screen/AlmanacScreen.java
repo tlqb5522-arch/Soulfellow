@@ -93,7 +93,7 @@ public class AlmanacScreen extends Screen {
     }
 
     @Override
-    public void extractRenderState(final GuiGraphicsExtractor graphics, final int mouseX, final int mouseY, final float a) {
+    public void extractRenderState(final GuiGraphicsExtractor graphics) {
         if (this.minecraft == null || this.minecraft.level == null) {
             return;
         }
@@ -184,7 +184,7 @@ public class AlmanacScreen extends Screen {
         graphics.centeredText(this.font, Component.translatable("soulfellow.almanac.legend").getVisualOrderText(), cx, legendY, GRAY);
         graphics.centeredText(this.font, Component.translatable("soulfellow.almanac.legend_roof").getVisualOrderText(), cx, legendY + 11, GRAY);
 
-        super.extractRenderState(graphics, mouseX, mouseY, a);
+        super.extractRenderState(graphics);
     }
 
     // Đóng bằng phím Túi đồ (E) như màn hình rương, không chỉ Esc.
