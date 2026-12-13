@@ -117,6 +117,7 @@ public final class Temperature {
                     env -= 8.0;
                 }
             }
+            env += com.tranquoc.soulfellow.weather.ExtremeWeather.temperatureShift(level, pos); // bão tuyết, nắng nóng...
         }
         if (player.isInWater()) {
             env -= 10.0;

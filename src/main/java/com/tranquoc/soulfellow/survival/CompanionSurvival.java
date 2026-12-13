@@ -43,6 +43,7 @@ public final class CompanionSurvival {
         long remindedThirst = -100000L;
         long remindedCold = -100000L;
         long remindedHot = -100000L;
+        long warnedStorm = Long.MIN_VALUE;
         int thirstTimer;
     }
 
@@ -56,7 +57,8 @@ public final class CompanionSurvival {
         State state = companion.getSurvivalState();
         float activity = companion.getHunger().takeThirstExhaustion();
         if (cfg().thirst) {
-            thirst.addExhaustion(cfg().thirstPerTick + activity * cfg().thirstFromActivity);
+            thirst.addExhaustion(cfg().thirstPerTick + activity * cfg().thirstFromActivity
+                    + com.tranquoc.soulfellow.weather.ExtremeWeather.extraThirst(level, companion.blockPosition()));
             thirst.consumeExhaustion();
             if (thirst.level() <= 0 && level.getDifficulty() != Difficulty.PEACEFUL) {
                 if (++state.thirstTimer >= 80) {
@@ -106,6 +108,13 @@ public final class CompanionSurvival {
             return;
         }
         long now = level.getGameTime();
+        var storm = com.tranquoc.soulfellow.weather.ExtremeWeather.active();
+        if (storm != com.tranquoc.soulfellow.weather.ExtremeWeather.Kind.NONE
+                && state.warnedStorm != com.tranquoc.soulfellow.weather.ExtremeWeather.eventId()
+                && com.tranquoc.soulfellow.weather.ExtremeWeather.affects(level, owner.blockPosition())) {
+            state.warnedStorm = com.tranquoc.soulfellow.weather.ExtremeWeather.eventId(); // mỗi đợt nhắc một lần
+            companion.tellOwner(Component.translatable("soulfellow.storm.warn." + storm.id()));
+        }
         if (cfg().thirst && companion.getThirst().level() <= DIRTY_AT && drinkSlot(companion, true) < 0
                 && now - state.askedWater > ASK_TICKS && findWater(level, companion.blockPosition(), 10) == null) {
             state.askedWater = now;

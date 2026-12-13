@@ -3107,6 +3107,36 @@ public class SoulfellowGameTest {
         helper.succeed();
     }
 
+    // Thời tiết cực đoan: nắng nóng làm nóng và khát thêm, bão tuyết làm lạnh ngoài trời; gió lốc xoáy, hút vào và nhấc
+    // lên trong cột gió, ngoài cột gió không có lực; mưa đá có kiểu sát thương riêng.
+    @GameTest
+    public void extremeWeatherEffects(GameTestHelper helper) {
+        var level = helper.getLevel();
+        BlockPos abs = helper.absolutePos(new BlockPos(1, 1, 1));
+        try {
+            com.tranquoc.soulfellow.weather.ExtremeWeather.setOverride(com.tranquoc.soulfellow.weather.ExtremeWeather.Kind.HEATWAVE, 0, 0);
+            helper.assertTrue(com.tranquoc.soulfellow.weather.ExtremeWeather.temperatureShift(level, abs) > 0, "Heat wave is hotter");
+            helper.assertTrue(com.tranquoc.soulfellow.weather.ExtremeWeather.extraThirst(level, abs) > 0, "Heat wave: thirstier");
+            com.tranquoc.soulfellow.weather.ExtremeWeather.setOverride(com.tranquoc.soulfellow.weather.ExtremeWeather.Kind.BLIZZARD, 0, 0);
+            helper.assertTrue(com.tranquoc.soulfellow.weather.ExtremeWeather.temperatureShift(level, abs) <= 0, "Blizzard never warms");
+            com.tranquoc.soulfellow.weather.ExtremeWeather.setOverride(null, 0, 0);
+            helper.assertTrue(com.tranquoc.soulfellow.weather.ExtremeWeather.active() != com.tranquoc.soulfellow.weather.ExtremeWeather.Kind.HEATWAVE
+                    || com.tranquoc.soulfellow.weather.ExtremeWeather.temperatureShift(level, abs) > 0, "Override cleared");
+        } finally {
+            com.tranquoc.soulfellow.weather.ExtremeWeather.setOverride(null, 0, 0);
+        }
+        net.minecraft.world.phys.Vec3 inside = com.tranquoc.soulfellow.weather.ExtremeWeather.tornadoForce(
+                new net.minecraft.world.phys.Vec3(4, 65, 0), 0, 0, 64);
+        helper.assertTrue(inside.y > 0, "Tornado lifts: " + inside);
+        helper.assertTrue(inside.x < 0, "Tornado pulls inward: " + inside);
+        helper.assertTrue(Math.abs(inside.z) > 0.01, "Tornado spins: " + inside);
+        helper.assertTrue(com.tranquoc.soulfellow.weather.ExtremeWeather.tornadoForce(
+                new net.minecraft.world.phys.Vec3(20, 65, 0), 0, 0, 64) == net.minecraft.world.phys.Vec3.ZERO, "Far away: no force");
+        helper.assertTrue(com.tranquoc.soulfellow.weather.ExtremeWeather.hailSource(level).is(
+                com.tranquoc.soulfellow.weather.ExtremeWeather.HAIL_DAMAGE), "Hail damage type is registered");
+        helper.succeed();
+    }
+
     // Bạn đồng hành khát: chọn Chai nước trước, khát lắm mới uống nước bẩn; uống xong hồi nước; nước bẩn đem nung.
     @GameTest
     public void companionDrinksWhenThirsty(GameTestHelper helper) {

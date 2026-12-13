@@ -30,6 +30,7 @@ public final class SoulfellowConfig {
     public Talk talk = new Talk();
     public Seasons seasons = new Seasons();
     public Survival survival = new Survival();
+    public Storms storms = new Storms();
 
     // Hảo cảm và bậc vòng.
     public static final class Bond {
@@ -171,6 +172,32 @@ public final class SoulfellowConfig {
     }
 
     // Mùa: cảnh vật và thời tiết đổi theo mùa (lịch mùa vụ vẫn chạy dù tắt các mục này).
+    // Thời tiết cực đoan ở Thế giới chính (mỗi lúc một loại).
+    public static final class Storms {
+        public boolean enabled = true;
+        // Mỗi phút (khi không có đợt nào và hết thời gian nghỉ) có chừng này khả năng nổi một đợt hợp mùa, thời tiết.
+        public float chancePerMinute = 0.06F;
+        // Nghỉ giữa hai đợt (tick; 24000 = 1 ngày game).
+        public int cooldownTicks = 24000;
+        public boolean sandstorm = true;
+        public boolean blizzard = true;
+        public boolean heatwave = true;
+        public boolean hail = true;
+        public boolean tornado = true;
+        // Bão cát: khát thêm mỗi tick khi ở ngoài trời vùng cát.
+        public float sandstormThirst = 0.01F;
+        // Bão tuyết: lạnh thêm (nhiệt độ môi trường). Nắng nóng: nóng thêm (vùng lạnh chỉ 40%).
+        public float blizzardCold = 15.0F;
+        public float heatwaveHeat = 12.0F;
+        // Mưa đá: mỗi giây ở ngoài trời có chừng này khả năng trúng đá; không đội mũ giáp thì mất chừng này máu.
+        public float hailChance = 0.3F;
+        public float hailDamage = 1.0F;
+        // Gió lốc: tốc độ đi (khối / tick). Phá khối: cuốn khối mềm (độ cứng tới tornadoMaxHardness: lá, cỏ, cát, đất).
+        public double tornadoSpeed = 0.08;
+        public boolean tornadoBreaksBlocks = false;
+        public float tornadoMaxHardness = 0.6F;
+    }
+
     public static final class Seasons {
         // Màu cỏ, lá đổi theo mùa (Xuân xanh non, Thu vàng cam, Đông xỉn). Chỉ phía người chơi (client).
         public boolean colors = true;

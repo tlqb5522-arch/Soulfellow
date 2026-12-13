@@ -53,6 +53,15 @@ public final class CompanionCommands {
         return SharedSuggestionProvider.suggest(ids, builder);
     };
 
+    // Gợi ý loại thời tiết cực đoan (clear = dừng).
+    private static final SuggestionProvider<CommandSourceStack> WEATHER_KINDS = (ctx, builder) -> {
+        List<String> kinds = new ArrayList<>();
+        for (com.tranquoc.soulfellow.weather.ExtremeWeather.Kind k : com.tranquoc.soulfellow.weather.ExtremeWeather.Kind.values()) {
+            kinds.add(k == com.tranquoc.soulfellow.weather.ExtremeWeather.Kind.NONE ? "clear" : k.id());
+        }
+        return SharedSuggestionProvider.suggest(kinds, builder);
+    };
+
     // Gợi ý mã của mọi Companion (cho admin).
     private static final SuggestionProvider<CommandSourceStack> ALL_IDS = (ctx, builder) -> {
         List<String> ids = new ArrayList<>();
@@ -121,6 +130,9 @@ public final class CompanionCommands {
                                 .executes(ctx -> purge(ctx.getSource())))
                         .then(Commands.literal("reload")
                                 .executes(ctx -> reloadConfig(ctx.getSource())))
+                        .then(Commands.literal("weather")
+                                .then(Commands.argument("kind", StringArgumentType.word()).suggests(WEATHER_KINDS)
+                                        .executes(ctx -> extremeWeather(ctx.getSource(), StringArgumentType.getString(ctx, "kind")))))
                         .then(Commands.literal("bond")
                                 .then(Commands.argument("id", StringArgumentType.word()).suggests(ALL_IDS)
                                         .then(Commands.argument("affinity", IntegerArgumentType.integer(0, SoulfellowEntity.MAX_AFFINITY))
@@ -391,5 +403,27 @@ public final class CompanionCommands {
 
     public static String shortId(UUID id) {
         return id.toString().substring(0, 8);
+    }
+
+    // /companion admin weather <loại|clear>: bắt đầu ngay một đợt thời tiết cực đoan ở chỗ người gõ, hoặc dừng.
+    private static int extremeWeather(CommandSourceStack source, String name) {
+        com.tranquoc.soulfellow.weather.ExtremeWeather.Kind kind = null;
+        for (com.tranquoc.soulfellow.weather.ExtremeWeather.Kind k : com.tranquoc.soulfellow.weather.ExtremeWeather.Kind.values()) {
+            if (k.id().equals(name)) {
+                kind = k;
+            }
+        }
+        if (kind == null && !name.equals("clear")) {
+            source.sendFailure(Component.translatable("soulfellow.storm.cmd.unknown", name));
+            return 0;
+        }
+        net.minecraft.server.level.ServerLevel overworld = source.getServer().overworld();
+        BlockPos near = BlockPos.containing(source.getPosition());
+        Component error = com.tranquoc.soulfellow.weather.ExtremeWeather.command(overworld, kind, near);
+        if (error != null) {
+            source.sendFailure(error);
+            return 0;
+        }
+        return 1;
     }
 }

@@ -39,6 +39,7 @@ public class Soulfellow implements ModInitializer {
 		ModNetworking.init();
 		com.tranquoc.soulfellow.survival.Thirst.register(); // khát nước
 		com.tranquoc.soulfellow.survival.Temperature.register(); // thân nhiệt
+		com.tranquoc.soulfellow.weather.ExtremeWeather.register(); // thời tiết cực đoan
 
 		CommandRegistrationCallback.EVENT.register(
 				(dispatcher, buildContext, selection) -> CompanionCommands.register(dispatcher));
