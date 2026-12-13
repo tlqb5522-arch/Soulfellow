@@ -8,6 +8,7 @@ import com.tranquoc.soulfellow.registry.ModComponents;
 import com.tranquoc.soulfellow.registry.ModRecipes;
 import com.tranquoc.soulfellow.registry.ModEntities;
 import com.tranquoc.soulfellow.registry.ModItems;
+import com.tranquoc.soulfellow.registry.ModSounds;
 import com.tranquoc.soulfellow.registry.ModMenus;
 import com.tranquoc.soulfellow.registry.ModBlocks;
 import com.tranquoc.soulfellow.network.ModNetworking;
@@ -32,6 +33,7 @@ public class Soulfellow implements ModInitializer {
 		ModComponents.init();
 		SoulfellowConfig.load(); // config/soulfellow.json
 		ModItems.init();
+		ModSounds.init();
 		ModRecipes.init();
 		ModBlocks.init();
 		ModEntities.init();

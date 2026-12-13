@@ -894,5 +894,9 @@
   "soulfellow.storm.warn.tornado": "There's a tornado nearby! Keep away from it, getting thrown up there would hurt a lot.",
   "soulfellow.storm.cmd.need_rain": "This one needs rain or snow. Run /weather rain first.",
   "soulfellow.storm.cmd.need_clear": "This one needs clear skies. Run /weather clear first.",
-  "soulfellow.storm.cmd.unknown": "Unknown weather \"%s\" (sandstorm, blizzard, heatwave, hail, tornado, clear)."
+  "soulfellow.storm.cmd.unknown": "Unknown weather \"%s\" (sandstorm, blizzard, heatwave, hail, tornado, clear).",
+  "soulfellow.storm.cmd.need_thunder": "Tornadoes only form in thunderstorms. Run /weather thunder first.",
+  "subtitles.soulfellow.weather.tornado": "Tornado roars",
+  "subtitles.soulfellow.weather.wind": "Wind howls",
+  "subtitles.soulfellow.weather.hail": "Hail clatters"
 }

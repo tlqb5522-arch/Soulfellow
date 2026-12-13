@@ -53,7 +53,7 @@ import org.jspecify.annotations.Nullable;
 // - Bão tuyết: mùa Đông, lúc đang có tuyết. Sương tuyết dày, lạnh nhanh, đi chậm ngoài trời.
 // - Nắng nóng: mùa Hạ, trời khô. Nóng hơn hẳn, khát gấp đôi.
 // - Mưa đá: Xuân / Hạ, lúc đang mưa. Ngoài trời không đội mũ giáp thì bị đá ném mất máu.
-// - Gió lốc: Xuân / Hạ, lúc đang mưa (giông càng dễ). Cột gió đi trên mặt đất, hút và hất tung sinh vật, vật phẩm;
+// - Gió lốc: Xuân / Hạ, chỉ lúc có mưa giông (hết giông là tan). Cột gió đi trên mặt đất, hút và hất tung sinh vật, vật phẩm;
 //   mặc định không phá khối (bật storms.tornadoBreaksBlocks thì cuốn khối mềm: lá, cỏ, cát, tuyết...).
 // Server tính mọi thứ; người chơi bị gió lốc hút do client tự đẩy (chuyển động người chơi do client quyết).
 public class ExtremeWeather extends SavedData {
@@ -207,7 +207,7 @@ public class ExtremeWeather extends SavedData {
         return switch (kind) {
             case BLIZZARD, HAIL -> level.isRaining();
             case SANDSTORM, HEATWAVE -> !level.isRaining();
-            case TORNADO -> nearestPlayer(level, x, z, 192.0) != null;
+            case TORNADO -> level.isThundering() && nearestPlayer(level, x, z, 192.0) != null; // hết giông là tan
             case NONE -> false;
         };
     }
@@ -254,8 +254,8 @@ public class ExtremeWeather extends SavedData {
         if (cfg().hail && raining && rainy != null && warm) {
             add(pool, Kind.HAIL, level.isThundering() ? 3 : 2);
         }
-        if (cfg().tornado && raining && outside != null && warm) {
-            add(pool, Kind.TORNADO, level.isThundering() ? 3 : 1);
+        if (cfg().tornado && level.isThundering() && outside != null && warm) { // chỉ khi có mưa giông
+            add(pool, Kind.TORNADO, 3);
         }
         if (pool.isEmpty()) {
             return;
@@ -559,6 +559,9 @@ public class ExtremeWeather extends SavedData {
         }
         if ((kind == Kind.BLIZZARD || kind == Kind.HAIL) && !level.isRaining()) {
             return Component.translatable("soulfellow.storm.cmd.need_rain");
+        }
+        if (kind == Kind.TORNADO && !level.isThundering()) {
+            return Component.translatable("soulfellow.storm.cmd.need_thunder");
         }
         if ((kind == Kind.SANDSTORM || kind == Kind.HEATWAVE) && level.isRaining()) {
             return Component.translatable("soulfellow.storm.cmd.need_clear");

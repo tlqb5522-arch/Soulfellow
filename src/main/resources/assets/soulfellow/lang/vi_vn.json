@@ -894,5 +894,9 @@
   "soulfellow.storm.warn.tornado": "Có gió lốc gần đây! Tránh xa nó ra, %13$s, bị cuốn lên là rơi đau lắm.",
   "soulfellow.storm.cmd.need_rain": "Loại này cần trời đang mưa / có tuyết. Gõ /weather rain trước.",
   "soulfellow.storm.cmd.need_clear": "Loại này cần trời quang. Gõ /weather clear trước.",
-  "soulfellow.storm.cmd.unknown": "Không có loại thời tiết \"%s\" (sandstorm, blizzard, heatwave, hail, tornado, clear)."
+  "soulfellow.storm.cmd.unknown": "Không có loại thời tiết \"%s\" (sandstorm, blizzard, heatwave, hail, tornado, clear).",
+  "soulfellow.storm.cmd.need_thunder": "Gió lốc chỉ xảy ra khi có mưa giông. Gõ /weather thunder trước.",
+  "subtitles.soulfellow.weather.tornado": "Gió lốc gầm rú",
+  "subtitles.soulfellow.weather.wind": "Gió rít",
+  "subtitles.soulfellow.weather.hail": "Mưa đá lộp độp"
 }

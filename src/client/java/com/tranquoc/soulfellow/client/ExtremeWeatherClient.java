@@ -14,12 +14,13 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.BlockParticleOption;
 import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
-import net.minecraft.sounds.SoundEvents;
+import com.tranquoc.soulfellow.registry.ModSounds;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.level.biome.Biome;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.Vec3;
@@ -27,7 +28,7 @@ import org.joml.Vector3f;
 import org.joml.Vector3fc;
 
 // Client: thời tiết cực đoan nhìn và nghe thấy. Sương dày đổi màu (bão cát vàng, bão tuyết trắng), hạt cát / tuyết /
-// đá bay theo gió, tiếng gió; gió lốc là cột mây xoáy thấy từ xa, người chơi tới gần bị hút và nhấc lên.
+// đá bay theo gió; âm thanh riêng (ModSounds); gió lốc là phễu mây xám đen xoáy thấy từ xa, tới gần bị hút và nhấc lên.
 // Sương nhạt dần khi vào trong nhà (theo ánh sáng trời chỗ mắt).
 public final class ExtremeWeatherClient {
     private static Kind kind = Kind.NONE;
@@ -111,10 +112,6 @@ public final class ExtremeWeatherClient {
             default -> {
             }
         }
-        if ((kind == Kind.SANDSTORM || kind == Kind.BLIZZARD) && fog > 0.3F && level.getGameTime() % 60 == 0) {
-            level.playLocalSound(player.getX(), player.getEyeY(), player.getZ(), SoundEvents.ELYTRA_FLYING, SoundSource.WEATHER,
-                    0.35F * fog, 0.5F, false); // tiếng gió rít
-        }
     }
 
     // Độ dày sương mong muốn ở chỗ mắt (0..1), kèm màu và tầm nhìn của loại đang có.
@@ -132,9 +129,9 @@ public final class ExtremeWeatherClient {
                 fogEnd = 16.0F;
             }
             case HAIL -> {
-                strength = level.precipitationAt(eye) == Biome.Precipitation.RAIN ? 0.4F : 0.0F;
-                fogColor = 0x9AA4AE;
-                fogEnd = 48.0F;
+                strength = level.precipitationAt(eye) == Biome.Precipitation.RAIN ? 0.5F : 0.0F;
+                fogColor = 0x8E98A2;
+                fogEnd = 40.0F;
             }
             case HEATWAVE -> {
                 strength = level.isDarkOutside() ? 0.0F : 0.3F;
@@ -143,8 +140,8 @@ public final class ExtremeWeatherClient {
             }
             case TORNADO -> {
                 double dist = Math.hypot(player.getX() - cx, player.getZ() - cz);
-                strength = (float) Math.max(0.0, 1.0 - dist / 48.0) * 0.6F;
-                fogColor = 0x7D7F80;
+                strength = (float) Math.max(0.0, 1.0 - dist / 64.0) * 0.7F;
+                fogColor = 0x55595D;
                 fogEnd = 40.0F;
             }
             default -> strength = 0.0F;
@@ -165,13 +162,12 @@ public final class ExtremeWeatherClient {
         if (fog < 0.05F) {
             return;
         }
+        if (kind == Kind.HAIL) {
+            hail(level, player, random, fog / 0.5F);
+            return;
+        }
         Vec3 wind = wind(level);
-        int count = switch (kind) {
-            case SANDSTORM -> 14;
-            case BLIZZARD -> 10;
-            default -> 8;
-        };
-        int n = Math.round(count * fog / (kind == Kind.HAIL ? 0.4F : 1.0F));
+        int n = Math.round((kind == Kind.SANDSTORM ? 14 : 10) * fog);
         for (int i = 0; i < n; i++) {
             double x = player.getX() + (random.nextDouble() * 2 - 1) * 14;
             double z = player.getZ() + (random.nextDouble() * 2 - 1) * 14;
@@ -179,25 +175,61 @@ public final class ExtremeWeatherClient {
             if (!level.canSeeSky(BlockPos.containing(x, y, z))) {
                 continue;
             }
-            switch (kind) {
-                case SANDSTORM -> {
-                    int color = random.nextBoolean() ? 0xD9B98A : 0xC29A5E;
-                    // Hạt bụi tự giảm vận tốc còn 1/10 nên đẩy mạnh tay.
-                    level.addParticle(new DustParticleOptions(color, 1.8F), x, y, z, wind.x * 5.0, -0.2, wind.z * 5.0);
-                }
-                case BLIZZARD -> level.addParticle(ParticleTypes.SNOWFLAKE, x, y, z, wind.x * 0.4, -0.12, wind.z * 0.4);
-                case HAIL -> level.addParticle(ParticleTypes.ITEM_SNOWBALL, x, y + 4, z, wind.x * 0.05, -1.0, wind.z * 0.05);
-                default -> {
-                }
+            if (kind == Kind.SANDSTORM) {
+                int color = random.nextBoolean() ? 0xD9B98A : 0xC29A5E;
+                // Hạt bụi tự giảm vận tốc còn 1/10 nên đẩy mạnh tay.
+                level.addParticle(new DustParticleOptions(color, 1.8F), x, y, z, wind.x * 5.0, -0.2, wind.z * 5.0);
+            } else {
+                level.addParticle(ParticleTypes.SNOWFLAKE, x, y, z, wind.x * 0.4, -0.12, wind.z * 0.4);
             }
         }
-        if (kind == Kind.HAIL && fog > 0.1F && level.getGameTime() % 4 == 0) {
-            double x = player.getX() + (random.nextDouble() * 2 - 1) * 6;
-            double z = player.getZ() + (random.nextDouble() * 2 - 1) * 6;
-            double y = level.getHeight(Heightmap.Types.MOTION_BLOCKING, Mth.floor(x), Mth.floor(z));
-            level.playLocalSound(x, y, z, SoundEvents.SNOW_HIT, SoundSource.WEATHER, 0.35F, 1.8F, false); // lộp độp
+        if (fog > 0.3F && level.getGameTime() % 80 == 0) {
+            level.playLocalSound(player.getX(), player.getEyeY(), player.getZ(), ModSounds.WIND, SoundSource.WEATHER,
+                    0.7F * fog, 0.9F + random.nextFloat() * 0.2F, false); // gió rít
         }
     }
+
+    // Mưa đá: viên đá trắng rơi nhanh dày đặc, vỡ vụn nảy lên khi chạm đất, tiếng lộp độp khắp xung quanh.
+    private static void hail(ClientLevel level, LocalPlayer player, RandomSource random, float strength) {
+        BlockState ice = Blocks.PACKED_ICE.defaultBlockState();
+        int falling = Math.round(45 * strength);
+        for (int i = 0; i < falling; i++) {
+            double x = player.getX() + (random.nextDouble() * 2 - 1) * 10;
+            double z = player.getZ() + (random.nextDouble() * 2 - 1) * 10;
+            double y = player.getEyeY() + 2 + random.nextDouble() * 8;
+            if (level.canSeeSky(BlockPos.containing(x, y, z))) {
+                level.addParticle(ParticleTypes.ITEM_SNOWBALL, x, y, z, 0.0, -1.4, 0.0);
+            }
+        }
+        int impacts = Math.round(12 * strength);
+        for (int i = 0; i < impacts; i++) {
+            double x = player.getX() + (random.nextDouble() * 2 - 1) * 8;
+            double z = player.getZ() + (random.nextDouble() * 2 - 1) * 8;
+            int top = level.getHeight(Heightmap.Types.MOTION_BLOCKING, Mth.floor(x), Mth.floor(z));
+            if (Math.abs(top - player.getY()) > 8) {
+                continue;
+            }
+            for (int k = 0; k < 2; k++) { // viên đá vỡ, mảnh băng nảy lên
+                level.addParticle(new BlockParticleOption(ParticleTypes.BLOCK, ice), x, top + 0.05, z,
+                        (random.nextDouble() - 0.5) * 0.3, 0.35, (random.nextDouble() - 0.5) * 0.3);
+            }
+            level.addParticle(ParticleTypes.ITEM_SNOWBALL, x, top + 0.1, z, (random.nextDouble() - 0.5) * 0.2, 0.2,
+                    (random.nextDouble() - 0.5) * 0.2);
+        }
+        if (strength > 0.2F && level.getGameTime() % 10 == 0) {
+            for (int k = 0; k < 2; k++) {
+                double x = player.getX() + (random.nextDouble() * 2 - 1) * 6;
+                double z = player.getZ() + (random.nextDouble() * 2 - 1) * 6;
+                double y = level.getHeight(Heightmap.Types.MOTION_BLOCKING, Mth.floor(x), Mth.floor(z));
+                level.playLocalSound(x, y, z, ModSounds.HAIL, SoundSource.WEATHER, 0.9F * Math.min(1.0F, strength),
+                        0.9F + random.nextFloat() * 0.3F, false);
+            }
+        }
+    }
+
+    // Gió lốc: phễu mây xám đen xoáy, hẹp ở chân và loe rộng lên tới đám mây đen phía trên; chân phễu cuộn bụi đất,
+    // mảnh khối bay quanh. Nhìn thấy từ xa (tới 192 khối), có tiếng gầm riêng.
+    private static final double FUNNEL_HEIGHT = 40.0;
 
     private static void tornado(ClientLevel level, LocalPlayer player, RandomSource random) {
         BlockPos column = BlockPos.containing(cx, player.getY(), cz);
@@ -207,31 +239,56 @@ public final class ExtremeWeatherClient {
         }
         double ground = level.getHeight(Heightmap.Types.WORLD_SURFACE, column.getX(), column.getZ());
         long time = level.getGameTime();
-        // Cột mây xoáy, loe dần lên trên.
-        for (int i = 0; i < 30; i++) {
-            double h = random.nextDouble() * ExtremeWeather.TORNADO_HEIGHT * 1.2;
-            double radius = 0.6 + h * 0.2 + random.nextDouble() * 0.6;
-            double angle = random.nextDouble() * Math.PI * 2;
+        double spin = time * 0.45;
+        // Thân phễu.
+        for (int i = 0; i < 70; i++) {
+            double f = random.nextDouble();
+            double h = f * FUNNEL_HEIGHT;
+            double radius = 1.0 + Math.pow(f, 1.7) * 10.0 + random.nextDouble() * 0.8;
+            double angle = spin + random.nextDouble() * Math.PI * 2;
             double px = cx + Math.cos(angle) * radius;
             double pz = cz + Math.sin(angle) * radius;
-            double tx = -Math.sin(angle) * 0.35;
-            double tz = Math.cos(angle) * 0.35;
-            level.addAlwaysVisibleParticle(ParticleTypes.CLOUD, true, px, ground + h, pz, tx, 0.1, tz);
-        }
-        // Đất cát bị cuốn ở chân cột gió.
-        BlockState groundState = level.getBlockState(BlockPos.containing(cx, ground - 1, cz));
-        if (!groundState.isAir()) {
-            for (int i = 0; i < 4; i++) {
-                double angle = random.nextDouble() * Math.PI * 2;
-                double radius = 1.5 + random.nextDouble() * 3;
-                level.addAlwaysVisibleParticle(new BlockParticleOption(ParticleTypes.BLOCK, groundState), true,
-                        cx + Math.cos(angle) * radius, ground + 0.2, cz + Math.sin(angle) * radius,
-                        -Math.sin(angle) * 0.4, 0.5, Math.cos(angle) * 0.4);
+            double tx = -Math.sin(angle);
+            double tz = Math.cos(angle);
+            double speed = 0.35 + 0.25 * (1 - f);
+            if (random.nextInt(3) == 0) {
+                int grey = random.nextBoolean() ? 0x3E4246 : 0x5C6166;
+                level.addAlwaysVisibleParticle(new DustParticleOptions(grey, 4.0F), true, px, ground + h, pz,
+                        tx * speed * 10, 0.6, tz * speed * 10); // bụi: vận tốc tự giảm 1/10
+            } else {
+                level.addAlwaysVisibleParticle(ParticleTypes.LARGE_SMOKE, true, px, ground + h, pz,
+                        tx * speed, 0.06, tz * speed);
             }
         }
-        if (time % 40 == 0 && dist < 96.0) {
-            level.playLocalSound(cx, ground + 4, cz, SoundEvents.ELYTRA_FLYING, SoundSource.WEATHER, 4.0F, 0.4F, false);
-            level.playLocalSound(cx, ground + 4, cz, SoundEvents.BREEZE_IDLE_AIR, SoundSource.WEATHER, 3.0F, 0.5F, false);
+        // Mây đen trên đỉnh phễu.
+        for (int i = 0; i < 16; i++) {
+            double angle = spin * 0.5 + random.nextDouble() * Math.PI * 2;
+            double radius = 6 + random.nextDouble() * 12;
+            level.addAlwaysVisibleParticle(ParticleTypes.LARGE_SMOKE, true, cx + Math.cos(angle) * radius,
+                    ground + FUNNEL_HEIGHT + random.nextDouble() * 4, cz + Math.sin(angle) * radius,
+                    -Math.sin(angle) * 0.2, 0.0, Math.cos(angle) * 0.2);
+        }
+        // Chân phễu: đám bụi cuộn ra và mảnh khối bị hút lên.
+        BlockState groundState = level.getBlockState(BlockPos.containing(cx, ground - 1, cz));
+        for (int i = 0; i < 6; i++) {
+            double angle = random.nextDouble() * Math.PI * 2;
+            double radius = 2 + random.nextDouble() * 5;
+            level.addAlwaysVisibleParticle(ParticleTypes.CAMPFIRE_COSY_SMOKE, true,
+                    cx + Math.cos(angle) * radius, ground + random.nextDouble(), cz + Math.sin(angle) * radius,
+                    -Math.sin(angle) * 0.15 + Math.cos(angle) * 0.05, 0.02, Math.cos(angle) * 0.15 + Math.sin(angle) * 0.05);
+        }
+        if (!groundState.isAir()) {
+            for (int i = 0; i < 10; i++) {
+                double angle = random.nextDouble() * Math.PI * 2;
+                double radius = 1.5 + random.nextDouble() * 4;
+                level.addAlwaysVisibleParticle(new BlockParticleOption(ParticleTypes.BLOCK, groundState), true,
+                        cx + Math.cos(angle) * radius, ground + 0.2 + random.nextDouble() * 6, cz + Math.sin(angle) * radius,
+                        -Math.sin(angle) * 0.6, 0.8, Math.cos(angle) * 0.6);
+            }
+        }
+        if (time % 100 == 0 && dist < 128.0) {
+            level.playLocalSound(cx, ground + 6, cz, ModSounds.TORNADO, SoundSource.WEATHER, 1.0F,
+                    0.9F + random.nextFloat() * 0.15F, false);
         }
         // Người chơi lại gần thì bị hút, xoáy và nhấc lên (rơi xuống vẫn mất máu như thường).
         if (!player.isSpectator() && !player.getAbilities().flying) {
