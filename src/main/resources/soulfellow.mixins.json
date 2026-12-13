@@ -11,7 +11,12 @@
     "EnderDragonCompanionDamageMixin",
     "AbstractFurnaceBlockEntityMixin",
     "BiomeSeasonMixin",
-    "ServerLevelSeasonMixin"
+    "ServerLevelSeasonMixin",
+    "PlayerThirstMixin",
+    "ServerPlayerThirstMixin",
+    "FoodDataThirstMixin",
+    "ConsumableThirstMixin",
+    "BottleItemThirstMixin"
   ],
   "injectors": {
     "defaultRequire": 1

@@ -14,9 +14,14 @@ public final class ModNetworking {
         PayloadTypeRegistry.clientboundPlay().register(OpenSummonScreenPayload.TYPE, OpenSummonScreenPayload.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(OpenAlmanacScreenPayload.TYPE, OpenAlmanacScreenPayload.CODEC);
         PayloadTypeRegistry.serverboundPlay().register(SummonRequestPayload.TYPE, SummonRequestPayload.CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(ThirstSyncPayload.TYPE, ThirstSyncPayload.CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(TemperatureSyncPayload.TYPE, TemperatureSyncPayload.CODEC);
+        PayloadTypeRegistry.serverboundPlay().register(DrinkWaterPayload.TYPE, DrinkWaterPayload.CODEC);
 
         ServerPlayNetworking.registerGlobalReceiver(SummonRequestPayload.TYPE,
                 (payload, context) -> BondBraceletItem.handleSummonRequest(context.player(), payload));
+        ServerPlayNetworking.registerGlobalReceiver(DrinkWaterPayload.TYPE,
+                (payload, context) -> com.tranquoc.soulfellow.survival.Thirst.drinkByHand(context.player()));
 
         Soulfellow.LOGGER.debug("Registered Soulfellow packets");
     }

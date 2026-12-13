@@ -3107,6 +3107,99 @@ public class SoulfellowGameTest {
         helper.succeed();
     }
 
+    // Bạn đồng hành khát: chọn Chai nước trước, khát lắm mới uống nước bẩn; uống xong hồi nước; nước bẩn đem nung.
+    @GameTest
+    public void companionDrinksWhenThirsty(GameTestHelper helper) {
+        Player owner = helper.makeMockPlayer(GameType.SURVIVAL);
+        SoulfellowEntity companion = ownedCompanion(helper, owner);
+        var bag = companion.getBag();
+        bag.clearContent();
+        companion.getThirst().setLevel(20);
+        helper.assertTrue(com.tranquoc.soulfellow.survival.CompanionSurvival.drinkSlot(companion, false) < 0, "Not thirsty: no drink");
+        bag.addItem(new ItemStack(com.tranquoc.soulfellow.registry.ModItems.DIRTY_WATER));
+        companion.getThirst().setLevel(12);
+        helper.assertTrue(com.tranquoc.soulfellow.survival.CompanionSurvival.drinkSlot(companion, false) < 0,
+                "Only dirty water and not very thirsty: wait");
+        bag.addItem(net.minecraft.world.item.alchemy.PotionContents.createItemStack(Items.POTION,
+                net.minecraft.world.item.alchemy.Potions.WATER));
+        int slot = com.tranquoc.soulfellow.survival.CompanionSurvival.drinkSlot(companion, false);
+        helper.assertTrue(slot >= 0 && bag.getItem(slot).is(Items.POTION), "Clean water first");
+        com.tranquoc.soulfellow.survival.CompanionSurvival.onConsumed(companion, bag.getItem(slot));
+        helper.assertTrue(companion.getThirst().level() == 18, "Water +6, got " + companion.getThirst().level());
+        companion.getThirst().setLevel(4);
+        bag.removeItem(slot, 1);
+        slot = com.tranquoc.soulfellow.survival.CompanionSurvival.drinkSlot(companion, false);
+        helper.assertTrue(slot >= 0 && bag.getItem(slot).is(com.tranquoc.soulfellow.registry.ModItems.DIRTY_WATER),
+                "Very thirsty: dirty water will do");
+        helper.assertTrue(companion.wantsForWork(new ItemStack(com.tranquoc.soulfellow.registry.ModItems.DIRTY_WATER)),
+                "Picks up water bottles");
+        helper.succeed();
+    }
+
+    // Thân nhiệt: gần Lửa trại / dung nham ấm hơn, gần băng lạnh hơn; giáp da giữ ấm; thân nhiệt đi dần về mức môi trường.
+    @GameTest
+    public void bodyTemperatureFollowsSurroundings(GameTestHelper helper) {
+        var level = helper.getLevel();
+        BlockPos center = helper.absolutePos(new BlockPos(3, 1, 3));
+        double plain = com.tranquoc.soulfellow.survival.Temperature.sourcesAround(level, center);
+        helper.setBlock(new BlockPos(4, 1, 3), Blocks.CAMPFIRE);
+        double warm = com.tranquoc.soulfellow.survival.Temperature.sourcesAround(level, center);
+        helper.assertTrue(warm > plain + 3, "A lit Campfire warms, got " + plain + " -> " + warm);
+        helper.setBlock(new BlockPos(4, 1, 3), Blocks.BLUE_ICE);
+        double cold = com.tranquoc.soulfellow.survival.Temperature.sourcesAround(level, center);
+        helper.assertTrue(cold < plain, "Blue Ice cools, got " + cold);
+
+        Player player = helper.makeMockPlayer(GameType.SURVIVAL);
+        player.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.LEATHER_HELMET));
+        player.setItemSlot(EquipmentSlot.CHEST, new ItemStack(Items.LEATHER_CHESTPLATE));
+        helper.assertTrue(com.tranquoc.soulfellow.survival.Temperature.leatherPieces(player) == 2, "Counts leather pieces");
+
+        var data = new com.tranquoc.soulfellow.survival.TemperatureData();
+        int target = com.tranquoc.soulfellow.survival.Temperature.bodyTarget(-40.0);
+        helper.assertTrue(target == -100, "Very cold surroundings aim at freezing, got " + target);
+        for (int i = 0; i < 5; i++) {
+            data.stepToward(target);
+        }
+        helper.assertTrue(data.body() < 0 && data.body() > -100, "Body cools gradually, got " + data.body());
+        helper.succeed();
+    }
+
+    // Khát nước: việc làm đói cũng làm khát; khát thì không chạy nhanh; uống Chai nước / Chai nước bẩn / đồ ăn có nước
+    // hồi nước; múc ở sông hồ ra Chai nước bẩn.
+    @GameTest
+    public void thirstDrainsAndDrinkingRefills(GameTestHelper helper) {
+        Player player = helper.makeMockPlayer(GameType.SURVIVAL);
+        var thirst = com.tranquoc.soulfellow.survival.Thirst.of(player);
+        helper.assertTrue(thirst.level() == 20, "Starts full, got " + thirst.level());
+        for (int i = 0; i < 4; i++) {
+            player.causeFoodExhaustion(4.0F);
+            thirst.consumeExhaustion();
+        }
+        helper.assertTrue(thirst.level() < 20, "Exhaustion makes thirsty, got " + thirst.level());
+        thirst.setLevel(4);
+        helper.assertTrue(thirst.isLow(), "4 is low");
+        thirst.setLevel(10);
+        ItemStack water = net.minecraft.world.item.alchemy.PotionContents.createItemStack(Items.POTION,
+                net.minecraft.world.item.alchemy.Potions.WATER);
+        com.tranquoc.soulfellow.survival.Thirst.onConsumed(player, water);
+        helper.assertTrue(thirst.level() == 16, "Water bottle +6, got " + thirst.level());
+        com.tranquoc.soulfellow.survival.Thirst.onConsumed(player, new ItemStack(com.tranquoc.soulfellow.registry.ModItems.DIRTY_WATER));
+        helper.assertTrue(thirst.level() == 20, "Dirty water +4 (capped), got " + thirst.level());
+        helper.assertTrue(com.tranquoc.soulfellow.survival.Thirst.hydration(new ItemStack(Items.MUSHROOM_STEW)) == 4
+                && com.tranquoc.soulfellow.survival.Thirst.hydration(new ItemStack(Items.MELON_SLICE)) == 2
+                && com.tranquoc.soulfellow.survival.Thirst.hydration(new ItemStack(Items.BREAD)) == 0, "Food hydration from tags");
+        thirst.setLevel(10);
+        player.getFoodData().setFoodLevel(20);
+        helper.assertTrue(new ItemStack(Items.MELON_SLICE).get(net.minecraft.core.component.DataComponents.CONSUMABLE)
+                .canConsume(player, new ItemStack(Items.MELON_SLICE)), "Full but thirsty: can still eat a Melon Slice");
+        thirst.setLevel(20);
+        helper.assertTrue(!new ItemStack(Items.MELON_SLICE).get(net.minecraft.core.component.DataComponents.CONSUMABLE)
+                .canConsume(player, new ItemStack(Items.MELON_SLICE)), "Full and not thirsty: cannot eat");
+        helper.assertTrue(com.tranquoc.soulfellow.survival.Thirst.dirtyBottle().is(com.tranquoc.soulfellow.registry.ModItems.DIRTY_WATER),
+                "River water fills a Dirty Water Bottle");
+        helper.succeed();
+    }
+
     // Mùa: Đông lạnh đi (vùng ôn đới có tuyết), Hạ ấm lên; sang Xuân tuyết, băng do mùa Đông tan; mưa nắng nhân theo mùa;
     // màu lá Thu ngả cam.
     @GameTest

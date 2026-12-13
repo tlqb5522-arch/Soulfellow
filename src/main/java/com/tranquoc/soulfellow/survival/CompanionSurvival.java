@@ -1,0 +1,231 @@
+package com.tranquoc.soulfellow.survival;
+
+import com.tranquoc.soulfellow.config.SoulfellowConfig;
+import com.tranquoc.soulfellow.entity.SoulfellowEntity;
+import com.tranquoc.soulfellow.registry.ModItems;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.SimpleContainer;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.alchemy.PotionContents;
+import net.minecraft.world.item.alchemy.Potions;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.material.Fluids;
+
+// Bạn đồng hành cũng khát và có thân nhiệt, cùng luật với người chơi (Thirst, Temperature).
+// - Tự uống: Chai nước trong túi, đồ ăn có nước; khát lắm mới uống Chai nước bẩn (CompanionEatGoal gọi drinkSlot).
+//   Không có gì để uống thì ra sông hồ gần đó uống tay không (CompanionDrinkWaterGoal); không có nữa thì xin chủ.
+// - Nước bẩn trong túi: đem nung trong lò làm việc thành Chai nước (CompanionProgression.loadFurnace).
+// - Lạnh / nóng thì kêu với chủ (gợi ý Lửa trại, Giáp da, chỗ mát); thấy chủ khát, lạnh, nóng cũng nhắc.
+public final class CompanionSurvival {
+    public static final int DRINK_AT = 14;      // khát tới đây thì uống đồ trong túi
+    public static final int DIRTY_AT = 6;       // khát lắm mới uống Chai nước bẩn
+    public static final int SIP_AT = 8;         // không có gì trong túi: ra sông hồ uống khi khát tới đây
+    private static final long ASK_TICKS = 12000L;
+    private static final long REMIND_TICKS = 12000L;
+    private static final long FEEL_TICKS = 6000L;
+
+    private CompanionSurvival() {}
+
+    // Trạng thái nhắc nhở (không lưu): lần cuối nói mỗi chuyện.
+    public static final class State {
+        long askedWater = -100000L;
+        long saidCold = -100000L;
+        long saidHot = -100000L;
+        long remindedThirst = -100000L;
+        long remindedCold = -100000L;
+        long remindedHot = -100000L;
+        int thirstTimer;
+    }
+
+    private static SoulfellowConfig.Survival cfg() {
+        return SoulfellowConfig.get().survival;
+    }
+
+    public static void tick(SoulfellowEntity companion, ServerLevel level) {
+        ThirstData thirst = companion.getThirst();
+        TemperatureData temp = companion.getTemperature();
+        State state = companion.getSurvivalState();
+        float activity = companion.getHunger().takeThirstExhaustion();
+        if (cfg().thirst) {
+            thirst.addExhaustion(cfg().thirstPerTick + activity * cfg().thirstFromActivity);
+            thirst.consumeExhaustion();
+            if (thirst.level() <= 0 && level.getDifficulty() != Difficulty.PEACEFUL) {
+                if (++state.thirstTimer >= 80) {
+                    state.thirstTimer = 0;
+                    if (companion.getHealth() > 10.0F || level.getDifficulty() == Difficulty.HARD
+                            || companion.getHealth() > 1.0F && level.getDifficulty() == Difficulty.NORMAL) {
+                        companion.hurtServer(level, companion.damageSources().dryOut(), 1.0F);
+                    }
+                }
+            } else {
+                state.thirstTimer = 0;
+            }
+        } else {
+            thirst.setLevel(ThirstData.MAX);
+        }
+        if (cfg().temperature) {
+            if (companion.tickCount % 20 == 0) {
+                temp.stepToward(Temperature.bodyTarget(Temperature.environment(companion, temp)));
+            }
+            int body = temp.body();
+            if (body <= TemperatureData.COLD) {
+                if (body <= -70 && companion.tickCount % 20 == 0) {
+                    companion.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, 40, 0, true, false));
+                }
+                if (body <= TemperatureData.FREEZING && companion.tickCount % 40 == 0) {
+                    companion.hurtServer(level, companion.damageSources().freeze(), 1.0F);
+                }
+            } else if (body >= TemperatureData.HOT) {
+                thirst.addExhaustion(cfg().hotThirstPerTick * (body >= 70 ? 2 : 1));
+                if (body >= TemperatureData.BURNING && companion.tickCount % 40 == 0
+                        && level.getDifficulty() != Difficulty.PEACEFUL && companion.getHealth() > 1.0F) {
+                    companion.hurtServer(level, companion.damageSources().dryOut(), 1.0F);
+                }
+            }
+        } else if (companion.tickCount % 20 == 0) {
+            temp.stepToward(0);
+        }
+        if (companion.tickCount % 20 == 0) {
+            talk(companion, level, state);
+        }
+    }
+
+    // Kêu với chủ chuyện của mình, và nhắc chủ khi chủ khát / lạnh / nóng.
+    private static void talk(SoulfellowEntity companion, ServerLevel level, State state) {
+        Player owner = companion.getOwnerPlayer();
+        if (owner == null || owner.level() != level || companion.distanceToSqr(owner) > 32.0 * 32.0) {
+            return;
+        }
+        long now = level.getGameTime();
+        if (cfg().thirst && companion.getThirst().level() <= DIRTY_AT && drinkSlot(companion, true) < 0
+                && now - state.askedWater > ASK_TICKS && findWater(level, companion.blockPosition(), 10) == null) {
+            state.askedWater = now;
+            companion.tellOwner(Component.translatable("soulfellow.survival.need_water"));
+        }
+        int body = companion.getTemperature().body();
+        if (cfg().temperature && body <= TemperatureData.COLD && now - state.saidCold > FEEL_TICKS) {
+            state.saidCold = now;
+            companion.tellOwner(Component.translatable("soulfellow.survival.cold"));
+        } else if (cfg().temperature && body >= TemperatureData.HOT && now - state.saidHot > FEEL_TICKS) {
+            state.saidHot = now;
+            companion.tellOwner(Component.translatable("soulfellow.survival.hot"));
+        }
+        if (!Thirst.applies(owner)) {
+            return;
+        }
+        if (cfg().thirst && Thirst.of(owner).level() <= ThirstData.LOW && now - state.remindedThirst > REMIND_TICKS) {
+            state.remindedThirst = now;
+            companion.tellOwner(Component.translatable("soulfellow.survival.owner_thirsty"));
+        }
+        if (Temperature.applies(owner)) {
+            int ownerBody = Temperature.of(owner).body();
+            if (ownerBody <= TemperatureData.COLD && now - state.remindedCold > REMIND_TICKS) {
+                state.remindedCold = now;
+                companion.tellOwner(Component.translatable("soulfellow.survival.owner_cold"));
+            } else if (ownerBody >= TemperatureData.HOT && now - state.remindedHot > REMIND_TICKS) {
+                state.remindedHot = now;
+                companion.tellOwner(Component.translatable("soulfellow.survival.owner_hot"));
+            }
+        }
+    }
+
+    // Ô túi có món nên uống bây giờ (-1: không). `any`: bỏ qua mức khát, chỉ hỏi "có gì uống được không".
+    public static int drinkSlot(SoulfellowEntity companion, boolean any) {
+        if (!cfg().thirst) {
+            return -1;
+        }
+        int level = companion.getThirst().level();
+        if (!any && level > DRINK_AT) {
+            return -1;
+        }
+        SimpleContainer bag = companion.getBag();
+        int best = -1;
+        int bestScore = 0;
+        for (int i = 0; i < bag.getContainerSize(); i++) {
+            ItemStack stack = bag.getItem(i);
+            if (stack.isEmpty()) {
+                continue;
+            }
+            int score = 0;
+            PotionContents potion = stack.get(DataComponents.POTION_CONTENTS);
+            if (stack.is(Items.POTION) && potion != null && potion.is(Potions.WATER)) {
+                score = 100;
+            } else if (stack.is(ModItems.DIRTY_WATER)) {
+                score = any || level <= DIRTY_AT ? 10 : 0;
+            } else if (!stack.is(Items.POTION) && stack.has(DataComponents.CONSUMABLE)) {
+                score = Thirst.hydration(stack) * 10; // Súp 40, Dưa hấu 20, Cà rốt 10
+            }
+            if (score > bestScore) {
+                bestScore = score;
+                best = i;
+            }
+        }
+        return best;
+    }
+
+    // Uống / ăn xong món có nước (SoulfellowEntity.completeUsingItem).
+    public static void onConsumed(SoulfellowEntity companion, ItemStack stack) {
+        int amount = Thirst.hydration(stack);
+        if (amount <= 0 || !cfg().thirst) {
+            return;
+        }
+        companion.getThirst().drink(amount);
+        if (stack.is(ModItems.DIRTY_WATER) && companion.getRandom().nextFloat() < cfg().dirtyBottleNauseaChance) {
+            companion.addEffect(new MobEffectInstance(MobEffects.NAUSEA, 300));
+        }
+    }
+
+    // Uống tay không một ngụm ở mặt nước.
+    public static void sip(SoulfellowEntity companion, ServerLevel level) {
+        companion.getThirst().drink(Thirst.HAND_SIP);
+        level.playSound(null, companion.getX(), companion.getY(), companion.getZ(), SoundEvents.GENERIC_DRINK.value(),
+                companion.getSoundSource(), 0.5F, 0.9F + companion.getRandom().nextFloat() * 0.2F);
+        if (companion.getRandom().nextFloat() < cfg().handNauseaChance) {
+            companion.addEffect(new MobEffectInstance(MobEffects.NAUSEA, 300));
+        }
+    }
+
+    // Khối nước nguồn lộ mặt (trên là không khí) gần nhất trong bán kính `radius`, có chỗ đứng cạnh bờ.
+    public static BlockPos findWater(ServerLevel level, BlockPos center, int radius) {
+        BlockPos best = null;
+        double bestDist = Double.MAX_VALUE;
+        for (BlockPos pos : BlockPos.betweenClosed(center.offset(-radius, -3, -radius), center.offset(radius, 2, radius))) {
+            if (!level.getFluidState(pos).isSourceOfType(Fluids.WATER) || !level.getBlockState(pos.above()).isAir()) {
+                continue;
+            }
+            if (bank(level, pos) == null) {
+                continue;
+            }
+            double d = pos.distSqr(center);
+            if (d < bestDist) {
+                bestDist = d;
+                best = pos.immutable();
+            }
+        }
+        return best;
+    }
+
+    // Chỗ đứng trên bờ cạnh khối nước (đất cứng, hai ô trống phía trên).
+    public static BlockPos bank(ServerLevel level, BlockPos water) {
+        for (BlockPos side : new BlockPos[]{water.north(), water.south(), water.east(), water.west()}) {
+            for (int dy = 0; dy <= 1; dy++) {
+                BlockPos stand = side.above(dy);
+                if (level.getBlockState(stand.below()).isFaceSturdy(level, stand.below(), net.minecraft.core.Direction.UP)
+                        && level.getBlockState(stand).isAir() && level.getBlockState(stand.above()).isAir()
+                        && !level.getBlockState(stand.below()).is(Blocks.MAGMA_BLOCK)) {
+                    return stand.immutable();
+                }
+            }
+        }
+        return null;
+    }
+}

@@ -44,6 +44,7 @@ public class SoulfellowClient implements ClientModInitializer {
 		MenuScreens.register(ModMenus.SOULFELLOW, SoulfellowScreen::new);
 		MenuScreens.register(ModMenus.FLETCHING, FletchingScreen::new);
 		CompanionHud.register();
+		ThirstHud.register(); // thanh nước, uống tay không
 		CropSeasonDisplay.register();
 		// Mùa: màu cỏ / lá theo mùa. Sang mùa mới thì báo vẽ lại (khối đã vẽ đổi màu khi được vẽ lại).
 		net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.END_CLIENT_TICK.register(client -> {

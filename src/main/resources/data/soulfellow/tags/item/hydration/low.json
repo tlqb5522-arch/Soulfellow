@@ -1,0 +1,12 @@
+{
+  "values": [
+    "minecraft:carrot",
+    "minecraft:sweet_berries",
+    "minecraft:glow_berries",
+    "minecraft:beetroot",
+    "minecraft:chorus_fruit",
+    "minecraft:golden_carrot",
+    {"id": "farmersdelight:tomato", "required": false},
+    {"id": "farmersdelight:cabbage_leaf", "required": false}
+  ]
+}

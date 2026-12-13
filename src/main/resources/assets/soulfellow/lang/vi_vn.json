@@ -858,5 +858,12 @@
   "soulfellow.work.need_iron": "%12$s cần Thỏi sắt để làm Khiên mà quanh đây không thấy quặng sắt. Có thì cho %11$s một thỏi nhé!",
   "soulfellow.work.need_coal": "%12$s hết Than để làm Đuốc rồi, quanh đây cũng không thấy quặng than. Cho %11$s ít Than nhé!",
   "soulfellow.farm.frost.soon": "Sắp sang Đông rồi, nước ở ruộng ngoài trời sẽ đóng băng đấy. Làm mái che hoặc cắm đèn sát mặt nước thì ruộng mới giữ được ẩm nhé!",
-  "soulfellow.farm.frost.frozen": "Nước ruộng đóng băng mất rồi, ruộng sẽ khô dần. Che mái hoặc cắm đèn sát mặt nước thì băng mới tan, không thì phải chờ sang Xuân."
+  "soulfellow.farm.frost.frozen": "Nước ruộng đóng băng mất rồi, ruộng sẽ khô dần. Che mái hoặc cắm đèn sát mặt nước thì băng mới tan, không thì phải chờ sang Xuân.",
+  "item.soulfellow.dirty_water": "Chai nước bẩn",
+  "soulfellow.survival.need_water": "%12$s khát khô cổ rồi mà quanh đây chẳng có nước. Cho %11$s chai nước nhé!",
+  "soulfellow.survival.cold": "Brr, lạnh quá! Cho %11$s đứng cạnh Lửa trại một chút, hoặc có Giáp da thì cho %11$s mặc với.",
+  "soulfellow.survival.hot": "Nóng quá, %11$s chịu hết nổi rồi. Tìm chỗ mát hay xuống nước một lát đi!",
+  "soulfellow.survival.owner_thirsty": "%14$s khát rồi đấy, uống chút nước đi!",
+  "soulfellow.survival.owner_cold": "%14$s run cầm cập rồi kìa. Sưởi Lửa trại hoặc mặc Giáp da vào đi!",
+  "soulfellow.survival.owner_hot": "%14$s nóng quá rồi đấy. Vào chỗ mát hoặc uống thuốc Kháng lửa đi!"
 }

@@ -156,6 +156,10 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
             SynchedEntityData.defineId(SoulfellowEntity.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Integer> DATA_FOOD =
             SynchedEntityData.defineId(SoulfellowEntity.class, EntityDataSerializers.INT);
+    private static final EntityDataAccessor<Integer> DATA_THIRST =
+            SynchedEntityData.defineId(SoulfellowEntity.class, EntityDataSerializers.INT);
+    private static final EntityDataAccessor<Integer> DATA_BODY_TEMP =
+            SynchedEntityData.defineId(SoulfellowEntity.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Float> DATA_ABSORPTION =
             SynchedEntityData.defineId(SoulfellowEntity.class, EntityDataSerializers.FLOAT);
     private static final EntityDataAccessor<Byte> DATA_STATUS =
@@ -228,6 +232,11 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
     private final SimpleContainer bag = new SimpleContainer(BAG_SIZE);
     // A5a: thanh đói như người chơi.
     private final CompanionHunger hunger = new CompanionHunger();
+    // Khát nước, thân nhiệt (cùng luật với người chơi; CompanionSurvival).
+    private final com.tranquoc.soulfellow.survival.ThirstData thirst = new com.tranquoc.soulfellow.survival.ThirstData();
+    private final com.tranquoc.soulfellow.survival.TemperatureData temperature = new com.tranquoc.soulfellow.survival.TemperatureData();
+    private final com.tranquoc.soulfellow.survival.CompanionSurvival.State survivalState =
+            new com.tranquoc.soulfellow.survival.CompanionSurvival.State();
     private CompanionMoveControl companionMoveControl;
     // A8b: bơi như người chơi. Hai cách tìm đường: trên cạn / mặt nước (CompanionPathNavigation)
     // và dưới nước (AmphibiousPathNavigation của game) — đổi qua lại theo chỗ đang ở.
@@ -514,6 +523,8 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
         entityData.define(DATA_CAPE, "");
         entityData.define(DATA_OWNER_HASH, 0);
         entityData.define(DATA_FOOD, 20);
+        entityData.define(DATA_THIRST, -1);
+        entityData.define(DATA_BODY_TEMP, Integer.MIN_VALUE);
         entityData.define(DATA_ABSORPTION, 0.0F);
         entityData.define(DATA_STATUS, (byte) 0);
         entityData.define(DATA_DOWNED_SECONDS, 0);
@@ -547,6 +558,8 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
         // A5b: tự ăn — chen ngang cận chiến / bắn / đi theo như người chơi dừng tay để ăn.
         CompanionEatGoal eatGoal = new CompanionEatGoal(this);
         this.goalSelector.addGoal(0, eatGoal);
+        // Khát mà túi không có gì uống: ra sông hồ gần đó uống tay không.
+        this.goalSelector.addGoal(2, new com.tranquoc.soulfellow.ai.CompanionDrinkWaterGoal(this));
         // A5b3: máu thấp thì rút lui, xây hộp, ăn hồi máu, phá hộp rồi đánh tiếp hoặc về với chủ.
         CompanionRecoverGoal recoverGoal = new CompanionRecoverGoal(this, eatGoal);
         this.goalSelector.addGoal(0, recoverGoal);
@@ -678,6 +691,7 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
                 addMovementExhaustion(this.getX() - lastX, this.getY() - lastY, this.getZ() - lastZ);
                 hunger.tickPeaceful(this, serverLevel);
                 hunger.tick(this, serverLevel);
+                com.tranquoc.soulfellow.survival.CompanionSurvival.tick(this, serverLevel);
             }
             // A5c: nhặt đồ cần thiết, cục kinh nghiệm, tự mặc giáp tốt hơn.
             if (this.isAlive() && ownerUuid != null && this.level() instanceof ServerLevel serverLevel) {
@@ -859,6 +873,9 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
     // ---------- A5a: kiệt sức như người chơi ----------
 
     public CompanionHunger getHunger() { return hunger; }
+    public com.tranquoc.soulfellow.survival.ThirstData getThirst() { return thirst; }
+    public com.tranquoc.soulfellow.survival.TemperatureData getTemperature() { return temperature; }
+    public com.tranquoc.soulfellow.survival.CompanionSurvival.State getSurvivalState() { return survivalState; }
 
     // Như ServerPlayer.checkMovementStatistics: bơi/lội 0.01 mỗi block, chạy nhanh trên đất 0.1 mỗi block, đi thường 0.
     private void addMovementExhaustion(double dx, double dy, double dz) {
@@ -898,6 +915,7 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
         FoodProperties food = using.get(DataComponents.FOOD);
         int countBefore = using.getCount();
         boolean fineFood = using.is(FoodTaste.FINE_FOOD); // A7c: xét trước khi món bị trừ đi
+        ItemStack drinkCopy = using.copy(); // khát nước: xét món trước khi bị trừ đi
         net.minecraft.world.item.ItemStackTemplate container = using.getCraftingRemainder();
         int containersBefore = container == null ? 0 : countContainers(container);
         super.completeUsingItem();
@@ -910,6 +928,9 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
             if (!left.isEmpty() && this.level() instanceof ServerLevel serverLevel) {
                 this.spawnAtLocation(serverLevel, left);
             }
+        }
+        if (!this.level().isClientSide() && (using.getCount() < countBefore || using.isEmpty() || !ItemStack.isSameItem(using, drinkCopy))) {
+            com.tranquoc.soulfellow.survival.CompanionSurvival.onConsumed(this, drinkCopy);
         }
         if (food != null && !this.level().isClientSide() && using.getCount() < countBefore) {
             hunger.eat(food);
@@ -1516,6 +1537,11 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
 
     // Đồ để chế công cụ (lúc đang làm việc) thì nhặt dù bình thường không nhặt: Khúc gỗ, Ván, Que, Đá cuội...
     public boolean wantsForWork(ItemStack stack) {
+        if (stack.is(com.tranquoc.soulfellow.registry.ModItems.DIRTY_WATER) || stack.is(Items.POTION)
+                && stack.getOrDefault(DataComponents.POTION_CONTENTS, net.minecraft.world.item.alchemy.PotionContents.EMPTY)
+                .is(net.minecraft.world.item.alchemy.Potions.WATER)) {
+            return true; // nước uống
+        }
         if ((profession == CompanionProfession.FARMER || farmSafeMode) && CompanionPickup.isFarmItem(stack)) {
             return true; // Nông dân / đang làm ruộng: nhặt hạt giống và nông sản vừa thu hoạch
         }
@@ -1994,6 +2020,9 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
     private void syncHudData() {
         this.entityData.set(DATA_OWNER_HASH, ownerUuid == null ? 0 : ownerUuid.hashCode());
         this.entityData.set(DATA_FOOD, hunger.getFoodLevel());
+        var survival = com.tranquoc.soulfellow.config.SoulfellowConfig.get().survival;
+        this.entityData.set(DATA_THIRST, survival.thirst ? thirst.level() : -1);
+        this.entityData.set(DATA_BODY_TEMP, survival.temperature ? temperature.body() : Integer.MIN_VALUE);
         this.entityData.set(DATA_ABSORPTION, this.getAbsorptionAmount());
         int status = (eating ? STATUS_EATING : 0) | (sheltered ? STATUS_SHELTERED : 0)
                 | (command == Command.STAY ? STATUS_STAYING : 0) | (downedState.isDowned() ? STATUS_DOWNED : 0)
@@ -2011,6 +2040,8 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
     }
 
     public int getSyncedFood() { return this.entityData.get(DATA_FOOD); }
+    public int getSyncedThirst() { return this.entityData.get(DATA_THIRST); }
+    public int getSyncedBodyTemp() { return this.entityData.get(DATA_BODY_TEMP); }
     public int getSyncedDownedSeconds() { return this.entityData.get(DATA_DOWNED_SECONDS); }
     public float getSyncedAbsorption() { return this.entityData.get(DATA_ABSORPTION); }
     public boolean hasStatus(int flag) { return (this.entityData.get(DATA_STATUS) & flag) != 0; }
@@ -2817,6 +2848,8 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
         output.putBoolean("ShowBracelet", isShowBracelet());
         output.putString("Cape", capeMode);
         hunger.addAdditionalSaveData(output);
+        thirst.save(output);
+        temperature.save(output);
         downedState.save(output);
         if (!thrownTrident.isEmpty()) {
             output.store("ThrownTrident", ItemStack.CODEC, thrownTrident);
@@ -2932,6 +2965,8 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
         // Bản cũ lưu ShowCape (true/false): đổi sang áo của chủ.
         setCapeMode(input.getStringOr("Cape", input.getBooleanOr("ShowCape", false) ? "owner" : ""));
         hunger.readAdditionalSaveData(input);
+        thirst.load(input);
+        temperature.load(input);
         downedState.load(input);
 
         this.setPersistenceRequired();

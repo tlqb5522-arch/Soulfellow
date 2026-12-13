@@ -1,0 +1,11 @@
+{
+  "values": [
+    "minecraft:melon_slice",
+    "minecraft:apple",
+    "minecraft:golden_apple",
+    "minecraft:enchanted_golden_apple",
+    "minecraft:honey_bottle",
+    {"id": "farmersdelight:melon_juice", "required": false},
+    {"id": "farmersdelight:apple_cider", "required": false}
+  ]
+}

@@ -391,7 +391,9 @@ public final class CompanionProgression {
     // Còn quặng thô (hoặc đá cần nung) và có nhiên liệu cho ít nhất 1 món: nung được ngay, dù gỗ chưa đủ cả mẻ.
     public static boolean canSmeltNow(SoulfellowEntity companion) {
         return hasFurnaceItem(companion) && companion.getWorkFurnace() == null
-                && (count(companion, RAW_ORE) > 0 || stoneToSmelt(companion) != null) && fuelCapacity(companion) >= 1;
+                && (count(companion, RAW_ORE) > 0 || stoneToSmelt(companion) != null
+                || count(companion, s -> s.is(com.tranquoc.soulfellow.registry.ModItems.DIRTY_WATER)) > 0)
+                && fuelCapacity(companion) >= 1;
     }
 
     private static int sticksNeeded(SoulfellowEntity companion) {
@@ -1063,6 +1065,9 @@ public final class CompanionProgression {
             room = SMELT_BATCH;
         } else if (count(companion, s -> s.is(Items.RAW_GOLD)) > 0) {
             chosen = Items.RAW_GOLD; // Vàng không dùng làm đồ: nung sau cùng, Thỏi vàng để dành cho chủ
+            room = SMELT_BATCH;
+        } else if (!blast && count(companion, s -> s.is(com.tranquoc.soulfellow.registry.ModItems.DIRTY_WATER)) > 0) {
+            chosen = com.tranquoc.soulfellow.registry.ModItems.DIRTY_WATER; // đun nước bẩn thành Chai nước
             room = SMELT_BATCH;
         } else {
             return false;

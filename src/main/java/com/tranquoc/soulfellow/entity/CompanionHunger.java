@@ -150,6 +150,15 @@ public class CompanionHunger {
 
     public void addExhaustion(float amount) {
         this.exhaustionLevel = Math.min(this.exhaustionLevel + amount * this.exhaustionScale, 40.0F);
+        this.pendingThirst += amount; // việc làm đói cũng làm khát (CompanionSurvival lấy ra)
+    }
+
+    private float pendingThirst;
+
+    public float takeThirstExhaustion() {
+        float amount = pendingThirst;
+        pendingThirst = 0.0F;
+        return amount;
     }
 
     public float getSaturationLevel() {

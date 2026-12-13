@@ -858,5 +858,12 @@
   "soulfellow.work.need_iron": "I need an iron ingot for a shield but I can't see any iron ore. Could you give me one?",
   "soulfellow.work.need_coal": "I'm out of coal for torches and there's no coal ore around. Could you give me some?",
   "soulfellow.farm.frost.soon": "Winter's coming, and the water in our open-air field will freeze. A roof or a light right by the water will keep the field moist!",
-  "soulfellow.farm.frost.frozen": "The field's water has frozen, so the soil will dry out. A roof or a light by the water will thaw it; otherwise we wait for spring."
+  "soulfellow.farm.frost.frozen": "The field's water has frozen, so the soil will dry out. A roof or a light by the water will thaw it; otherwise we wait for spring.",
+  "item.soulfellow.dirty_water": "Dirty Water Bottle",
+  "soulfellow.survival.need_water": "I'm parched and there's no water around here. Could you give me a water bottle?",
+  "soulfellow.survival.cold": "Brr, it's freezing! Let me warm up by a campfire, or lend me some leather armor.",
+  "soulfellow.survival.hot": "It's way too hot for me. Let's find some shade or hop in the water for a bit!",
+  "soulfellow.survival.owner_thirsty": "You look thirsty. Drink some water!",
+  "soulfellow.survival.owner_cold": "You're shivering! Warm up by a campfire or put on some leather armor.",
+  "soulfellow.survival.owner_hot": "You're overheating. Find some shade or drink a Fire Resistance potion!"
 }

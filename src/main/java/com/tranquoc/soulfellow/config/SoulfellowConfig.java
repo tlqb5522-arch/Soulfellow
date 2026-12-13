@@ -29,6 +29,7 @@ public final class SoulfellowConfig {
     public Base base = new Base();
     public Talk talk = new Talk();
     public Seasons seasons = new Seasons();
+    public Survival survival = new Survival();
 
     // Hảo cảm và bậc vòng.
     public static final class Bond {
@@ -146,6 +147,29 @@ public final class SoulfellowConfig {
         public int clutchMinDamage = 4;
     }
 
+    // Sinh tồn: khát nước (sau này thêm thân nhiệt, thời tiết cực đoan).
+    public static final class Survival {
+        // Bật thanh nước cho người chơi.
+        public boolean thirst = true;
+        // Khát dần theo thời gian (mệt mỗi tick; 4 mệt = mất nửa giọt). 0,0033 ~ đứng yên cả ngày game mất 10 giọt.
+        public float thirstPerTick = 0.0033F;
+        // Việc làm đói (chạy, nhảy, đánh, đào...) làm khát bằng chừng này lần.
+        public float thirstFromActivity = 1.0F;
+        // Chai thủy tinh múc ở sông hồ ra Chai nước bẩn (tắt: ra Chai nước như vanilla).
+        public boolean dirtyWater = true;
+        // Tay không bấm chuột phải vào mặt nước để uống ngụm nước bẩn.
+        public boolean handDrinking = true;
+        // Khả năng bị Buồn nôn khi uống Chai nước bẩn / uống tay không.
+        public float dirtyBottleNauseaChance = 0.5F;
+        public float handNauseaChance = 0.2F;
+        // Bật thân nhiệt (lạnh / nóng theo mùa, quần xã, thời tiết, nguồn nhiệt quanh người).
+        public boolean temperature = true;
+        // Mỗi món giáp da giữ ấm chừng này (nhiệt độ môi trường; 4 món = 20, đủ chống mùa Đông vùng ôn đới).
+        public float leatherWarmth = 5.0F;
+        // Nóng (thân nhiệt từ 50) thì khát thêm mỗi tick (từ 70 gấp đôi).
+        public float hotThirstPerTick = 0.01F;
+    }
+
     // Mùa: cảnh vật và thời tiết đổi theo mùa (lịch mùa vụ vẫn chạy dù tắt các mục này).
     public static final class Seasons {
         // Màu cỏ, lá đổi theo mùa (Xuân xanh non, Thu vàng cam, Đông xỉn). Chỉ phía người chơi (client).
@@ -256,6 +280,9 @@ public final class SoulfellowConfig {
         }
         if (seasons == null) {
             seasons = new Seasons();
+        }
+        if (survival == null) {
+            survival = new Survival();
         }
         if (work != null) {
             work.companionSmeltSpeed = Math.max(1.0, Math.min(200.0, work.companionSmeltSpeed));
