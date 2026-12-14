@@ -80,6 +80,11 @@ public final class ExtremeWeatherClient {
         return kind;
     }
 
+    // Độ dày sương của thời tiết cực đoan chỗ người chơi (0..1), cho DramaticSky.
+    public static float fogAmount() {
+        return fog;
+    }
+
     // ---------- Mỗi tick ----------
 
     private static void tick(Minecraft client) {

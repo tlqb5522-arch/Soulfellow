@@ -146,6 +146,25 @@ public final class AmbientWeatherClient {
         return "on".equalsIgnoreCase(mode) || !skyPack;
     }
 
+    // Có vẽ bầu trời mới của mod không (DramaticSky): "auto" = tự nhường khi bật gói tài nguyên bầu trời khác.
+    static boolean dramaticSky() {
+        String mode = cfg().dramaticSky;
+        if ("off".equalsIgnoreCase(mode)) {
+            return false;
+        }
+        return "on".equalsIgnoreCase(mode) || !skyPack;
+    }
+
+    // Hôm nay nồm ẩm / mưa phùn: trời nhiều mây (DramaticSky).
+    static boolean overcastDay() {
+        return (flags & (AmbientWeather.HUMID | AmbientWeather.DRIZZLE)) != 0;
+    }
+
+    // Độ dày sương thường (sương mù sáng sớm, sau mưa...) chỗ người chơi (0..1).
+    static float fogAmount() {
+        return fog;
+    }
+
     // ---------- Mỗi tick ----------
 
     private static void tick(Minecraft client) {

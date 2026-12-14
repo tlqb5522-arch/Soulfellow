@@ -21,6 +21,7 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.BlockTags;
+import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
@@ -144,7 +145,9 @@ public final class AmbientWeather {
             rolledDay = day;
             dayFlags = rollDay(level, level.getRandom());
         }
-        boolean raining = level.isRaining();
+        // Đọc cờ thời tiết thật, KHÔNG dùng level.isRaining() (= mức mưa > 0,2): mưa phùn ép mức mưa trên 0,2 nên isRaining()
+        // luôn đúng, /weather clear xong vẫn mưa mãi.
+        boolean raining = level.getWeatherData().isRaining();
         if (raining && !wasRaining) { // mưa bắt đầu: có phải mưa phùn không
             drizzleRain = cfg().drizzle && level.getRandom().nextFloat() < chance(drizzleChance(SeasonManager.currentSeason(level)));
         } else if (!raining && wasRaining) { // vừa tạnh
@@ -160,11 +163,14 @@ public final class AmbientWeather {
             }
         }
         wasRaining = raining;
+        if (!raining) {
+            drizzleRain = false;
+        }
         if (raining && drizzleRain && level.isThundering()) {
             drizzleRain = false; // nổi giông thì thôi mưa phùn
         }
         if (raining && drizzleRain) {
-            level.setRainLevel(0.4F); // mưa lất phất (client nhận mức mưa này)
+            level.setRainLevel(Mth.clamp(cfg().drizzleLevel, 0.21F, 1.0F)); // mưa lất phất (client nhận mức mưa này)
         }
 
         int time = timeOfDay(level);

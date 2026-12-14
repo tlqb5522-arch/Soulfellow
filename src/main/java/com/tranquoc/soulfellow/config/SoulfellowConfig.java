@@ -181,6 +181,8 @@ public final class SoulfellowConfig {
         public float frequency = 1.0F;
         public boolean fog = true;      // sương mù sáng sớm, sau mưa
         public boolean drizzle = true;  // mưa phùn
+        // Mức mưa khi mưa phùn (mưa thường 1,0). Trên 0,2 thì game mới tính là đang mưa (ruộng, cây, uống nước mưa).
+        public float drizzleLevel = 0.22F;
         public boolean humid = true;    // nồm ẩm
         public boolean windy = true;    // ngày gió lớn
         public boolean breeze = true;   // gió thoảng ngày thường (chỉ client)
@@ -191,6 +193,11 @@ public final class SoulfellowConfig {
         // Vẽ cực quang, sao băng trên trời: "auto" = tự tắt khi bật gói tài nguyên bầu trời (Dramatic Skys...) để khỏi trùng;
         // "on" = luôn vẽ; "off" = không vẽ. Cầu vồng và thiên thạch rơi xuống đất vẫn có.
         public String skyExtras = "auto";
+        // Bầu trời mới của mod (mây vẽ, hoàng hôn rực, Dải Ngân Hà, trời giông, mặt trăng giống thật): "auto" = tự tắt khi
+        // bật gói tài nguyên bầu trời khác, "on" = luôn bật, "off" = trời vanilla.
+        public String dramaticSky = "auto";
+        // Khi bầu trời mới đang bật: ẩn mây khối vanilla (trời mới đã có mây vẽ).
+        public boolean hideVanillaClouds = true;
         // Nồm ẩm: mệt thêm mỗi tick (đói nhanh hơn chút).
         public float humidExhaustion = 0.001F;
         // Gió lớn: đẩy tên đang bay mỗi tick (khối / tick).
