@@ -94,4 +94,40 @@ publishing {
 		// The repositories here will be used for publishing your artifact, not for
 		// retrieving dependencies.
 	}
+// ---- Hai mod Swift (Swift Timber, Swift Vein) tự build và chạy cùng khi runClient ----
+// Thư mục mod Swift = ../<tên><swift_suffix>: master (26.3) dùng ../swifttimber, nhánh port-26.4 dùng ../swifttimber-264.
+	def swiftSuffix = providers.gradleProperty("swift_suffix").getOrElse("")
+	def swiftNames = ["swifttimber", "swiftvein"]
+	def swiftDirs = swiftNames.collect { file("../${it}${swiftSuffix}") }
+	def isWindows = System.getProperty("os.name").toLowerCase().contains("windows")
+
+	def swiftBuildTasks = swiftDirs.collect { dir ->
+		tasks.register("buildSwift_${dir.name.replace('-', '_')}", Exec) {
+			group = "soulfellow"
+			description = "Build mod Swift ở ${dir}"
+			onlyIf { dir.exists() }
+			workingDir dir
+			commandLine isWindows ? ["cmd", "/c", "gradlew.bat", "jar"] : ["./gradlew", "jar"]
+		}
+	}
+
+	def cleanSwiftMods = tasks.register("cleanSwiftMods", Delete) {
+		onlyIf { swiftDirs.every { it.exists() } }
+		delete fileTree("run/mods") { include "swifttimber*.jar", "swiftvein*.jar" }
+	}
+
+	def copySwiftMods = tasks.register("copySwiftMods", Copy) {
+		group = "soulfellow"
+		description = "Chép jar hai mod Swift (đúng bản Minecraft của nhánh) vào run/mods"
+		dependsOn swiftBuildTasks, cleanSwiftMods
+		swiftDirs.each { dir ->
+			from(new File(dir, "build/libs")) {
+				include "*.jar"
+				exclude "*-sources.jar"
+			}
+		}
+		into "run/mods"
+	}
+
+	tasks.named("runClient") { dependsOn copySwiftMods }
 }
