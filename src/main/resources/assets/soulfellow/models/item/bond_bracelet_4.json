@@ -1,6 +1,0 @@
-{
-  "parent": "minecraft:item/generated",
-  "textures": {
-    "layer0": "soulfellow:item/bond_bracelet_4"
-  }
-}

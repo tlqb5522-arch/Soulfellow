@@ -274,6 +274,7 @@
   "soulfellow.tier.6": "Kim Cương",
   "soulfellow.tier.7": "Netherite",
   "soulfellow.bracelet.tooltip.tier": "Bậc gắn kết: %s",
+  "soulfellow.bracelet.tooltip.style": "%s · %s",
   "soulfellow.bond.tier_up": "Mối liên kết của chúng ta đã bền chặt hơn. Vòng tay hiện ở bậc %s.",
   "soulfellow.bond.new_slot": "Mối liên kết Kim Cương! Một bạn đồng hành khác có thể tham gia cùng bạn.",
   "soulfellow.command.bond_set": "%1$s: mức thân thiết %2$s, bậc gắn kết %3$s.",

@@ -1,0 +1,6 @@
+{
+  "parent": "soulfellow:item/bracelet/beads_3d",
+  "textures": {
+    "stone": "minecraft:block/diorite"
+  }
+}

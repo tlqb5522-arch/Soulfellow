@@ -1,5 +1,5 @@
 {
-  "type": "minecraft:crafting_shaped",
+  "type": "soulfellow:bond_bracelet",
   "category": "misc",
   "pattern": [
     "PCP",
@@ -8,7 +8,7 @@
   ],
   "key": {
     "P": "#minecraft:planks",
-    "C": "minecraft:cobblestone",
+    "C": "#soulfellow:bracelet_stones",
     "S": "minecraft:string"
   },
   "result": {

@@ -7,6 +7,7 @@ import net.minecraft.resources.Identifier;
 public class SoulfellowRenderState extends HumanoidRenderState {
     public Identifier skin;
     public int bondTier;
+    public String braceletStyle = com.tranquoc.soulfellow.item.BraceletStyle.DEFAULT;
     public boolean showBracelet = true;
     public float kneel;
     public boolean kneelHeadUp;

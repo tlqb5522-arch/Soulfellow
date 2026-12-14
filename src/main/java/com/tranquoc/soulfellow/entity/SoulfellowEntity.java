@@ -147,6 +147,9 @@ public class SoulfellowEntity extends McPathfinderMob implements TraitView {
     // Bậc vòng tay (0 = chưa gắn kết) và tuỳ chọn hiện vòng, đồng bộ xuống client để vẽ.
     private static final EntityDataAccessor<Integer> DATA_BOND_TIER =
             SynchedEntityData.defineId(SoulfellowEntity.class, EntityDataSerializers.INT);
+    // Kiểu vòng ở cổ tay ("<gỗ>/<đá>"), lấy theo vòng của chủ, đồng bộ xuống client để vẽ.
+    private static final EntityDataAccessor<String> DATA_BRACELET_STYLE =
+            SynchedEntityData.defineId(SoulfellowEntity.class, EntityDataSerializers.STRING);
     // Áo choàng (thử nghiệm, bật bằng /companion cape), đồng bộ xuống client để vẽ.
     private static final EntityDataAccessor<String> DATA_CAPE =
             SynchedEntityData.defineId(SoulfellowEntity.class, EntityDataSerializers.STRING);
@@ -522,6 +525,7 @@ public class SoulfellowEntity extends McPathfinderMob implements TraitView {
         entityData.define(DATA_BOND_TIER, 0);
         entityData.define(DATA_SHOW_BRACELET, true);
         entityData.define(DATA_CAPE, "");
+        entityData.define(DATA_BRACELET_STYLE, com.tranquoc.soulfellow.item.BraceletStyle.DEFAULT);
         entityData.define(DATA_OWNER_HASH, 0);
         entityData.define(DATA_FOOD, 20);
         entityData.define(DATA_THIRST, -1);
@@ -2637,6 +2641,14 @@ public class SoulfellowEntity extends McPathfinderMob implements TraitView {
         this.entityData.set(DATA_BOND_TIER, Math.max(0, Math.min(7, tier)));
     }
 
+    public String getBraceletStyle() {
+        return this.entityData.get(DATA_BRACELET_STYLE);
+    }
+
+    public void setBraceletStyle(String style) {
+        this.entityData.set(DATA_BRACELET_STYLE, com.tranquoc.soulfellow.item.BraceletStyle.valid(style));
+    }
+
     // Áo choàng: "" (không), "owner" (áo tài khoản của chủ, ai cũng thấy), "file:<tên>" (áo trong
     // config/soulfellow/capes/<tên>.png trên máy người xem; máy không có file đó thì không thấy áo).
     // Mod không kèm file áo nào. Client nhận "owner:<uuid chủ>" để tra áo của chủ.
@@ -2843,6 +2855,7 @@ public class SoulfellowEntity extends McPathfinderMob implements TraitView {
             output.putString("CampCushion", String.join(",", campCushions.stream().map(UUID::toString).toList()));
         }
         output.putInt("BondTier", getBondTier());
+        output.putString("BraceletStyle", getBraceletStyle());
         output.putBoolean("ShowBracelet", isShowBracelet());
         output.putString("Cape", capeMode);
         hunger.addAdditionalSaveData(output);
@@ -2960,6 +2973,7 @@ public class SoulfellowEntity extends McPathfinderMob implements TraitView {
         // Có chủ thì ít nhất bậc 1 (sửa cả Companion cũ hoặc đã lỡ lưu bậc 0).
         setBondTier(ownerUuid != null ? Math.max(1, savedTier) : 0);
         setShowBracelet(input.getBooleanOr("ShowBracelet", true));
+        setBraceletStyle(input.getStringOr("BraceletStyle", com.tranquoc.soulfellow.item.BraceletStyle.DEFAULT));
         // Bản cũ lưu ShowCape (true/false): đổi sang áo của chủ.
         setCapeMode(input.getStringOr("Cape", input.getBooleanOr("ShowCape", false) ? "owner" : ""));
         hunger.readAdditionalSaveData(input);

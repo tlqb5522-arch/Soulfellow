@@ -1,0 +1,7 @@
+{
+  "parent": "soulfellow:item/bracelet/ring_3d",
+  "textures": {
+    "wood": "soulfellow:block/bracelet_ring/spruce_tuff",
+    "particle": "soulfellow:block/bracelet_ring/spruce_tuff"
+  }
+}
