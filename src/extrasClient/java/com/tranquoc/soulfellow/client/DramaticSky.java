@@ -38,7 +38,8 @@ public final class DramaticSky {
     private static final String DIR = "textures/environment/sky/";
     private static final Identifier DAY = Soulfellow.id(DIR + "sky_day.png");
     private static final Identifier SUNSET = Soulfellow.id(DIR + "sky_sunset.png");
-    private static final Identifier NIGHT = Soulfellow.id(DIR + "sky_night.png");
+    private static final Identifier NIGHT = Soulfellow.id(DIR + "sky_night.png");              // nền + Ngân Hà + sao mờ
+    private static final Identifier NIGHT_STARS = Soulfellow.id(DIR + "sky_night_stars.png");  // sao sáng
     private static final Identifier STORM = Soulfellow.id(DIR + "sky_storm.png");
     private static final Identifier MOON = Soulfellow.id(DIR + "moon_phases.png");
     private static final Identifier SUN_GLOW = Soulfellow.id(DIR + "sun_glow.png");
@@ -68,6 +69,9 @@ public final class DramaticSky {
     private static float fogDim = 1.0F;
     // Độ dày mây ban ngày (0 = mây thưa của ảnh ngày, 1 = lớp mây dày phủ gần kín), đổi dần theo thời gian.
     private static float cloudiness = -1.0F;
+    // Tuần trăng (0 = tròn ... 4 = không trăng) và góc mặt trời, lấy ở lần vẽ trước: trăng sáng thì Ngân Hà, sao mờ đi.
+    private static int moonPhase = 4;
+    private static float lastSunAngle;
 
     private DramaticSky() {}
 
@@ -86,7 +90,7 @@ public final class DramaticSky {
         }
         // Nạp ảnh và xin bộ đệm chỉ số đủ lớn ở đây, TRƯỚC lượt vẽ trời: trong lượt vẽ không được tải gì lên GPU
         // ("Close the existing render pass before performing additional commands").
-        for (Identifier id : new Identifier[]{DAY, CLOUDY, SUNSET, NIGHT, STORM, MOON, SUN_GLOW, SUN}) {
+        for (Identifier id : new Identifier[]{DAY, CLOUDY, SUNSET, NIGHT, NIGHT_STARS, STORM, MOON, SUN_GLOW, SUN}) {
             McSky.loadTexture(id); // lấy lại mỗi khung (F3+T nạp lại ảnh)
         }
         RenderSystem.AutoStorageIndexBuffer quads = RenderSystem.getSequentialBuffer(PrimitiveTopology.QUADS);
@@ -145,12 +149,18 @@ public final class DramaticSky {
         float light = 0.12F + 0.88F * smooth(-0.2F, 0.35F, sunY); // trời giông về đêm thì tối
 
         Matrix4f view = RenderSystem.getModelViewMatrixCopy();
+        lastSunAngle = sunAngle;
+
+        // Ánh trăng: trăng càng tròn và càng cao (trăng đối diện mặt trời) thì trời càng sáng, Ngân Hà và sao mờ khuất.
+        float illum = (1.0F + Mth.cos(moonPhase * Mth.PI / 4.0F)) * 0.5F;
+        float moonlight = illum * smooth(-0.05F, 0.25F, -sunY);
 
         // Đêm: xoay cùng sao vanilla (Y -90, X theo starAngle).
         float nightAlpha = night * (1.0F - rain) * Math.clamp(starBrightness * 2.0F, 0.0F, 1.0F) * fogDim;
         if (nightAlpha > 0.01F) {
             Matrix4f m = new Matrix4f(view).rotateY(-Mth.HALF_PI).rotateX(starAngle);
-            draw(pass, NIGHT, fullSphere, fullIndices, m, 1.0F, 1.0F, 1.0F, nightAlpha);
+            draw(pass, NIGHT, fullSphere, fullIndices, m, 1.0F, 1.0F, 1.0F, nightAlpha * (1.0F - 0.82F * moonlight));
+            draw(pass, NIGHT_STARS, fullSphere, fullIndices, m, 1.0F, 1.0F, 1.0F, nightAlpha * (1.0F - 0.35F * moonlight));
         }
         float dayAlpha = day * (1.0F - 0.9F * rain) * fogDim;
         if (dayAlpha > 0.01F) {
@@ -197,10 +207,17 @@ public final class DramaticSky {
         if (!active || moonQuads == null) {
             return false;
         }
-        float alpha = rainBrightness * fogDim;
+        moonPhase = Math.floorMod(phase.index(), 8);
+        // Trăng đối diện mặt trời. Sát chân trời: vàng cam và mờ hơn (ánh qua lớp khí quyển dày);
+        // trời còn sáng (chạng vạng, ban ngày): nhạt đi, hòa vào nền trời.
+        float sunY = Mth.cos(lastSunAngle);
+        float moonY = -sunY;
+        float low = 1.0F - smooth(0.0F, 0.35F, moonY);
+        float skyLight = smooth(-0.2F, 0.25F, sunY);
+        float alpha = rainBrightness * fogDim * (0.6F + 0.4F * smooth(-0.05F, 0.3F, moonY)) * (1.0F - 0.5F * skyLight);
         if (alpha > 0.01F) {
             Matrix4f m = celestial(poseStack, 100.0F, MOON_SCALE);
-            drawQuad(pass, MOON, moonQuads, Math.floorMod(phase.index(), 8) * 4, m, alpha);
+            drawQuad(pass, MOON, moonQuads, moonPhase * 4, m, 1.0F, 1.0F - 0.14F * low, 1.0F - 0.38F * low, alpha);
         }
         return true;
     }
@@ -239,7 +256,12 @@ public final class DramaticSky {
     }
 
     private static void drawQuad(RenderPass pass, Identifier texture, GpuBuffer buffer, int baseVertex, Matrix4f matrix, float alpha) {
-        GpuBufferSlice transforms = RenderSystem.getDynamicUniforms().writeTransform(matrix, new Vector4f(1.0F, 1.0F, 1.0F, alpha));
+        drawQuad(pass, texture, buffer, baseVertex, matrix, 1.0F, 1.0F, 1.0F, alpha);
+    }
+
+    private static void drawQuad(RenderPass pass, Identifier texture, GpuBuffer buffer, int baseVertex, Matrix4f matrix,
+                                 float r, float g, float b, float alpha) {
+        GpuBufferSlice transforms = RenderSystem.getDynamicUniforms().writeTransform(matrix, new Vector4f(r, g, b, alpha));
         RenderSystem.AutoStorageIndexBuffer quads = RenderSystem.getSequentialBuffer(PrimitiveTopology.QUADS);
         pass.pushDebugGroup(() -> "Soulfellow sky body");
         McSky.usePipeline(pass, McSky.Element.END_SKY);
@@ -258,7 +280,7 @@ public final class DramaticSky {
     // Đủ 6 ảnh trong gói tài nguyên không; thiếu thì ghi log tên ảnh và để trời vanilla (khỏi vẽ ô cờ tím đen).
     private static boolean texturesPresent(Minecraft mc) {
         boolean ok = true;
-        for (Identifier id : new Identifier[]{DAY, CLOUDY, SUNSET, NIGHT, STORM, MOON, SUN_GLOW, SUN}) {
+        for (Identifier id : new Identifier[]{DAY, CLOUDY, SUNSET, NIGHT, NIGHT_STARS, STORM, MOON, SUN_GLOW, SUN}) {
             if (mc.getResourceManager().getResource(id).isEmpty()) {
                 Soulfellow.LOGGER.error("[Sky] Missing sky texture {}, using vanilla sky", id);
                 ok = false;
