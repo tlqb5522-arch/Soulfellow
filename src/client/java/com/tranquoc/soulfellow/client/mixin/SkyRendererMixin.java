@@ -1,7 +1,6 @@
 package com.tranquoc.soulfellow.client.mixin;
 
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.renderpearl.api.buffers.GpuBufferSlice;
 import com.mojang.renderpearl.api.commands.RenderPass;
 import com.tranquoc.soulfellow.client.DramaticSky;
 import com.tranquoc.soulfellow.client.SkyExtras;
@@ -17,8 +16,9 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 // Cầu vồng, cực quang, sao băng: dựng hình trước lượt vẽ trời, vẽ ngay sau mặt trời / mặt trăng / sao.
 @Mixin(SkyRenderer.class)
 public abstract class SkyRendererMixin {
-    @Inject(method = "render", at = @At("HEAD"))
-    private void soulfellow$prepareExtras(GpuBufferSlice skyFog, SkyRenderState state, CallbackInfo ci) {
+    // 26.4: render(state, renderPass, fogColor) chạy khi lượt vẽ đã mở -> dựng bộ đệm, nạp ảnh ở prepare (trước lượt vẽ).
+    @Inject(method = "prepare", at = @At("HEAD"))
+    private void soulfellow$prepareExtras(SkyRenderState state, CallbackInfo ci) {
         SkyExtras.prepare(state);
         DramaticSky.prepare(state);
     }

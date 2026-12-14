@@ -6,11 +6,10 @@ import com.tranquoc.soulfellow.network.ThirstSyncPayload;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
-import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.client.player.LocalPlayer;
-import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.resources.Identifier;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.util.RandomSource;
@@ -73,7 +72,7 @@ public final class ThirstHud {
         }
     }
 
-    private static void extract(GuiGraphicsExtractor graphics, DeltaTracker deltaTracker) {
+    private static void extract(GuiGraphicsExtractor graphics) {
         Minecraft mc = Minecraft.getInstance();
         LocalPlayer player = mc.player;
         if (player == null || mc.gameMode == null || !mc.gameMode.canHurtPlayer()) {
@@ -87,7 +86,7 @@ public final class ThirstHud {
             if ((index == 0 || index == 4) && ticks % 4 < 2) {
                 tx += ticks % 8 < 4 ? 1 : -1;
             }
-            graphics.blitSprite(RenderPipelines.GUI_TEXTURED, THERMO[index], tx, ty, 9, 9);
+            graphics.blitSprite(GuiPipeline.TEXTURED, THERMO[index], tx, ty, 9, 9);
         }
         if (level < 0) {
             return;
@@ -105,11 +104,11 @@ public final class ThirstHud {
         for (int i = 0; i < 10; i++) {
             int x = xRight - i * 8 - 9;
             int yo = shake && ticks % (level * 3 + 1) == 0 ? y + RANDOM.nextInt(3) - 1 : y;
-            graphics.blitSprite(RenderPipelines.GUI_TEXTURED, EMPTY, x, yo, 9, 9);
+            graphics.blitSprite(GuiPipeline.TEXTURED, EMPTY, x, yo, 9, 9);
             if (i * 2 + 1 < level) {
-                graphics.blitSprite(RenderPipelines.GUI_TEXTURED, FULL, x, yo, 9, 9);
+                graphics.blitSprite(GuiPipeline.TEXTURED, FULL, x, yo, 9, 9);
             } else if (i * 2 + 1 == level) {
-                graphics.blitSprite(RenderPipelines.GUI_TEXTURED, HALF, x, yo, 9, 9);
+                graphics.blitSprite(GuiPipeline.TEXTURED, HALF, x, yo, 9, 9);
             }
         }
     }

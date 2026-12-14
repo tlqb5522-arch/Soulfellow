@@ -10,7 +10,8 @@ import com.mojang.renderpearl.api.buffers.GpuBufferSlice;
 import com.mojang.renderpearl.api.commands.RenderPass;
 import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.renderer.SkyRenderer;
+import net.minecraft.client.renderer.pipeline.RenderPipelines;
 import net.minecraft.client.renderer.state.level.SkyRenderState;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.dimension.DimensionType.Skybox;
@@ -59,7 +60,7 @@ public final class SkyExtras {
         // Cầu vồng.
         float sunY = Mth.cos(state.sunAngle); // độ cao mặt trời (sin của góc cao)
         float show = AmbientWeatherClient.rainbow() * rain
-                * Mth.clamp((0.62F - sunY) / 0.12F, 0.0F, 1.0F) * Mth.clamp(sunY / 0.05F, 0.0F, 1.0F);
+                * Math.clamp((0.62F - sunY) / 0.12F, 0.0F, 1.0F) * Math.clamp(sunY / 0.05F, 0.0F, 1.0F);
         if (show > 0.01F) {
             int key = Math.round(state.sunAngle * 300.0F);
             if (key != rainbowKey || rainbowBuffer == null) {
@@ -70,7 +71,7 @@ public final class SkyExtras {
         }
 
         // Cực quang.
-        float auroraShow = AmbientWeatherClient.aurora() * rain * Mth.clamp(state.starBrightness * 3.0F, 0.0F, 1.0F);
+        float auroraShow = AmbientWeatherClient.aurora() * rain * Math.clamp(state.starBrightness * 3.0F, 0.0F, 1.0F);
         if (auroraShow > 0.01F && AmbientWeatherClient.skyExtras()) {
             if (tick != auroraTick || auroraBuffer == null) {
                 auroraTick = tick;
@@ -106,7 +107,8 @@ public final class SkyExtras {
         GpuBufferSlice transforms = RenderSystem.getDynamicUniforms()
                 .writeTransform(RenderSystem.getModelViewMatrixCopy(), new Vector4f(1.0F, 1.0F, 1.0F, alpha));
         pass.pushDebugGroup(() -> "Soulfellow sky");
-        pass.setPipeline(RenderSystem.getCompiledPipeline(RenderPipelines.SUNRISE_SUNSET));
+        pass.setPipeline(RenderSystem.getCompiledPipeline(
+                RenderPipelines.sky(new RenderPipelines.SkyParameters(SkyRenderer.SkyElement.SUNRISE_SUNSET)), pass.activeSubpass()));
         RenderSystem.bindDefaultUniforms(pass);
         pass.setUniform("DynamicTransforms", transforms);
         pass.setVertexBuffer(0, buffer.slice());
@@ -183,7 +185,7 @@ public final class SkyExtras {
     }
 
     private static int argb(int rgb, float alpha) {
-        return (Mth.clamp(Math.round(alpha * 255.0F), 0, 255) << 24) | (rgb & 0xFFFFFF);
+        return (Math.clamp(Math.round(alpha * 255.0F), 0, 255) << 24) | (rgb & 0xFFFFFF);
     }
 
     // Hướng theo phương vị (độ, 0 = Bắc, 90 = Đông) và độ cao (độ).
@@ -248,8 +250,8 @@ public final class SkyExtras {
                 float m0 = (b0 + h0) * 0.5F - 3;
                 float m1 = (b1 + h1) * 0.5F - 3;
                 float strong = curtain == 2 ? 0.6F : 1.0F;
-                float glow0 = strong * Mth.clamp(0.75F + 0.25F * Mth.sin(time * 0.06F + i * 0.5F + shift), 0.0F, 1.0F);
-                float glow1 = strong * Mth.clamp(0.75F + 0.25F * Mth.sin(time * 0.06F + (i + 1) * 0.5F + shift), 0.0F, 1.0F);
+                float glow0 = strong * Math.clamp(0.75F + 0.25F * Mth.sin(time * 0.06F + i * 0.5F + shift), 0.0F, 1.0F);
+                float glow1 = strong * Math.clamp(0.75F + 0.25F * Mth.sin(time * 0.06F + (i + 1) * 0.5F + shift), 0.0F, 1.0F);
                 // Dưới: chân rèm mờ -> giữa sáng xanh.
                 quads.add(dir(az0, b0), argb(low, 0.2F), dir(az1, b1), argb(low, 0.2F),
                         dir(az1, m1), argb(low, glow1), dir(az0, m0), argb(low, glow0));

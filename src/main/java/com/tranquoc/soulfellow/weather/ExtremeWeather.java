@@ -595,7 +595,9 @@ public class ExtremeWeather extends SavedData {
         if (level.getRandom().nextFloat() >= cfg().hailChance) {
             return;
         }
-        level.playSound(null, entity.blockPosition(), SoundEvents.SNOW_HIT, SoundSource.WEATHER, 0.8F, 1.6F);
+        // 26.4: tiếng khối nằm trong BlockSoundSet của khối (không còn SoundEvents.SNOW_HIT).
+        Blocks.SNOW_BLOCK.defaultBlockState().getSounds(level).hitSound()
+                .ifPresent(sound -> level.playSound(null, entity.blockPosition(), sound, SoundSource.WEATHER, 0.8F, 1.6F));
         if (!entity.getItemBySlot(EquipmentSlot.HEAD).isEmpty() || level.getDifficulty() == Difficulty.PEACEFUL) {
             return; // đội mũ giáp: đá chỉ lộp độp
         }
@@ -737,7 +739,8 @@ public class ExtremeWeather extends SavedData {
                     return false;
                 }
                 level.setBlock(pos, state.setValue(ages, lower), 3);
-                level.playSound(null, pos, SoundEvents.CROP_BREAK, SoundSource.BLOCKS, 0.6F, 0.8F);
+                state.getSounds(level).breakSound() // tiếng gãy của chính cây đó
+                        .ifPresent(sound -> level.playSound(null, pos, sound, SoundSource.BLOCKS, 0.6F, 0.8F));
                 return true;
             }
         }

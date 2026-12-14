@@ -10,7 +10,7 @@ import org.spongepowered.asm.mixin.injection.Redirect;
 // Khát nước: đang khát (từ 3 giọt trở xuống) thì không hồi máu tự nhiên dù no.
 @Mixin(FoodData.class)
 public abstract class FoodDataThirstMixin {
-    @Redirect(method = "tick", at = @At(value = "INVOKE", target = "Lnet/minecraft/server/level/ServerPlayer;heal(F)V"))
+    @Redirect(method = "tick", at = @At(value = "INVOKE", target = "Lnet/minecraft/server/level/ServerPlayer;heal(F)V"), require = 0)
     private void soulfellow$thirstyNoRegen(ServerPlayer player, float amount) {
         if (Thirst.applies(player) && Thirst.of(player).isLow()) {
             return;

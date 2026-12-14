@@ -58,7 +58,7 @@ public final class CompanionCommands {
     });
 
     // Gợi ý loại thời tiết cực đoan (clear = dừng).
-    private static final SuggestionProvider<CommandSourceStack> WEATHER_KINDS = (ctx, builder) -> {
+    private static final SuggestionProvider<CommandSourceStack> WEATHER_KINDS = SuggestionProviders.serverOnly((server, ctx, builder) -> {
         List<String> kinds = new ArrayList<>();
         for (com.tranquoc.soulfellow.weather.ExtremeWeather.Kind k : com.tranquoc.soulfellow.weather.ExtremeWeather.Kind.values()) {
             kinds.add(k == com.tranquoc.soulfellow.weather.ExtremeWeather.Kind.NONE ? "clear" : k.id());
@@ -67,8 +67,8 @@ public final class CompanionCommands {
         kinds.add("meteor");
         kinds.add("calm");
         kinds.add("flood_recede");
-        return SharedSuggestionProvider.suggest(kinds, builder);
-    };
+        return SuggestionContext.suggest(kinds, builder);
+    });
 
     // Gợi ý mã của mọi Companion (cho admin).
     private static final SuggestionProvider<CommandSourceStack> ALL_IDS = SuggestionProviders.serverOnly((server, ctx, builder) -> {
@@ -147,7 +147,7 @@ public final class CompanionCommands {
                                     return 1;
                                 }))
                         .then(Commands.literal("weather")
-                                .then(Commands.argument("kind", StringArgumentType.word()).suggests(WEATHER_KINDS)
+                                .then(Commands.argument("kind", StringArgument.word()).suggests(WEATHER_KINDS)
                                         .executes(ctx -> extremeWeather(ctx.getSource(), StringArgumentType.getString(ctx, "kind")))))
                         .then(Commands.literal("bond")
                                 .then(Commands.argument("id", StringArgument.word()).suggests(ALL_IDS)

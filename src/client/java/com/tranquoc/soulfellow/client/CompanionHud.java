@@ -235,17 +235,17 @@ public final class CompanionHud {
             if (thirst >= 0) {
                 for (int i = 0; i < 10; i++) {
                     int x = right - i * STEP - ICON;
-                    graphics.blitSprite(RenderPipelines.GUI_TEXTURED, THIRST_EMPTY, x, y, ICON, ICON);
+                    graphics.blitSprite(GuiPipeline.TEXTURED, THIRST_EMPTY, x, y, ICON, ICON);
                     if (i * 2 + 1 < thirst) {
-                        graphics.blitSprite(RenderPipelines.GUI_TEXTURED, THIRST_FULL, x, y, ICON, ICON);
+                        graphics.blitSprite(GuiPipeline.TEXTURED, THIRST_FULL, x, y, ICON, ICON);
                     } else if (i * 2 + 1 == thirst) {
-                        graphics.blitSprite(RenderPipelines.GUI_TEXTURED, THIRST_HALF, x, y, ICON, ICON);
+                        graphics.blitSprite(GuiPipeline.TEXTURED, THIRST_HALF, x, y, ICON, ICON);
                     }
                 }
             }
             if (body != Integer.MIN_VALUE) {
                 int index = body <= -90 ? 0 : body <= -50 ? 1 : body < 50 ? 2 : body < 90 ? 3 : 4;
-                graphics.blitSprite(RenderPipelines.GUI_TEXTURED, THERMO[index], right - 10 * STEP - ICON - 2, y, ICON, ICON);
+                graphics.blitSprite(GuiPipeline.TEXTURED, THERMO[index], right - 10 * STEP - ICON - 2, y, ICON, ICON);
             }
             y += LINE;
         }
