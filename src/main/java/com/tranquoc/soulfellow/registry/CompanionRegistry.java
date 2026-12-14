@@ -99,10 +99,17 @@ public class CompanionRegistry extends SavedData {
             return; // bản cũ / bản trùng đã bị xóa, không đụng vào sổ
         }
         liveEntities.remove(id);
-        // Cổng Beta 1: ghi lý do com rời thế giới (đổi chiều qua cổng, unload chunk, chết, bị xóa).
-        Soulfellow.LOGGER.info("[Portal] Companion left level: companion={}, level={}, pos={}, reason={}, health={}",
-                id, entity.level().dimension().identifier(), entity.blockPosition().toShortString(),
-                entity.getRemovalReason(), entity.getHealth());
+        // Chỉ ghi log khi đổi chiều không gian hoặc chết; dỡ chunk, thoát game ghi ở mức debug.
+        net.minecraft.world.entity.Entity.RemovalReason reason = entity.getRemovalReason();
+        boolean notable = reason == net.minecraft.world.entity.Entity.RemovalReason.CHANGED_DIMENSION
+                || reason == net.minecraft.world.entity.Entity.RemovalReason.KILLED;
+        if (notable) {
+            Soulfellow.LOGGER.info("[Portal] Companion left level: companion={}, level={}, pos={}, reason={}, health={}",
+                    id, entity.level().dimension().identifier(), entity.blockPosition().toShortString(),
+                    reason, entity.getHealth());
+        } else {
+            Soulfellow.LOGGER.debug("[Portal] Companion left level: companion={}, reason={}", id, reason);
+        }
         CompanionRecord record = records.get(id);
         if (record != null) {
             RecordState state = entity.isAlive() ? RecordState.UNLOADED : RecordState.DEAD;
