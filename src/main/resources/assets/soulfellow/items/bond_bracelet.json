@@ -4,16 +4,118 @@
     "property": "minecraft:display_context",
     "cases": [
       {
-        "when": ["gui", "ground", "fixed"],
+        "when": [
+          "gui",
+          "ground",
+          "fixed"
+        ],
         "model": {
-          "type": "minecraft:model",
-          "model": "soulfellow:item/bond_bracelet"
+          "type": "minecraft:select",
+          "property": "minecraft:component",
+          "component": "soulfellow:bond_tier",
+          "cases": [
+            {
+              "when": 2,
+              "model": {
+                "type": "minecraft:model",
+                "model": "soulfellow:item/bond_bracelet_2"
+              }
+            },
+            {
+              "when": 3,
+              "model": {
+                "type": "minecraft:model",
+                "model": "soulfellow:item/bond_bracelet_3"
+              }
+            },
+            {
+              "when": 4,
+              "model": {
+                "type": "minecraft:model",
+                "model": "soulfellow:item/bond_bracelet_4"
+              }
+            },
+            {
+              "when": 5,
+              "model": {
+                "type": "minecraft:model",
+                "model": "soulfellow:item/bond_bracelet_5"
+              }
+            },
+            {
+              "when": 6,
+              "model": {
+                "type": "minecraft:model",
+                "model": "soulfellow:item/bond_bracelet_6"
+              }
+            },
+            {
+              "when": 7,
+              "model": {
+                "type": "minecraft:model",
+                "model": "soulfellow:item/bond_bracelet_7"
+              }
+            }
+          ],
+          "fallback": {
+            "type": "minecraft:model",
+            "model": "soulfellow:item/bond_bracelet"
+          }
         }
       }
     ],
     "fallback": {
-      "type": "minecraft:model",
-      "model": "soulfellow:item/bond_bracelet_3d"
+      "type": "minecraft:select",
+      "property": "minecraft:component",
+      "component": "soulfellow:bond_tier",
+      "cases": [
+        {
+          "when": 2,
+          "model": {
+            "type": "minecraft:model",
+            "model": "soulfellow:item/bond_bracelet_3d_2"
+          }
+        },
+        {
+          "when": 3,
+          "model": {
+            "type": "minecraft:model",
+            "model": "soulfellow:item/bond_bracelet_3d_3"
+          }
+        },
+        {
+          "when": 4,
+          "model": {
+            "type": "minecraft:model",
+            "model": "soulfellow:item/bond_bracelet_3d_4"
+          }
+        },
+        {
+          "when": 5,
+          "model": {
+            "type": "minecraft:model",
+            "model": "soulfellow:item/bond_bracelet_3d_5"
+          }
+        },
+        {
+          "when": 6,
+          "model": {
+            "type": "minecraft:model",
+            "model": "soulfellow:item/bond_bracelet_3d_6"
+          }
+        },
+        {
+          "when": 7,
+          "model": {
+            "type": "minecraft:model",
+            "model": "soulfellow:item/bond_bracelet_3d_7"
+          }
+        }
+      ],
+      "fallback": {
+        "type": "minecraft:model",
+        "model": "soulfellow:item/bond_bracelet_3d"
+      }
     }
   }
 }
