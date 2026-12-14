@@ -350,7 +350,10 @@ public class BondBraceletItem extends Item {
     @Override
     public void appendHoverText(final ItemStack itemStack, final Item.TooltipContext context, final TooltipDisplay display,
                                 final Consumer<Component> builder, final TooltipFlag tooltipFlag) {
-        builder.accept(BraceletStyle.describe(BraceletStyle.of(itemStack)).withStyle(ChatFormatting.GRAY));
+        // Chỉ vòng đã chế mới có kiểu; vòng mẫu trong sách công thức (chưa có kiểu) không hiện dòng này.
+        if (itemStack.has(ModComponents.BRACELET_STYLE)) {
+            builder.accept(BraceletStyle.describe(BraceletStyle.of(itemStack)).withStyle(ChatFormatting.GRAY));
+        }
         if (getBoundCompanion(itemStack) != null) {
             int tier = getTier(itemStack);
             builder.accept(Component.translatable("soulfellow.bracelet.tooltip.tier", tierName(tier))
