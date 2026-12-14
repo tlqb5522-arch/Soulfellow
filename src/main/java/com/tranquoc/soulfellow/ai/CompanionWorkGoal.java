@@ -1025,6 +1025,10 @@ public class CompanionWorkGoal extends Goal {
         if (spot == null) {
             return "no wall";
         }
+        // 26.4: ánh Đuốc làm Nhũ băng gần đó tan và rơi xuống: không cắm.
+        if (DeepFreeze.icicleNear(level, spot, 9)) {
+            return "icicles";
+        }
         boolean fromBag = CompanionCrafting.take(companion.getBag(), s -> s.is(net.minecraft.world.item.Items.TORCH), 1);
         if (!fromBag) {
             ItemStack off = companion.getOffhandItem();

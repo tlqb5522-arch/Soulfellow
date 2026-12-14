@@ -71,6 +71,8 @@ public final class DramaticSky {
     private static float cloudiness = -1.0F;
     // Tuần trăng (0 = tròn ... 4 = không trăng) và góc mặt trời, lấy ở lần vẽ trước: trăng sáng thì Ngân Hà, sao mờ đi.
     private static int moonPhase = 4;
+    // Chớp sáng khi sét đánh (0..1), giảm dần; tắt nếu người chơi bật "Ẩn chớp sáng".
+    private static float flash;
     private static float lastSunAngle;
 
     private DramaticSky() {}
@@ -105,6 +107,9 @@ public final class DramaticSky {
         cloudiness = cloudiness < 0.0F ? target : cloudiness + (target - cloudiness) * 0.01F;
         // Sương dày (bão cát, bão tuyết, sương mù sáng sớm...): trời của mod nhạt đi theo, khỏi lộ mây sau màn sương.
         fogDim = 1.0F - Math.clamp(Math.max(ExtremeWeatherClient.fogAmount(), AmbientWeatherClient.fogAmount()), 0.0F, 1.0F);
+        int flashTime = mc.options.hideLightningFlash().get() ? 0
+                : ((com.tranquoc.soulfellow.extras.client.mixin.ClientLevelFlashAccessor) mc.level).soulfellow$getSkyFlashTime();
+        flash = flashTime > 0 ? 1.0F : flash * 0.82F; // bừng sáng rồi tắt dần trong vài khung hình
         active = true;
     }
 
@@ -180,7 +185,9 @@ public final class DramaticSky {
         if (stormAlpha > 0.01F) {
             // Không làm tối thêm theo sấm (trời vanilla khi giông đã tối sẵn), để vẫn thấy rõ khối mây.
             float b = Math.max(light, 0.2F) * (1.0F - 0.1F * thunder);
-            draw(pass, STORM, topSphere, topIndices, view, b, b, b * 1.03F, stormAlpha);
+            // Sét đánh: cả khối mây giông bừng sáng trắng xanh rồi tắt dần.
+            float f = flash * thunder;
+            draw(pass, STORM, topSphere, topIndices, view, b + 0.75F * f, b + 0.78F * f, b * 1.03F + 0.85F * f, stormAlpha);
         }
     }
 

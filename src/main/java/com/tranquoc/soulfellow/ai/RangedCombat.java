@@ -221,6 +221,11 @@ public final class RangedCombat {
 
     // Tìm đạn hợp với vũ khí: tay phụ trước (nỏ nhận cả pháo hoa ở tay phụ), rồi tới túi (giống người chơi).
     public static ItemStack findAmmo(SoulfellowEntity companion, ItemStack weapon) {
+        return findAmmo(companion, weapon, null);
+    }
+
+    // 26.4: Mũi tên đóng băng chỉ bắn vào con bị Đóng băng được (không phí vào Frostbite, Thây ma...); có thì ưu tiên.
+    public static ItemStack findAmmo(SoulfellowEntity companion, ItemStack weapon, LivingEntity target) {
         if (!(weapon.getItem() instanceof ProjectileWeaponItem projectileWeapon)) {
             return ItemStack.EMPTY;
         }
@@ -230,13 +235,25 @@ public final class RangedCombat {
         }
         Predicate<ItemStack> supported = projectileWeapon.getAllSupportedProjectiles();
         SimpleContainer bag = companion.getBag();
+        ItemStack plain = ItemStack.EMPTY;
+        ItemStack freezing = ItemStack.EMPTY;
         for (int i = 0; i < bag.getContainerSize(); i++) {
             ItemStack stack = bag.getItem(i);
-            if (!stack.isEmpty() && supported.test(stack)) {
-                return stack;
+            if (stack.isEmpty() || !supported.test(stack)) {
+                continue;
+            }
+            if (DeepFreeze.isFreezingArrow(stack)) {
+                if (freezing.isEmpty()) {
+                    freezing = stack;
+                }
+            } else if (plain.isEmpty()) {
+                plain = stack;
             }
         }
-        return ItemStack.EMPTY;
+        if (target != null && !freezing.isEmpty() && DeepFreeze.canBeFrozen(target)) {
+            return freezing;
+        }
+        return !plain.isEmpty() ? plain : freezing;
     }
 
     public static boolean hasAmmo(SoulfellowEntity companion, ItemStack weapon) {
@@ -245,16 +262,20 @@ public final class RangedCombat {
 
     // Bắn một mũi tên với lực kéo `power` (0..1). Trả về false nếu hết tên.
     public static boolean shootBow(SoulfellowEntity companion, LivingEntity target, float power) {
-        return shootBowAt(companion, new Vec3(target.getX(), target.getY(0.5), target.getZ()), power);
+        return shootBowAt(companion, new Vec3(target.getX(), target.getY(0.5), target.getZ()), power, target);
     }
 
     // Bắn vào một điểm (Pha lê End, đầu rồng: không phải LivingEntity). Bù độ rơi theo khoảng cách.
     public static boolean shootBowAt(SoulfellowEntity companion, Vec3 aim, float power) {
+        return shootBowAt(companion, aim, power, null);
+    }
+
+    private static boolean shootBowAt(SoulfellowEntity companion, Vec3 aim, float power, LivingEntity target) {
         if (!(companion.level() instanceof ServerLevel level)) {
             return false;
         }
         ItemStack bow = companion.getMainHandItem();
-        ItemStack ammo = findAmmo(companion, bow);
+        ItemStack ammo = findAmmo(companion, bow, target);
         if (!isBow(bow) || ammo.isEmpty()) {
             return false;
         }

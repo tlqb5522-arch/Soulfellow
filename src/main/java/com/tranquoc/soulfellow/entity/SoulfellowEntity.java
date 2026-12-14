@@ -242,6 +242,9 @@ public class SoulfellowEntity extends McPathfinderMob implements TraitView {
     private final SimpleContainer bag = new SimpleContainer(BAG_SIZE);
     // A5a: thanh đói như người chơi.
     private final CompanionHunger hunger = new CompanionHunger();
+    // 26.4: lần cuối nhắc chủ về Băng giòn / Nhũ băng (gameTime).
+    public long lastBrittleWarn = -100000L;
+    public long lastIcicleWarn = -100000L;
     // Dữ liệu riêng của mod cài thêm (vd. khát nước, thân nhiệt của Soulfellow Extras), theo khóa.
     private final java.util.Map<String, Object> addonData = new java.util.HashMap<>();
     private CompanionMoveControl companionMoveControl;
@@ -627,6 +630,7 @@ public class SoulfellowEntity extends McPathfinderMob implements TraitView {
         // Chọn mục tiêu theo thứ tự ưu tiên trong thiết kế (mục 6).
         // A3f: ưu tiên hạ creeper trước quái khác.
         this.targetSelector.addGoal(0, new CompanionCreeperPriorityGoal(this));
+        this.targetSelector.addGoal(0, new com.tranquoc.soulfellow.ai.CompanionFrostbitePriorityGoal(this)); // 26.4
         this.targetSelector.addGoal(1, new CompanionOwnerHurtByTargetGoal(this));
         this.targetSelector.addGoal(2, new CompanionHurtByTargetGoal(this));
         this.targetSelector.addGoal(3, new CompanionOwnerHurtTargetGoal(this));
@@ -715,6 +719,9 @@ public class SoulfellowEntity extends McPathfinderMob implements TraitView {
                 }
                 if (this.tickCount % 20 == 0 && !eating && !this.isUsingItem()) {
                     autoEquip();
+                }
+                if (this.tickCount % 20 == 0) {
+                    com.tranquoc.soulfellow.ai.DeepFreeze.warnOwner(this, serverLevel); // 26.4: Băng giòn, Nhũ băng
                 }
             }
             if (this.isAlive() && this.level() instanceof ServerLevel) {
@@ -1555,6 +1562,9 @@ public class SoulfellowEntity extends McPathfinderMob implements TraitView {
 
     // Đồ để chế công cụ (lúc đang làm việc) thì nhặt dù bình thường không nhặt: Khúc gỗ, Ván, Que, Đá cuội...
     public boolean wantsForWork(ItemStack stack) {
+        if (com.tranquoc.soulfellow.ai.DeepFreeze.isIceBall(stack)) {
+            return true; // 26.4: Quả cầu băng để ném
+        }
         for (com.tranquoc.soulfellow.api.CompanionAddon addon : com.tranquoc.soulfellow.api.SoulfellowAddons.all()) {
             if (addon.wantsItem(this, stack)) {
                 return true; // đồ mod cài thêm cần (vd. nước uống của Soulfellow Extras)
@@ -2178,6 +2188,7 @@ public class SoulfellowEntity extends McPathfinderMob implements TraitView {
     }
 
     public void autoEquip(boolean inNether) {
+        boolean cold = !inNether && com.tranquoc.soulfellow.ai.DeepFreeze.coldPlace(this);
         for (EquipmentSlot slot : ARMOR_SLOTS) {
             ItemStack current = this.getItemBySlot(slot);
             if (EnchantmentHelper.has(current, EnchantmentEffectComponents.PREVENT_ARMOR_CHANGE)) {
@@ -2185,6 +2196,10 @@ public class SoulfellowEntity extends McPathfinderMob implements TraitView {
             }
             // Ở Nether: món an toàn với Piglin duy nhất đang mặc thì giữ nguyên.
             if (inNether && isPiglinSafe(current) && wornGoldCount() == 1) {
+                continue;
+            }
+            // Chỗ lạnh (26.4: Đóng băng, Frostbite): món đồ da duy nhất đang mặc thì giữ nguyên.
+            if (cold && isFreezeSafe(current) && wornFreezeSafeCount() == 1) {
                 continue;
             }
             int bestSlot = -1;
@@ -2207,6 +2222,10 @@ public class SoulfellowEntity extends McPathfinderMob implements TraitView {
         }
         if (inNether && wornGoldCount() == 0) {
             equipCheapestGold();
+        }
+        if (cold && wornFreezeSafeCount() == 0) {
+            craftLeatherBootsIfNeeded();
+            equipCheapest(SoulfellowEntity::isFreezeSafe);
         }
         if (this.getOffhandItem().isEmpty()) {
             for (int i = 0; i < bag.getContainerSize(); i++) {
@@ -2271,6 +2290,66 @@ public class SoulfellowEntity extends McPathfinderMob implements TraitView {
     }
 
     // Mặc món an toàn với Piglin trong túi vào ô mất ít điểm giáp nhất; món cũ cất vào túi.
+    // Đồ da (thẻ freeze_immune_wearables của game): mặc một món là không bị đóng băng (Tuyết bột, hiệu ứng Đóng băng).
+    private static boolean isFreezeSafe(ItemStack stack) {
+        return !stack.isEmpty() && stack.is(net.minecraft.tags.ItemTags.FREEZE_IMMUNE_WEARABLES);
+    }
+
+    private int wornFreezeSafeCount() {
+        int count = 0;
+        for (EquipmentSlot slot : ARMOR_SLOTS) {
+            if (isFreezeSafe(this.getItemBySlot(slot))) {
+                count++;
+            }
+        }
+        return count;
+    }
+
+    // Chưa có món đồ da nào mà túi có 4 Da: làm Ủng da (như người chơi, 4 Da).
+    private void craftLeatherBootsIfNeeded() {
+        for (int i = 0; i < bag.getContainerSize(); i++) {
+            if (isFreezeSafe(bag.getItem(i)) && CompanionPickup.isArmor(bag.getItem(i))) {
+                return;
+            }
+        }
+        if (CompanionCrafting.take(bag, s -> s.is(Items.LEATHER), 4)) {
+            CompanionCrafting.give(this, new ItemStack(Items.LEATHER_BOOTS));
+            tellOwner(Component.translatable("soulfellow.freeze.leather_crafted"));
+        }
+    }
+
+    // Đổi sang món khớp `match` mất ít giáp nhất.
+    private void equipCheapest(java.util.function.Predicate<ItemStack> match) {
+        int bestBagSlot = -1;
+        EquipmentSlot bestSlot = null;
+        double bestLoss = Double.MAX_VALUE;
+        for (int i = 0; i < bag.getContainerSize(); i++) {
+            ItemStack candidate = bag.getItem(i);
+            if (!match.test(candidate) || !CompanionPickup.isArmor(candidate)) {
+                continue;
+            }
+            for (EquipmentSlot slot : ARMOR_SLOTS) {
+                ItemStack current = this.getItemBySlot(slot);
+                if (!this.isEquippableInSlot(candidate, slot)
+                        || EnchantmentHelper.has(current, EnchantmentEffectComponents.PREVENT_ARMOR_CHANGE)
+                        || (this.level().dimension() == Level.NETHER && isPiglinSafe(current))) {
+                    continue;
+                }
+                double loss = armorValue(current, slot) - armorValue(candidate, slot);
+                if (loss < bestLoss) {
+                    bestLoss = loss;
+                    bestBagSlot = i;
+                    bestSlot = slot;
+                }
+            }
+        }
+        if (bestBagSlot >= 0) {
+            ItemStack picked = bag.getItem(bestBagSlot);
+            bag.setItem(bestBagSlot, this.getItemBySlot(bestSlot));
+            this.setItemSlot(bestSlot, picked);
+        }
+    }
+
     private void equipCheapestGold() {
         int bestBagSlot = -1;
         EquipmentSlot bestSlot = null;

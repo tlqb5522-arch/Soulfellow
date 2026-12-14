@@ -125,5 +125,7 @@
   "soulfellow.ambient.cmd.day": "Đã bật. Cầu vồng hiện ban ngày, trời không mưa, mặt trời chưa lên quá cao (sáng hoặc chiều).",
   "subtitles.soulfellow.weather.breeze": "Gió thoảng",
   "subtitles.soulfellow.weather.meteor": "Thiên thạch rơi",
-  "subtitles.soulfellow.weather.meteor_impact": "Thiên thạch nổ"
+  "subtitles.soulfellow.weather.meteor_impact": "Thiên thạch nổ",
+  "soulfellow.bottles.start": "Để %12$s đi đào ít Cát về nung làm Chai thủy tinh đựng nước nhé.",
+  "soulfellow.bottles.crafted": "Có %1$s Chai thủy tinh rồi, gặp nước là %12$s múc đầy."
 }

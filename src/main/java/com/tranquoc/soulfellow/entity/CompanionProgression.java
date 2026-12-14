@@ -388,9 +388,9 @@ public final class CompanionProgression {
 
     private static final int TORCH_ASK = 8;
 
-    private static boolean isAddonFurnaceInput(ItemStack stack) {
+    private static boolean isAddonFurnaceInput(SoulfellowEntity companion, ItemStack stack) {
         for (com.tranquoc.soulfellow.api.CompanionAddon addon : com.tranquoc.soulfellow.api.SoulfellowAddons.all()) {
-            if (addon.isFurnaceInput(stack)) {
+            if (addon.isFurnaceInput(companion, stack)) {
                 return true;
             }
         }
@@ -401,7 +401,7 @@ public final class CompanionProgression {
     public static boolean canSmeltNow(SoulfellowEntity companion) {
         return hasFurnaceItem(companion) && companion.getWorkFurnace() == null
                 && (count(companion, RAW_ORE) > 0 || stoneToSmelt(companion) != null
-                || count(companion, CompanionProgression::isAddonFurnaceInput) > 0)
+                || count(companion, s -> isAddonFurnaceInput(companion, s)) > 0)
                 && fuelCapacity(companion) >= 1;
     }
 
@@ -1074,9 +1074,9 @@ public final class CompanionProgression {
         } else if (count(companion, s -> s.is(Items.RAW_GOLD)) > 0) {
             chosen = Items.RAW_GOLD; // Vàng không dùng làm đồ: nung sau cùng, Thỏi vàng để dành cho chủ
             room = SMELT_BATCH;
-        } else if (!blast && count(companion, CompanionProgression::isAddonFurnaceInput) > 0) {
+        } else if (!blast && count(companion, s -> isAddonFurnaceInput(companion, s)) > 0) {
             // Đồ mod cài thêm muốn nung (vd. đun Chai nước bẩn thành Chai nước của Soulfellow Extras).
-            chosen = CompanionCrafting.findStack(companion.getBag(), CompanionProgression::isAddonFurnaceInput).getItem();
+            chosen = CompanionCrafting.findStack(companion.getBag(), s -> isAddonFurnaceInput(companion, s)).getItem();
             room = SMELT_BATCH;
         } else {
             return false;

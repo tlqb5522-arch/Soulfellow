@@ -186,6 +186,14 @@ public class CompanionEatGoal extends Goal {
             }
         }
 
+        // 26.4: đang bị Đóng băng mà có Xô sữa thì uống để gỡ hiệu ứng (lúc nào cũng được, như người chơi).
+        if (com.tranquoc.soulfellow.ai.DeepFreeze.isFreezing(companion)) {
+            int milk = findItem(bag, Items.MILK_BUCKET);
+            if (milk >= 0) {
+                return milk;
+            }
+        }
+
         // Khát: uống Chai nước / ăn món có nước trong túi (lúc yên ổn, không có địch quanh).
         LivingEntity busyWith = companion.getTarget();
         if ((busyWith == null || !busyWith.isAlive()) && (companion.isSheltered() || nearestThreat(SAFE_DIST) > SAFE_DIST)) {

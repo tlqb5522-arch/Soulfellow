@@ -34,6 +34,14 @@ public final class TrapAwareness {
         if (inDispenserLine(level, pos) || inDispenserLine(level, pos.above())) {
             return PathType.DAMAGE_CAUTIOUS;
         }
+        // 26.4: Băng giòn vỡ khi có người / quái đứng lên (rơi xuống khe nứt): không bước lên.
+        if (DeepFreeze.isBrittleIce(level.getBlockState(pos.below())) || DeepFreeze.isBrittleIce(state)) {
+            return PathType.BLOCKED;
+        }
+        // 26.4: Nhũ băng treo phía trên có thể rơi trúng: tránh nếu có lối khác.
+        if (DeepFreeze.underIcicle(level, pos.above())) {
+            return PathType.DAMAGE_CAUTIOUS;
+        }
         return null;
     }
 

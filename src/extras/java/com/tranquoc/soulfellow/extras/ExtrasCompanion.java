@@ -41,11 +41,16 @@ public final class ExtrasCompanion implements CompanionAddon {
     public void registerGoals(SoulfellowEntity companion, GoalSelector goals) {
         // Khát mà túi không có gì uống: ra sông hồ gần đó uống tay không.
         goals.addGoal(2, new CompanionDrinkWaterGoal(companion));
+        // Đầu game: đào Cát làm Chai đựng nước (BottleSupply).
+        goals.addGoal(2, new com.tranquoc.soulfellow.ai.CompanionGatherSandGoal(companion));
     }
 
     @Override
     public void tick(SoulfellowEntity companion, ServerLevel level) {
         CompanionSurvival.tick(companion, level);
+        if (companion.tickCount % 20 == 0) {
+            BottleSupply.tick(companion, level);
+        }
     }
 
     @Override
@@ -60,13 +65,15 @@ public final class ExtrasCompanion implements CompanionAddon {
 
     @Override
     public boolean wantsItem(SoulfellowEntity companion, ItemStack stack) {
-        return stack.is(ExtrasItems.DIRTY_WATER) || stack.is(Items.POTION)
-                && stack.getOrDefault(DataComponents.POTION_CONTENTS, PotionContents.EMPTY).is(Potions.WATER);
+        return stack.is(ExtrasItems.DIRTY_WATER) || stack.is(Items.GLASS_BOTTLE) || BottleSupply.isWater(stack)
+                || (BottleSupply.isSand(stack) || stack.is(Items.GLASS)) && BottleSupply.missing(companion) > 0;
     }
 
     @Override
-    public boolean isFurnaceInput(ItemStack stack) {
-        return stack.is(ExtrasItems.DIRTY_WATER); // đun nước bẩn thành Chai nước
+    public boolean isFurnaceInput(SoulfellowEntity companion, ItemStack stack) {
+        // Đun nước bẩn thành Chai nước (đun sẵn vài chai thôi); nung Cát thành Thủy tinh làm chai.
+        return stack.is(ExtrasItems.DIRTY_WATER) && BottleSupply.cleanWater(companion) < BottleSupply.CLEAN_KEEP
+                || BottleSupply.isSand(stack) && BottleSupply.needsGlass(companion);
     }
 
     @Override
