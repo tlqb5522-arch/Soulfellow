@@ -133,6 +133,14 @@ public final class CompanionCommands {
                                 .executes(ctx -> purge(ctx.getSource())))
                         .then(Commands.literal("reload")
                                 .executes(ctx -> reloadConfig(ctx.getSource())))
+                        .then(Commands.literal("temp")
+                                .executes(ctx -> {
+                                    var player = ctx.getSource().getPlayerOrException();
+                                    String line = com.tranquoc.soulfellow.survival.Temperature.explain(player,
+                                            com.tranquoc.soulfellow.survival.Temperature.of(player));
+                                    ctx.getSource().sendSuccess(() -> Component.literal(line), false);
+                                    return 1;
+                                }))
                         .then(Commands.literal("weather")
                                 .then(Commands.argument("kind", StringArgumentType.word()).suggests(WEATHER_KINDS)
                                         .executes(ctx -> extremeWeather(ctx.getSource(), StringArgumentType.getString(ctx, "kind")))))

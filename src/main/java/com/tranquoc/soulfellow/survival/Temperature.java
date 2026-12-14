@@ -104,13 +104,13 @@ public final class Temperature {
             boolean sky = level.canSeeSky(pos.above());
             if (!sky && pos.getY() < sea - 8) {
                 env *= 0.3; // hang sâu: dịu, ít theo mùa
-            } else if (sky) {
+            } else {
                 if (level.isDarkOutside()) {
-                    env -= 6.0;
-                } else if (climate > 1.0) {
+                    env -= sky ? 6.0 : 4.0; // đêm lạnh cả dưới tán cây, mái hiên (chỉ đỡ hơn chút)
+                } else if (sky && climate > 1.0) {
                     env += 4.0; // nắng trưa vùng nóng
                 }
-                Biome.Precipitation weather = level.precipitationAt(pos.above());
+                Biome.Precipitation weather = sky ? level.precipitationAt(pos.above()) : Biome.Precipitation.NONE;
                 if (weather == Biome.Precipitation.RAIN) {
                     env -= 5.0;
                 } else if (weather == Biome.Precipitation.SNOW) {
@@ -136,6 +136,19 @@ public final class Temperature {
         return Math.max(-60.0, Math.min(60.0, env));
     }
 
+    // Lệnh /companion admin temp: chỗ đứng lạnh nóng vì sao (để dò khi thấy lạ).
+    public static String explain(net.minecraft.world.entity.LivingEntity player, TemperatureData data) {
+        ServerLevel level = (ServerLevel) player.level();
+        BlockPos pos = player.blockPosition();
+        double env = environment(player, data);
+        return String.format(java.util.Locale.ROOT,
+                "env=%.1f (target body %d, body now %d) | sources=%.1f | sky=%s night=%s weather=%s | leather=%d | storm=%.1f ambient=%.1f",
+                env, bodyTarget(env), data.body(), sourcesAround(level, pos), level.canSeeSky(pos.above()), level.isDarkOutside(),
+                level.precipitationAt(pos.above()), leatherPieces(player),
+                com.tranquoc.soulfellow.weather.ExtremeWeather.temperatureShift(level, pos),
+                com.tranquoc.soulfellow.weather.AmbientWeather.temperatureShift(level, pos));
+    }
+
     public static int leatherPieces(net.minecraft.world.entity.LivingEntity player) {
         int count = 0;
         for (EquipmentSlot slot : new EquipmentSlot[]{EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET}) {
@@ -148,7 +161,7 @@ public final class Temperature {
         return count;
     }
 
-    // Nguồn nóng / lạnh quanh người (bán kính 3), quét lại mỗi 2 giây.
+    // Nguồn nóng / lạnh quanh người (bán kính 5, cao thấp 3), quét lại mỗi 2 giây.
     private static double sources(TemperatureData data, ServerLevel level, BlockPos pos) {
         if (++data.sourcesAge < 2) {
             return data.cachedSources;
@@ -160,8 +173,9 @@ public final class Temperature {
 
     public static double sourcesAround(Level level, BlockPos pos) {
         double total = 0.0;
-        for (BlockPos p : BlockPos.betweenClosed(pos.offset(-SOURCE_RADIUS, -1, -SOURCE_RADIUS),
-                pos.offset(SOURCE_RADIUS, 2, SOURCE_RADIUS))) {
+        // Cao thấp 3 khối: Lửa trại đặt dưới dốc, trên bậc thềm vẫn sưởi được.
+        for (BlockPos p : BlockPos.betweenClosed(pos.offset(-SOURCE_RADIUS, -3, -SOURCE_RADIUS),
+                pos.offset(SOURCE_RADIUS, 3, SOURCE_RADIUS))) {
             double heat = heatOf(level.getBlockState(p));
             if (heat != 0.0) {
                 double dist = Math.sqrt(p.distSqr(pos));
