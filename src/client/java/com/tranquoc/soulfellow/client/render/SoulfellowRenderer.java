@@ -52,6 +52,7 @@ public class SoulfellowRenderer
         super.extractRenderState(entity, state, partialTicks);
         state.skin = entity.getSkin().texture();
         state.bondTier = entity.getBondTier();
+        state.braceletStyle = entity.getBraceletStyle();
         state.showBracelet = entity.isShowBracelet();
         state.kneel = entity.getKneelAmount(partialTicks);
         state.kneelHeadUp = entity.isKneelHeadUp();

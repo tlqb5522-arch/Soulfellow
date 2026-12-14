@@ -33,6 +33,16 @@ public final class ModComponents {
                     .build()
     );
 
+    // Kiểu vòng: "<gỗ>/<đá>" theo Ván và đá dùng khi chế tạo (vd. "spruce/andesite"). Xem item/BraceletStyle.
+    public static final DataComponentType<String> BRACELET_STYLE = Registry.register(
+            BuiltInRegistries.DATA_COMPONENT_TYPE,
+            Soulfellow.id("bracelet_style"),
+            DataComponentType.<String>builder()
+                    .persistent(com.mojang.serialization.Codec.STRING)
+                    .networkSynchronized(ByteBufCodecs.STRING_UTF8)
+                    .build()
+    );
+
     // Bậc mà hảo cảm đã cho phép nâng tới (Companion ghi lên vòng của chủ). Bàn rèn chỉ cho nâng tới bậc này.
     public static final DataComponentType<Integer> BOND_UNLOCKED = Registry.register(
             BuiltInRegistries.DATA_COMPONENT_TYPE,

@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "soulfellow:item/bracelet/ring/bamboo_mossy_cobblestone"
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "parent": "soulfellow:item/bracelet/ring_3d",
+  "textures": {
+    "wood": "soulfellow:block/bracelet_ring/jungle_diorite",
+    "particle": "soulfellow:block/bracelet_ring/jungle_diorite"
+  }
+}

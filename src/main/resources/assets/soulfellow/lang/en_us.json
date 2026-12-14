@@ -274,6 +274,7 @@
   "soulfellow.tier.6": "Diamond",
   "soulfellow.tier.7": "Netherite",
   "soulfellow.bracelet.tooltip.tier": "Bond tier: %s",
+  "soulfellow.bracelet.tooltip.style": "%s · %s",
   "soulfellow.bond.tier_up": "Our bond grew stronger. The bracelet is now %s.",
   "soulfellow.bond.new_slot": "A Diamond bond! Another companion can now join you.",
   "soulfellow.command.bond_set": "%1$s: affection %2$s, bond tier %3$s.",

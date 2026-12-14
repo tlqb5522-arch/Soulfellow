@@ -274,6 +274,10 @@ public class BondBraceletItem extends Item {
                     itemStack.set(ModComponents.BOND_UNLOCKED, unlocked);
                 }
                 updateAffinity(itemStack, loaded.getAffinity());
+                String style = BraceletStyle.of(itemStack);
+                if (!style.equals(loaded.getBraceletStyle())) {
+                    loaded.setBraceletStyle(style);
+                }
             } else if (record.bondTier() > getTier(itemStack)) {
                 itemStack.set(ModComponents.BOND_TIER, Math.min(ModComponents.MAX_TIER, record.bondTier()));
             }
@@ -346,6 +350,7 @@ public class BondBraceletItem extends Item {
     @Override
     public void appendHoverText(final ItemStack itemStack, final Item.TooltipContext context, final TooltipDisplay display,
                                 final Consumer<Component> builder, final TooltipFlag tooltipFlag) {
+        builder.accept(BraceletStyle.describe(BraceletStyle.of(itemStack)).withStyle(ChatFormatting.GRAY));
         if (getBoundCompanion(itemStack) != null) {
             int tier = getTier(itemStack);
             builder.accept(Component.translatable("soulfellow.bracelet.tooltip.tier", tierName(tier))
@@ -418,6 +423,7 @@ public class BondBraceletItem extends Item {
         placeNear(level, player, companion);
         companion.reviveFromSoul();
         companion.setBondTier(Math.max(companion.getBondTier(), getTier(stack)));
+        companion.setBraceletStyle(BraceletStyle.of(stack));
         record.setSoul(null);
         record.setRestUntil(0L);
         level.addFreshEntity(companion);
@@ -504,6 +510,7 @@ public class BondBraceletItem extends Item {
         companion.setupIdentity(gender, pronouns, name, skin);
         companion.bindTo(player);
         companion.setBondTier(ModComponents.MIN_TIER); // Companion mới luôn bắt đầu ở bậc Gỗ
+        companion.setBraceletStyle(BraceletStyle.of(stack));
         stack.set(ModComponents.BOND_TIER, ModComponents.MIN_TIER);
         level.addFreshEntity(companion);
         registry.onEntityLoaded(companion); // ghi sổ ngay để luật giới hạn tính đúng

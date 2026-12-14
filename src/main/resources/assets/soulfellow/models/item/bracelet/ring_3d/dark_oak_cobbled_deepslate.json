@@ -1,0 +1,7 @@
+{
+  "parent": "soulfellow:item/bracelet/ring_3d",
+  "textures": {
+    "wood": "soulfellow:block/bracelet_ring/dark_oak_cobbled_deepslate",
+    "particle": "soulfellow:block/bracelet_ring/dark_oak_cobbled_deepslate"
+  }
+}

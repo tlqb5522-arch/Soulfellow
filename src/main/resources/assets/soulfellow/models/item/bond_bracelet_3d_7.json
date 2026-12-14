@@ -1,6 +1,0 @@
-{
-  "parent": "soulfellow:item/bond_bracelet_3d",
-  "textures": {
-    "stone": "minecraft:block/netherite_block"
-  }
-}

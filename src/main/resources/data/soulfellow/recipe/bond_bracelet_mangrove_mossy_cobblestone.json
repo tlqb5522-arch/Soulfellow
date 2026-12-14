@@ -1,0 +1,22 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "group": "soulfellow:bond_bracelet",
+  "pattern": [
+    "PCP",
+    "CSC",
+    "PCP"
+  ],
+  "key": {
+    "P": "minecraft:mangrove_planks",
+    "C": "minecraft:mossy_cobblestone",
+    "S": "minecraft:string"
+  },
+  "result": {
+    "id": "soulfellow:bond_bracelet",
+    "count": 1,
+    "components": {
+      "soulfellow:bracelet_style": "mangrove/mossy_cobblestone"
+    }
+  }
+}

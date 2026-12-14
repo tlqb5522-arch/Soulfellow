@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "soulfellow:item/bracelet/ring/jungle_red_sandstone"
+  }
+}
