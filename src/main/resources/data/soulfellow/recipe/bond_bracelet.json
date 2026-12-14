@@ -1,22 +1,18 @@
 {
-  "type": "minecraft:crafting_shaped",
+  "type": "soulfellow:bond_bracelet",
   "category": "misc",
-  "group": "soulfellow:bond_bracelet",
   "pattern": [
     "PCP",
     "CSC",
     "PCP"
   ],
   "key": {
-    "P": "minecraft:oak_planks",
-    "C": "minecraft:cobblestone",
+    "P": "#minecraft:planks",
+    "C": "#soulfellow:bracelet_stones",
     "S": "minecraft:string"
   },
   "result": {
     "id": "soulfellow:bond_bracelet",
-    "count": 1,
-    "components": {
-      "soulfellow:bracelet_style": "oak/cobblestone"
-    }
+    "count": 1
   }
 }
