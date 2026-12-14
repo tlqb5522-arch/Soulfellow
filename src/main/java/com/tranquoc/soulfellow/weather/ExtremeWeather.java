@@ -272,15 +272,24 @@ public class ExtremeWeather extends SavedData {
     // Đợt này còn hợp thời tiết không (bão tuyết / mưa đá cần mưa; bão cát, nắng nóng hết khi trời mưa).
     private boolean stillValid(ServerLevel level) {
         return switch (kind) {
-            case BLIZZARD, HAIL -> level.isRaining();
-            case SANDSTORM, HEATWAVE -> !level.isRaining();
-            case TORNADO -> level.isThundering() && nearestPlayer(level, x, z, 192.0) != null; // hết giông là tan
-            case TYPHOON -> level.isThundering();
-            case FLOOD -> level.isRaining(); // tạnh thì thôi dâng (nước vẫn còn tới lúc rút)
-            case COLD_SNAP -> SeasonClimate.season() == Season.WINTER;
-            case DROUGHT -> !level.isRaining(); // mưa là hết hạn
+            case BLIZZARD, HAIL -> raining(level);
+            case SANDSTORM, HEATWAVE -> !raining(level);
+            case TORNADO -> thundering(level) && nearestPlayer(level, x, z, 192.0) != null; // hết giông là tan
+            case TYPHOON -> thundering(level);
+            case FLOOD -> raining(level); // tạnh thì thôi dâng (nước vẫn còn tới lúc rút)
+            case COLD_SNAP -> true; // chỉ tự nổi giữa mùa Đông; gọi bằng lệnh thì chạy hết thời gian
+            case DROUGHT -> !raining(level); // mưa là hết hạn
             case NONE -> false;
         };
+    }
+
+    // Trời đang mưa / có giông theo cờ thời tiết (mức mưa, giông hiển thị còn tăng dần vài giây sau /weather).
+    private static boolean raining(ServerLevel level) {
+        return level.isRaining() || level.getWeatherData().isRaining();
+    }
+
+    private static boolean thundering(ServerLevel level) {
+        return level.isThundering() || level.getWeatherData().isThundering();
     }
 
     // Bão lớn / lũ: giữ mưa (và giông) tới hết đợt. Chỉ kéo dài, không tự bật mưa.
@@ -831,7 +840,9 @@ public class ExtremeWeather extends SavedData {
         return false;
     }
 
-    // Rút nước lũ: bỏ tối đa `max` khối (chỉ khối nước nguồn ở đúng chỗ lũ đặt, chunk đang nạp). Trả về số khối đã rút.
+    // Rút nước lũ: mỗi chỗ lũ đã đặt (chunk đang nạp) xóa cả mảng nước liền nó ở cùng độ cao, gồm cả nguồn nước mới
+    // tự sinh giữa hai nguồn lũ (luật nước vô hạn) và dòng chảy. Nước sông thật thấp hơn 1 khối không bị đụng.
+    // Dừng khi đã xóa khoảng `max` khối. Trả về số khối đã rút.
     public int recede(ServerLevel level, int max) {
         int done = 0;
         LongIterator it = flood.iterator();
@@ -840,17 +851,37 @@ public class ExtremeWeather extends SavedData {
             if (!level.hasChunkAt(pos)) {
                 continue; // chưa nạp: để lần sau
             }
-            FluidState fluid = level.getFluidState(pos);
-            if (level.getBlockState(pos).is(Blocks.WATER) && fluid.isSource()) {
-                level.setBlock(pos, Blocks.AIR.defaultBlockState(), 3);
-                done++;
-            }
+            done += drainAround(level, pos);
             it.remove();
         }
         if (done > 0 || flood.isEmpty()) {
             setDirty();
         }
         return done;
+    }
+
+    // Xóa mảng nước liền `start` ở cùng độ cao (trong 12 khối, tối đa 1024 khối).
+    private static int drainAround(ServerLevel level, BlockPos start) {
+        int removed = 0;
+        LongOpenHashSet seen = new LongOpenHashSet();
+        java.util.ArrayDeque<BlockPos> queue = new java.util.ArrayDeque<>();
+        queue.add(start);
+        seen.add(start.asLong());
+        while (!queue.isEmpty() && removed < 1024) {
+            BlockPos p = queue.poll();
+            if (!level.hasChunkAt(p) || !level.getBlockState(p).is(Blocks.WATER)) {
+                continue;
+            }
+            level.setBlock(p, Blocks.AIR.defaultBlockState(), 3);
+            removed++;
+            for (Direction dir : Direction.Plane.HORIZONTAL) {
+                BlockPos n = p.relative(dir);
+                if (Math.abs(n.getX() - start.getX()) <= 12 && Math.abs(n.getZ() - start.getZ()) <= 12 && seen.add(n.asLong())) {
+                    queue.add(n);
+                }
+            }
+        }
+        return removed;
     }
 
     public int floodSize() {
@@ -994,16 +1025,16 @@ public class ExtremeWeather extends SavedData {
             w.cooldownUntil = 0;
             return null;
         }
-        if ((kind == Kind.BLIZZARD || kind == Kind.HAIL) && !level.isRaining()) {
+        if ((kind == Kind.BLIZZARD || kind == Kind.HAIL) && !raining(level)) {
             return Component.translatable("soulfellow.storm.cmd.need_rain");
         }
-        if ((kind == Kind.TORNADO || kind == Kind.TYPHOON) && !level.isThundering()) {
+        if ((kind == Kind.TORNADO || kind == Kind.TYPHOON) && !thundering(level)) {
             return Component.translatable("soulfellow.storm.cmd.need_thunder");
         }
-        if (kind == Kind.FLOOD && !level.isRaining()) {
+        if (kind == Kind.FLOOD && !raining(level)) {
             return Component.translatable("soulfellow.storm.cmd.need_rain");
         }
-        if ((kind == Kind.SANDSTORM || kind == Kind.HEATWAVE || kind == Kind.DROUGHT) && level.isRaining()) {
+        if ((kind == Kind.SANDSTORM || kind == Kind.HEATWAVE || kind == Kind.DROUGHT) && raining(level)) {
             return Component.translatable("soulfellow.storm.cmd.need_clear");
         }
         if (w.kind != Kind.NONE) {

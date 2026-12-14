@@ -3246,8 +3246,12 @@ public class SoulfellowGameTest {
         helper.assertTrue(level.getBlockState(bank).is(Blocks.WATER), "Crop washed away, water placed");
         helper.assertTrue(weather.floodSize() == before + 1, "Flood position saved");
         helper.assertFalse(weather.floodAt(level, bank, false), "Same spot not flooded twice");
+        helper.setBlock(new BlockPos(3, 1, 1), Blocks.STONE);
+        helper.setBlock(new BlockPos(3, 2, 1), Blocks.WATER); // nguồn nước tự sinh (luật nước vô hạn), không có trong sổ lũ
         weather.recede(level, Integer.MAX_VALUE);
         helper.assertTrue(level.getBlockState(bank).isAir(), "Floodwater recedes");
+        helper.assertTrue(helper.getBlockState(new BlockPos(3, 2, 1)).isAir(), "Self-made source next to flood also drained");
+        helper.assertTrue(helper.getBlockState(new BlockPos(1, 1, 1)).is(Blocks.WATER), "River surface untouched");
         helper.assertTrue(weather.floodSize() == 0, "Flood list emptied");
         helper.succeed();
     }
