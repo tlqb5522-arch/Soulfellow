@@ -4,7 +4,6 @@ import com.tranquoc.soulfellow.entity.CompanionCrafting;
 import com.tranquoc.soulfellow.entity.CompanionProfession;
 import com.tranquoc.soulfellow.entity.CompanionProgression;
 import com.tranquoc.soulfellow.entity.SoulfellowEntity;
-import com.tranquoc.soulfellow.season.CropSeasonRegistry;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
@@ -629,7 +628,7 @@ public class CompanionTillGoal extends Goal {
             if (crop == null || !isSeedBlock(crop) || allCandidates.contains(crop)) {
                 continue;
             }
-            if (!forceSowAll && !CropSeasonRegistry.canPlant(level, crop, pos)) {
+            if (!forceSowAll && !com.tranquoc.soulfellow.api.SoulfellowAddons.cropSeasons().canPlant(level, crop, pos)) {
                 continue;
             }
             if (!crop.defaultBlockState().canSurvive(level, pos)) {
@@ -647,8 +646,8 @@ public class CompanionTillGoal extends Goal {
 
         // Ưu tiên cây đúng mùa; giữ thứ tự túi đồ khi cùng mức ưu tiên.
         allCandidates.sort((a, b) -> Integer.compare(
-                CropSeasonRegistry.plantingPriority(level, a),
-                CropSeasonRegistry.plantingPriority(level, b)));
+                com.tranquoc.soulfellow.api.SoulfellowAddons.cropSeasons().plantingPriority(level, a),
+                com.tranquoc.soulfellow.api.SoulfellowAddons.cropSeasons().plantingPriority(level, b)));
 
         List<Block> gourds = allCandidates.stream().filter(CompanionTillGoal::isGourd).toList();
         List<Block> regular = allCandidates.stream().filter(crop -> !isGourd(crop)).toList();
@@ -734,7 +733,7 @@ public class CompanionTillGoal extends Goal {
         SimpleContainer bag = companion.getBag();
         for (int i = 0; i < bag.getContainerSize(); i++) {
             ItemStack stack = bag.getItem(i);
-            if (cropBlockFor(stack) == crop && (forceSowAll || CropSeasonRegistry.canPlant(level, crop, companion.blockPosition()))) {
+            if (cropBlockFor(stack) == crop && (forceSowAll || com.tranquoc.soulfellow.api.SoulfellowAddons.cropSeasons().canPlant(level, crop, companion.blockPosition()))) {
                 return true;
             }
         }
@@ -747,7 +746,7 @@ public class CompanionTillGoal extends Goal {
             ItemStack stack = bag.getItem(i);
             Block crop = cropBlockFor(stack);
             if (crop != null && isSeedBlock(crop)
-                    && CropSeasonRegistry.canPlant(level, crop, companion.blockPosition())) {
+                    && com.tranquoc.soulfellow.api.SoulfellowAddons.cropSeasons().canPlant(level, crop, companion.blockPosition())) {
                 return true;
             }
         }

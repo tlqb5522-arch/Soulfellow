@@ -6,18 +6,8 @@
     "AbstractCubeMobMixin",
     "NearestAttackableTargetGoalMixin",
     "ExperienceOrbAccessor",
-    "BlockStateBaseMixin",
     "BundleContentsMixin",
-    "EnderDragonCompanionDamageMixin",
-    "AbstractFurnaceBlockEntityMixin",
-    "BiomeSeasonMixin",
-    "ServerLevelSeasonMixin",
-    "PlayerThirstMixin",
-    "ServerPlayerThirstMixin",
-    "FoodDataThirstMixin",
-    "ConsumableThirstMixin",
-    "BottleItemThirstMixin",
-    "FarmlandDroughtMixin"
+    "EnderDragonCompanionDamageMixin"
   ],
   "injectors": {
     "defaultRequire": 1

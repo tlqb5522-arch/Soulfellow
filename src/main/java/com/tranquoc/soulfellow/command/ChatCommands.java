@@ -32,7 +32,7 @@ public final class ChatCommands {
 
     public enum Intent { FOLLOW, STAY, AGGRESSIVE, DEFENSIVE, HUNGER, CAMP, SHELTER, WORK, WORK_STOP,
         ROLE_MINER, ROLE_BUILDER, ROLE_GUARD, ROLE_AUTO, HOME_SET, HOME_CANCEL,
-        JOB_COOK, JOB_FARMER, JOB_ARMORER, JOB_FLETCHER, JOB_BEEKEEPER, JOB_NONE, MONUMENT, TILL, TILL_RICH, TILL_ALL_SEEDS, HANDBOOK, SEASON_QUERY, WEATHER_QUERY, CROP_QUERY, WORK_QUERY, STATUS_QUERY,
+        JOB_COOK, JOB_FARMER, JOB_ARMORER, JOB_FLETCHER, JOB_BEEKEEPER, JOB_NONE, MONUMENT, TILL, TILL_RICH, TILL_ALL_SEEDS, HANDBOOK, ADDON_TOPIC, WEATHER_QUERY, WORK_QUERY, STATUS_QUERY,
         GREET, THANKS, PRAISE, SCOLD, GOODNIGHT, COMFORT, JOKE, STORY, LIKE, UNKNOWN }
 
     // Tên gọi chung cho mọi com của chủ.
@@ -73,11 +73,7 @@ public final class ChatCommands {
     private static final String[] JOB_FLETCHER = {"tho lam ten", "lam ten", "lam mui ten", "fletcher"};
     // Beta 1: đi Đền đại dương → com đề nghị bắt Kỳ nhông trước.
     private static final String[] MONUMENT = {"den dai duong", "den duoi bien", "ocean monument", "monument", "danh guardian"};
-    private static final String[] SEASON_QUERY = {"day la mua gi", "bay gio la mua gi", "hom nay la mua gi",
-            "mua gi hien tai", "hien tai la mua nao", "dang la mua nao", "mua hien tai", "what season is it",
-            "what season", "which season", "current season"};
     private static final String[] WEATHER_QUERY = {"thoi tiet the nao", "troi the nao", "ngoai troi the nao", "co mua khong", "dang mua a", "troi co mua khong", "weather", "how is the weather", "is it raining"};
-    private static final String[] CROP_QUERY = {"mua nay trong cay gi", "nen trong cay gi", "cay gi hop mua", "cay nao hop mua", "trong gi bay gio", "what should we plant", "what crops are in season", "what can we grow"};
     private static final String[] WORK_QUERY = {"dang lam gi", "dang lam viec gi", "cong viec the nao", "tien do cong viec", "co dang lam viec khong", "are you working", "what are you doing", "how is work"};
     private static final String[] STATUS_QUERY = {"tinh trang cua ban", "ban the nao roi", "suc khoe cua ban", "ban co on khong", "ban con bao nhieu mau", "how are you", "your status", "how is your health"};
     private static final String[] HUNGER = {"doi khong", "doi chua", "co doi", "an gi chua", "hungry"};
@@ -178,6 +174,7 @@ public final class ChatCommands {
                 }
                 com.tranquoc.soulfellow.talk.CompanionAddress.learn(companion, text);
                 Intent intent = parse(rest);
+                com.tranquoc.soulfellow.api.SoulfellowAddons.ChatTopic topic = intent == Intent.ADDON_TOPIC ? addonTopic(rest) : null;
                 if (intent == Intent.UNKNOWN && ai && !companion.isDowned()) {
                     confused.add(companion); // tầng 2: chỉ com gần nhất hỏi AI, com khác im
                     continue;
@@ -186,6 +183,9 @@ public final class ChatCommands {
                 server.schedule(server.wrapRunnable(() -> {
                     if (!companion.isRemoved()) {
                         apply(companion, intent);
+                        if (topic != null && !companion.isDowned()) {
+                            topic.reply().accept(companion);
+                        }
                         if (intent != Intent.UNKNOWN) {
                             ModAdvancements.award(sender, ModAdvancements.TALK);
                         }
@@ -327,13 +327,29 @@ public final class ChatCommands {
         return text.startsWith(name + " ") ? text.substring(name.length() + 1) : null;
     }
 
-    public static Intent parse(String normalizedRest) {
+    private static String padded(String normalizedRest) {
         String full = " " + normalizedRest + " ";
         // Bỏ dấu thì "giỏi lắm đi theo" chứa "lam di" (= "làm đi"): gạt các câu khen "... lắm" ra trước khi dò lệnh.
         String padded = full;
         for (String praise : PRAISE_LAM) {
             padded = padded.replace(" " + praise + " ", " ");
         }
+        return padded;
+    }
+
+    // Câu hỏi của mod cài thêm (SoulfellowAddons.addChatTopic, vd. mùa nào, trồng cây gì của Soulfellow Extras).
+    public static com.tranquoc.soulfellow.api.SoulfellowAddons.ChatTopic addonTopic(String normalizedRest) {
+        String padded = padded(normalizedRest);
+        for (com.tranquoc.soulfellow.api.SoulfellowAddons.ChatTopic topic : com.tranquoc.soulfellow.api.SoulfellowAddons.chatTopics()) {
+            if (containsAny(padded, topic.phrases())) {
+                return topic;
+            }
+        }
+        return null;
+    }
+
+    public static Intent parse(String normalizedRest) {
+        String padded = padded(normalizedRest);
         if (containsAny(padded, HOME_CANCEL)) return Intent.HOME_CANCEL;
         if (containsAny(padded, HOME_SET)) return Intent.HOME_SET;
         if (containsAny(padded, JOB_NONE)) return Intent.JOB_NONE;
@@ -347,9 +363,8 @@ public final class ChatCommands {
         if (containsAny(padded, JOB_FARMER)) return Intent.JOB_FARMER;
         if (containsAny(padded, JOB_COOK)) return Intent.JOB_COOK;
         if (containsAny(padded, MONUMENT)) return Intent.MONUMENT;
-        if (containsAny(padded, SEASON_QUERY)) return Intent.SEASON_QUERY;
+        if (addonTopic(normalizedRest) != null) return Intent.ADDON_TOPIC;
         if (containsAny(padded, WEATHER_QUERY)) return Intent.WEATHER_QUERY;
-        if (containsAny(padded, CROP_QUERY)) return Intent.CROP_QUERY;
         if (containsAny(padded, WORK_QUERY)) return Intent.WORK_QUERY;
         if (containsAny(padded, STATUS_QUERY)) return Intent.STATUS_QUERY;
         if (containsAny(padded, HUNGER)) return Intent.HUNGER;
@@ -489,33 +504,14 @@ public final class ChatCommands {
             case JOB_BEEKEEPER -> assignJob(companion, com.tranquoc.soulfellow.entity.CompanionProfession.BEEKEEPER);
             case JOB_NONE -> assignJob(companion, com.tranquoc.soulfellow.entity.CompanionProfession.NONE);
             case HUNGER -> companion.tellOwner(Component.translatable(hungerKey(companion.getHunger().getFoodLevel())));
-            case SEASON_QUERY -> {
-                com.tranquoc.soulfellow.season.Season season =
-                        com.tranquoc.soulfellow.season.SeasonManager.currentSeason(companion.level());
-                String seasonKey = "soulfellow.season." + season.name().toLowerCase(java.util.Locale.ROOT);
-                companion.tellOwner(Component.translatable("soulfellow.chat.reply.season", Component.translatable(seasonKey)));
+            case ADDON_TOPIC -> {
+                // trả lời sau apply (xem chỗ gọi), câu trả lời do mod cài thêm lo
             }
             case WEATHER_QUERY -> {
                 String key = companion.level().isThundering() ? "soulfellow.chat.reply.weather.thunder"
                         : companion.level().isRaining() ? "soulfellow.chat.reply.weather.rain"
                         : "soulfellow.chat.reply.weather.clear";
                 companion.tellOwner(Component.translatable(key));
-            }
-            case CROP_QUERY -> {
-                com.tranquoc.soulfellow.season.Season season =
-                        com.tranquoc.soulfellow.season.SeasonManager.currentSeason(companion.level());
-                String seasonKey = "soulfellow.season." + season.name().toLowerCase(java.util.Locale.ROOT);
-                // Lấy từ lịch mùa (tag), nên cây của mod khác thêm vào tag cũng được kể.
-                net.minecraft.network.chat.MutableComponent crops = Component.empty();
-                java.util.List<net.minecraft.world.level.block.Block> list =
-                        com.tranquoc.soulfellow.season.CropSeasonRegistry.plantableIn(season);
-                for (int i = 0; i < list.size(); i++) {
-                    if (i > 0) {
-                        crops.append(Component.literal(", "));
-                    }
-                    crops.append(new net.minecraft.world.item.ItemStack(list.get(i).asItem()).getHoverName());
-                }
-                companion.tellOwner(Component.translatable("soulfellow.chat.reply.crops", Component.translatable(seasonKey), crops));
             }
             case WORK_QUERY -> {
                 String key = switch (companion.getWorkMode()) {

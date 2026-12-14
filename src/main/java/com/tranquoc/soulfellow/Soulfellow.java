@@ -8,7 +8,6 @@ import com.tranquoc.soulfellow.registry.ModComponents;
 import com.tranquoc.soulfellow.registry.ModRecipes;
 import com.tranquoc.soulfellow.registry.ModEntities;
 import com.tranquoc.soulfellow.registry.ModItems;
-import com.tranquoc.soulfellow.registry.ModSounds;
 import com.tranquoc.soulfellow.registry.ModMenus;
 import com.tranquoc.soulfellow.registry.ModBlocks;
 import com.tranquoc.soulfellow.network.ModNetworking;
@@ -33,16 +32,11 @@ public class Soulfellow implements ModInitializer {
 		ModComponents.init();
 		SoulfellowConfig.load(); // config/soulfellow.json
 		ModItems.init();
-		ModSounds.init();
 		ModRecipes.init();
 		ModBlocks.init();
 		ModEntities.init();
 		ModMenus.init();
 		ModNetworking.init();
-		com.tranquoc.soulfellow.survival.Thirst.register(); // khát nước
-		com.tranquoc.soulfellow.survival.Temperature.register(); // thân nhiệt
-		com.tranquoc.soulfellow.weather.ExtremeWeather.register(); // thời tiết cực đoan
-		com.tranquoc.soulfellow.weather.AmbientWeather.register(); // thời tiết thường
 
 		CommandRegistrationCallback.EVENT.register(
 				(dispatcher, buildContext, selection) -> CompanionCommands.register(dispatcher));
@@ -60,12 +54,6 @@ public class Soulfellow implements ModInitializer {
 		// Cổng Beta 1: com qua cổng cùng chủ (chunk chiều cũ ngừng tick nên com không tự đi vào cổng được).
 		net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents.END_SERVER_TICK.register(
 				com.tranquoc.soulfellow.ai.PortalFollow::tick);
-		// Mùa vụ: báo khi sang mùa mới.
-		net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents.END_SERVER_TICK.register(
-				com.tranquoc.soulfellow.season.SeasonAnnouncer::tick);
-		// Mùa: khí hậu (nhiệt độ, mưa nắng) theo mùa của Thế giới chính.
-		net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents.END_SERVER_TICK.register(
-				com.tranquoc.soulfellow.season.SeasonClimate::serverTick);
 
 		// Hảo cảm: cùng chủ hạ quái / trùm.
 		ServerLivingEntityEvents.AFTER_DEATH.register(CompanionBond::onDeath);

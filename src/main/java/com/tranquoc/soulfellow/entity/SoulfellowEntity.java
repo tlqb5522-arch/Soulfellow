@@ -160,10 +160,16 @@ public class SoulfellowEntity extends McPathfinderMob implements TraitView {
             SynchedEntityData.defineId(SoulfellowEntity.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Integer> DATA_FOOD =
             SynchedEntityData.defineId(SoulfellowEntity.class, EntityDataSerializers.INT);
-    private static final EntityDataAccessor<Integer> DATA_THIRST =
-            SynchedEntityData.defineId(SoulfellowEntity.class, EntityDataSerializers.INT);
-    private static final EntityDataAccessor<Integer> DATA_BODY_TEMP =
-            SynchedEntityData.defineId(SoulfellowEntity.class, EntityDataSerializers.INT);
+    // Ô số cho HUD của mod cài thêm (CompanionAddon.syncHud; Soulfellow Extras: khát nước, thân nhiệt).
+    public static final int HUD_SLOTS = 4;
+    @SuppressWarnings("unchecked")
+    private static final EntityDataAccessor<Integer>[] DATA_ADDON_HUD = new EntityDataAccessor[HUD_SLOTS];
+
+    static {
+        for (int i = 0; i < HUD_SLOTS; i++) {
+            DATA_ADDON_HUD[i] = SynchedEntityData.defineId(SoulfellowEntity.class, EntityDataSerializers.INT);
+        }
+    }
     private static final EntityDataAccessor<Float> DATA_ABSORPTION =
             SynchedEntityData.defineId(SoulfellowEntity.class, EntityDataSerializers.FLOAT);
     private static final EntityDataAccessor<Byte> DATA_STATUS =
@@ -236,11 +242,8 @@ public class SoulfellowEntity extends McPathfinderMob implements TraitView {
     private final SimpleContainer bag = new SimpleContainer(BAG_SIZE);
     // A5a: thanh đói như người chơi.
     private final CompanionHunger hunger = new CompanionHunger();
-    // Khát nước, thân nhiệt (cùng luật với người chơi; CompanionSurvival).
-    private final com.tranquoc.soulfellow.survival.ThirstData thirst = new com.tranquoc.soulfellow.survival.ThirstData();
-    private final com.tranquoc.soulfellow.survival.TemperatureData temperature = new com.tranquoc.soulfellow.survival.TemperatureData();
-    private final com.tranquoc.soulfellow.survival.CompanionSurvival.State survivalState =
-            new com.tranquoc.soulfellow.survival.CompanionSurvival.State();
+    // Dữ liệu riêng của mod cài thêm (vd. khát nước, thân nhiệt của Soulfellow Extras), theo khóa.
+    private final java.util.Map<String, Object> addonData = new java.util.HashMap<>();
     private CompanionMoveControl companionMoveControl;
     // A8b: bơi như người chơi. Hai cách tìm đường: trên cạn / mặt nước (CompanionPathNavigation)
     // và dưới nước (AmphibiousPathNavigation của game) — đổi qua lại theo chỗ đang ở.
@@ -528,8 +531,9 @@ public class SoulfellowEntity extends McPathfinderMob implements TraitView {
         entityData.define(DATA_BRACELET_STYLE, com.tranquoc.soulfellow.item.BraceletStyle.DEFAULT);
         entityData.define(DATA_OWNER_HASH, 0);
         entityData.define(DATA_FOOD, 20);
-        entityData.define(DATA_THIRST, -1);
-        entityData.define(DATA_BODY_TEMP, Integer.MIN_VALUE);
+        for (EntityDataAccessor<Integer> slot : DATA_ADDON_HUD) {
+            entityData.define(slot, Integer.MIN_VALUE);
+        }
         entityData.define(DATA_ABSORPTION, 0.0F);
         entityData.define(DATA_STATUS, (byte) 0);
         entityData.define(DATA_DOWNED_SECONDS, 0);
@@ -563,8 +567,10 @@ public class SoulfellowEntity extends McPathfinderMob implements TraitView {
         // A5b: tự ăn — chen ngang cận chiến / bắn / đi theo như người chơi dừng tay để ăn.
         CompanionEatGoal eatGoal = new CompanionEatGoal(this);
         this.goalSelector.addGoal(0, eatGoal);
-        // Khát mà túi không có gì uống: ra sông hồ gần đó uống tay không.
-        this.goalSelector.addGoal(2, new com.tranquoc.soulfellow.ai.CompanionDrinkWaterGoal(this));
+        // Việc của mod cài thêm (đăng ký ở đây để giữ thứ tự ưu tiên). Lúc này dữ liệu addonData chưa có, đừng dùng.
+        for (com.tranquoc.soulfellow.api.CompanionAddon addon : com.tranquoc.soulfellow.api.SoulfellowAddons.all()) {
+            addon.registerGoals(this, this.goalSelector); // mod cài thêm (vd. đi uống nước của Soulfellow Extras)
+        }
         // A5b3: máu thấp thì rút lui, xây hộp, ăn hồi máu, phá hộp rồi đánh tiếp hoặc về với chủ.
         CompanionRecoverGoal recoverGoal = new CompanionRecoverGoal(this, eatGoal);
         this.goalSelector.addGoal(0, recoverGoal);
@@ -696,7 +702,9 @@ public class SoulfellowEntity extends McPathfinderMob implements TraitView {
                 addMovementExhaustion(this.getX() - lastX, this.getY() - lastY, this.getZ() - lastZ);
                 hunger.tickPeaceful(this, serverLevel);
                 hunger.tick(this, serverLevel);
-                com.tranquoc.soulfellow.survival.CompanionSurvival.tick(this, serverLevel);
+                for (com.tranquoc.soulfellow.api.CompanionAddon addon : com.tranquoc.soulfellow.api.SoulfellowAddons.all()) {
+                    addon.tick(this, serverLevel);
+                }
             }
             // A5c: nhặt đồ cần thiết, cục kinh nghiệm, tự mặc giáp tốt hơn.
             if (this.isAlive() && ownerUuid != null && this.level() instanceof ServerLevel serverLevel) {
@@ -878,9 +886,12 @@ public class SoulfellowEntity extends McPathfinderMob implements TraitView {
     // ---------- A5a: kiệt sức như người chơi ----------
 
     public CompanionHunger getHunger() { return hunger; }
-    public com.tranquoc.soulfellow.survival.ThirstData getThirst() { return thirst; }
-    public com.tranquoc.soulfellow.survival.TemperatureData getTemperature() { return temperature; }
-    public com.tranquoc.soulfellow.survival.CompanionSurvival.State getSurvivalState() { return survivalState; }
+
+    // Dữ liệu của mod cài thêm gắn với bạn đồng hành này (tạo khi lấy lần đầu).
+    @SuppressWarnings("unchecked")
+    public <T> T addonData(String key, java.util.function.Supplier<T> create) {
+        return (T) addonData.computeIfAbsent(key, k -> create.get());
+    }
 
     // Như ServerPlayer.checkMovementStatistics: bơi/lội 0.01 mỗi block, chạy nhanh trên đất 0.1 mỗi block, đi thường 0.
     private void addMovementExhaustion(double dx, double dy, double dz) {
@@ -935,7 +946,9 @@ public class SoulfellowEntity extends McPathfinderMob implements TraitView {
             }
         }
         if (!this.level().isClientSide() && (using.getCount() < countBefore || using.isEmpty() || !ItemStack.isSameItem(using, drinkCopy))) {
-            com.tranquoc.soulfellow.survival.CompanionSurvival.onConsumed(this, drinkCopy);
+            for (com.tranquoc.soulfellow.api.CompanionAddon addon : com.tranquoc.soulfellow.api.SoulfellowAddons.all()) {
+                addon.onConsumed(this, drinkCopy);
+            }
         }
         if (food != null && !this.level().isClientSide() && using.getCount() < countBefore) {
             hunger.eat(food);
@@ -1542,10 +1555,10 @@ public class SoulfellowEntity extends McPathfinderMob implements TraitView {
 
     // Đồ để chế công cụ (lúc đang làm việc) thì nhặt dù bình thường không nhặt: Khúc gỗ, Ván, Que, Đá cuội...
     public boolean wantsForWork(ItemStack stack) {
-        if (stack.is(com.tranquoc.soulfellow.registry.ModItems.DIRTY_WATER) || stack.is(Items.POTION)
-                && stack.getOrDefault(DataComponents.POTION_CONTENTS, net.minecraft.world.item.alchemy.PotionContents.EMPTY)
-                .is(net.minecraft.world.item.alchemy.Potions.WATER)) {
-            return true; // nước uống
+        for (com.tranquoc.soulfellow.api.CompanionAddon addon : com.tranquoc.soulfellow.api.SoulfellowAddons.all()) {
+            if (addon.wantsItem(this, stack)) {
+                return true; // đồ mod cài thêm cần (vd. nước uống của Soulfellow Extras)
+            }
         }
         if ((profession == CompanionProfession.FARMER || farmSafeMode) && CompanionPickup.isFarmItem(stack)) {
             return true; // Nông dân / đang làm ruộng: nhặt hạt giống và nông sản vừa thu hoạch
@@ -2025,9 +2038,14 @@ public class SoulfellowEntity extends McPathfinderMob implements TraitView {
     private void syncHudData() {
         this.entityData.set(DATA_OWNER_HASH, ownerUuid == null ? 0 : ownerUuid.hashCode());
         this.entityData.set(DATA_FOOD, hunger.getFoodLevel());
-        var survival = com.tranquoc.soulfellow.config.SoulfellowConfig.get().survival;
-        this.entityData.set(DATA_THIRST, survival.thirst ? thirst.level() : -1);
-        this.entityData.set(DATA_BODY_TEMP, survival.temperature ? temperature.body() : Integer.MIN_VALUE);
+        int[] slots = new int[HUD_SLOTS];
+        java.util.Arrays.fill(slots, Integer.MIN_VALUE);
+        for (com.tranquoc.soulfellow.api.CompanionAddon addon : com.tranquoc.soulfellow.api.SoulfellowAddons.all()) {
+            addon.syncHud(this, slots);
+        }
+        for (int i = 0; i < HUD_SLOTS; i++) {
+            this.entityData.set(DATA_ADDON_HUD[i], slots[i]);
+        }
         this.entityData.set(DATA_ABSORPTION, this.getAbsorptionAmount());
         int status = (eating ? STATUS_EATING : 0) | (sheltered ? STATUS_SHELTERED : 0)
                 | (command == Command.STAY ? STATUS_STAYING : 0) | (downedState.isDowned() ? STATUS_DOWNED : 0)
@@ -2045,8 +2063,8 @@ public class SoulfellowEntity extends McPathfinderMob implements TraitView {
     }
 
     public int getSyncedFood() { return this.entityData.get(DATA_FOOD); }
-    public int getSyncedThirst() { return this.entityData.get(DATA_THIRST); }
-    public int getSyncedBodyTemp() { return this.entityData.get(DATA_BODY_TEMP); }
+    // Ô HUD của mod cài thêm (Integer.MIN_VALUE = không có).
+    public int getAddonHud(int slot) { return this.entityData.get(DATA_ADDON_HUD[slot]); }
     public int getSyncedDownedSeconds() { return this.entityData.get(DATA_DOWNED_SECONDS); }
     public float getSyncedAbsorption() { return this.entityData.get(DATA_ABSORPTION); }
     public boolean hasStatus(int flag) { return (this.entityData.get(DATA_STATUS) & flag) != 0; }
@@ -2859,8 +2877,9 @@ public class SoulfellowEntity extends McPathfinderMob implements TraitView {
         output.putBoolean("ShowBracelet", isShowBracelet());
         output.putString("Cape", capeMode);
         hunger.addAdditionalSaveData(output);
-        thirst.save(output);
-        temperature.save(output);
+        for (com.tranquoc.soulfellow.api.CompanionAddon addon : com.tranquoc.soulfellow.api.SoulfellowAddons.all()) {
+            addon.save(this, output);
+        }
         downedState.save(output);
         if (!thrownTrident.isEmpty()) {
             output.store("ThrownTrident", ItemStack.CODEC, thrownTrident);
@@ -2977,8 +2996,9 @@ public class SoulfellowEntity extends McPathfinderMob implements TraitView {
         // Bản cũ lưu ShowCape (true/false): đổi sang áo của chủ.
         setCapeMode(input.getStringOr("Cape", input.getBooleanOr("ShowCape", false) ? "owner" : ""));
         hunger.readAdditionalSaveData(input);
-        thirst.load(input);
-        temperature.load(input);
+        for (com.tranquoc.soulfellow.api.CompanionAddon addon : com.tranquoc.soulfellow.api.SoulfellowAddons.all()) {
+            addon.load(this, input);
+        }
         downedState.load(input);
 
         this.setPersistenceRequired();

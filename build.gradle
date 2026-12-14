@@ -19,11 +19,33 @@ repositories {
 
 loom {
 	splitEnvironmentSourceSets()
+}
 
+// ---- Soulfellow Extras: mod thứ hai (phần thêm cho chơi cá nhân) trong cùng repo ----
+// src/extras (chung) và src/extrasClient (chỉ máy chơi) dựng trên Soulfellow (main, client). Build ra hai jar:
+// soulfellow-<bản>.jar (đăng tải) và soulfellow-extras-<bản>.jar (task extrasJar, chạy cùng build).
+// runClient / runGameTest nạp cả hai mod.
+sourceSets {
+	extras {
+		compileClasspath += sourceSets.main.compileClasspath + sourceSets.main.output
+	}
+	extrasClient {
+		compileClasspath += sourceSets.client.compileClasspath + sourceSets.main.output + sourceSets.client.output + sourceSets.extras.output
+	}
+	client {
+		runtimeClasspath += sourceSets.extras.output + sourceSets.extrasClient.output
+	}
+}
+
+loom {
 	mods {
 		"soulfellow" {
 			sourceSet sourceSets.main
 			sourceSet sourceSets.client
+		}
+		"soulfellow_extras" {
+			sourceSet sourceSets.extras
+			sourceSet sourceSets.extrasClient
 		}
 	}
 
@@ -44,6 +66,12 @@ fabricApi {
 	}
 }
 
+// Gametest chạy cùng Soulfellow Extras (có bài kiểm tra mùa vụ, khát nước, thời tiết).
+sourceSets.matching { it.name == "gametest" }.configureEach {
+	compileClasspath += sourceSets.extras.output
+	runtimeClasspath += sourceSets.extras.output
+}
+
 dependencies {
 	// To change the versions see the gradle.properties file
 	minecraft "com.mojang:minecraft:${project.minecraft_version}"
@@ -53,7 +81,7 @@ dependencies {
 	implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
 }
 
-processResources {
+tasks.matching { it.name in ["processResources", "processExtrasResources"] }.configureEach {
 	def version = project.version
 	def minecraftVersion = project.minecraft_version
 	def fabricApiMin = project.fabric_api_min
@@ -88,6 +116,19 @@ jar {
 		rename { "${it}_$projectName"}
 	}
 }
+
+// Jar của Soulfellow Extras (cài thêm cùng Soulfellow để chơi cá nhân, không đăng tải).
+def extrasJar = tasks.register("extrasJar", Jar) {
+	group = "build"
+	description = "Đóng gói Soulfellow Extras"
+	archiveBaseName = "soulfellow-extras"
+	from sourceSets.extras.output
+	from sourceSets.extrasClient.output
+	from("LICENSE") {
+		rename { "${it}_soulfellow_extras" }
+	}
+}
+tasks.named("assemble") { dependsOn extrasJar }
 
 // configure the maven publication
 publishing {
