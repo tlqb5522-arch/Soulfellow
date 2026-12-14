@@ -34,6 +34,7 @@ public class ThrowableControl {
     private final SoulfellowEntity companion;
     private int snowballCooldown;
     private int windCooldown;
+    private int iceBallCooldown;
 
     public ThrowableControl(SoulfellowEntity companion) {
         this.companion = companion;
@@ -46,6 +47,7 @@ public class ThrowableControl {
     public void tick() {
         if (snowballCooldown > 0) snowballCooldown--;
         if (windCooldown > 0) windCooldown--;
+        if (iceBallCooldown > 0) iceBallCooldown--;
         if (!(companion.level() instanceof ServerLevel level) || companion.isUsingItem()) {
             return;
         }
@@ -55,6 +57,10 @@ public class ThrowableControl {
         }
         if (snowballCooldown <= 0 && trySnowball(level)) {
             snowballCooldown = 6;
+            return;
+        }
+        if (iceBallCooldown <= 0 && tryIceBall(level)) {
+            iceBallCooldown = 12;
         }
     }
 
@@ -130,6 +136,44 @@ public class ThrowableControl {
         RangedCombat.aimAt(companion, target, 1.5F, true);
         Projectile.spawnProjectileFromRotation(Snowball::new, level, ammo, companion, 0.0F, 1.5F,
                 CombatStyle.bowInaccuracy(companion));
+        level.playSound(null, companion.getX(), companion.getY(), companion.getZ(), SoundEvents.SNOWBALL_THROW,
+                SoundSource.NEUTRAL, 0.5F, 0.4F / (companion.getRandom().nextFloat() * 0.4F + 0.8F));
+        companion.swingForAttack(InteractionHand.MAIN_HAND);
+        ammo.shrink(1);
+        return true;
+    }
+
+    // ---------- Quả cầu băng (26.4) ----------
+
+    // Ném Quả cầu băng vào quái cách 3–12 khối khi chưa có cung / nỏ sẵn sàng. Không ném vào quái miễn nhiễm Đóng băng
+    // (Frostbite, Thây ma, Thây ma đuối nước, Husk).
+    private boolean tryIceBall(ServerLevel level) {
+        Item item = DeepFreeze.iceBallItem();
+        net.minecraft.world.entity.EntityType<?> type = DeepFreeze.iceBallEntity();
+        LivingEntity target = companion.getTarget();
+        if (item == null || type == null || !CompanionTargetRules.isValidTarget(companion, target)
+                || companion.getWeaponSwitcher().rangedReady() || !DeepFreeze.canBeFrozen(target)) {
+            return false;
+        }
+        double dist = companion.distanceTo(target);
+        if (dist < 3.0 || dist > SNOWBALL_RANGE || !companion.getSensing().hasLineOfSight(target)
+                || !RangedCombat.isLineOfFireClear(companion, target)) {
+            return false;
+        }
+        ItemStack ammo = findAmmo(companion, item);
+        if (ammo.isEmpty()) {
+            return false;
+        }
+        RangedCombat.aimAt(companion, target, 1.5F, true);
+        Projectile.spawnProjectileFromRotation((lvl, shooter, stack) -> {
+            Entity created = type.create(lvl, net.minecraft.world.entity.EntitySpawnReason.SPAWN_ITEM_USE);
+            if (!(created instanceof Projectile ball)) {
+                throw new IllegalStateException("ice_ball is not a projectile");
+            }
+            ball.setOwner(shooter);
+            ball.setPos(shooter.getX(), shooter.getEyeY() - 0.1, shooter.getZ());
+            return ball;
+        }, level, ammo, companion, 0.0F, 1.5F, CombatStyle.bowInaccuracy(companion));
         level.playSound(null, companion.getX(), companion.getY(), companion.getZ(), SoundEvents.SNOWBALL_THROW,
                 SoundSource.NEUTRAL, 0.5F, 0.4F / (companion.getRandom().nextFloat() * 0.4F + 0.8F));
         companion.swingForAttack(InteractionHand.MAIN_HAND);

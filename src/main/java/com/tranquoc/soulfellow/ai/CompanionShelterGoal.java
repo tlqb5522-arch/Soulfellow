@@ -688,6 +688,7 @@ public class CompanionShelterGoal extends Goal {
         BlockPos high = pos.above();
         BlockState torch = CompanionWorkGoal.wallTorch(level, high);
         if (torch != null && BlockBreaking.freeToPlace(level, high) && BlockBreaking.mayPlace(companion, level, high, torch)
+                && !DeepFreeze.icicleNear(level, high, 9) // 26.4: ánh Đuốc làm Nhũ băng rơi
                 && CompanionCrafting.take(companion.getBag(), s -> s.is(Items.TORCH), 1)) {
             BlockBreaking.place(companion, level, high, torch);
         }

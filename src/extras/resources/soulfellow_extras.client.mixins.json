@@ -6,7 +6,8 @@
     "AtmosphericFogMixin",
     "BlockColorsSeasonMixin",
     "CloudRendererMixin",
-    "SkyRendererMixin"
+    "SkyRendererMixin",
+    "ClientLevelFlashAccessor"
   ],
   "injectors": {
     "defaultRequire": 1

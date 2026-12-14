@@ -805,5 +805,8 @@
   "soulfellow.work.need_stone": "I need %1$s more cobblestone but there's no stone to dig here. Could you spare some?",
   "soulfellow.work.need_copper": "I'm still %1$s copper ingots short for my gear and I can't see any ore. Got any raw copper or ingots for me?",
   "soulfellow.work.need_iron": "I need an iron ingot for a shield but I can't see any iron ore. Could you give me one?",
-  "soulfellow.work.need_coal": "I'm out of coal for torches and there's no coal ore around. Could you give me some?"
+  "soulfellow.work.need_coal": "I'm out of coal for torches and there's no coal ore around. Could you give me some?",
+  "soulfellow.freeze.warn_brittle": "Careful, you're standing on Brittle Ice, it's about to break!",
+  "soulfellow.freeze.warn_icicle": "There's an Icicle above you, don't stand right under it!",
+  "soulfellow.freeze.leather_crafted": "It's freezing, I made some Leather Boots so I won't freeze."
 }

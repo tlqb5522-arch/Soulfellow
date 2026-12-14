@@ -34,7 +34,7 @@ public interface CompanionAddon {
     }
 
     // Đồ bạn đồng hành nên bỏ Lò nung (không phải Lò luyện kim) khi rảnh (vd. Chai nước bẩn).
-    default boolean isFurnaceInput(ItemStack stack) {
+    default boolean isFurnaceInput(SoulfellowEntity companion, ItemStack stack) {
         return false;
     }
 

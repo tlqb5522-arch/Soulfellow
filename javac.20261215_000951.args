@@ -1,0 +1,8 @@
+-proc:none
+-d
+/tmp/jc
+-sourcepath
+src/main/java:src/client/java:src/extras/java:src/extrasClient/java:src/gametest/java
+-Xmaxerrs
+100000
+@/tmp/files.txt

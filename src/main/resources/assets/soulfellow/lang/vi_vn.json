@@ -805,5 +805,8 @@
   "soulfellow.work.need_stone": "%12$s cần thêm %1$s Đá cuội mà quanh đây không thấy đá để đào. Cho %11$s ít nhé!",
   "soulfellow.work.need_copper": "%12$s còn thiếu %1$s Thỏi đồng để làm đồ mà quanh đây không thấy quặng. Có Đồng thô hay Thỏi đồng thì cho %11$s nhé!",
   "soulfellow.work.need_iron": "%12$s cần Thỏi sắt để làm Khiên mà quanh đây không thấy quặng sắt. Có thì cho %11$s một thỏi nhé!",
-  "soulfellow.work.need_coal": "%12$s hết Than để làm Đuốc rồi, quanh đây cũng không thấy quặng than. Cho %11$s ít Than nhé!"
+  "soulfellow.work.need_coal": "%12$s hết Than để làm Đuốc rồi, quanh đây cũng không thấy quặng than. Cho %11$s ít Than nhé!",
+  "soulfellow.freeze.warn_brittle": "Cẩn thận, %13$s đang đứng trên Băng giòn, sắp vỡ rồi!",
+  "soulfellow.freeze.warn_icicle": "Trên đầu %13$s có Nhũ băng, đừng đứng ngay dưới!",
+  "soulfellow.freeze.leather_crafted": "Lạnh quá, %12$s làm đôi Ủng da cho khỏi bị đóng băng."
 }

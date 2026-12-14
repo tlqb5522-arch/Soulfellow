@@ -125,5 +125,7 @@
   "soulfellow.ambient.cmd.day": "Enabled. The rainbow shows in daytime without rain, while the sun is not too high (morning or afternoon).",
   "subtitles.soulfellow.weather.breeze": "Breeze blows",
   "subtitles.soulfellow.weather.meteor": "Meteorite falls",
-  "subtitles.soulfellow.weather.meteor_impact": "Meteorite explodes"
+  "subtitles.soulfellow.weather.meteor_impact": "Meteorite explodes",
+  "soulfellow.bottles.start": "I'll dig some Sand to smelt into Glass Bottles for water.",
+  "soulfellow.bottles.crafted": "Made %1$s Glass Bottles, I'll fill them when we pass water."
 }

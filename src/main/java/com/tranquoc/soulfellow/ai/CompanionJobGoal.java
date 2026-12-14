@@ -296,7 +296,8 @@ public class CompanionJobGoal extends Goal {
             case ARMORER -> furnaceWork(level, site, RAW_METAL) || armorWanted(level) != null;
             case FLETCHER -> (count(s -> s.is(Items.FLINT)) > 0 && count(s -> s.is(Items.STICK)) > 0
                     && count(s -> s.is(Items.FEATHER)) > 0)
-                    || (count(s -> s.is(Items.GLOWSTONE_DUST)) >= 4 && count(s -> s.is(Items.ARROW)) > 0);
+                    || (count(s -> s.is(Items.GLOWSTONE_DUST)) >= 4 && count(s -> s.is(Items.ARROW)) > 0)
+                    || (count(DeepFreeze::isLingeringFreezing) > 0 && count(s -> s.is(Items.ARROW)) >= 24);
             default -> false;
         };
     }
@@ -429,6 +430,14 @@ public class CompanionJobGoal extends Goal {
             CompanionCrafting.take(bag, s -> s.is(Items.GLOWSTONE_DUST), 4);
             CompanionCrafting.take(bag, s -> s.is(Items.ARROW), 1);
             CompanionCrafting.give(companion, new ItemStack(Items.SPECTRAL_ARROW, 2));
+        }
+        // 26.4: Mũi tên đóng băng: 1 Thuốc đóng băng lưu lại + 8 Mũi tên → 8, giữ lại ít nhất 16 Mũi tên thường.
+        while (count(DeepFreeze::isLingeringFreezing) > 0 && count(s -> s.is(Items.ARROW)) >= 24) {
+            ItemStack lingering = CompanionCrafting.findStack(bag, DeepFreeze::isLingeringFreezing).copy();
+            CompanionCrafting.take(bag, DeepFreeze::isLingeringFreezing, 1);
+            CompanionCrafting.take(bag, s -> s.is(Items.ARROW), 8);
+            CompanionCrafting.give(companion, DeepFreeze.freezingArrows(lingering));
+            level.playSound(null, target, SoundEvents.UI_LOOM_TAKE_RESULT, SoundSource.BLOCKS, 0.5F, 1.0F);
         }
     }
 
