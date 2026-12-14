@@ -4,7 +4,10 @@
 	"compatibilityLevel": "JAVA_25",
 	"client": [
 		"ExampleClientMixin",
-		"BlockColorsSeasonMixin"
+		"BlockColorsSeasonMixin",
+		"AtmosphericFogMixin",
+		"SkyRendererMixin",
+		"CloudRendererMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1

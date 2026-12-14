@@ -11,6 +11,7 @@ final class SeasonRefresh {
         if (client.level == null) {
             return;
         }
+        SeasonTint.clear();
         client.level.clearTintCaches();
         client.levelExtractor.allChanged();
     }

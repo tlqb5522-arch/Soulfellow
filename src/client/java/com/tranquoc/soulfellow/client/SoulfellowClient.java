@@ -26,6 +26,7 @@ import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
 
 public class SoulfellowClient implements ClientModInitializer {
+	private static net.minecraft.client.multiplayer.ClientLevel seasonLevel;
 
 	@Override
 	public void onInitializeClient() {
@@ -51,9 +52,16 @@ public class SoulfellowClient implements ClientModInitializer {
 		MenuScreens.ScreenConstructor<FletchingMenu, FletchingScreen> fletchingScreen = FletchingScreen::new;
 		Registry.register(BuiltInClientRegistries.MENU_SCREEN, BuiltInRegistries.MENU.getKey(ModMenus.FLETCHING), fletchingScreen);
 		CompanionHud.register();
+		ThirstHud.register(); // thanh nước, uống tay không
+		ExtremeWeatherClient.register(); // bão cát, bão tuyết, mưa đá, gió lốc
+		AmbientWeatherClient.register(); // sương mù, mưa phùn, nồm, gió, sương giá, cầu vồng, sao băng, cực quang
 		CropSeasonDisplay.register();
 		// Mùa: màu cỏ / lá theo mùa. Sang mùa mới thì báo vẽ lại (khối đã vẽ đổi màu khi được vẽ lại).
 		net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.END_CLIENT_TICK.register(client -> {
+			if (client.level != seasonLevel) {
+				seasonLevel = client.level; // vào thế giới / chiều khác: quên thông tin cột cũ
+				SeasonTint.clear();
+			}
 			if (client.level != null && com.tranquoc.soulfellow.season.SeasonClimate.clientTick(client.level)) {
 				SeasonRefresh.refresh(client);
 			}

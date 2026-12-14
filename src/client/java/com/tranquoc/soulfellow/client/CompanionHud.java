@@ -109,7 +109,9 @@ public final class CompanionHud {
 
     private static int height(SoulfellowEntity companion) {
         int heartRows = Math.max(1, Mth.ceil(heartSlots(companion) / 10.0F));
-        return LINE + (companion.getArmorValue() > 0 ? LINE : 0) + heartRows * LINE + (showsAir(companion) ? LINE : 0) + LINE;
+        boolean survival = companion.getSyncedThirst() >= 0 || companion.getSyncedBodyTemp() != Integer.MIN_VALUE;
+        return LINE + (companion.getArmorValue() > 0 ? LINE : 0) + heartRows * LINE + (showsAir(companion) ? LINE : 0) + LINE
+                + (survival ? LINE : 0);
     }
 
     // A8b: như thanh hơi người chơi — hiện khi đầu ở dưới nước hoặc hơi chưa đầy.
@@ -224,6 +226,37 @@ public final class CompanionHud {
                 graphics.blitSprite(GuiPipeline.TEXTURED, FOOD_HALF, x, y, ICON, ICON);
             }
         }
-        return y + LINE;
+        y += LINE;
+
+        // Giọt nước (khát) dưới đùi gà, nhiệt kế (thân nhiệt) bên trái hàng giọt nước.
+        int thirst = companion.getSyncedThirst();
+        int body = companion.getSyncedBodyTemp();
+        if (thirst >= 0 || body != Integer.MIN_VALUE) {
+            if (thirst >= 0) {
+                for (int i = 0; i < 10; i++) {
+                    int x = right - i * STEP - ICON;
+                    graphics.blitSprite(RenderPipelines.GUI_TEXTURED, THIRST_EMPTY, x, y, ICON, ICON);
+                    if (i * 2 + 1 < thirst) {
+                        graphics.blitSprite(RenderPipelines.GUI_TEXTURED, THIRST_FULL, x, y, ICON, ICON);
+                    } else if (i * 2 + 1 == thirst) {
+                        graphics.blitSprite(RenderPipelines.GUI_TEXTURED, THIRST_HALF, x, y, ICON, ICON);
+                    }
+                }
+            }
+            if (body != Integer.MIN_VALUE) {
+                int index = body <= -90 ? 0 : body <= -50 ? 1 : body < 50 ? 2 : body < 90 ? 3 : 4;
+                graphics.blitSprite(RenderPipelines.GUI_TEXTURED, THERMO[index], right - 10 * STEP - ICON - 2, y, ICON, ICON);
+            }
+            y += LINE;
+        }
+        return y;
     }
+
+    private static final Identifier THIRST_EMPTY = com.tranquoc.soulfellow.Soulfellow.id("hud/thirst_empty");
+    private static final Identifier THIRST_HALF = com.tranquoc.soulfellow.Soulfellow.id("hud/thirst_half");
+    private static final Identifier THIRST_FULL = com.tranquoc.soulfellow.Soulfellow.id("hud/thirst_full");
+    private static final Identifier[] THERMO = {
+            com.tranquoc.soulfellow.Soulfellow.id("hud/temperature_freezing"), com.tranquoc.soulfellow.Soulfellow.id("hud/temperature_cold"),
+            com.tranquoc.soulfellow.Soulfellow.id("hud/temperature_neutral"), com.tranquoc.soulfellow.Soulfellow.id("hud/temperature_hot"),
+            com.tranquoc.soulfellow.Soulfellow.id("hud/temperature_burning")};
 }

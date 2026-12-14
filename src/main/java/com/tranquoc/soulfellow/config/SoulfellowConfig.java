@@ -29,6 +29,9 @@ public final class SoulfellowConfig {
     public Base base = new Base();
     public Talk talk = new Talk();
     public Seasons seasons = new Seasons();
+    public Survival survival = new Survival();
+    public Storms storms = new Storms();
+    public Ambient ambient = new Ambient();
 
     // Hảo cảm và bậc vòng.
     public static final class Bond {
@@ -146,7 +149,116 @@ public final class SoulfellowConfig {
         public int clutchMinDamage = 4;
     }
 
+    // Sinh tồn: khát nước (sau này thêm thân nhiệt, thời tiết cực đoan).
+    public static final class Survival {
+        // Bật thanh nước cho người chơi.
+        public boolean thirst = true;
+        // Khát dần theo thời gian (mệt mỗi tick; 4 mệt = mất nửa giọt). 0,0033 ~ đứng yên cả ngày game mất 10 giọt.
+        public float thirstPerTick = 0.0033F;
+        // Việc làm đói (chạy, nhảy, đánh, đào...) làm khát bằng chừng này lần.
+        public float thirstFromActivity = 1.0F;
+        // Chai thủy tinh múc ở sông hồ ra Chai nước bẩn (tắt: ra Chai nước như vanilla).
+        public boolean dirtyWater = true;
+        // Tay không bấm chuột phải vào mặt nước để uống ngụm nước bẩn.
+        public boolean handDrinking = true;
+        // Khả năng bị Buồn nôn khi uống Chai nước bẩn / uống tay không.
+        public float dirtyBottleNauseaChance = 0.5F;
+        public float handNauseaChance = 0.2F;
+        // Bật thân nhiệt (lạnh / nóng theo mùa, quần xã, thời tiết, nguồn nhiệt quanh người).
+        public boolean temperature = true;
+        // Mỗi món giáp da giữ ấm chừng này (nhiệt độ môi trường; đủ 4 món = 32: đêm Đông vùng tuyết chỉ còn lạnh, không cóng;
+        // đứng gần Lửa trại thì ấm).
+        public float leatherWarmthPerPiece = 8.0F;
+        // Nóng (thân nhiệt từ 50) thì khát thêm mỗi tick (từ 70 gấp đôi).
+        public float hotThirstPerTick = 0.01F;
+    }
+
     // Mùa: cảnh vật và thời tiết đổi theo mùa (lịch mùa vụ vẫn chạy dù tắt các mục này).
+    // Thời tiết thường ở Thế giới chính (bốc thăm mỗi ngày theo mùa, nhiều kiểu cùng lúc).
+    public static final class Ambient {
+        public boolean enabled = true;
+        // Nhân khả năng xảy ra của mọi kiểu (2.0 = gấp đôi, 0.5 = bớt một nửa).
+        public float frequency = 1.0F;
+        public boolean fog = true;      // sương mù sáng sớm, sau mưa
+        public boolean drizzle = true;  // mưa phùn
+        // Mức mưa khi mưa phùn (mưa thường 1,0). Trên 0,2 thì game mới tính là đang mưa (ruộng, cây, uống nước mưa).
+        public float drizzleLevel = 0.22F;
+        public boolean humid = true;    // nồm ẩm
+        public boolean windy = true;    // ngày gió lớn
+        public boolean breeze = true;   // gió thoảng ngày thường (chỉ client)
+        public boolean frost = true;    // sương giá
+        public boolean rainbow = true;
+        public boolean meteors = true;  // mưa sao băng
+        public boolean aurora = true;   // cực quang
+        // Vẽ cực quang, sao băng trên trời: "auto" = tự tắt khi bật gói tài nguyên bầu trời (Dramatic Skys...) để khỏi trùng;
+        // "on" = luôn vẽ; "off" = không vẽ. Cầu vồng và thiên thạch rơi xuống đất vẫn có.
+        public String skyExtras = "auto";
+        // Bầu trời mới của mod (mây vẽ, hoàng hôn rực, Dải Ngân Hà, trời giông, mặt trăng giống thật): "auto" = tự tắt khi
+        // bật gói tài nguyên bầu trời khác, "on" = luôn bật, "off" = trời vanilla.
+        public String dramaticSky = "auto";
+        // Khi bầu trời mới đang bật: ẩn mây khối vanilla (trời mới đã có mây vẽ).
+        public boolean hideVanillaClouds = true;
+        // Nồm ẩm: mệt thêm mỗi tick (đói nhanh hơn chút).
+        public float humidExhaustion = 0.001F;
+        // Gió lớn: đẩy tên đang bay mỗi tick (khối / tick).
+        public double windOnArrows = 0.012;
+        // Thiên thạch rơi xuống đất tạo hố (chỉ chỗ đất tự nhiên, gần nhà thì cháy hết trên không).
+        public boolean meteorImpacts = true;
+        public float meteorDiamondChance = 0.15F;
+        public float meteorDebrisChance = 0.05F;
+        // Thiên thạch rơi làm cháy cỏ cây quanh hố.
+        public boolean meteorFire = false;
+    }
+
+    // Thời tiết cực đoan ở Thế giới chính (mỗi lúc một loại).
+    public static final class Storms {
+        public boolean enabled = true;
+        // Mỗi phút (khi không có đợt nào và hết thời gian nghỉ) có chừng này khả năng nổi một đợt hợp mùa, thời tiết.
+        public float chancePerMinute = 0.06F;
+        // Nghỉ giữa hai đợt (tick; 24000 = 1 ngày game).
+        public int cooldownTicks = 24000;
+        public boolean sandstorm = true;
+        public boolean blizzard = true;
+        public boolean heatwave = true;
+        public boolean hail = true;
+        public boolean tornado = true;
+        // Bão cát: khát thêm mỗi tick khi ở ngoài trời vùng cát.
+        public float sandstormThirst = 0.01F;
+        // Bão tuyết: lạnh thêm (nhiệt độ môi trường). Nắng nóng: nóng thêm (vùng lạnh chỉ 40%).
+        public float blizzardCold = 15.0F;
+        public float heatwaveHeat = 12.0F;
+        // Mưa đá: mỗi giây ở ngoài trời có chừng này khả năng trúng đá; không đội mũ giáp thì mất chừng này máu.
+        public float hailChance = 0.3F;
+        public float hailDamage = 1.0F;
+        // Gió lốc: tốc độ đi (khối / tick). Phá khối: cuốn khối mềm (độ cứng tới tornadoMaxHardness: lá, cỏ, cát, đất).
+        public double tornadoSpeed = 0.08;
+        public boolean tornadoBreaksBlocks = false;
+        public float tornadoMaxHardness = 0.6F;
+        // Bão lớn (ven biển, cuối Hạ - đầu Thu, lúc có giông), lũ lụt, rét đậm rét hại, hạn hán.
+        public boolean typhoon = true;
+        public boolean flood = true;
+        public boolean coldSnap = true;
+        public boolean drought = true;
+        // Bão lớn: gió giật mạnh nhất (khối / tick cộng vào vận tốc; vào sâu đất liền còn một nửa); mỗi giây có chừng này
+        // khả năng một tia sét (chỉ đánh vào chỗ đất tự nhiên); khả năng cây trồng ngoài trời bị đổ rạp (lùi tuổi).
+        public double typhoonGust = 0.05;
+        public float typhoonLightningChance = 0.35F;
+        public float typhoonCropChance = 0.3F;
+        // Lũ lụt: mưa liền chừng này tick mới có thể lũ; tối đa số khối nước lũ; nước sông thật phải trong chừng này khối;
+        // tạnh rồi bao nhiêu ngày thì nước rút.
+        public int floodAfterRainTicks = 12000;
+        public int floodMaxBlocks = 3000;
+        public int floodReach = 6;
+        public int floodRecedeDays = 2;
+        // Rét đậm rét hại: lạnh thêm (trong nhà một nửa). Vật nuôi ngoài trời mất máu; bật thì có thể chết rét.
+        public float coldSnapCold = 14.0F;
+        public boolean coldSnapKillsAnimals = false;
+        // Hạn hán: nắng liền chừng này tick (mùa Hạ) mới có thể hạn; nóng thêm ban ngày ngoài trời; bán kính tưới ruộng.
+        public int droughtAfterDryTicks = 72000;
+        public float droughtHeat = 5.0F;
+        public int droughtIrrigation = 1;
+    }
+
     public static final class Seasons {
         // Màu cỏ, lá đổi theo mùa (Xuân xanh non, Thu vàng cam, Đông xỉn). Chỉ phía người chơi (client).
         public boolean colors = true;
@@ -256,6 +368,9 @@ public final class SoulfellowConfig {
         }
         if (seasons == null) {
             seasons = new Seasons();
+        }
+        if (survival == null) {
+            survival = new Survival();
         }
         if (work != null) {
             work.companionSmeltSpeed = Math.max(1.0, Math.min(200.0, work.companionSmeltSpeed));

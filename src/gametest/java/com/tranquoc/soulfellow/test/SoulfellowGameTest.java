@@ -3107,6 +3107,248 @@ public class SoulfellowGameTest {
         helper.succeed();
     }
 
+    // Thời tiết thường: nồm ẩm, sương giá làm lạnh đi; không có gì thì không đổi nhiệt độ; tên các kiểu đọc được;
+    // gió mỗi ngày một hướng (độ dài 1).
+    @GameTest
+    public void ambientWeatherEffects(GameTestHelper helper) {
+        var level = helper.getLevel();
+        BlockPos abs = helper.absolutePos(new BlockPos(1, 1, 1));
+        try {
+            com.tranquoc.soulfellow.weather.AmbientWeather.setOverride(com.tranquoc.soulfellow.weather.AmbientWeather.HUMID
+                    | com.tranquoc.soulfellow.weather.AmbientWeather.FROST);
+            helper.assertTrue(com.tranquoc.soulfellow.weather.AmbientWeather.temperatureShift(level, abs) < 0, "Humid / frost are colder");
+            helper.assertTrue(com.tranquoc.soulfellow.weather.AmbientWeather.describe(
+                    com.tranquoc.soulfellow.weather.AmbientWeather.active()).contains("humid"), "Describe flags");
+            com.tranquoc.soulfellow.weather.AmbientWeather.setOverride(0);
+            helper.assertTrue(com.tranquoc.soulfellow.weather.AmbientWeather.temperatureShift(level, abs) == 0, "Calm: no shift");
+            helper.assertFalse(com.tranquoc.soulfellow.weather.AmbientWeather.frostSlows(level, abs), "Calm: crops not slowed");
+        } finally {
+            com.tranquoc.soulfellow.weather.AmbientWeather.setOverride(-1);
+        }
+        double windLength = com.tranquoc.soulfellow.weather.AmbientWeather.wind(level).length();
+        helper.assertTrue(Math.abs(windLength - 1.0) < 1.0E-6, "Wind is a unit vector: " + windLength);
+        helper.succeed();
+    }
+
+    // Thời tiết cực đoan: nắng nóng làm nóng và khát thêm, bão tuyết làm lạnh ngoài trời; gió lốc xoáy, hút vào và nhấc
+    // lên trong cột gió, ngoài cột gió không có lực; mưa đá có kiểu sát thương riêng.
+    @GameTest
+    public void extremeWeatherEffects(GameTestHelper helper) {
+        var level = helper.getLevel();
+        BlockPos abs = helper.absolutePos(new BlockPos(1, 1, 1));
+        try {
+            com.tranquoc.soulfellow.weather.ExtremeWeather.setOverride(com.tranquoc.soulfellow.weather.ExtremeWeather.Kind.HEATWAVE, 0, 0);
+            helper.assertTrue(com.tranquoc.soulfellow.weather.ExtremeWeather.temperatureShift(level, abs) > 0, "Heat wave is hotter");
+            helper.assertTrue(com.tranquoc.soulfellow.weather.ExtremeWeather.extraThirst(level, abs) > 0, "Heat wave: thirstier");
+            com.tranquoc.soulfellow.weather.ExtremeWeather.setOverride(com.tranquoc.soulfellow.weather.ExtremeWeather.Kind.BLIZZARD, 0, 0);
+            helper.assertTrue(com.tranquoc.soulfellow.weather.ExtremeWeather.temperatureShift(level, abs) <= 0, "Blizzard never warms");
+            com.tranquoc.soulfellow.weather.ExtremeWeather.setOverride(null, 0, 0);
+            helper.assertTrue(com.tranquoc.soulfellow.weather.ExtremeWeather.active() != com.tranquoc.soulfellow.weather.ExtremeWeather.Kind.HEATWAVE
+                    || com.tranquoc.soulfellow.weather.ExtremeWeather.temperatureShift(level, abs) > 0, "Override cleared");
+        } finally {
+            com.tranquoc.soulfellow.weather.ExtremeWeather.setOverride(null, 0, 0);
+        }
+        net.minecraft.world.phys.Vec3 inside = com.tranquoc.soulfellow.weather.ExtremeWeather.tornadoForce(
+                new net.minecraft.world.phys.Vec3(4, 65, 0), 0, 0, 64);
+        helper.assertTrue(inside.y > 0, "Tornado lifts: " + inside);
+        helper.assertTrue(inside.x < 0, "Tornado pulls inward: " + inside);
+        helper.assertTrue(Math.abs(inside.z) > 0.01, "Tornado spins: " + inside);
+        helper.assertTrue(com.tranquoc.soulfellow.weather.ExtremeWeather.tornadoForce(
+                new net.minecraft.world.phys.Vec3(20, 65, 0), 0, 0, 64) == net.minecraft.world.phys.Vec3.ZERO, "Far away: no force");
+        helper.assertTrue(com.tranquoc.soulfellow.weather.ExtremeWeather.hailSource(level).is(
+                com.tranquoc.soulfellow.weather.ExtremeWeather.HAIL_DAMAGE), "Hail damage type is registered");
+        helper.succeed();
+    }
+
+    // Gói 6: rét đậm lạnh cả trong nhà, cây ngoài trời ngừng lớn (nhà kính chậm); hạn hán nóng, khát thêm, cây chậm,
+    // tưới ruộng chỉ ±1; bão lớn có gió giật, lạnh ngoài trời; mùa bão / giữa Đông đúng ngày.
+    @GameTest
+    public void extremeWeatherPack6(GameTestHelper helper) {
+        var level = helper.getLevel();
+        BlockPos abs = helper.absolutePos(new BlockPos(1, 1, 1));
+        var random = net.minecraft.util.RandomSource.create(42L);
+        try {
+            com.tranquoc.soulfellow.weather.ExtremeWeather.setOverride(com.tranquoc.soulfellow.weather.ExtremeWeather.Kind.COLD_SNAP, 0, 0);
+            helper.assertTrue(com.tranquoc.soulfellow.weather.ExtremeWeather.temperatureShift(level, abs) < 0, "Cold snap is colder");
+            helper.assertTrue(com.tranquoc.soulfellow.weather.ExtremeWeather.blocksGrowth(
+                    com.tranquoc.soulfellow.weather.ExtremeWeather.Kind.COLD_SNAP, true, random), "Cold snap: outdoor crops stop");
+            int greenhouse = 0;
+            for (int i = 0; i < 200; i++) {
+                if (!com.tranquoc.soulfellow.weather.ExtremeWeather.blocksGrowth(
+                        com.tranquoc.soulfellow.weather.ExtremeWeather.Kind.COLD_SNAP, false, random)) {
+                    greenhouse++;
+                }
+            }
+            helper.assertTrue(greenhouse > 50 && greenhouse < 150, "Greenhouse grows about half: " + greenhouse);
+            helper.assertTrue(com.tranquoc.soulfellow.weather.ExtremeWeather.irrigationRadius() == 4, "Normal irrigation ±4");
+
+            com.tranquoc.soulfellow.weather.ExtremeWeather.setOverride(com.tranquoc.soulfellow.weather.ExtremeWeather.Kind.DROUGHT, 0, 0);
+            helper.assertTrue(com.tranquoc.soulfellow.weather.ExtremeWeather.extraThirst(level, abs) > 0, "Drought: thirstier");
+            helper.assertTrue(com.tranquoc.soulfellow.weather.ExtremeWeather.irrigationRadius() == 1, "Drought irrigation ±1");
+            helper.assertFalse(com.tranquoc.soulfellow.weather.ExtremeWeather.blocksGrowth(
+                    com.tranquoc.soulfellow.weather.ExtremeWeather.Kind.DROUGHT, false, random), "Drought: greenhouse unaffected");
+
+            com.tranquoc.soulfellow.weather.ExtremeWeather.setOverride(com.tranquoc.soulfellow.weather.ExtremeWeather.Kind.TYPHOON, 0, 0);
+            helper.assertTrue(com.tranquoc.soulfellow.weather.ExtremeWeather.gust(level).length() > 0, "Typhoon has gusts");
+            helper.assertTrue(com.tranquoc.soulfellow.weather.ExtremeWeather.temperatureShift(level, abs) <= 0, "Typhoon never warms");
+            helper.assertTrue(com.tranquoc.soulfellow.weather.ExtremeWeather.affects(level, abs)
+                    == level.canSeeSky(abs.above()), "Typhoon affects only outdoors");
+        } finally {
+            com.tranquoc.soulfellow.weather.ExtremeWeather.setOverride(null, 0, 0);
+        }
+        helper.assertTrue(com.tranquoc.soulfellow.weather.ExtremeWeather.typhoonSeason(com.tranquoc.soulfellow.season.Season.SUMMER, 20)
+                && com.tranquoc.soulfellow.weather.ExtremeWeather.typhoonSeason(com.tranquoc.soulfellow.season.Season.AUTUMN, 3)
+                && !com.tranquoc.soulfellow.weather.ExtremeWeather.typhoonSeason(com.tranquoc.soulfellow.season.Season.SPRING, 20),
+                "Typhoon season: late Summer - early Autumn");
+        helper.assertTrue(com.tranquoc.soulfellow.weather.ExtremeWeather.deepWinter(com.tranquoc.soulfellow.season.Season.WINTER, 12)
+                && !com.tranquoc.soulfellow.weather.ExtremeWeather.deepWinter(com.tranquoc.soulfellow.season.Season.WINTER, 2),
+                "Cold snap: mid-winter only");
+        helper.succeed();
+    }
+
+    // Hạn hán: Đất canh tác cách nước 3 ô vẫn ẩm khi bình thường, khô dần khi hạn (mixin FarmlandBlock.isNearWater).
+    @GameTest
+    public void droughtDriesFarmland(GameTestHelper helper) {
+        var level = helper.getLevel();
+        BlockPos rel = new BlockPos(1, 1, 1);
+        helper.setBlock(new BlockPos(4, 1, 1), Blocks.WATER);
+        helper.setBlock(rel, Blocks.FARMLAND.defaultBlockState().setValue(net.minecraft.world.level.block.FarmlandBlock.MOISTURE, 7));
+        BlockPos pos = helper.absolutePos(rel);
+        var random = net.minecraft.util.RandomSource.create(7L);
+        level.getBlockState(pos).randomTick(level, pos, random);
+        helper.assertTrue(helper.getBlockState(rel).getValue(net.minecraft.world.level.block.FarmlandBlock.MOISTURE) == 7,
+                "Normal: water 3 blocks away keeps it wet");
+        if (!level.isRainingAt(pos.above())) {
+            try {
+                com.tranquoc.soulfellow.weather.ExtremeWeather.setOverride(com.tranquoc.soulfellow.weather.ExtremeWeather.Kind.DROUGHT, 0, 0);
+                level.getBlockState(pos).randomTick(level, pos, random);
+            } finally {
+                com.tranquoc.soulfellow.weather.ExtremeWeather.setOverride(null, 0, 0);
+            }
+            helper.assertTrue(helper.getBlockState(rel).getValue(net.minecraft.world.level.block.FarmlandBlock.MOISTURE) < 7,
+                    "Drought: water 3 blocks away no longer reaches");
+        }
+        helper.succeed();
+    }
+
+    // Lũ: nước tràn lên bờ thấp cạnh mặt sông (cây trồng bị cuốn), lưu vị trí, rút đúng chỗ đã đặt.
+    @GameTest
+    public void floodOverflowsLowBankAndRecedes(GameTestHelper helper) {
+        var level = helper.getLevel();
+        helper.setBlock(new BlockPos(1, 1, 1), Blocks.WATER); // mặt sông
+        helper.setBlock(new BlockPos(2, 1, 1), Blocks.FARMLAND); // bờ thấp hơn mặt sông 0, cao hơn 1
+        helper.setBlock(new BlockPos(2, 2, 1), Blocks.WHEAT);
+        helper.setBlock(new BlockPos(1, 2, 1), Blocks.AIR);
+        BlockPos bank = helper.absolutePos(new BlockPos(2, 2, 1));
+        var weather = com.tranquoc.soulfellow.weather.ExtremeWeather.get(level.getServer());
+        int before = weather.floodSize();
+        helper.assertTrue(weather.floodAt(level, bank, false), "Low bank floods");
+        helper.assertTrue(level.getBlockState(bank).is(Blocks.WATER), "Crop washed away, water placed");
+        helper.assertTrue(weather.floodSize() == before + 1, "Flood position saved");
+        helper.assertFalse(weather.floodAt(level, bank, false), "Same spot not flooded twice");
+        helper.setBlock(new BlockPos(3, 1, 1), Blocks.STONE);
+        helper.setBlock(new BlockPos(3, 2, 1), Blocks.WATER); // nguồn nước tự sinh (luật nước vô hạn), không có trong sổ lũ
+        weather.recede(level, Integer.MAX_VALUE);
+        helper.assertTrue(level.getBlockState(bank).isAir(), "Floodwater recedes");
+        helper.assertTrue(helper.getBlockState(new BlockPos(3, 2, 1)).isAir(), "Self-made source next to flood also drained");
+        helper.assertTrue(helper.getBlockState(new BlockPos(1, 1, 1)).is(Blocks.WATER), "River surface untouched");
+        helper.assertTrue(weather.floodSize() == 0, "Flood list emptied");
+        helper.succeed();
+    }
+
+    // Bạn đồng hành khát: chọn Chai nước trước, khát lắm mới uống nước bẩn; uống xong hồi nước; nước bẩn đem nung.
+    @GameTest
+    public void companionDrinksWhenThirsty(GameTestHelper helper) {
+        Player owner = helper.makeMockPlayer(GameType.SURVIVAL);
+        SoulfellowEntity companion = ownedCompanion(helper, owner);
+        var bag = companion.getBag();
+        bag.clearContent();
+        companion.getThirst().setLevel(20);
+        helper.assertTrue(com.tranquoc.soulfellow.survival.CompanionSurvival.drinkSlot(companion, false) < 0, "Not thirsty: no drink");
+        bag.addItem(new ItemStack(com.tranquoc.soulfellow.registry.ModItems.DIRTY_WATER));
+        companion.getThirst().setLevel(12);
+        helper.assertTrue(com.tranquoc.soulfellow.survival.CompanionSurvival.drinkSlot(companion, false) < 0,
+                "Only dirty water and not very thirsty: wait");
+        bag.addItem(net.minecraft.world.item.alchemy.PotionContents.createItemStack(Items.POTION,
+                net.minecraft.world.item.alchemy.Potions.WATER));
+        int slot = com.tranquoc.soulfellow.survival.CompanionSurvival.drinkSlot(companion, false);
+        helper.assertTrue(slot >= 0 && bag.getItem(slot).is(Items.POTION), "Clean water first");
+        com.tranquoc.soulfellow.survival.CompanionSurvival.onConsumed(companion, bag.getItem(slot));
+        helper.assertTrue(companion.getThirst().level() == 18, "Water +6, got " + companion.getThirst().level());
+        companion.getThirst().setLevel(4);
+        bag.removeItem(slot, 1);
+        slot = com.tranquoc.soulfellow.survival.CompanionSurvival.drinkSlot(companion, false);
+        helper.assertTrue(slot >= 0 && bag.getItem(slot).is(com.tranquoc.soulfellow.registry.ModItems.DIRTY_WATER),
+                "Very thirsty: dirty water will do");
+        helper.assertTrue(companion.wantsForWork(new ItemStack(com.tranquoc.soulfellow.registry.ModItems.DIRTY_WATER)),
+                "Picks up water bottles");
+        helper.succeed();
+    }
+
+    // Thân nhiệt: gần Lửa trại / dung nham ấm hơn, gần băng lạnh hơn; giáp da giữ ấm; thân nhiệt đi dần về mức môi trường.
+    @GameTest
+    public void bodyTemperatureFollowsSurroundings(GameTestHelper helper) {
+        var level = helper.getLevel();
+        BlockPos center = helper.absolutePos(new BlockPos(3, 1, 3));
+        double plain = com.tranquoc.soulfellow.survival.Temperature.sourcesAround(level, center);
+        helper.setBlock(new BlockPos(4, 1, 3), Blocks.CAMPFIRE);
+        double warm = com.tranquoc.soulfellow.survival.Temperature.sourcesAround(level, center);
+        helper.assertTrue(warm > plain + 3, "A lit Campfire warms, got " + plain + " -> " + warm);
+        helper.setBlock(new BlockPos(4, 1, 3), Blocks.BLUE_ICE);
+        double cold = com.tranquoc.soulfellow.survival.Temperature.sourcesAround(level, center);
+        helper.assertTrue(cold < plain, "Blue Ice cools, got " + cold);
+
+        Player player = helper.makeMockPlayer(GameType.SURVIVAL);
+        player.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.LEATHER_HELMET));
+        player.setItemSlot(EquipmentSlot.CHEST, new ItemStack(Items.LEATHER_CHESTPLATE));
+        helper.assertTrue(com.tranquoc.soulfellow.survival.Temperature.leatherPieces(player) == 2, "Counts leather pieces");
+
+        var data = new com.tranquoc.soulfellow.survival.TemperatureData();
+        int target = com.tranquoc.soulfellow.survival.Temperature.bodyTarget(-60.0);
+        helper.assertTrue(target == -100, "Very cold surroundings aim at freezing, got " + target);
+        for (int i = 0; i < 5; i++) {
+            data.stepToward(target);
+        }
+        helper.assertTrue(data.body() < 0 && data.body() > -100, "Body cools gradually, got " + data.body());
+        helper.succeed();
+    }
+
+    // Khát nước: việc làm đói cũng làm khát; khát thì không chạy nhanh; uống Chai nước / Chai nước bẩn / đồ ăn có nước
+    // hồi nước; múc ở sông hồ ra Chai nước bẩn.
+    @GameTest
+    public void thirstDrainsAndDrinkingRefills(GameTestHelper helper) {
+        Player player = helper.makeMockPlayer(GameType.SURVIVAL);
+        var thirst = com.tranquoc.soulfellow.survival.Thirst.of(player);
+        helper.assertTrue(thirst.level() == 20, "Starts full, got " + thirst.level());
+        for (int i = 0; i < 4; i++) {
+            player.causeFoodExhaustion(4.0F);
+            thirst.consumeExhaustion();
+        }
+        helper.assertTrue(thirst.level() < 20, "Exhaustion makes thirsty, got " + thirst.level());
+        thirst.setLevel(4);
+        helper.assertTrue(thirst.isLow(), "4 is low");
+        thirst.setLevel(10);
+        ItemStack water = net.minecraft.world.item.alchemy.PotionContents.createItemStack(Items.POTION,
+                net.minecraft.world.item.alchemy.Potions.WATER);
+        com.tranquoc.soulfellow.survival.Thirst.onConsumed(player, water);
+        helper.assertTrue(thirst.level() == 16, "Water bottle +6, got " + thirst.level());
+        com.tranquoc.soulfellow.survival.Thirst.onConsumed(player, new ItemStack(com.tranquoc.soulfellow.registry.ModItems.DIRTY_WATER));
+        helper.assertTrue(thirst.level() == 20, "Dirty water +4 (capped), got " + thirst.level());
+        helper.assertTrue(com.tranquoc.soulfellow.survival.Thirst.hydration(new ItemStack(Items.MUSHROOM_STEW)) == 4
+                && com.tranquoc.soulfellow.survival.Thirst.hydration(new ItemStack(Items.MELON_SLICE)) == 2
+                && com.tranquoc.soulfellow.survival.Thirst.hydration(new ItemStack(Items.BREAD)) == 0, "Food hydration from tags");
+        thirst.setLevel(10);
+        player.getFoodData().setFoodLevel(20);
+        helper.assertTrue(new ItemStack(Items.MELON_SLICE).get(net.minecraft.core.component.DataComponents.CONSUMABLE)
+                .canConsume(player, new ItemStack(Items.MELON_SLICE)), "Full but thirsty: can still eat a Melon Slice");
+        thirst.setLevel(20);
+        helper.assertTrue(!new ItemStack(Items.MELON_SLICE).get(net.minecraft.core.component.DataComponents.CONSUMABLE)
+                .canConsume(player, new ItemStack(Items.MELON_SLICE)), "Full and not thirsty: cannot eat");
+        helper.assertTrue(com.tranquoc.soulfellow.survival.Thirst.dirtyBottle().is(com.tranquoc.soulfellow.registry.ModItems.DIRTY_WATER),
+                "River water fills a Dirty Water Bottle");
+        helper.succeed();
+    }
+
     // Mùa: Đông lạnh đi (vùng ôn đới có tuyết), Hạ ấm lên; sang Xuân tuyết, băng do mùa Đông tan; mưa nắng nhân theo mùa;
     // màu lá Thu ngả cam.
     @GameTest

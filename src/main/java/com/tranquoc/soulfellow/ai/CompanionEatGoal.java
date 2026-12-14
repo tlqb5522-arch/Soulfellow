@@ -186,6 +186,15 @@ public class CompanionEatGoal extends Goal {
             }
         }
 
+        // Khát: uống Chai nước / ăn món có nước trong túi (lúc yên ổn, không có địch quanh).
+        LivingEntity busyWith = companion.getTarget();
+        if ((busyWith == null || !busyWith.isAlive()) && (companion.isSheltered() || nearestThreat(SAFE_DIST) > SAFE_DIST)) {
+            int drink = com.tranquoc.soulfellow.survival.CompanionSurvival.drinkSlot(companion, false);
+            if (drink >= 0) {
+                return drink;
+            }
+        }
+
         if (foodLevel >= FoodConstants.MAX_FOOD) {
             return -1;
         }
