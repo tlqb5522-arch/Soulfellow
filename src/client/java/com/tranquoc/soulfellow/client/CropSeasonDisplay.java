@@ -1,5 +1,6 @@
 package com.tranquoc.soulfellow.client;
 
+import com.tranquoc.soulfellow.client.mc.McGui;
 import com.tranquoc.soulfellow.Soulfellow;
 import com.tranquoc.soulfellow.season.CropSeasonRegistry;
 import com.tranquoc.soulfellow.season.Season;
@@ -10,7 +11,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
-import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 
 /**
  * Displays agricultural season information for the crop currently under the crosshair.
@@ -20,10 +20,10 @@ public final class CropSeasonDisplay {
     private CropSeasonDisplay() {}
 
     public static void register() {
-        HudElementRegistry.addLast(Soulfellow.id("crop_season_hud"), CropSeasonDisplay::render);
+        McGui.addHud(Soulfellow.id("crop_season_hud"), CropSeasonDisplay::render);
     }
 
-    private static void render(GuiGraphicsExtractor graphics, net.minecraft.client.DeltaTracker deltaTracker) {
+    private static void render(GuiGraphicsExtractor graphics) {
         Minecraft client = Minecraft.getInstance();
         if (client.player == null || client.level == null || client.gui.hud.isHidden()
                 || !(client.hitResult instanceof BlockHitResult hit)

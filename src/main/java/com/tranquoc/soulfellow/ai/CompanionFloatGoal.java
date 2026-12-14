@@ -1,5 +1,6 @@
 package com.tranquoc.soulfellow.ai;
 
+import com.tranquoc.soulfellow.mc.McEntity;
 import com.tranquoc.soulfellow.entity.SoulfellowEntity;
 import java.util.EnumSet;
 import net.minecraft.tags.FluidTags;
@@ -18,7 +19,7 @@ public class CompanionFloatGoal extends net.minecraft.world.entity.ai.goal.Goal 
         if (companion.isDiving() || companion.isDescending()) { // Beta 1: đang theo thác nước xuống vực thì để chìm
             return false;
         }
-        return companion.isInFluidDeeperThan(companion.getFluidJumpThreshold(), FluidTags.ENTITY_FLOATABLE) || companion.isInLava();
+        return McEntity.inFloatableFluidDeeperThan(companion, companion.getFluidJumpThreshold()) || companion.isInLava();
     }
 
     @Override

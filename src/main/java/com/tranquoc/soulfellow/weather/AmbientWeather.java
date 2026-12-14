@@ -170,7 +170,7 @@ public final class AmbientWeather {
             drizzleRain = false; // nổi giông thì thôi mưa phùn
         }
         if (raining && drizzleRain) {
-            level.setRainLevel(Mth.clamp(cfg().drizzleLevel, 0.21F, 1.0F)); // mưa lất phất (client nhận mức mưa này)
+            level.setRainLevel(Math.clamp(cfg().drizzleLevel, 0.21F, 1.0F)); // mưa lất phất (client nhận mức mưa này)
         }
 
         int time = timeOfDay(level);

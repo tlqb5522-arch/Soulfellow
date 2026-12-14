@@ -1,5 +1,6 @@
 package com.tranquoc.soulfellow.menu;
 
+import com.tranquoc.soulfellow.mc.McSlot;
 import com.tranquoc.soulfellow.registry.ModMenus;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
@@ -57,25 +58,25 @@ public class FletchingMenu extends AbstractContainerMenu {
     public FletchingMenu(final int containerId, final Inventory inventory, final ContainerLevelAccess access) {
         super(ModMenus.FLETCHING, containerId);
         this.access = access;
-        this.addSlot(new Slot(this.inputs, HEAD_SLOT, 30, 35) {
+        this.addSlot(new McSlot(this.inputs, HEAD_SLOT, 30, 35, McSlot.Kind.INPUT) {
             @Override
             public boolean mayPlace(final ItemStack stack) {
                 return isHead(stack);
             }
         });
-        this.addSlot(new Slot(this.inputs, SHAFT_SLOT, 48, 35) {
+        this.addSlot(new McSlot(this.inputs, SHAFT_SLOT, 48, 35, McSlot.Kind.INPUT) {
             @Override
             public boolean mayPlace(final ItemStack stack) {
                 return isShaft(stack);
             }
         });
-        this.addSlot(new Slot(this.inputs, TAIL_SLOT, 66, 35) {
+        this.addSlot(new McSlot(this.inputs, TAIL_SLOT, 66, 35, McSlot.Kind.INPUT) {
             @Override
             public boolean mayPlace(final ItemStack stack) {
                 return isTail(stack);
             }
         });
-        this.addSlot(new Slot(this.result, 0, 124, 35) {
+        this.addSlot(new McSlot(this.result, 0, 124, 35, McSlot.Kind.RESULT) {
             @Override
             public boolean mayPlace(final ItemStack stack) {
                 return false;

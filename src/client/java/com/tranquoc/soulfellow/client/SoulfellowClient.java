@@ -1,5 +1,6 @@
 package com.tranquoc.soulfellow.client;
 
+import com.tranquoc.soulfellow.client.mc.McClientRegistry;
 import com.tranquoc.soulfellow.client.render.CapeTextures;
 import com.tranquoc.soulfellow.client.render.SoulfellowModelLayers;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
@@ -17,8 +18,6 @@ import com.tranquoc.soulfellow.client.render.SoulBlocksClient;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.client.rendering.v1.ModelLayerRegistry;
-import net.minecraft.client.gui.screens.MenuScreens;
-import net.minecraft.client.renderer.entity.EntityRenderers;
 
 public class SoulfellowClient implements ClientModInitializer {
 	private static net.minecraft.client.multiplayer.ClientLevel seasonLevel;
@@ -40,9 +39,9 @@ public class SoulfellowClient implements ClientModInitializer {
 		// Áo choàng từ file: rời thế giới thì quên, lần sau vào đọc lại (đổi file áo không cần tắt game).
 		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> CapeTextures.clear());
 		ModelLayerRegistry.registerArmorModelLayers(SoulfellowModelLayers.ARMOR, SoulfellowModelLayers::createArmorLayers);
-		EntityRenderers.register(ModEntities.SOULFELLOW, SoulfellowRenderer::new);
-		MenuScreens.register(ModMenus.SOULFELLOW, SoulfellowScreen::new);
-		MenuScreens.register(ModMenus.FLETCHING, FletchingScreen::new);
+		McClientRegistry.entityRenderer(ModEntities.SOULFELLOW, SoulfellowRenderer::new);
+		McClientRegistry.menuScreen(ModMenus.SOULFELLOW, SoulfellowScreen::new);
+		McClientRegistry.menuScreen(ModMenus.FLETCHING, FletchingScreen::new);
 		CompanionHud.register();
 		ThirstHud.register(); // thanh nước, uống tay không
 		ExtremeWeatherClient.register(); // bão cát, bão tuyết, mưa đá, gió lốc

@@ -1,10 +1,9 @@
 package com.tranquoc.soulfellow.block;
 
+import net.minecraft.world.level.storage.ValueOutput;
 import com.tranquoc.soulfellow.registry.ModBlocks;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.HolderLookup;
-import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.storage.ValueInput;
@@ -56,10 +55,9 @@ public class SoulAltarBlockEntity extends SoulItemHolderBlockEntity {
     }
 
     @Override
-    public CompoundTag getUpdateTag(final HolderLookup.Provider registries) {
-        CompoundTag tag = super.getUpdateTag(registries);
-        tag.putInt("SoulTier", this.soulTier);
-        return tag;
+    protected void writeUpdateTag(final ValueOutput output) {
+        super.writeUpdateTag(output);
+        output.putInt("SoulTier", this.soulTier);
     }
 
     // Phá Bàn tế: 4 bệ xung quanh tắt sáng.

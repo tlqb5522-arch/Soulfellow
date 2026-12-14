@@ -1,24 +1,21 @@
 package com.tranquoc.soulfellow.block;
 
+import com.tranquoc.soulfellow.mc.McBlockEntity;
 import com.mojang.logging.LogUtils;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.HolderLookup;
-import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
-import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.Containers;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.storage.TagValueOutput;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
 import org.slf4j.Logger;
 
 // A4c1: khối giữ một món đồ và hiện nó lơ lửng (Bàn tế giữ Vòng liên kết, Bệ hiến tế giữ đồ hiến tế).
 // Đồng bộ xuống client như Lửa trại (getUpdateTag / getUpdatePacket), phá khối thì rơi đồ.
-public abstract class SoulItemHolderBlockEntity extends BlockEntity {
+public abstract class SoulItemHolderBlockEntity extends McBlockEntity {
     private static final Logger LOGGER = LogUtils.getLogger();
     private ItemStack item = ItemStack.EMPTY;
 
@@ -71,14 +68,11 @@ public abstract class SoulItemHolderBlockEntity extends BlockEntity {
         return ClientboundBlockEntityDataPacket.create(this);
     }
 
+    // Gửi món đồ đang giữ xuống client (McBlockEntity.getUpdateTag).
     @Override
-    public CompoundTag getUpdateTag(final HolderLookup.Provider registries) {
-        try (ProblemReporter.ScopedCollector reporter = new ProblemReporter.ScopedCollector(this.problemPath(), LOGGER)) {
-            TagValueOutput output = TagValueOutput.createWithContext(reporter, registries);
-            if (!this.item.isEmpty()) {
-                output.store("Item", ItemStack.CODEC, this.item);
-            }
-            return output.buildResult();
+    protected void writeUpdateTag(final ValueOutput output) {
+        if (!this.item.isEmpty()) {
+            output.store("Item", ItemStack.CODEC, this.item);
         }
     }
 

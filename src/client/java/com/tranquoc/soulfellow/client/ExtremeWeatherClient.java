@@ -1,5 +1,6 @@
 package com.tranquoc.soulfellow.client;
 
+import com.tranquoc.soulfellow.client.mc.McParticles;
 import com.tranquoc.soulfellow.network.ExtremeWeatherPayload;
 import com.tranquoc.soulfellow.weather.ExtremeWeather;
 import com.tranquoc.soulfellow.weather.ExtremeWeather.Kind;
@@ -224,7 +225,7 @@ public final class ExtremeWeatherClient {
             double z = player.getZ() + (random.nextDouble() * 2 - 1) * 10;
             double y = player.getEyeY() + 2 + random.nextDouble() * 8;
             if (level.canSeeSky(BlockPos.containing(x, y, z))) {
-                level.addParticle(ParticleTypes.ITEM_SNOWBALL, x, y, z, 0.0, -1.4, 0.0);
+                level.addParticle(McParticles.snowball(), x, y, z, 0.0, -1.4, 0.0);
             }
         }
         int impacts = Math.round(12 * strength);
@@ -239,7 +240,7 @@ public final class ExtremeWeatherClient {
                 level.addParticle(new BlockParticleOption(ParticleTypes.BLOCK, ice), x, top + 0.05, z,
                         (random.nextDouble() - 0.5) * 0.3, 0.35, (random.nextDouble() - 0.5) * 0.3);
             }
-            level.addParticle(ParticleTypes.ITEM_SNOWBALL, x, top + 0.1, z, (random.nextDouble() - 0.5) * 0.2, 0.2,
+            level.addParticle(McParticles.snowball(), x, top + 0.1, z, (random.nextDouble() - 0.5) * 0.2, 0.2,
                     (random.nextDouble() - 0.5) * 0.2);
         }
         if (strength > 0.2F && level.getGameTime() % 10 == 0) {
@@ -426,7 +427,7 @@ public final class ExtremeWeatherClient {
             return base;
         }
         // Theo độ sáng trời (đêm thì sương cũng tối), không để sương phát sáng.
-        float bright = Mth.clamp(Math.max(base.x(), Math.max(base.y(), base.z())) / 0.7F, 0.12F, 1.0F);
+        float bright = Math.clamp(Math.max(base.x(), Math.max(base.y(), base.z())) / 0.7F, 0.12F, 1.0F);
         float r = ((fogColor >> 16) & 0xFF) / 255.0F * bright;
         float g = ((fogColor >> 8) & 0xFF) / 255.0F * bright;
         float b = (fogColor & 0xFF) / 255.0F * bright;

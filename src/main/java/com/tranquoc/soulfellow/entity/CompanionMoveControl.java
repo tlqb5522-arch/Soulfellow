@@ -78,5 +78,5 @@ public class CompanionMoveControl extends MoveControl<SoulfellowEntity> {
                 newSpeed * xd * SWIM_HORIZONTAL, newSpeed * yd * SWIM_VERTICAL, newSpeed * zd * SWIM_HORIZONTAL));
         // Không để tốc độ lên/xuống dồn tích (tới mặt nước sẽ vọt lên trời).
         Vec3 v = companion.getDeltaMovement();
-        companion.setDeltaMovement(v.x, Mth.clamp(v.y, -0.15, 0.08), v.z);    }
+        companion.setDeltaMovement(v.x, Math.clamp(v.y, -0.15, 0.08), v.z);    }
 }

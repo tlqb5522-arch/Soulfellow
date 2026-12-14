@@ -1,5 +1,6 @@
 package com.tranquoc.soulfellow.weather;
 
+import com.tranquoc.soulfellow.mc.McSounds;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import com.tranquoc.soulfellow.Soulfellow;
@@ -30,7 +31,6 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.BiomeTags;
 import net.minecraft.tags.FluidTags;
@@ -595,7 +595,7 @@ public class ExtremeWeather extends SavedData {
         if (level.getRandom().nextFloat() >= cfg().hailChance) {
             return;
         }
-        level.playSound(null, entity.blockPosition(), SoundEvents.SNOW_HIT, SoundSource.WEATHER, 0.8F, 1.6F);
+        McSounds.snowHit(level, entity.blockPosition(), SoundSource.WEATHER, 0.8F, 1.6F);
         if (!entity.getItemBySlot(EquipmentSlot.HEAD).isEmpty() || level.getDifficulty() == Difficulty.PEACEFUL) {
             return; // đội mũ giáp: đá chỉ lộp độp
         }
@@ -737,7 +737,7 @@ public class ExtremeWeather extends SavedData {
                     return false;
                 }
                 level.setBlock(pos, state.setValue(ages, lower), 3);
-                level.playSound(null, pos, SoundEvents.CROP_BREAK, SoundSource.BLOCKS, 0.6F, 0.8F);
+                McSounds.play(level, pos, state, McSounds.Kind.BREAK, SoundSource.BLOCKS, 0.6F, 0.8F); // tiếng gãy của chính cây đó
                 return true;
             }
         }

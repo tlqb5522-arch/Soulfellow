@@ -1,5 +1,6 @@
 package com.tranquoc.soulfellow.client.render;
 
+import com.tranquoc.soulfellow.client.mc.McTextures;
 import com.mojang.blaze3d.platform.NativeImage;
 import com.tranquoc.soulfellow.Soulfellow;
 import java.io.InputStream;
@@ -12,7 +13,6 @@ import java.util.UUID;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.PlayerInfo;
-import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.core.ClientAsset;
 import net.minecraft.resources.Identifier;
 
@@ -67,7 +67,7 @@ public final class CapeTextures {
         try (InputStream in = Files.newInputStream(file)) {
             NativeImage image = NativeImage.read(in);
             Identifier id = Soulfellow.id("dynamic/cape/" + name);
-            Minecraft.getInstance().getTextureManager().register(id, new DynamicTexture(() -> "Soulfellow cape " + name, image));
+            McTextures.registerImage(id, "Soulfellow cape " + name, image); // nhận luôn ảnh, không tự đóng
             return Optional.of(id);
         } catch (Exception e) {
             Soulfellow.LOGGER.warn("Could not load cape {}: {}", file, e.getMessage());
@@ -78,5 +78,6 @@ public final class CapeTextures {
     // Gọi khi người chơi muốn nạp lại áo (vd. đổi file rồi vào lại thế giới).
     public static void clear() {
         FILES.clear();
+        McTextures.releaseAll();
     }
 }

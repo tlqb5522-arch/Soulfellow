@@ -1,5 +1,6 @@
 package com.tranquoc.soulfellow.client.screen;
 
+import com.tranquoc.soulfellow.client.mc.McScreen;
 import com.tranquoc.soulfellow.entity.DefaultSkin;
 import com.tranquoc.soulfellow.entity.Gender;
 import com.tranquoc.soulfellow.entity.PronounPair;
@@ -12,13 +13,12 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.EntitySpawnReason;
 
 // Màn hình Gọi Companion lần đầu. Mọi lựa chọn được server kiểm tra lại khi nhận.
-public class SummonScreen extends Screen {
+public class SummonScreen extends McScreen {
 
     private static final int PANEL_W = 300;
     private static final int PANEL_H = 200;
@@ -165,7 +165,7 @@ public class SummonScreen extends Screen {
     }
 
     @Override
-    public void extractRenderState(final GuiGraphicsExtractor graphics, final int mouseX, final int mouseY, final float a) {
+    protected void extractScreen(final GuiGraphicsExtractor graphics) {
         int left = (this.width - PANEL_W) / 2;
         int top = (this.height - PANEL_H) / 2;
         int cx = left + 120;
@@ -180,12 +180,11 @@ public class SummonScreen extends Screen {
         graphics.text(this.font, Component.translatable("soulfellow.summon.appearance", skin.displayName()), cx, top + 124, GRAY, false);
 
         // Nút, ô nhập
-        super.extractRenderState(graphics, mouseX, mouseY, a);
+        extractDefault(graphics);
 
         // Xem trước 3D, xoay theo chuột như trong túi đồ
         if (preview != null) {
-            InventoryScreen.extractEntityInInventoryFollowsMouse(graphics,
-                    left + 10, top + 25, left + 110, top + 190, 60, 0.0625F, mouseX, mouseY, preview);
+            extractEntityFollowingMouse(graphics, left + 10, top + 25, left + 110, top + 190, 60, 0.0625F, preview);
         }
     }
 

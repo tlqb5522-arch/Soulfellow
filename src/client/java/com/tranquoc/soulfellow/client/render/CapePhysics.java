@@ -78,12 +78,12 @@ public final class CapePhysics {
     private void step(float dt, float time, float forward, float right, float vy, float turn, SoulfellowRenderState state) {
         float speed = Mth.sqrt(forward * forward + right * right);
         // Gió đung đưa nhẹ lúc đứng; chạy thì vạt áo phấp phới nhanh hơn.
-        float flutter = 1.2F + Mth.clamp(speed * 30.0F, 0.0F, 5.0F);
-        float lift = Mth.clamp(Math.max(0.0F, forward) * 260.0F, 0.0F, 70.0F); // chạy về trước: áo bay ra sau
-        float fall = Mth.clamp(-vy * 60.0F, -8.0F, 35.0F);                     // rơi: áo bay lên; nhảy lên: áo rủ sát
+        float flutter = 1.2F + Math.clamp(speed * 30.0F, 0.0F, 5.0F);
+        float lift = Math.clamp(Math.max(0.0F, forward) * 260.0F, 0.0F, 70.0F); // chạy về trước: áo bay ra sau
+        float fall = Math.clamp(-vy * 60.0F, -8.0F, 35.0F);                     // rơi: áo bay lên; nhảy lên: áo rủ sát
         float walk = Mth.sin(state.walkAnimationPos * 0.6662F) * 6.0F * state.walkAnimationSpeed;
         // Quay người sang phải thì vạt áo văng sang phải (trễ theo hướng cũ); đi ngang thì áo bay ngược hướng đi.
-        float sideTarget = Mth.clamp(right * 120.0F - turn * 0.5F, -25.0F, 25.0F);
+        float sideTarget = Math.clamp(right * 120.0F - turn * 0.5F, -25.0F, 25.0F);
 
         // Quỳ / gục: thân đổ về trước, áo rủ theo trọng lực (bù độ nghiêng của thân), nhưng không xuyên vào lưng.
         float leanDeg = state.kneel * 0.45F * Mth.RAD_TO_DEG;

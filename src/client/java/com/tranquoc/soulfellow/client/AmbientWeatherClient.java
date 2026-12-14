@@ -400,9 +400,9 @@ public final class AmbientWeatherClient {
                 continue;
             }
             Vec3 hear = toward(player, at, 24.0);
-            float volume = (float) Mth.clamp(1.3 - dist / 260.0, 0.25, 1.3);
+            float volume = (float) Math.clamp(1.3 - dist / 260.0, 0.25, 1.3);
             level.playLocalSound(hear.x, hear.y, hear.z, ModSounds.METEOR_IMPACT, SoundSource.WEATHER, volume, 0.95F, false);
-            float strength = (float) Mth.clamp(1.0 - dist / 160.0, 0.0, 1.0);
+            float strength = (float) Math.clamp(1.0 - dist / 160.0, 0.0, 1.0);
             if (strength > 0) {
                 shakeTicks = Math.max(shakeTicks, 12 + Math.round(30 * strength));
                 shakePower = Math.max(shakePower, 0.6F + 3.0F * strength);
@@ -425,7 +425,7 @@ public final class AmbientWeatherClient {
         shakeYaw = (random.nextFloat() * 2 - 1) * power;
         shakePitch = (random.nextFloat() * 2 - 1) * power * 0.7F;
         player.setYRot(player.getYRot() + shakeYaw);
-        player.setXRot(Mth.clamp(player.getXRot() + shakePitch, -90.0F, 90.0F));
+        player.setXRot(Math.clamp(player.getXRot() + shakePitch, -90.0F, 90.0F));
     }
 
     private static void streaks(ClientLevel level, RandomSource random) {
@@ -461,7 +461,7 @@ public final class AmbientWeatherClient {
         if (fog < 0.01F) {
             return base;
         }
-        float bright = Mth.clamp(Math.max(base.x(), Math.max(base.y(), base.z())) / 0.7F, 0.12F, 1.0F);
+        float bright = Math.clamp(Math.max(base.x(), Math.max(base.y(), base.z())) / 0.7F, 0.12F, 1.0F);
         float r = ((fogColor >> 16) & 0xFF) / 255.0F * bright;
         float g = ((fogColor >> 8) & 0xFF) / 255.0F * bright;
         float b = (fogColor & 0xFF) / 255.0F * bright;

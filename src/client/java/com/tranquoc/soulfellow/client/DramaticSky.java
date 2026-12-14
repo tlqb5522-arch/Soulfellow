@@ -1,5 +1,6 @@
 package com.tranquoc.soulfellow.client;
 
+import com.tranquoc.soulfellow.client.mc.McSky;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.ByteBufferBuilder;
@@ -10,14 +11,10 @@ import com.mojang.renderpearl.api.buffers.GpuBuffer;
 import com.mojang.renderpearl.api.buffers.GpuBufferSlice;
 import com.mojang.renderpearl.api.commands.RenderPass;
 import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
-import com.mojang.renderpearl.api.textures.AddressMode;
-import com.mojang.renderpearl.api.textures.FilterMode;
 import com.mojang.renderpearl.api.textures.GpuSampler;
 import com.tranquoc.soulfellow.Soulfellow;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.renderer.state.level.SkyRenderState;
-import net.minecraft.client.renderer.texture.AbstractTexture;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.Level;
@@ -64,7 +61,6 @@ public final class DramaticSky {
     private static @Nullable GpuBuffer glowQuad;
     private static @Nullable GpuSampler sampler;
     private static boolean failed;
-    private static final java.util.Map<Identifier, AbstractTexture> textures = new java.util.HashMap<>();
 
     // Trạng thái khung hình này (prepare).
     private static boolean active;
@@ -91,7 +87,7 @@ public final class DramaticSky {
         // Nạp ảnh và xin bộ đệm chỉ số đủ lớn ở đây, TRƯỚC lượt vẽ trời: trong lượt vẽ không được tải gì lên GPU
         // ("Close the existing render pass before performing additional commands").
         for (Identifier id : new Identifier[]{DAY, CLOUDY, SUNSET, NIGHT, STORM, MOON, SUN_GLOW, SUN}) {
-            textures.put(id, mc.getTextureManager().getTexture(id)); // lấy lại mỗi khung (F3+T nạp lại ảnh)
+            McSky.loadTexture(id); // lấy lại mỗi khung (F3+T nạp lại ảnh)
         }
         RenderSystem.AutoStorageIndexBuffer quads = RenderSystem.getSequentialBuffer(PrimitiveTopology.QUADS);
         quads.getBuffer(Math.max(fullIndices, topIndices));
@@ -104,7 +100,7 @@ public final class DramaticSky {
         target = Math.max(target, mc.level.getRainLevel(partial)); // sắp mưa / đang mưa: mây kéo đến
         cloudiness = cloudiness < 0.0F ? target : cloudiness + (target - cloudiness) * 0.01F;
         // Sương dày (bão cát, bão tuyết, sương mù sáng sớm...): trời của mod nhạt đi theo, khỏi lộ mây sau màn sương.
-        fogDim = 1.0F - Mth.clamp(Math.max(ExtremeWeatherClient.fogAmount(), AmbientWeatherClient.fogAmount()), 0.0F, 1.0F);
+        fogDim = 1.0F - Math.clamp(Math.max(ExtremeWeatherClient.fogAmount(), AmbientWeatherClient.fogAmount()), 0.0F, 1.0F);
         active = true;
     }
 
@@ -147,7 +143,7 @@ public final class DramaticSky {
         Matrix4f view = RenderSystem.getModelViewMatrixCopy();
 
         // Đêm: xoay cùng sao vanilla (Y -90, X theo starAngle).
-        float nightAlpha = night * (1.0F - rain) * Mth.clamp(starBrightness * 2.0F, 0.0F, 1.0F) * fogDim;
+        float nightAlpha = night * (1.0F - rain) * Math.clamp(starBrightness * 2.0F, 0.0F, 1.0F) * fogDim;
         if (nightAlpha > 0.01F) {
             Matrix4f m = new Matrix4f(view).rotateY(-Mth.HALF_PI).rotateX(starAngle);
             draw(pass, NIGHT, fullSphere, fullIndices, m, 1.0F, 1.0F, 1.0F, nightAlpha);
@@ -222,17 +218,16 @@ public final class DramaticSky {
         if (buffer == null) {
             return;
         }
-        AbstractTexture tex = textures.get(texture);
-        if (tex == null) {
-            return;
-        }
         GpuBufferSlice transforms = RenderSystem.getDynamicUniforms().writeTransform(matrix, new Vector4f(r, g, b, a));
         RenderSystem.AutoStorageIndexBuffer quads = RenderSystem.getSequentialBuffer(PrimitiveTopology.QUADS);
         pass.pushDebugGroup(() -> "Soulfellow dramatic sky");
-        pass.setPipeline(RenderSystem.getCompiledPipeline(RenderPipelines.END_SKY));
+        McSky.usePipeline(pass, McSky.Element.END_SKY);
         RenderSystem.bindDefaultUniforms(pass);
         pass.setUniform("DynamicTransforms", transforms);
-        pass.setUniform("Sampler0", tex.getTextureView(), sampler);
+        if (!McSky.bindTexture(pass, "Sampler0", texture, sampler)) {
+            pass.popDebugGroup();
+            return;
+        }
         pass.setVertexBuffer(0, buffer.slice());
         pass.setIndexBuffer(quads.getBuffer(indices), quads.type());
         pass.drawIndexed(indices, 1, 0, 0, 0);
@@ -240,17 +235,16 @@ public final class DramaticSky {
     }
 
     private static void drawQuad(RenderPass pass, Identifier texture, GpuBuffer buffer, int baseVertex, Matrix4f matrix, float alpha) {
-        AbstractTexture tex = textures.get(texture);
-        if (tex == null) {
-            return;
-        }
         GpuBufferSlice transforms = RenderSystem.getDynamicUniforms().writeTransform(matrix, new Vector4f(1.0F, 1.0F, 1.0F, alpha));
         RenderSystem.AutoStorageIndexBuffer quads = RenderSystem.getSequentialBuffer(PrimitiveTopology.QUADS);
         pass.pushDebugGroup(() -> "Soulfellow sky body");
-        pass.setPipeline(RenderSystem.getCompiledPipeline(RenderPipelines.END_SKY));
+        McSky.usePipeline(pass, McSky.Element.END_SKY);
         RenderSystem.bindDefaultUniforms(pass);
         pass.setUniform("DynamicTransforms", transforms);
-        pass.setUniform("Sampler0", tex.getTextureView(), sampler);
+        if (!McSky.bindTexture(pass, "Sampler0", texture, sampler)) {
+            pass.popDebugGroup();
+            return;
+        }
         pass.setVertexBuffer(0, buffer.slice());
         pass.setIndexBuffer(quads.getBuffer(6), quads.type());
         pass.drawIndexed(6, 1, 0, baseVertex, 0);
@@ -278,8 +272,7 @@ public final class DramaticSky {
 
     private static boolean build() {
         try {
-            sampler = RenderSystem.getSamplerCache().getSampler(AddressMode.REPEAT, AddressMode.REPEAT,
-                    FilterMode.LINEAR, FilterMode.LINEAR, false);
+            sampler = McSky.linearRepeatSampler();
             topSphere = sphere("Soulfellow sky (top)", 90.0F, TOP_LOW_DEG, n -> topIndices = n);
             fullSphere = sphere("Soulfellow sky (full)", 90.0F, -90.0F, n -> fullIndices = n);
             moonQuads = moonPhases();
@@ -375,7 +368,7 @@ public final class DramaticSky {
     }
 
     private static float smooth(float a, float b, float x) {
-        float t = Mth.clamp((x - a) / (b - a), 0.0F, 1.0F);
+        float t = Math.clamp((x - a) / (b - a), 0.0F, 1.0F);
         return t * t * (3.0F - 2.0F * t);
     }
 }

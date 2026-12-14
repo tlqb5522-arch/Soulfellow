@@ -998,8 +998,7 @@ public final class CompanionProgression {
                 .setValue(AbstractFurnaceBlock.FACING, companion.getDirection().getOpposite());
         level.setBlock(spot, state, 3);
         level.gameEvent(GameEvent.BLOCK_PLACE, spot, GameEvent.Context.of(companion, state));
-        level.playSound(null, spot, state.getSoundType().getPlaceSound(), SoundSource.BLOCKS,
-                (state.getSoundType().getVolume() + 1.0F) / 2.0F, state.getSoundType().getPitch() * 0.8F);
+        com.tranquoc.soulfellow.mc.McSounds.playPlace(level, spot, state);
         companion.swing(InteractionHand.MAIN_HAND, SwingAnimation.DEFAULT, false);
         companion.setWorkFurnace(spot);
         AbstractFurnaceBlockEntity furnace = placedFurnace(companion);

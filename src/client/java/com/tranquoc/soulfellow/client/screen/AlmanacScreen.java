@@ -1,5 +1,6 @@
 package com.tranquoc.soulfellow.client.screen;
 
+import com.tranquoc.soulfellow.client.mc.McScreen;
 import com.tranquoc.soulfellow.season.CropSeasonRegistry;
 import com.tranquoc.soulfellow.season.Season;
 import com.tranquoc.soulfellow.season.SeasonManager;
@@ -19,7 +20,7 @@ import net.minecraft.world.level.block.Block;
 
 // Màn hình Lịch Mùa Vụ: mùa hiện tại, thanh năm 96 ngày, mùa sau, và bảng cây trồng 4 mùa.
 // Đọc lịch ở client (đồng hồ Overworld), nên mở ra là thấy ngay, không chờ server.
-public class AlmanacScreen extends Screen {
+public class AlmanacScreen extends McScreen {
 
     private static final int PANEL_W = 300;
     private static final int ROW_H = 12;
@@ -93,7 +94,7 @@ public class AlmanacScreen extends Screen {
     }
 
     @Override
-    public void extractRenderState(final GuiGraphicsExtractor graphics, final int mouseX, final int mouseY, final float a) {
+    protected void extractScreen(final GuiGraphicsExtractor graphics) {
         if (this.minecraft == null || this.minecraft.level == null) {
             return;
         }
@@ -184,7 +185,7 @@ public class AlmanacScreen extends Screen {
         graphics.centeredText(this.font, Component.translatable("soulfellow.almanac.legend").getVisualOrderText(), cx, legendY, GRAY);
         graphics.centeredText(this.font, Component.translatable("soulfellow.almanac.legend_roof").getVisualOrderText(), cx, legendY + 11, GRAY);
 
-        super.extractRenderState(graphics, mouseX, mouseY, a);
+        extractDefault(graphics);
     }
 
     // Đóng bằng phím Túi đồ (E) như màn hình rương, không chỉ Esc.
