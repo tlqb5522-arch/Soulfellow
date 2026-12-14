@@ -5,9 +5,6 @@ import com.tranquoc.soulfellow.entity.CompanionCrafting;
 import com.tranquoc.soulfellow.entity.CompanionProfession;
 import com.tranquoc.soulfellow.entity.CompanionProgression;
 import com.tranquoc.soulfellow.entity.SoulfellowEntity;
-import com.tranquoc.soulfellow.season.CropSeasonRegistry;
-import com.tranquoc.soulfellow.season.SeasonManager;
-import com.tranquoc.soulfellow.season.Season;
 import com.tranquoc.soulfellow.Soulfellow;
 import net.minecraft.core.registries.BuiltInRegistries;
 import java.util.EnumSet;
@@ -593,9 +590,9 @@ public class CompanionJobGoal extends Goal {
                 return;
             }
             // Cây non bị nhổ rơi lại hạt / củ như người chơi phá; trồng cây đúng mùa vào chỗ đó.
-            Soulfellow.LOGGER.info("[Farm] Uprooted out-of-season crop: companion={}, crop={}, pos={}, season={}, day={}",
+            Soulfellow.LOGGER.info("[Farm] Uprooted out-of-season crop: companion={}, crop={}, pos={}, season={}",
                     companion.getName().getString(), BuiltInRegistries.BLOCK.getKey(state.getBlock()), pos.toShortString(),
-                    SeasonManager.currentSeason(level), SeasonManager.dayOfSeason(level));
+                    com.tranquoc.soulfellow.api.SoulfellowAddons.cropSeasons().describe(level));
             BlockBreaking.breakBlock(companion, level, pos, state);
             state = level.getBlockState(pos);
         } else if (state.getBlock() instanceof CropBlock crop && crop.isMaxAge(state)) {
@@ -624,21 +621,15 @@ public class CompanionJobGoal extends Goal {
         List<Block> candidates = new java.util.ArrayList<>();
         for (Block crop : order) {
             if (!candidates.contains(crop) && seedFor(crop) != null
-                    && CropSeasonRegistry.canPlant(level, crop, pos)
+                    && com.tranquoc.soulfellow.api.SoulfellowAddons.cropSeasons().canPlant(level, crop, pos)
                     && crop.defaultBlockState().canSurvive(level, pos)) {
                 candidates.add(crop);
             }
         }
         candidates.sort((a, b) -> Integer.compare(
-                CropSeasonRegistry.plantingPriority(level, a), CropSeasonRegistry.plantingPriority(level, b)));
-        // Mấy ngày cuối mùa: chuẩn bị cho mùa sau, chỉ gieo cây còn đúng mùa sang mùa sau (nếu có hạt).
-        Season season = SeasonManager.currentSeason(level);
-        if (CropSeasonRegistry.seasonEnding(SeasonManager.dayOfSeason(level))) {
-            List<Block> lasting = candidates.stream().filter(crop -> CropSeasonRegistry.lastsIntoNext(crop, season)).toList();
-            if (!lasting.isEmpty()) {
-                candidates = new java.util.ArrayList<>(lasting);
-            }
-        }
+                com.tranquoc.soulfellow.api.SoulfellowAddons.cropSeasons().plantingPriority(level, a), com.tranquoc.soulfellow.api.SoulfellowAddons.cropSeasons().plantingPriority(level, b)));
+        // Mấy ngày cuối mùa (có mod mùa vụ): chuẩn bị cho mùa sau, chỉ gieo cây còn đúng mùa sang mùa sau (nếu có hạt).
+        candidates = new java.util.ArrayList<>(com.tranquoc.soulfellow.api.SoulfellowAddons.cropSeasons().forSeasonEnd(level, candidates));
         for (Block crop : candidates) {
             Item seed = seedFor(crop);
             if (seed != null && CompanionCrafting.take(companion.getBag(), s -> s.is(seed), 1)) {
@@ -654,11 +645,10 @@ public class CompanionJobGoal extends Goal {
         }
     }
 
-    // Cây trái mùa nên nhổ để trồng lại (xem CropSeasonRegistry.shouldUproot). Chỉ cây có tuổi (age) như CropBlock.
+    // Cây trái mùa nên nhổ để trồng lại (mod mùa vụ quyết định, xem CropSeasons.shouldUproot). Chỉ cây có tuổi (age) như CropBlock.
     static boolean shouldUproot(ServerLevel level, BlockPos pos, BlockState state) {
         // Chỉ cây trên Đất canh tác (nhổ xong trồng lại được); Lúa dưới nước của Farmer's Delight thì để yên.
-        if (!(state.getBlock() instanceof CropBlock) || !CropSeasonRegistry.isKnown(state)
-                || !isFarmland(level.getBlockState(pos.below()))) {
+        if (!(state.getBlock() instanceof CropBlock) || !isFarmland(level.getBlockState(pos.below()))) {
             return false;
         }
         int age = -1;
@@ -675,8 +665,7 @@ public class CompanionJobGoal extends Goal {
         if (age < 0) {
             return false;
         }
-        return CropSeasonRegistry.shouldUproot(state, SeasonManager.currentSeason(level), SeasonManager.dayOfSeason(level),
-                level.canSeeSky(pos.above()), age, maxAge);
+        return com.tranquoc.soulfellow.api.SoulfellowAddons.cropSeasons().shouldUproot(level, pos, state, age, maxAge);
     }
 
     // Hạt của cây trồng là vật phẩm đặt ra khối cây đó (Hạt lúa mì → Lúa mì, Cà rốt, Hạt bắp cải → Bắp cải...).
@@ -697,7 +686,7 @@ public class CompanionJobGoal extends Goal {
             if (bag.getItem(i).getItem() instanceof net.minecraft.world.item.BlockItem blockItem
                     && (blockItem.getBlock() instanceof CropBlock
                     || net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(blockItem.getBlock()).getPath().startsWith("budding_"))
-                    && CropSeasonRegistry.canPlant(level, blockItem.getBlock(), companion.blockPosition())) {
+                    && com.tranquoc.soulfellow.api.SoulfellowAddons.cropSeasons().canPlant(level, blockItem.getBlock(), companion.blockPosition())) {
                 return blockItem.getBlock();
             }
         }

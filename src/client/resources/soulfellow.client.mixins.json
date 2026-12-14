@@ -3,11 +3,7 @@
 	"package": "com.tranquoc.soulfellow.client.mixin",
 	"compatibilityLevel": "JAVA_25",
 	"client": [
-		"ExampleClientMixin",
-		"BlockColorsSeasonMixin",
-		"AtmosphericFogMixin",
-		"SkyRendererMixin",
-		"CloudRendererMixin"
+		"ExampleClientMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1

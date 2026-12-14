@@ -2348,7 +2348,7 @@ public class SoulfellowGameTest {
     @GameTest
     public void companionConversationQueriesAreRecognized(GameTestHelper helper) {
         helper.assertTrue(com.tranquoc.soulfellow.command.ChatCommands.parse(com.tranquoc.soulfellow.command.ChatCommands.normalize("thời tiết thế nào")) == com.tranquoc.soulfellow.command.ChatCommands.Intent.WEATHER_QUERY, "Weather question");
-        helper.assertTrue(com.tranquoc.soulfellow.command.ChatCommands.parse(com.tranquoc.soulfellow.command.ChatCommands.normalize("mùa này trồng cây gì")) == com.tranquoc.soulfellow.command.ChatCommands.Intent.CROP_QUERY, "Seasonal crop question");
+        helper.assertTrue(com.tranquoc.soulfellow.command.ChatCommands.parse(com.tranquoc.soulfellow.command.ChatCommands.normalize("mùa này trồng cây gì")) == com.tranquoc.soulfellow.command.ChatCommands.Intent.ADDON_TOPIC, "Seasonal crop question (Soulfellow Extras)");
         helper.assertTrue(com.tranquoc.soulfellow.command.ChatCommands.parse(com.tranquoc.soulfellow.command.ChatCommands.normalize("đang làm gì")) == com.tranquoc.soulfellow.command.ChatCommands.Intent.WORK_QUERY, "Work status question");
         helper.assertTrue(com.tranquoc.soulfellow.command.ChatCommands.parse(com.tranquoc.soulfellow.command.ChatCommands.normalize("tình trạng của bạn")) == com.tranquoc.soulfellow.command.ChatCommands.Intent.STATUS_QUERY, "Companion status question");
         helper.succeed();
@@ -2535,12 +2535,7 @@ public class SoulfellowGameTest {
         helper.assertTrue(com.tranquoc.soulfellow.command.ChatCommands.parse(com.tranquoc.soulfellow.command.ChatCommands.normalize("làm ruộng ở đây"))
                 == com.tranquoc.soulfellow.command.ChatCommands.Intent.TILL, "Field here is not Stay");
         for (String lang : new String[]{"vi_vn", "en_us"}) {
-            com.google.gson.JsonObject json;
-            try (var in = Soulfellow.class.getResourceAsStream("/assets/soulfellow/lang/" + lang + ".json")) {
-                json = com.google.gson.JsonParser.parseReader(new java.io.InputStreamReader(in, java.nio.charset.StandardCharsets.UTF_8)).getAsJsonObject();
-            } catch (Exception e) {
-                throw new IllegalStateException("Cannot read " + lang, e);
-            }
+            com.google.gson.JsonObject json = readLang(lang);
             for (String key : com.tranquoc.soulfellow.item.Handbook.langKeys()) {
                 helper.assertTrue(json.has(key), lang + " missing " + key);
             }
@@ -2993,12 +2988,7 @@ public class SoulfellowGameTest {
         helper.assertTrue(com.tranquoc.soulfellow.talk.Voice.chattiness(TraitView.of(Trait.TALKATIVE)) < 1.0F
                 && com.tranquoc.soulfellow.talk.Voice.chattiness(TraitView.of(Trait.QUIET)) > 1.0F, "Nói nhiều / Ít nói đổi nhịp");
         for (String lang : new String[]{"vi_vn", "en_us"}) {
-            com.google.gson.JsonObject json;
-            try (var in = Soulfellow.class.getResourceAsStream("/assets/soulfellow/lang/" + lang + ".json")) {
-                json = com.google.gson.JsonParser.parseReader(new java.io.InputStreamReader(in, java.nio.charset.StandardCharsets.UTF_8)).getAsJsonObject();
-            } catch (Exception e) {
-                throw new IllegalStateException("Cannot read " + lang, e);
-            }
+            com.google.gson.JsonObject json = readLang(lang);
             for (com.tranquoc.soulfellow.talk.Topic topic : com.tranquoc.soulfellow.talk.Topic.values()) {
                 for (com.tranquoc.soulfellow.talk.Voice voice : com.tranquoc.soulfellow.talk.Voice.values()) {
                     for (int v = 1; v <= topic.variants(); v++) {
@@ -3263,10 +3253,10 @@ public class SoulfellowGameTest {
         SoulfellowEntity companion = ownedCompanion(helper, owner);
         var bag = companion.getBag();
         bag.clearContent();
-        companion.getThirst().setLevel(20);
+        com.tranquoc.soulfellow.survival.CompanionSurvival.thirst(companion).setLevel(20);
         helper.assertTrue(com.tranquoc.soulfellow.survival.CompanionSurvival.drinkSlot(companion, false) < 0, "Not thirsty: no drink");
-        bag.addItem(new ItemStack(com.tranquoc.soulfellow.registry.ModItems.DIRTY_WATER));
-        companion.getThirst().setLevel(12);
+        bag.addItem(new ItemStack(com.tranquoc.soulfellow.registry.ExtrasItems.DIRTY_WATER));
+        com.tranquoc.soulfellow.survival.CompanionSurvival.thirst(companion).setLevel(12);
         helper.assertTrue(com.tranquoc.soulfellow.survival.CompanionSurvival.drinkSlot(companion, false) < 0,
                 "Only dirty water and not very thirsty: wait");
         bag.addItem(net.minecraft.world.item.alchemy.PotionContents.createItemStack(Items.POTION,
@@ -3274,13 +3264,13 @@ public class SoulfellowGameTest {
         int slot = com.tranquoc.soulfellow.survival.CompanionSurvival.drinkSlot(companion, false);
         helper.assertTrue(slot >= 0 && bag.getItem(slot).is(Items.POTION), "Clean water first");
         com.tranquoc.soulfellow.survival.CompanionSurvival.onConsumed(companion, bag.getItem(slot));
-        helper.assertTrue(companion.getThirst().level() == 18, "Water +6, got " + companion.getThirst().level());
-        companion.getThirst().setLevel(4);
+        helper.assertTrue(com.tranquoc.soulfellow.survival.CompanionSurvival.thirst(companion).level() == 18, "Water +6, got " + com.tranquoc.soulfellow.survival.CompanionSurvival.thirst(companion).level());
+        com.tranquoc.soulfellow.survival.CompanionSurvival.thirst(companion).setLevel(4);
         bag.removeItem(slot, 1);
         slot = com.tranquoc.soulfellow.survival.CompanionSurvival.drinkSlot(companion, false);
-        helper.assertTrue(slot >= 0 && bag.getItem(slot).is(com.tranquoc.soulfellow.registry.ModItems.DIRTY_WATER),
+        helper.assertTrue(slot >= 0 && bag.getItem(slot).is(com.tranquoc.soulfellow.registry.ExtrasItems.DIRTY_WATER),
                 "Very thirsty: dirty water will do");
-        helper.assertTrue(companion.wantsForWork(new ItemStack(com.tranquoc.soulfellow.registry.ModItems.DIRTY_WATER)),
+        helper.assertTrue(companion.wantsForWork(new ItemStack(com.tranquoc.soulfellow.registry.ExtrasItems.DIRTY_WATER)),
                 "Picks up water bottles");
         helper.succeed();
     }
@@ -3332,7 +3322,7 @@ public class SoulfellowGameTest {
                 net.minecraft.world.item.alchemy.Potions.WATER);
         com.tranquoc.soulfellow.survival.Thirst.onConsumed(player, water);
         helper.assertTrue(thirst.level() == 16, "Water bottle +6, got " + thirst.level());
-        com.tranquoc.soulfellow.survival.Thirst.onConsumed(player, new ItemStack(com.tranquoc.soulfellow.registry.ModItems.DIRTY_WATER));
+        com.tranquoc.soulfellow.survival.Thirst.onConsumed(player, new ItemStack(com.tranquoc.soulfellow.registry.ExtrasItems.DIRTY_WATER));
         helper.assertTrue(thirst.level() == 20, "Dirty water +4 (capped), got " + thirst.level());
         helper.assertTrue(com.tranquoc.soulfellow.survival.Thirst.hydration(new ItemStack(Items.MUSHROOM_STEW)) == 4
                 && com.tranquoc.soulfellow.survival.Thirst.hydration(new ItemStack(Items.MELON_SLICE)) == 2
@@ -3344,7 +3334,7 @@ public class SoulfellowGameTest {
         thirst.setLevel(20);
         helper.assertTrue(!new ItemStack(Items.MELON_SLICE).get(net.minecraft.core.component.DataComponents.CONSUMABLE)
                 .canConsume(player, new ItemStack(Items.MELON_SLICE)), "Full and not thirsty: cannot eat");
-        helper.assertTrue(com.tranquoc.soulfellow.survival.Thirst.dirtyBottle().is(com.tranquoc.soulfellow.registry.ModItems.DIRTY_WATER),
+        helper.assertTrue(com.tranquoc.soulfellow.survival.Thirst.dirtyBottle().is(com.tranquoc.soulfellow.registry.ExtrasItems.DIRTY_WATER),
                 "River water fills a Dirty Water Bottle");
         helper.succeed();
     }
@@ -3600,5 +3590,23 @@ public class SoulfellowGameTest {
         smoker.setItem(0, new ItemStack(Items.PORKCHOP, 4));
         helper.assertTrue(!com.tranquoc.soulfellow.ai.CompanionSmelting.isCompanionSmelting(level, pos, smoker), "Next player batch stays normal");
         helper.succeed();
+    }
+
+    // Gộp file ngôn ngữ của mọi mod cùng tên miền soulfellow (Soulfellow và Soulfellow Extras), như game gộp khi nạp.
+    private static com.google.gson.JsonObject readLang(String lang) {
+        com.google.gson.JsonObject merged = new com.google.gson.JsonObject();
+        try {
+            var urls = Soulfellow.class.getClassLoader().getResources("assets/soulfellow/lang/" + lang + ".json");
+            while (urls.hasMoreElements()) {
+                try (var in = urls.nextElement().openStream()) {
+                    var json = com.google.gson.JsonParser.parseReader(
+                            new java.io.InputStreamReader(in, java.nio.charset.StandardCharsets.UTF_8)).getAsJsonObject();
+                    json.entrySet().forEach(e -> merged.add(e.getKey(), e.getValue()));
+                }
+            }
+        } catch (java.io.IOException e) {
+            throw new IllegalStateException("Cannot read " + lang, e);
+        }
+        return merged;
     }
 }

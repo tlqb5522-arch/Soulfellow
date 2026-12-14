@@ -14,6 +14,6 @@
 mc.properties merge=ours
 src/main/java/com/tranquoc/soulfellow/mc/** merge=ours
 src/client/java/com/tranquoc/soulfellow/client/mc/** merge=ours
-src/main/java/com/tranquoc/soulfellow/mixin/FoodDataThirstMixin.java merge=ours
-src/client/java/com/tranquoc/soulfellow/client/mixin/SkyRendererMixin.java merge=ours
-src/client/java/com/tranquoc/soulfellow/client/mixin/CloudRendererMixin.java merge=ours
+src/extras/java/com/tranquoc/soulfellow/extras/mixin/FoodDataThirstMixin.java merge=ours
+src/extrasClient/java/com/tranquoc/soulfellow/extras/client/mixin/SkyRendererMixin.java merge=ours
+src/extrasClient/java/com/tranquoc/soulfellow/extras/client/mixin/CloudRendererMixin.java merge=ours

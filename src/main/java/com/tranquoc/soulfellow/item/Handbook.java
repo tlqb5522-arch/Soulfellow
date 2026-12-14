@@ -32,13 +32,20 @@ public final class Handbook {
                 new Section("move", 2)),
         COMBAT(new Section("fight", 2), new Section("water", 1), new Section("downed", 2), new Section("dragon", 1)),
         WORK(new Section("work", 1), new Section("roles", 1), new Section("home", 1), new Section("jobs", 2), new Section("mods", 1)),
-        FARM(new Section("field", 2), new Section("seasons", 3)),
+        FARM(new Section("field", 2)),
         TRAVEL(new Section("camp", 1), new Section("areas", 1));
 
         private final List<Section> sections;
 
         Book(Section... sections) {
-            this.sections = List.of(sections);
+            this.sections = new ArrayList<>(List.of(sections));
+        }
+
+        // Mod cài thêm thêm mục (SoulfellowAddons.addHandbookSection), vd. "Mùa vụ" của Soulfellow Extras.
+        public void addSection(Section section) {
+            if (sections.stream().noneMatch(s -> s.key().equals(section.key()))) {
+                sections.add(section);
+            }
         }
 
         public List<Section> sections() {

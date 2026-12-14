@@ -9,12 +9,7 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.CreativeModeTabs;
-import net.minecraft.core.component.DataComponents;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.item.Item;
-import net.minecraft.world.item.ItemUseAnimation;
-import net.minecraft.world.item.Items;
-import net.minecraft.world.item.component.Consumable;
 
 public final class ModItems {
     public static final ResourceKey<Item> BOND_BRACELET_KEY =
@@ -39,25 +34,6 @@ public final class ModItems {
             new BondTemplateItem(new Item.Properties().setId(BOND_TEMPLATE_KEY))
     );
 
-    public static final ResourceKey<Item> DIRTY_WATER_KEY =
-            ResourceKey.create(Registries.ITEM, Soulfellow.id("dirty_water"));
-
-    // Chai nước bẩn: Chai thủy tinh múc ở sông hồ. Uống được nhưng dễ Buồn nôn; nung trong Lò / đun trên Lửa trại
-    // thành Chai nước sạch.
-    public static final Item DIRTY_WATER = Registry.register(
-            BuiltInRegistries.ITEM,
-            DIRTY_WATER_KEY,
-            new Item(new Item.Properties()
-                    .setId(DIRTY_WATER_KEY)
-                    .stacksTo(16)
-                    .component(DataComponents.CONSUMABLE, Consumable.builder()
-                            .animation(ItemUseAnimation.DRINK)
-                            .sound(SoundEvents.GENERIC_DRINK)
-                            .hasConsumeParticles(false)
-                            .build())
-                    .usingConvertsTo(Items.GLASS_BOTTLE))
-    );
-
     private ModItems() {
     }
 
@@ -70,7 +46,5 @@ public final class ModItems {
                     output.accept(BOND_BRACELET);
                     output.accept(BOND_TEMPLATE);
                 });
-        CreativeModeTabEvents.modifyOutputEvent(CreativeModeTabs.FOOD_AND_DRINKS)
-                .register(output -> output.accept(DIRTY_WATER));
     }
 }

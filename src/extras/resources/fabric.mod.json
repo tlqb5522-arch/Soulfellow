@@ -1,0 +1,34 @@
+{
+	"schemaVersion": 1,
+	"id": "soulfellow_extras",
+	"version": "${version}",
+	"name": "Soulfellow Extras",
+	"description": "Personal add-on for Soulfellow: seasons and crop calendar, thirst and body temperature, extreme and everyday weather, painted sky, brightness packs, fast furnaces. Phần thêm cho chơi cá nhân.",
+	"authors": [
+		"AloneFriend"
+	],
+	"license": "MIT",
+	"environment": "*",
+	"entrypoints": {
+		"main": [
+			"com.tranquoc.soulfellow.extras.SoulfellowExtras"
+		],
+		"client": [
+			"com.tranquoc.soulfellow.extras.client.SoulfellowExtrasClient"
+		]
+	},
+	"mixins": [
+		"soulfellow_extras.mixins.json",
+		{
+			"config": "soulfellow_extras.client.mixins.json",
+			"environment": "client"
+		}
+	],
+	"depends": {
+		"fabricloader": ">=0.20.1",
+		"minecraft": "~${minecraft_version}",
+		"java": ">=25",
+		"fabric-api": ">=${fabric_api_min}",
+		"soulfellow": "*"
+	}
+}

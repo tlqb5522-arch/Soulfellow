@@ -10,7 +10,6 @@ import com.tranquoc.soulfellow.config.SoulfellowConfig;
 import com.tranquoc.soulfellow.entity.CompanionMemories;
 import com.tranquoc.soulfellow.entity.SoulfellowEntity;
 import com.tranquoc.soulfellow.personality.Trait;
-import com.tranquoc.soulfellow.season.SeasonManager;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -39,7 +38,7 @@ import net.minecraft.world.item.ItemStack;
 public final class CompanionChatAI {
     // Lệnh model được phép gọi (tên Intent).
     private static final List<String> ACTIONS = List.of("NONE", "FOLLOW", "STAY", "AGGRESSIVE", "DEFENSIVE", "WORK",
-            "WORK_STOP", "CAMP", "SHELTER", "HUNGER", "STATUS_QUERY", "WORK_QUERY", "SEASON_QUERY", "CROP_QUERY");
+            "WORK_STOP", "CAMP", "SHELTER", "HUNGER", "STATUS_QUERY", "WORK_QUERY");
 
     private static HttpClient client;
     private static final Map<UUID, Long> BUSY_UNTIL = new HashMap<>();          // chủ → mốc được hỏi tiếp (ms)
@@ -219,7 +218,7 @@ public final class CompanionChatAI {
             s.append("Place: dimension ").append(level.dimension().identifier().getPath()).append(", biome ").append(biome)
                     .append(", y=").append(pos.getY()).append(", ").append(level.isDarkOutside() ? "night" : "day")
                     .append(level.isThundering() ? ", thunderstorm" : level.isRaining() ? ", raining" : "")
-                    .append(", season ").append(SeasonManager.currentSeason(level).name().toLowerCase(java.util.Locale.ROOT))
+                    .append(addonPlace(companion, level))
                     .append(", days together ").append(daysTogether(companion)).append(".\n");
         }
         String memories = memories(companion);
@@ -333,5 +332,14 @@ public final class CompanionChatAI {
             return "";
         }
         return s.length() > max ? s.substring(0, max) + "…" : s;
+    }
+
+    // Phần thêm của mod cài thêm (vd. ", season spring" của Soulfellow Extras).
+    private static String addonPlace(SoulfellowEntity companion, net.minecraft.server.level.ServerLevel level) {
+        StringBuilder place = new StringBuilder();
+        for (com.tranquoc.soulfellow.api.CompanionAddon addon : com.tranquoc.soulfellow.api.SoulfellowAddons.all()) {
+            addon.describePlace(companion, level, place);
+        }
+        return place.toString();
     }
 }

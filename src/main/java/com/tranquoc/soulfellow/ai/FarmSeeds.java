@@ -1,7 +1,6 @@
 package com.tranquoc.soulfellow.ai;
 
 import com.tranquoc.soulfellow.entity.SoulfellowEntity;
-import com.tranquoc.soulfellow.season.CropSeasonRegistry;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import net.minecraft.core.BlockPos;
@@ -43,7 +42,7 @@ public final class FarmSeeds {
     public static boolean isSeed(ServerLevel level, ItemStack stack, BlockPos at, boolean anySeason) {
         Block crop = CompanionTillGoal.cropBlockFor(stack);
         return crop != null && CompanionTillGoal.isSeedBlock(crop)
-                && (anySeason || CropSeasonRegistry.canPlant(level, crop, at));
+                && (anySeason || com.tranquoc.soulfellow.api.SoulfellowAddons.cropSeasons().canPlant(level, crop, at));
     }
 
     public static boolean isGourdSeed(ItemStack stack) {

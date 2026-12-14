@@ -388,11 +388,20 @@ public final class CompanionProgression {
 
     private static final int TORCH_ASK = 8;
 
+    private static boolean isAddonFurnaceInput(ItemStack stack) {
+        for (com.tranquoc.soulfellow.api.CompanionAddon addon : com.tranquoc.soulfellow.api.SoulfellowAddons.all()) {
+            if (addon.isFurnaceInput(stack)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     // Còn quặng thô (hoặc đá cần nung) và có nhiên liệu cho ít nhất 1 món: nung được ngay, dù gỗ chưa đủ cả mẻ.
     public static boolean canSmeltNow(SoulfellowEntity companion) {
         return hasFurnaceItem(companion) && companion.getWorkFurnace() == null
                 && (count(companion, RAW_ORE) > 0 || stoneToSmelt(companion) != null
-                || count(companion, s -> s.is(com.tranquoc.soulfellow.registry.ModItems.DIRTY_WATER)) > 0)
+                || count(companion, CompanionProgression::isAddonFurnaceInput) > 0)
                 && fuelCapacity(companion) >= 1;
     }
 
@@ -1065,8 +1074,9 @@ public final class CompanionProgression {
         } else if (count(companion, s -> s.is(Items.RAW_GOLD)) > 0) {
             chosen = Items.RAW_GOLD; // Vàng không dùng làm đồ: nung sau cùng, Thỏi vàng để dành cho chủ
             room = SMELT_BATCH;
-        } else if (!blast && count(companion, s -> s.is(com.tranquoc.soulfellow.registry.ModItems.DIRTY_WATER)) > 0) {
-            chosen = com.tranquoc.soulfellow.registry.ModItems.DIRTY_WATER; // đun nước bẩn thành Chai nước
+        } else if (!blast && count(companion, CompanionProgression::isAddonFurnaceInput) > 0) {
+            // Đồ mod cài thêm muốn nung (vd. đun Chai nước bẩn thành Chai nước của Soulfellow Extras).
+            chosen = CompanionCrafting.findStack(companion.getBag(), CompanionProgression::isAddonFurnaceInput).getItem();
             room = SMELT_BATCH;
         } else {
             return false;
