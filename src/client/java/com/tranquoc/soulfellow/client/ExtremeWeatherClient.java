@@ -153,9 +153,7 @@ public final class ExtremeWeatherClient {
     }
 
     private static Vec3 wind(ClientLevel level) {
-        long day = level.getGameTime() / 24000L;
-        double angle = Math.floorMod(day * 2654435761L, 360L) * Mth.DEG_TO_RAD; // mỗi ngày gió một hướng
-        return new Vec3(Math.cos(angle), 0, Math.sin(angle));
+        return com.tranquoc.soulfellow.weather.AmbientWeather.wind(level); // mỗi ngày gió một hướng
     }
 
     private static void weatherParticles(ClientLevel level, LocalPlayer player, RandomSource random) {

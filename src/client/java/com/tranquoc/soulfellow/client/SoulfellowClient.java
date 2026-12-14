@@ -46,6 +46,7 @@ public class SoulfellowClient implements ClientModInitializer {
 		CompanionHud.register();
 		ThirstHud.register(); // thanh nước, uống tay không
 		ExtremeWeatherClient.register(); // bão cát, bão tuyết, mưa đá, gió lốc
+		AmbientWeatherClient.register(); // sương mù, mưa phùn, nồm, gió, sương giá, cầu vồng, sao băng, cực quang
 		CropSeasonDisplay.register();
 		// Mùa: màu cỏ / lá theo mùa. Sang mùa mới thì báo vẽ lại (khối đã vẽ đổi màu khi được vẽ lại).
 		net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.END_CLIENT_TICK.register(client -> {

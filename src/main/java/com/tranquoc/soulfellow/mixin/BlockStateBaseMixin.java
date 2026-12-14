@@ -21,6 +21,31 @@ public abstract class BlockStateBaseMixin {
         BlockState state = (BlockState) (Object) this;
         if (!CropSeasonRegistry.allowsTick(CropSeasonRegistry.growth(level, pos, state), random)) {
             ci.cancel();
+            return;
+        }
+        if (CropSeasonRegistry.isKnown(state) && random.nextBoolean()
+                && com.tranquoc.soulfellow.weather.AmbientWeather.frostSlows(level, pos)) {
+            ci.cancel(); // sương giá: chậm lớn một nửa
         }
     }
+
+    // Mưa phùn: cây ngoài trời đang được mưa có thêm một lượt lớn (1/4 số lần).
+    @Inject(method = "randomTick", at = @At("TAIL"))
+    private void soulfellow$drizzleGrowth(ServerLevel level, BlockPos pos, RandomSource random, CallbackInfo ci) {
+        if (soulfellow$extraTick || random.nextInt(4) != 0) {
+            return;
+        }
+        BlockState now = level.getBlockState(pos);
+        if (CropSeasonRegistry.isKnown(now) && com.tranquoc.soulfellow.weather.AmbientWeather.drizzleHelps(level, pos)) {
+            soulfellow$extraTick = true;
+            try {
+                now.randomTick(level, pos, random);
+            } finally {
+                soulfellow$extraTick = false;
+            }
+        }
+    }
+
+    @org.spongepowered.asm.mixin.Unique
+    private static boolean soulfellow$extraTick;
 }

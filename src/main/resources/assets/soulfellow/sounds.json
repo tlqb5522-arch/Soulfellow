@@ -2,7 +2,10 @@
   "weather.tornado": {
     "subtitle": "subtitles.soulfellow.weather.tornado",
     "sounds": [
-      { "name": "soulfellow:weather/tornado", "attenuation_distance": 96 }
+      {
+        "name": "soulfellow:weather/tornado",
+        "attenuation_distance": 96
+      }
     ]
   },
   "weather.wind": {
@@ -17,6 +20,31 @@
       "soulfellow:weather/hail1",
       "soulfellow:weather/hail2",
       "soulfellow:weather/hail3"
+    ]
+  },
+  "weather.breeze": {
+    "subtitle": "subtitles.soulfellow.weather.breeze",
+    "sounds": [
+      "soulfellow:weather/breeze1",
+      "soulfellow:weather/breeze2"
+    ]
+  },
+  "weather.meteor": {
+    "subtitle": "subtitles.soulfellow.weather.meteor",
+    "sounds": [
+      {
+        "name": "soulfellow:weather/meteor",
+        "attenuation_distance": 48
+      }
+    ]
+  },
+  "weather.meteor_impact": {
+    "subtitle": "subtitles.soulfellow.weather.meteor_impact",
+    "sounds": [
+      {
+        "name": "soulfellow:weather/meteor_impact",
+        "attenuation_distance": 64
+      }
     ]
   }
 }

@@ -31,6 +31,7 @@ public final class SoulfellowConfig {
     public Seasons seasons = new Seasons();
     public Survival survival = new Survival();
     public Storms storms = new Storms();
+    public Ambient ambient = new Ambient();
 
     // Hảo cảm và bậc vòng.
     public static final class Bond {
@@ -165,13 +166,43 @@ public final class SoulfellowConfig {
         public float handNauseaChance = 0.2F;
         // Bật thân nhiệt (lạnh / nóng theo mùa, quần xã, thời tiết, nguồn nhiệt quanh người).
         public boolean temperature = true;
-        // Mỗi món giáp da giữ ấm chừng này (nhiệt độ môi trường; 4 món = 20, đủ chống mùa Đông vùng ôn đới).
-        public float leatherWarmth = 5.0F;
+        // Mỗi món giáp da giữ ấm chừng này (nhiệt độ môi trường; đủ 4 món = 32: đêm Đông vùng tuyết chỉ còn lạnh, không cóng;
+        // đứng gần Lửa trại thì ấm).
+        public float leatherWarmthPerPiece = 8.0F;
         // Nóng (thân nhiệt từ 50) thì khát thêm mỗi tick (từ 70 gấp đôi).
         public float hotThirstPerTick = 0.01F;
     }
 
     // Mùa: cảnh vật và thời tiết đổi theo mùa (lịch mùa vụ vẫn chạy dù tắt các mục này).
+    // Thời tiết thường ở Thế giới chính (bốc thăm mỗi ngày theo mùa, nhiều kiểu cùng lúc).
+    public static final class Ambient {
+        public boolean enabled = true;
+        // Nhân khả năng xảy ra của mọi kiểu (2.0 = gấp đôi, 0.5 = bớt một nửa).
+        public float frequency = 1.0F;
+        public boolean fog = true;      // sương mù sáng sớm, sau mưa
+        public boolean drizzle = true;  // mưa phùn
+        public boolean humid = true;    // nồm ẩm
+        public boolean windy = true;    // ngày gió lớn
+        public boolean breeze = true;   // gió thoảng ngày thường (chỉ client)
+        public boolean frost = true;    // sương giá
+        public boolean rainbow = true;
+        public boolean meteors = true;  // mưa sao băng
+        public boolean aurora = true;   // cực quang
+        // Vẽ cực quang, sao băng trên trời: "auto" = tự tắt khi bật gói tài nguyên bầu trời (Dramatic Skys...) để khỏi trùng;
+        // "on" = luôn vẽ; "off" = không vẽ. Cầu vồng và thiên thạch rơi xuống đất vẫn có.
+        public String skyExtras = "auto";
+        // Nồm ẩm: mệt thêm mỗi tick (đói nhanh hơn chút).
+        public float humidExhaustion = 0.001F;
+        // Gió lớn: đẩy tên đang bay mỗi tick (khối / tick).
+        public double windOnArrows = 0.012;
+        // Thiên thạch rơi xuống đất tạo hố (chỉ chỗ đất tự nhiên, gần nhà thì cháy hết trên không).
+        public boolean meteorImpacts = true;
+        public float meteorDiamondChance = 0.15F;
+        public float meteorDebrisChance = 0.05F;
+        // Thiên thạch rơi làm cháy cỏ cây quanh hố.
+        public boolean meteorFire = false;
+    }
+
     // Thời tiết cực đoan ở Thế giới chính (mỗi lúc một loại).
     public static final class Storms {
         public boolean enabled = true;

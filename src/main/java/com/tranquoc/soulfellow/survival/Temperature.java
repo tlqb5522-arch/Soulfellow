@@ -30,7 +30,7 @@ import net.minecraft.world.level.block.state.BlockState;
 // Thân nhiệt đi dần về mức môi trường. Lạnh: sương giá phủ màn hình, từ -70 chậm đi, -90 trở xuống mất máu (đóng băng).
 // Nóng: khát nhanh hơn, 90 trở lên mất máu (say nắng, như chết khát). Thuốc Kháng lửa chặn cái nóng.
 public final class Temperature {
-    private static final int SOURCE_RADIUS = 3;
+    private static final int SOURCE_RADIUS = 5;
     private static final int TICKS_FROZEN_MAX = 140;
 
     private Temperature() {}
@@ -77,7 +77,7 @@ public final class Temperature {
 
     // Thân nhiệt hướng tới, theo nhiệt độ môi trường (khoảng -60..60).
     public static int bodyTarget(double environment) {
-        return (int) Math.round(Math.max(-100, Math.min(100, environment * 2.5)));
+        return (int) Math.round(Math.max(-100, Math.min(100, environment * 2.0)));
     }
 
     // Nhiệt độ môi trường chỗ người chơi đứng (0 = dễ chịu, âm lạnh, dương nóng).
@@ -118,6 +118,7 @@ public final class Temperature {
                 }
             }
             env += com.tranquoc.soulfellow.weather.ExtremeWeather.temperatureShift(level, pos); // bão tuyết, nắng nóng...
+            env += com.tranquoc.soulfellow.weather.AmbientWeather.temperatureShift(level, pos); // sương giá, nồm ẩm...
         }
         if (player.isInWater()) {
             env -= 10.0;
@@ -125,7 +126,7 @@ public final class Temperature {
         env += sources(data, level, pos);
         int leather = leatherPieces(player);
         if (env < 0) {
-            env = Math.min(0.0, env + leather * cfg().leatherWarmth);
+            env = Math.min(0.0, env + leather * cfg().leatherWarmthPerPiece);
         } else {
             env += leather * 1.5;
         }
@@ -164,28 +165,28 @@ public final class Temperature {
             double heat = heatOf(level.getBlockState(p));
             if (heat != 0.0) {
                 double dist = Math.sqrt(p.distSqr(pos));
-                total += heat * Math.max(0.0, 1.0 - dist / 4.5);
+                total += heat * Math.max(0.0, 1.0 - dist / 6.5);
             }
         }
-        return Math.max(-25.0, Math.min(25.0, total));
+        return Math.max(-30.0, Math.min(45.0, total));
     }
 
     static double heatOf(BlockState state) {
         if (state.is(Blocks.LAVA) || state.is(Blocks.LAVA_CAULDRON)) {
-            return 12.0;
+            return 30.0;
         }
         if (state.is(Blocks.FIRE) || state.is(Blocks.SOUL_FIRE) || CampfireBlock.isLitCampfire(state)) {
-            return 10.0;
+            return 25.0; // đứng sát Lửa trại ấm hẳn lên, cả đêm Đông
         }
         if (state.is(Blocks.MAGMA_BLOCK)) {
-            return 6.0;
+            return 10.0;
         }
         if (state.getBlock() instanceof AbstractFurnaceBlock && state.getValue(AbstractFurnaceBlock.LIT)) {
-            return 6.0;
+            return 12.0;
         }
         if (state.is(Blocks.TORCH) || state.is(Blocks.WALL_TORCH) || state.is(Blocks.LANTERN) || state.is(Blocks.SOUL_TORCH)
                 || state.is(Blocks.SOUL_WALL_TORCH) || state.is(Blocks.SOUL_LANTERN) || state.is(Blocks.JACK_O_LANTERN)) {
-            return 2.0;
+            return 3.0;
         }
         if (state.is(Blocks.BLUE_ICE)) {
             return -6.0;

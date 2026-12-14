@@ -3107,6 +3107,29 @@ public class SoulfellowGameTest {
         helper.succeed();
     }
 
+    // Thời tiết thường: nồm ẩm, sương giá làm lạnh đi; không có gì thì không đổi nhiệt độ; tên các kiểu đọc được;
+    // gió mỗi ngày một hướng (độ dài 1).
+    @GameTest
+    public void ambientWeatherEffects(GameTestHelper helper) {
+        var level = helper.getLevel();
+        BlockPos abs = helper.absolutePos(new BlockPos(1, 1, 1));
+        try {
+            com.tranquoc.soulfellow.weather.AmbientWeather.setOverride(com.tranquoc.soulfellow.weather.AmbientWeather.HUMID
+                    | com.tranquoc.soulfellow.weather.AmbientWeather.FROST);
+            helper.assertTrue(com.tranquoc.soulfellow.weather.AmbientWeather.temperatureShift(level, abs) < 0, "Humid / frost are colder");
+            helper.assertTrue(com.tranquoc.soulfellow.weather.AmbientWeather.describe(
+                    com.tranquoc.soulfellow.weather.AmbientWeather.active()).contains("humid"), "Describe flags");
+            com.tranquoc.soulfellow.weather.AmbientWeather.setOverride(0);
+            helper.assertTrue(com.tranquoc.soulfellow.weather.AmbientWeather.temperatureShift(level, abs) == 0, "Calm: no shift");
+            helper.assertFalse(com.tranquoc.soulfellow.weather.AmbientWeather.frostSlows(level, abs), "Calm: crops not slowed");
+        } finally {
+            com.tranquoc.soulfellow.weather.AmbientWeather.setOverride(-1);
+        }
+        double windLength = com.tranquoc.soulfellow.weather.AmbientWeather.wind(level).length();
+        helper.assertTrue(Math.abs(windLength - 1.0) < 1.0E-6, "Wind is a unit vector: " + windLength);
+        helper.succeed();
+    }
+
     // Thời tiết cực đoan: nắng nóng làm nóng và khát thêm, bão tuyết làm lạnh ngoài trời; gió lốc xoáy, hút vào và nhấc
     // lên trong cột gió, ngoài cột gió không có lực; mưa đá có kiểu sát thương riêng.
     @GameTest
@@ -3185,7 +3208,7 @@ public class SoulfellowGameTest {
         helper.assertTrue(com.tranquoc.soulfellow.survival.Temperature.leatherPieces(player) == 2, "Counts leather pieces");
 
         var data = new com.tranquoc.soulfellow.survival.TemperatureData();
-        int target = com.tranquoc.soulfellow.survival.Temperature.bodyTarget(-40.0);
+        int target = com.tranquoc.soulfellow.survival.Temperature.bodyTarget(-60.0);
         helper.assertTrue(target == -100, "Very cold surroundings aim at freezing, got " + target);
         for (int i = 0; i < 5; i++) {
             data.stepToward(target);

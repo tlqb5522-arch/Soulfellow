@@ -90,7 +90,17 @@ public final class SeasonTint {
         }
     }
 
+    private static final int FROST = 0xE8EEF0;
+
     static int seasonal(int base, Kind kind, BlockPos pos) {
+        int color = bySeason(base, kind, pos);
+        if (AmbientWeatherClient.frostTint() && kind != Kind.LITTER) { // sương giá buổi sáng: trắng muối
+            return SeasonClimate.mix(color, FROST, kind == Kind.GRASS ? 0.55F : 0.45F);
+        }
+        return color;
+    }
+
+    private static int bySeason(int base, Kind kind, BlockPos pos) {
         Season season = SeasonClimate.tintSeason();
         return switch (season) {
             case SUMMER -> base;

@@ -18,6 +18,8 @@ public final class ModNetworking {
         PayloadTypeRegistry.clientboundPlay().register(TemperatureSyncPayload.TYPE, TemperatureSyncPayload.CODEC);
         PayloadTypeRegistry.serverboundPlay().register(DrinkWaterPayload.TYPE, DrinkWaterPayload.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(ExtremeWeatherPayload.TYPE, ExtremeWeatherPayload.CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(AmbientWeatherPayload.TYPE, AmbientWeatherPayload.CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(MeteorPayload.TYPE, MeteorPayload.CODEC);
 
         ServerPlayNetworking.registerGlobalReceiver(SummonRequestPayload.TYPE,
                 (payload, context) -> BondBraceletItem.handleSummonRequest(context.player(), payload));

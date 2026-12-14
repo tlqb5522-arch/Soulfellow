@@ -59,6 +59,9 @@ public final class CompanionCommands {
         for (com.tranquoc.soulfellow.weather.ExtremeWeather.Kind k : com.tranquoc.soulfellow.weather.ExtremeWeather.Kind.values()) {
             kinds.add(k == com.tranquoc.soulfellow.weather.ExtremeWeather.Kind.NONE ? "clear" : k.id());
         }
+        kinds.addAll(List.of(com.tranquoc.soulfellow.weather.AmbientWeather.NAMES));
+        kinds.add("meteor");
+        kinds.add("calm");
         return SharedSuggestionProvider.suggest(kinds, builder);
     };
 
@@ -407,6 +410,20 @@ public final class CompanionCommands {
 
     // /companion admin weather <loại|clear>: bắt đầu ngay một đợt thời tiết cực đoan ở chỗ người gõ, hoặc dừng.
     private static int extremeWeather(CommandSourceStack source, String name) {
+        net.minecraft.server.level.ServerLevel world = source.getServer().overworld();
+        if (List.of(com.tranquoc.soulfellow.weather.AmbientWeather.NAMES).contains(name) || name.equals("meteor") || name.equals("calm")) {
+            Component ambientError = com.tranquoc.soulfellow.weather.AmbientWeather.command(world, name,
+                    source.getEntity() instanceof net.minecraft.world.entity.player.Player p ? p : null);
+            if (ambientError != null) {
+                source.sendFailure(ambientError);
+                return 0;
+            }
+            String hint = com.tranquoc.soulfellow.weather.AmbientWeather.needsTime(name);
+            if (hint != null) {
+                source.sendSuccess(() -> Component.translatable(hint), false);
+            }
+            return 1;
+        }
         com.tranquoc.soulfellow.weather.ExtremeWeather.Kind kind = null;
         for (com.tranquoc.soulfellow.weather.ExtremeWeather.Kind k : com.tranquoc.soulfellow.weather.ExtremeWeather.Kind.values()) {
             if (k.id().equals(name)) {

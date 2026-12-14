@@ -11,6 +11,9 @@ public final class ModSounds {
     public static final SoundEvent TORNADO = register("weather.tornado"); // gió lốc gầm
     public static final SoundEvent WIND = register("weather.wind");       // gió rít (bão cát, bão tuyết)
     public static final SoundEvent HAIL = register("weather.hail");       // mưa đá lộp độp
+    public static final SoundEvent BREEZE = register("weather.breeze");   // gió thoảng
+    public static final SoundEvent METEOR = register("weather.meteor");   // thiên thạch rơi (rít)
+    public static final SoundEvent METEOR_IMPACT = register("weather.meteor_impact"); // thiên thạch nổ khi chạm đất
 
     private ModSounds() {}
 

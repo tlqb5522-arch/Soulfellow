@@ -44,6 +44,7 @@ public final class CompanionSurvival {
         long remindedCold = -100000L;
         long remindedHot = -100000L;
         long warnedStorm = Long.MIN_VALUE;
+        int ambientSeen;
         int thirstTimer;
     }
 
@@ -114,6 +115,16 @@ public final class CompanionSurvival {
                 && com.tranquoc.soulfellow.weather.ExtremeWeather.affects(level, owner.blockPosition())) {
             state.warnedStorm = com.tranquoc.soulfellow.weather.ExtremeWeather.eventId(); // mỗi đợt nhắc một lần
             companion.tellOwner(Component.translatable("soulfellow.storm.warn." + storm.id()));
+        }
+        int ambient = com.tranquoc.soulfellow.weather.AmbientWeather.active();
+        int fresh = ambient & ~state.ambientSeen & (com.tranquoc.soulfellow.weather.AmbientWeather.RAINBOW
+                | com.tranquoc.soulfellow.weather.AmbientWeather.METEORS | com.tranquoc.soulfellow.weather.AmbientWeather.AURORA
+                | com.tranquoc.soulfellow.weather.AmbientWeather.HUMID | com.tranquoc.soulfellow.weather.AmbientWeather.FROST
+                | com.tranquoc.soulfellow.weather.AmbientWeather.WINDY);
+        state.ambientSeen = ambient;
+        if (fresh != 0) { // cầu vồng, sao băng, cực quang... rủ chủ ngắm; nồm, sương giá, gió lớn thì than
+            String name = com.tranquoc.soulfellow.weather.AmbientWeather.NAMES[Integer.numberOfTrailingZeros(Integer.lowestOneBit(fresh))];
+            companion.tellOwner(Component.translatable("soulfellow.ambient.say." + name));
         }
         if (cfg().thirst && companion.getThirst().level() <= DIRTY_AT && drinkSlot(companion, true) < 0
                 && now - state.askedWater > ASK_TICKS && findWater(level, companion.blockPosition(), 10) == null) {

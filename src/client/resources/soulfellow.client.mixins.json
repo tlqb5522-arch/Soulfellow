@@ -5,7 +5,8 @@
 	"client": [
 		"ExampleClientMixin",
 		"BlockColorsSeasonMixin",
-		"AtmosphericFogMixin"
+		"AtmosphericFogMixin",
+		"SkyRendererMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1
