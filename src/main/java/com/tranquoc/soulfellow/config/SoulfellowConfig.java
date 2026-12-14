@@ -227,6 +227,29 @@ public final class SoulfellowConfig {
         public double tornadoSpeed = 0.08;
         public boolean tornadoBreaksBlocks = false;
         public float tornadoMaxHardness = 0.6F;
+        // Bão lớn (ven biển, cuối Hạ - đầu Thu, lúc có giông), lũ lụt, rét đậm rét hại, hạn hán.
+        public boolean typhoon = true;
+        public boolean flood = true;
+        public boolean coldSnap = true;
+        public boolean drought = true;
+        // Bão lớn: gió giật mạnh nhất (khối / tick cộng vào vận tốc; vào sâu đất liền còn một nửa); mỗi giây có chừng này
+        // khả năng một tia sét (chỉ đánh vào chỗ đất tự nhiên); khả năng cây trồng ngoài trời bị đổ rạp (lùi tuổi).
+        public double typhoonGust = 0.05;
+        public float typhoonLightningChance = 0.35F;
+        public float typhoonCropChance = 0.3F;
+        // Lũ lụt: mưa liền chừng này tick mới có thể lũ; tối đa số khối nước lũ; nước sông thật phải trong chừng này khối;
+        // tạnh rồi bao nhiêu ngày thì nước rút.
+        public int floodAfterRainTicks = 12000;
+        public int floodMaxBlocks = 3000;
+        public int floodReach = 6;
+        public int floodRecedeDays = 2;
+        // Rét đậm rét hại: lạnh thêm (trong nhà một nửa). Vật nuôi ngoài trời mất máu; bật thì có thể chết rét.
+        public float coldSnapCold = 14.0F;
+        public boolean coldSnapKillsAnimals = false;
+        // Hạn hán: nắng liền chừng này tick (mùa Hạ) mới có thể hạn; nóng thêm ban ngày ngoài trời; bán kính tưới ruộng.
+        public int droughtAfterDryTicks = 72000;
+        public float droughtHeat = 5.0F;
+        public int droughtIrrigation = 1;
     }
 
     public static final class Seasons {

@@ -62,6 +62,7 @@ public final class CompanionCommands {
         kinds.addAll(List.of(com.tranquoc.soulfellow.weather.AmbientWeather.NAMES));
         kinds.add("meteor");
         kinds.add("calm");
+        kinds.add("flood_recede");
         return SharedSuggestionProvider.suggest(kinds, builder);
     };
 
@@ -419,6 +420,11 @@ public final class CompanionCommands {
     // /companion admin weather <loại|clear>: bắt đầu ngay một đợt thời tiết cực đoan ở chỗ người gõ, hoặc dừng.
     private static int extremeWeather(CommandSourceStack source, String name) {
         net.minecraft.server.level.ServerLevel world = source.getServer().overworld();
+        if (name.equals("flood_recede")) { // rút hết nước lũ ngay
+            int removed = com.tranquoc.soulfellow.weather.ExtremeWeather.recedeNow(world);
+            source.sendSuccess(() -> Component.translatable("soulfellow.storm.cmd.receded", removed), false);
+            return 1;
+        }
         if (List.of(com.tranquoc.soulfellow.weather.AmbientWeather.NAMES).contains(name) || name.equals("meteor") || name.equals("calm")) {
             Component ambientError = com.tranquoc.soulfellow.weather.AmbientWeather.command(world, name,
                     source.getEntity() instanceof net.minecraft.world.entity.player.Player p ? p : null);

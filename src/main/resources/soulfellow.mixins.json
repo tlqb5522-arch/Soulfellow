@@ -16,7 +16,8 @@
     "ServerPlayerThirstMixin",
     "FoodDataThirstMixin",
     "ConsumableThirstMixin",
-    "BottleItemThirstMixin"
+    "BottleItemThirstMixin",
+    "FarmlandDroughtMixin"
   ],
   "injectors": {
     "defaultRequire": 1

@@ -3160,6 +3160,98 @@ public class SoulfellowGameTest {
         helper.succeed();
     }
 
+    // Gói 6: rét đậm lạnh cả trong nhà, cây ngoài trời ngừng lớn (nhà kính chậm); hạn hán nóng, khát thêm, cây chậm,
+    // tưới ruộng chỉ ±1; bão lớn có gió giật, lạnh ngoài trời; mùa bão / giữa Đông đúng ngày.
+    @GameTest
+    public void extremeWeatherPack6(GameTestHelper helper) {
+        var level = helper.getLevel();
+        BlockPos abs = helper.absolutePos(new BlockPos(1, 1, 1));
+        var random = net.minecraft.util.RandomSource.create(42L);
+        try {
+            com.tranquoc.soulfellow.weather.ExtremeWeather.setOverride(com.tranquoc.soulfellow.weather.ExtremeWeather.Kind.COLD_SNAP, 0, 0);
+            helper.assertTrue(com.tranquoc.soulfellow.weather.ExtremeWeather.temperatureShift(level, abs) < 0, "Cold snap is colder");
+            helper.assertTrue(com.tranquoc.soulfellow.weather.ExtremeWeather.blocksGrowth(
+                    com.tranquoc.soulfellow.weather.ExtremeWeather.Kind.COLD_SNAP, true, random), "Cold snap: outdoor crops stop");
+            int greenhouse = 0;
+            for (int i = 0; i < 200; i++) {
+                if (!com.tranquoc.soulfellow.weather.ExtremeWeather.blocksGrowth(
+                        com.tranquoc.soulfellow.weather.ExtremeWeather.Kind.COLD_SNAP, false, random)) {
+                    greenhouse++;
+                }
+            }
+            helper.assertTrue(greenhouse > 50 && greenhouse < 150, "Greenhouse grows about half: " + greenhouse);
+            helper.assertTrue(com.tranquoc.soulfellow.weather.ExtremeWeather.irrigationRadius() == 4, "Normal irrigation ±4");
+
+            com.tranquoc.soulfellow.weather.ExtremeWeather.setOverride(com.tranquoc.soulfellow.weather.ExtremeWeather.Kind.DROUGHT, 0, 0);
+            helper.assertTrue(com.tranquoc.soulfellow.weather.ExtremeWeather.extraThirst(level, abs) > 0, "Drought: thirstier");
+            helper.assertTrue(com.tranquoc.soulfellow.weather.ExtremeWeather.irrigationRadius() == 1, "Drought irrigation ±1");
+            helper.assertFalse(com.tranquoc.soulfellow.weather.ExtremeWeather.blocksGrowth(
+                    com.tranquoc.soulfellow.weather.ExtremeWeather.Kind.DROUGHT, false, random), "Drought: greenhouse unaffected");
+
+            com.tranquoc.soulfellow.weather.ExtremeWeather.setOverride(com.tranquoc.soulfellow.weather.ExtremeWeather.Kind.TYPHOON, 0, 0);
+            helper.assertTrue(com.tranquoc.soulfellow.weather.ExtremeWeather.gust(level).length() > 0, "Typhoon has gusts");
+            helper.assertTrue(com.tranquoc.soulfellow.weather.ExtremeWeather.temperatureShift(level, abs) <= 0, "Typhoon never warms");
+            helper.assertTrue(com.tranquoc.soulfellow.weather.ExtremeWeather.affects(level, abs)
+                    == level.canSeeSky(abs.above()), "Typhoon affects only outdoors");
+        } finally {
+            com.tranquoc.soulfellow.weather.ExtremeWeather.setOverride(null, 0, 0);
+        }
+        helper.assertTrue(com.tranquoc.soulfellow.weather.ExtremeWeather.typhoonSeason(com.tranquoc.soulfellow.season.Season.SUMMER, 20)
+                && com.tranquoc.soulfellow.weather.ExtremeWeather.typhoonSeason(com.tranquoc.soulfellow.season.Season.AUTUMN, 3)
+                && !com.tranquoc.soulfellow.weather.ExtremeWeather.typhoonSeason(com.tranquoc.soulfellow.season.Season.SPRING, 20),
+                "Typhoon season: late Summer - early Autumn");
+        helper.assertTrue(com.tranquoc.soulfellow.weather.ExtremeWeather.deepWinter(com.tranquoc.soulfellow.season.Season.WINTER, 12)
+                && !com.tranquoc.soulfellow.weather.ExtremeWeather.deepWinter(com.tranquoc.soulfellow.season.Season.WINTER, 2),
+                "Cold snap: mid-winter only");
+        helper.succeed();
+    }
+
+    // Hạn hán: Đất canh tác cách nước 3 ô vẫn ẩm khi bình thường, khô dần khi hạn (mixin FarmlandBlock.isNearWater).
+    @GameTest
+    public void droughtDriesFarmland(GameTestHelper helper) {
+        var level = helper.getLevel();
+        BlockPos rel = new BlockPos(1, 1, 1);
+        helper.setBlock(new BlockPos(4, 1, 1), Blocks.WATER);
+        helper.setBlock(rel, Blocks.FARMLAND.defaultBlockState().setValue(net.minecraft.world.level.block.FarmlandBlock.MOISTURE, 7));
+        BlockPos pos = helper.absolutePos(rel);
+        var random = net.minecraft.util.RandomSource.create(7L);
+        level.getBlockState(pos).randomTick(level, pos, random);
+        helper.assertTrue(helper.getBlockState(rel).getValue(net.minecraft.world.level.block.FarmlandBlock.MOISTURE) == 7,
+                "Normal: water 3 blocks away keeps it wet");
+        if (!level.isRainingAt(pos.above())) {
+            try {
+                com.tranquoc.soulfellow.weather.ExtremeWeather.setOverride(com.tranquoc.soulfellow.weather.ExtremeWeather.Kind.DROUGHT, 0, 0);
+                level.getBlockState(pos).randomTick(level, pos, random);
+            } finally {
+                com.tranquoc.soulfellow.weather.ExtremeWeather.setOverride(null, 0, 0);
+            }
+            helper.assertTrue(helper.getBlockState(rel).getValue(net.minecraft.world.level.block.FarmlandBlock.MOISTURE) < 7,
+                    "Drought: water 3 blocks away no longer reaches");
+        }
+        helper.succeed();
+    }
+
+    // Lũ: nước tràn lên bờ thấp cạnh mặt sông (cây trồng bị cuốn), lưu vị trí, rút đúng chỗ đã đặt.
+    @GameTest
+    public void floodOverflowsLowBankAndRecedes(GameTestHelper helper) {
+        var level = helper.getLevel();
+        helper.setBlock(new BlockPos(1, 1, 1), Blocks.WATER); // mặt sông
+        helper.setBlock(new BlockPos(2, 1, 1), Blocks.FARMLAND); // bờ thấp hơn mặt sông 0, cao hơn 1
+        helper.setBlock(new BlockPos(2, 2, 1), Blocks.WHEAT);
+        helper.setBlock(new BlockPos(1, 2, 1), Blocks.AIR);
+        BlockPos bank = helper.absolutePos(new BlockPos(2, 2, 1));
+        var weather = com.tranquoc.soulfellow.weather.ExtremeWeather.get(level.getServer());
+        int before = weather.floodSize();
+        helper.assertTrue(weather.floodAt(level, bank, false), "Low bank floods");
+        helper.assertTrue(level.getBlockState(bank).is(Blocks.WATER), "Crop washed away, water placed");
+        helper.assertTrue(weather.floodSize() == before + 1, "Flood position saved");
+        helper.assertFalse(weather.floodAt(level, bank, false), "Same spot not flooded twice");
+        weather.recede(level, Integer.MAX_VALUE);
+        helper.assertTrue(level.getBlockState(bank).isAir(), "Floodwater recedes");
+        helper.assertTrue(weather.floodSize() == 0, "Flood list emptied");
+        helper.succeed();
+    }
+
     // Bạn đồng hành khát: chọn Chai nước trước, khát lắm mới uống nước bẩn; uống xong hồi nước; nước bẩn đem nung.
     @GameTest
     public void companionDrinksWhenThirsty(GameTestHelper helper) {

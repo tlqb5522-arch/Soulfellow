@@ -27,6 +27,9 @@ public abstract class BlockStateBaseMixin {
                 && com.tranquoc.soulfellow.weather.AmbientWeather.frostSlows(level, pos)) {
             ci.cancel(); // sương giá: chậm lớn một nửa
         }
+        if (com.tranquoc.soulfellow.weather.ExtremeWeather.blocksGrowth(level, pos, state, random)) {
+            ci.cancel(); // rét đậm: ngừng lớn; hạn hán: chậm lớn
+        }
     }
 
     // Mưa phùn: cây ngoài trời đang được mưa có thêm một lượt lớn (1/4 số lần).

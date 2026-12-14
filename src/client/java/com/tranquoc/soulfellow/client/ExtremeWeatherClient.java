@@ -109,6 +109,9 @@ public final class ExtremeWeatherClient {
         switch (kind) {
             case SANDSTORM, BLIZZARD, HAIL -> weatherParticles(level, player, random);
             case TORNADO -> tornado(level, player, random);
+            case TYPHOON -> typhoon(level, player, random);
+            case COLD_SNAP -> coldBreath(level, player, random);
+            case DROUGHT -> droughtDust(level, player, random);
             default -> {
             }
         }
@@ -143,6 +146,26 @@ public final class ExtremeWeatherClient {
                 strength = (float) Math.max(0.0, 1.0 - dist / 64.0) * 0.7F;
                 fogColor = 0x55595D;
                 fogEnd = 40.0F;
+            }
+            case TYPHOON -> {
+                strength = (float) (0.55 + 0.25 * coast(level, eye)); // ven biển dày hơn
+                fogColor = 0x4A5560;
+                fogEnd = 26.0F;
+            }
+            case FLOOD -> {
+                strength = level.isRaining() ? 0.3F : 0.0F;
+                fogColor = 0x7D8A94;
+                fogEnd = 64.0F;
+            }
+            case COLD_SNAP -> {
+                strength = 0.25F;
+                fogColor = 0xC9D6E3;
+                fogEnd = 90.0F;
+            }
+            case DROUGHT -> {
+                strength = level.isDarkOutside() ? 0.0F : 0.25F;
+                fogColor = 0xD9C08A;
+                fogEnd = 110.0F;
             }
             default -> strength = 0.0F;
         }
@@ -293,6 +316,88 @@ public final class ExtremeWeatherClient {
             Vec3 force = ExtremeWeather.tornadoForce(player.position(), cx, cz, ground);
             if (force != Vec3.ZERO) {
                 player.addDeltaMovement(force);
+            }
+        }
+    }
+
+    // Mức ven biển chỗ người chơi (1 hoặc 0.5), tính lại mỗi giây.
+    private static double coastCache = 1.0;
+    private static long coastAt = Long.MIN_VALUE;
+
+    private static double coast(ClientLevel level, BlockPos pos) {
+        long now = level.getGameTime();
+        if (now - coastAt >= 20 || now < coastAt) {
+            coastAt = now;
+            coastCache = ExtremeWeather.coastFactor(level, pos);
+        }
+        return coastCache;
+    }
+
+    // Bão lớn: mưa xiên dày theo gió, bọt nước bắn dưới đất, tiếng gió rít theo cơn giật; ngoài trời bị gió đẩy.
+    private static void typhoon(ClientLevel level, LocalPlayer player, RandomSource random) {
+        BlockPos eye = BlockPos.containing(player.getEyePosition());
+        double coast = coast(level, eye);
+        Vec3 gust = ExtremeWeather.gust(level);
+        double g = gust.length() / Math.max(1.0E-6, com.tranquoc.soulfellow.config.SoulfellowConfig.get().storms.typhoonGust);
+        Vec3 dir = com.tranquoc.soulfellow.weather.AmbientWeather.wind(level);
+        if (fog > 0.05F) {
+            int n = Math.round(40 * fog);
+            for (int i = 0; i < n; i++) { // hạt mưa: bụi xám xanh bay xiên (vận tốc bụi tự giảm 1/10)
+                double x = player.getX() + (random.nextDouble() * 2 - 1) * 12 - dir.x * 4;
+                double z = player.getZ() + (random.nextDouble() * 2 - 1) * 12 - dir.z * 4;
+                double y = player.getEyeY() + random.nextDouble() * 8 - 2;
+                if (!level.canSeeSky(BlockPos.containing(x, y, z))) {
+                    continue;
+                }
+                level.addParticle(new DustParticleOptions(0x9FB3C2, 0.7F), x, y, z,
+                        dir.x * (6 + 10 * g), -9.0, dir.z * (6 + 10 * g));
+            }
+            for (int i = 0; i < Math.round(10 * fog); i++) { // bọt nước bắn dưới đất
+                double x = player.getX() + (random.nextDouble() * 2 - 1) * 8;
+                double z = player.getZ() + (random.nextDouble() * 2 - 1) * 8;
+                int top = level.getHeight(Heightmap.Types.MOTION_BLOCKING, Mth.floor(x), Mth.floor(z));
+                if (Math.abs(top - player.getY()) < 6 && level.canSeeSky(BlockPos.containing(x, top, z))) {
+                    level.addParticle(ParticleTypes.SPLASH, x, top + 0.05, z, dir.x * 0.1, 0.1, dir.z * 0.1);
+                }
+            }
+        }
+        if (g > 0.75 && level.getGameTime() % 40 == 0) {
+            level.playLocalSound(player.getX(), player.getEyeY(), player.getZ(), ModSounds.WIND, SoundSource.WEATHER,
+                    (float) (0.6 + 0.4 * coast), 0.75F + random.nextFloat() * 0.2F, false); // cơn giật rít
+        }
+        if (!player.isSpectator() && !player.getAbilities().flying && level.canSeeSky(eye)) {
+            player.addDeltaMovement(gust.scale(coast * (player.onGround() ? 1.0 : 0.6)));
+        }
+    }
+
+    // Rét đậm: hơi thở phả khói trắng ngoài trời.
+    private static void coldBreath(ClientLevel level, LocalPlayer player, RandomSource random) {
+        if (level.getGameTime() % 40 != 0 || player.isUnderWater()) {
+            return;
+        }
+        Vec3 look = player.getLookAngle();
+        double x = player.getX() + look.x * 0.4;
+        double y = player.getEyeY() - 0.15;
+        double z = player.getZ() + look.z * 0.4;
+        for (int i = 0; i < 4; i++) {
+            level.addParticle(new DustParticleOptions(0xF2F6FA, 0.5F), x, y, z,
+                    look.x * 2 + (random.nextDouble() - 0.5), 0.5, look.z * 2 + (random.nextDouble() - 0.5));
+        }
+    }
+
+    // Hạn hán: bụi đất khô bay lơ thơ sát mặt đất ban ngày.
+    private static void droughtDust(ClientLevel level, LocalPlayer player, RandomSource random) {
+        if (fog < 0.05F || level.getGameTime() % 2 != 0) {
+            return;
+        }
+        Vec3 wind = wind(level);
+        for (int i = 0; i < 2; i++) {
+            double x = player.getX() + (random.nextDouble() * 2 - 1) * 12;
+            double z = player.getZ() + (random.nextDouble() * 2 - 1) * 12;
+            int top = level.getHeight(Heightmap.Types.MOTION_BLOCKING, Mth.floor(x), Mth.floor(z));
+            if (Math.abs(top - player.getY()) < 6) {
+                level.addParticle(new DustParticleOptions(0xC8A878, 1.0F), x, top + 0.2 + random.nextDouble(), z,
+                        wind.x * 3, 0.2, wind.z * 3);
             }
         }
     }
