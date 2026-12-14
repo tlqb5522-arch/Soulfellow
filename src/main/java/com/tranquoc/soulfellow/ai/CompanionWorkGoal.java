@@ -1,5 +1,6 @@
 package com.tranquoc.soulfellow.ai;
 
+import com.tranquoc.soulfellow.mc.McSounds;
 import com.tranquoc.soulfellow.config.SoulfellowConfig;
 import com.tranquoc.soulfellow.control.Command;
 import com.tranquoc.soulfellow.entity.BagKeeper;
@@ -19,7 +20,6 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.tags.BlockItemTags;
 import net.minecraft.tags.TagKey;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.SimpleContainer;
@@ -305,7 +305,7 @@ public class CompanionWorkGoal extends Goal {
             companion.swing(InteractionHand.MAIN_HAND, SwingAnimation.DEFAULT, false);
         }
         if (ticks % 4 == 1) {
-            BlockSounds.playHit(level, target, state);
+            McSounds.playHit(level, target, state);
         }
         progress += destroyDelta(level, target, state, companion.getMainHandItem(), companion.onGround());
         int stage = Math.min(9, (int) (progress * 10.0F));

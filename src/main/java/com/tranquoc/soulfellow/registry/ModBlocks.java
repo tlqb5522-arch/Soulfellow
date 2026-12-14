@@ -1,5 +1,6 @@
 package com.tranquoc.soulfellow.registry;
 
+import com.tranquoc.soulfellow.mc.McSounds;
 import com.tranquoc.soulfellow.Soulfellow;
 import com.tranquoc.soulfellow.block.SoulAltarBlock;
 import com.tranquoc.soulfellow.block.SoulAltarBlockEntity;
@@ -17,7 +18,6 @@ import net.minecraft.world.item.CreativeModeTabs;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntityType;
-import net.minecraft.world.level.block.sounds.BlockSoundSets;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.material.MapColor;
 
@@ -27,28 +27,25 @@ public final class ModBlocks {
     public static final ResourceKey<Block> SOUL_PEDESTAL_KEY = ResourceKey.create(Registries.BLOCK, Soulfellow.id("soul_pedestal"));
     public static final ResourceKey<Block> SEASONAL_ALMANAC_KEY = ResourceKey.create(Registries.BLOCK, Soulfellow.id("seasonal_almanac"));
 
-    public static final Block SOUL_ALTAR = new SoulAltarBlock(BlockBehaviour.Properties.of()
+    public static final Block SOUL_ALTAR = new SoulAltarBlock(McSounds.sound(BlockBehaviour.Properties.of()
             .setId(SOUL_ALTAR_KEY)
             .mapColor(MapColor.COLOR_BLACK)
             .strength(3.0F, 6.0F)
-            .requiresCorrectToolForDrops()
-            .sound(BlockSoundSets.POLISHED_DEEPSLATE)
+            .requiresCorrectToolForDrops(), McSounds.SetName.POLISHED_DEEPSLATE)
             .lightLevel(state -> 10)
             .noOcclusion());
 
-    public static final Block SEASONAL_ALMANAC = new SeasonalAlmanacBlock(BlockBehaviour.Properties.of()
+    public static final Block SEASONAL_ALMANAC = new SeasonalAlmanacBlock(McSounds.sound(BlockBehaviour.Properties.of()
             .setId(SEASONAL_ALMANAC_KEY)
             .mapColor(MapColor.WOOD)
             .strength(1.0F)
-            .noOcclusion()
-            .sound(BlockSoundSets.WOOD));
+            .noOcclusion(), McSounds.SetName.WOOD));
 
-    public static final Block SOUL_PEDESTAL = new SoulPedestalBlock(BlockBehaviour.Properties.of()
+    public static final Block SOUL_PEDESTAL = new SoulPedestalBlock(McSounds.sound(BlockBehaviour.Properties.of()
             .setId(SOUL_PEDESTAL_KEY)
             .mapColor(MapColor.COLOR_BLACK)
             .strength(2.0F, 6.0F)
-            .requiresCorrectToolForDrops()
-            .sound(BlockSoundSets.POLISHED_DEEPSLATE)
+            .requiresCorrectToolForDrops(), McSounds.SetName.POLISHED_DEEPSLATE)
             .lightLevel(state -> state.getValue(SoulPedestalBlock.LIT) ? 12 : 6)
             .noOcclusion());
 

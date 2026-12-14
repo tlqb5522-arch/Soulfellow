@@ -1,5 +1,6 @@
 package com.tranquoc.soulfellow.menu;
 
+import com.tranquoc.soulfellow.mc.McSlot;
 import com.tranquoc.soulfellow.entity.SoulfellowEntity;
 import com.tranquoc.soulfellow.inventory.CompanionEquipmentContainer;
 import com.tranquoc.soulfellow.inventory.CompanionEquipmentSlot;
@@ -47,7 +48,7 @@ public class SoulfellowMenu extends AbstractContainerMenu {
         // Hàng 2-4: 27 ô túi Companion
         for (int y = 0; y < 3; y++) {
             for (int x = 0; x < 9; x++) {
-                this.addSlot(new Slot(bag, x + y * 9, 8 + x * 18, 36 + y * 18, Slot.Section.CONTAINER));
+                this.addSlot(new McSlot(bag, x + y * 9, 8 + x * 18, 36 + y * 18, McSlot.Kind.CONTAINER));
             }
         }
         // Túi + hotbar người chơi, dùng đúng hàm của game như ChestMenu

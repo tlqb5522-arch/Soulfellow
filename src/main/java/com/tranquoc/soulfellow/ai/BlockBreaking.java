@@ -1,5 +1,6 @@
 package com.tranquoc.soulfellow.ai;
 
+import com.tranquoc.soulfellow.mc.McSounds;
 import com.tranquoc.soulfellow.entity.SoulfellowEntity;
 import net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents;
 import net.minecraft.core.BlockPos;
@@ -95,7 +96,7 @@ public final class BlockBreaking {
                 || state.is(BlockTags.FIRE) || state.getBlock().asItem().getDefaultInstance().is(ItemTags.SAPLINGS)) {
             return false; // cây trồng (Lúa mì...) có tiếng riêng, không "thay được" nên không bị tính
         }
-        return state.canBeReplaced() || BlockSounds.isGrass(state);
+        return state.canBeReplaced() || McSounds.isGrass(state);
     }
 
     // Trước khi đặt: có cây cỏ thì đập đi như người chơi (Bụi cây khô ra Que, Cỏ ra Hạt giống lúa mì, Hoa rơi ra),
@@ -112,7 +113,7 @@ public final class BlockBreaking {
         clearForPlace(companion, level, pos);
         level.setBlock(pos, state, 3);
         level.gameEvent(GameEvent.BLOCK_PLACE, pos, GameEvent.Context.of(companion, state));
-        BlockSounds.playPlace(level, pos, state);
+        McSounds.playPlace(level, pos, state);
         companion.swing(InteractionHand.MAIN_HAND, SwingAnimation.DEFAULT, false);
     }
 
@@ -141,7 +142,7 @@ public final class BlockBreaking {
             companion.swing(InteractionHand.MAIN_HAND, SwingAnimation.DEFAULT, false);
         }
         if (ticks % 4 == 1) {
-            BlockSounds.playHit(level, pos, state);
+            McSounds.playHit(level, pos, state);
         }
         float next = progress + destroyDelta(level, pos, state, companion.getMainHandItem(), companion.onGround());
         int stage = Math.min(9, (int) (next * 10.0F));

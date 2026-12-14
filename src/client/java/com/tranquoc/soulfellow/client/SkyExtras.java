@@ -1,5 +1,6 @@
 package com.tranquoc.soulfellow.client;
 
+import com.tranquoc.soulfellow.client.mc.McSky;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.ByteBufferBuilder;
@@ -10,8 +11,6 @@ import com.mojang.renderpearl.api.buffers.GpuBufferSlice;
 import com.mojang.renderpearl.api.commands.RenderPass;
 import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.SkyRenderer;
-import net.minecraft.client.renderer.pipeline.RenderPipelines;
 import net.minecraft.client.renderer.state.level.SkyRenderState;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.dimension.DimensionType.Skybox;
@@ -107,8 +106,7 @@ public final class SkyExtras {
         GpuBufferSlice transforms = RenderSystem.getDynamicUniforms()
                 .writeTransform(RenderSystem.getModelViewMatrixCopy(), new Vector4f(1.0F, 1.0F, 1.0F, alpha));
         pass.pushDebugGroup(() -> "Soulfellow sky");
-        pass.setPipeline(RenderSystem.getCompiledPipeline(
-                RenderPipelines.sky(new RenderPipelines.SkyParameters(SkyRenderer.SkyElement.SUNRISE_SUNSET)), pass.activeSubpass()));
+        McSky.usePipeline(pass, McSky.Element.SUNRISE_SUNSET);
         RenderSystem.bindDefaultUniforms(pass);
         pass.setUniform("DynamicTransforms", transforms);
         pass.setVertexBuffer(0, buffer.slice());

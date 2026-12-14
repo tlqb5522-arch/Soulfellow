@@ -1,14 +1,13 @@
 package com.tranquoc.soulfellow.client;
 
+import com.tranquoc.soulfellow.client.mc.McGui;
 import com.tranquoc.soulfellow.Soulfellow;
 import com.tranquoc.soulfellow.network.DrinkWaterPayload;
 import com.tranquoc.soulfellow.network.ThirstSyncPayload;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
-import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.resources.Identifier;
 import net.minecraft.tags.FluidTags;
@@ -44,7 +43,7 @@ public final class ThirstHud {
         ClientPlayNetworking.registerGlobalReceiver(ThirstSyncPayload.TYPE, (payload, context) -> level = payload.level());
         ClientPlayNetworking.registerGlobalReceiver(com.tranquoc.soulfellow.network.TemperatureSyncPayload.TYPE,
                 (payload, context) -> body = payload.body());
-        HudElementRegistry.addLast(ID, ThirstHud::extract);
+        McGui.addHud(ID, ThirstHud::extract);
         ClientTickEvents.END_CLIENT_TICK.register(ThirstHud::tick);
     }
 
@@ -86,7 +85,7 @@ public final class ThirstHud {
             if ((index == 0 || index == 4) && ticks % 4 < 2) {
                 tx += ticks % 8 < 4 ? 1 : -1;
             }
-            graphics.blitSprite(GuiPipeline.TEXTURED, THERMO[index], tx, ty, 9, 9);
+            McGui.blitSprite(graphics, THERMO[index], tx, ty, 9, 9);
         }
         if (level < 0) {
             return;
@@ -104,11 +103,11 @@ public final class ThirstHud {
         for (int i = 0; i < 10; i++) {
             int x = xRight - i * 8 - 9;
             int yo = shake && ticks % (level * 3 + 1) == 0 ? y + RANDOM.nextInt(3) - 1 : y;
-            graphics.blitSprite(GuiPipeline.TEXTURED, EMPTY, x, yo, 9, 9);
+            McGui.blitSprite(graphics, EMPTY, x, yo, 9, 9);
             if (i * 2 + 1 < level) {
-                graphics.blitSprite(GuiPipeline.TEXTURED, FULL, x, yo, 9, 9);
+                McGui.blitSprite(graphics, FULL, x, yo, 9, 9);
             } else if (i * 2 + 1 == level) {
-                graphics.blitSprite(GuiPipeline.TEXTURED, HALF, x, yo, 9, 9);
+                McGui.blitSprite(graphics, HALF, x, yo, 9, 9);
             }
         }
     }

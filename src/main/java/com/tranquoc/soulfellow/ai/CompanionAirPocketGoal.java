@@ -1,5 +1,6 @@
 package com.tranquoc.soulfellow.ai;
 
+import com.tranquoc.soulfellow.mc.McSounds;
 import com.tranquoc.soulfellow.entity.SoulfellowEntity;
 import com.tranquoc.soulfellow.task.AirPocketTask;
 import com.tranquoc.soulfellow.task.TaskTypes;
@@ -7,7 +8,6 @@ import java.util.EnumSet;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.tags.ItemTags;
 import net.minecraft.world.InteractionHand;
@@ -204,7 +204,7 @@ public class CompanionAirPocketGoal extends Goal {
         breakProgress++;
         if (breakProgress % 4 == 1) {
             companion.swing(InteractionHand.MAIN_HAND, SwingAnimation.DEFAULT, false);
-            BlockSounds.playHit(level, t().pocket, level.getBlockState(t().pocket));
+            McSounds.playHit(level, t().pocket, level.getBlockState(t().pocket));
         }
         level.destroyBlockProgress(companion.getId(), t().pocket, Math.min(9, (int) (breakProgress * 10.0F / breakNeeded)));
         if (breakProgress >= breakNeeded) {
@@ -261,7 +261,7 @@ public class CompanionAirPocketGoal extends Goal {
         level.setBlock(feet.above(), lower.setValue(DoorBlock.HALF, DoubleBlockHalf.UPPER), Block.UPDATE_ALL);
         stack.shrink(1);
         t().pocket = feet.immutable();
-        BlockSounds.playPlace(level, feet, lower);
+        McSounds.playPlace(level, feet, lower);
         level.gameEvent(companion, GameEvent.BLOCK_PLACE, feet);
         companion.swing(InteractionHand.MAIN_HAND, SwingAnimation.DEFAULT, false);
         return true;

@@ -1,5 +1,6 @@
 package com.tranquoc.soulfellow.command;
 
+import com.tranquoc.soulfellow.mc.McCommands;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.tranquoc.soulfellow.config.SoulfellowConfig;
@@ -19,12 +20,6 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
-import net.minecraft.commands.arguments.IntegerArgument;
-import net.minecraft.commands.suggestions.SuggestionContext;
-import net.minecraft.commands.suggestions.SuggestionProviders;
-import net.minecraft.commands.arguments.StringArgument;
-import net.minecraft.server.permissions.PermissionCheck;
-import net.minecraft.server.permissions.Permissions;
 import net.minecraft.commands.arguments.EntityArgument;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
@@ -45,20 +40,20 @@ public final class CompanionCommands {
     }
 
     // Gợi ý mã Companion của chính người gõ lệnh.
-    private static final SuggestionProvider<CommandSourceStack> OWN_IDS = SuggestionProviders.serverOnly((server, ctx, builder) -> {
+    private static final SuggestionProvider<CommandSourceStack> OWN_IDS = McCommands.suggest((server, player) -> {
         List<String> ids = new ArrayList<>();
-        if (ctx.getSource().entity() instanceof ServerPlayer player) {
+        if (player != null) {
             for (CompanionRecord r : CompanionRegistry.get(server).allRecords()) {
                 if (player.getUUID().equals(r.owner()) && r.state() != RecordState.DEAD) {
                     ids.add(shortId(r.companionId()));
                 }
             }
         }
-        return SuggestionContext.suggest(ids, builder);
+        return ids;
     });
 
     // Gợi ý loại thời tiết cực đoan (clear = dừng).
-    private static final SuggestionProvider<CommandSourceStack> WEATHER_KINDS = SuggestionProviders.serverOnly((server, ctx, builder) -> {
+    private static final SuggestionProvider<CommandSourceStack> WEATHER_KINDS = McCommands.suggest((server, player) -> {
         List<String> kinds = new ArrayList<>();
         for (com.tranquoc.soulfellow.weather.ExtremeWeather.Kind k : com.tranquoc.soulfellow.weather.ExtremeWeather.Kind.values()) {
             kinds.add(k == com.tranquoc.soulfellow.weather.ExtremeWeather.Kind.NONE ? "clear" : k.id());
@@ -67,16 +62,16 @@ public final class CompanionCommands {
         kinds.add("meteor");
         kinds.add("calm");
         kinds.add("flood_recede");
-        return SuggestionContext.suggest(kinds, builder);
+        return kinds;
     });
 
     // Gợi ý mã của mọi Companion (cho admin).
-    private static final SuggestionProvider<CommandSourceStack> ALL_IDS = SuggestionProviders.serverOnly((server, ctx, builder) -> {
+    private static final SuggestionProvider<CommandSourceStack> ALL_IDS = McCommands.suggest((server, player) -> {
         List<String> ids = new ArrayList<>();
         for (CompanionRecord r : CompanionRegistry.get(server).allRecords()) {
             ids.add(shortId(r.companionId()));
         }
-        return SuggestionContext.suggest(ids, builder);
+        return ids;
     });
 
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
@@ -84,13 +79,13 @@ public final class CompanionCommands {
                 .then(Commands.literal("list")
                         .executes(ctx -> listOwn(ctx.getSource())))
                 .then(Commands.literal("info")
-                        .then(Commands.argument("id", StringArgument.word()).suggests(OWN_IDS)
+                        .then(Commands.argument("id", McCommands.word()).suggests(OWN_IDS)
                                 .executes(ctx -> info(ctx.getSource(), StringArgumentType.getString(ctx, "id")))))
                 .then(Commands.literal("recover")
-                        .then(Commands.argument("id", StringArgument.word()).suggests(OWN_IDS)
+                        .then(Commands.argument("id", McCommands.word()).suggests(OWN_IDS)
                                 .executes(ctx -> recover(ctx.getSource(), StringArgumentType.getString(ctx, "id")))))
                 .then(Commands.literal("stance")
-                        .then(Commands.argument("id", StringArgument.word()).suggests(OWN_IDS)
+                        .then(Commands.argument("id", McCommands.word()).suggests(OWN_IDS)
                                 .then(Commands.literal("aggressive")
                                         .executes(ctx -> setStance(ctx.getSource(),
                                                 StringArgumentType.getString(ctx, "id"), Stance.AGGRESSIVE)))
@@ -98,18 +93,18 @@ public final class CompanionCommands {
                                         .executes(ctx -> setStance(ctx.getSource(),
                                                 StringArgumentType.getString(ctx, "id"), Stance.DEFENSIVE)))))
                 .then(Commands.literal("cape")
-                        .then(Commands.argument("id", StringArgument.word()).suggests(OWN_IDS)
+                        .then(Commands.argument("id", McCommands.word()).suggests(OWN_IDS)
                                 .executes(ctx -> setCape(ctx.getSource(), StringArgumentType.getString(ctx, "id"), null))
                                 .then(Commands.literal("off")
                                         .executes(ctx -> setCape(ctx.getSource(), StringArgumentType.getString(ctx, "id"), "")))
                                 .then(Commands.literal("owner")
                                         .executes(ctx -> setCape(ctx.getSource(), StringArgumentType.getString(ctx, "id"), "owner")))
                                 .then(Commands.literal("file")
-                                        .then(Commands.argument("name", StringArgument.word())
+                                        .then(Commands.argument("name", McCommands.word())
                                                 .executes(ctx -> setCape(ctx.getSource(), StringArgumentType.getString(ctx, "id"),
                                                         "file:" + StringArgumentType.getString(ctx, "name")))))))
                 .then(Commands.literal("role")
-                        .then(Commands.argument("id", StringArgument.word()).suggests(OWN_IDS)
+                        .then(Commands.argument("id", McCommands.word()).suggests(OWN_IDS)
                                 .then(Commands.literal("miner")
                                         .executes(ctx -> setRole(ctx.getSource(), StringArgumentType.getString(ctx, "id"),
                                                 CompanionRole.MINER, true)))
@@ -125,11 +120,11 @@ public final class CompanionCommands {
                 .then(Commands.literal("debug")
                         .executes(ctx -> toggleDebug(ctx.getSource())))
                 .then(Commands.literal("admin")
-                        .requires(Commands.hasPermission(new PermissionCheck.Require(Permissions.COMMANDS_GAMEMASTER)))
+                        .requires(McCommands.gamemaster())
                         .then(Commands.literal("list")
                                 .executes(ctx -> listAll(ctx.getSource())))
                         .then(Commands.literal("setowner")
-                                .then(Commands.argument("id", StringArgument.word()).suggests(ALL_IDS)
+                                .then(Commands.argument("id", McCommands.word()).suggests(ALL_IDS)
                                         .then(Commands.argument("player", EntityArgument.player())
                                                 .executes(ctx -> setOwner(ctx.getSource(),
                                                         StringArgumentType.getString(ctx, "id"),
@@ -147,11 +142,11 @@ public final class CompanionCommands {
                                     return 1;
                                 }))
                         .then(Commands.literal("weather")
-                                .then(Commands.argument("kind", StringArgument.word()).suggests(WEATHER_KINDS)
+                                .then(Commands.argument("kind", McCommands.word()).suggests(WEATHER_KINDS)
                                         .executes(ctx -> extremeWeather(ctx.getSource(), StringArgumentType.getString(ctx, "kind")))))
                         .then(Commands.literal("bond")
-                                .then(Commands.argument("id", StringArgument.word()).suggests(ALL_IDS)
-                                        .then(Commands.argument("affinity", IntegerArgument.integer(0, SoulfellowEntity.MAX_AFFINITY))
+                                .then(Commands.argument("id", McCommands.word()).suggests(ALL_IDS)
+                                        .then(Commands.argument("affinity", McCommands.integer(0, SoulfellowEntity.MAX_AFFINITY))
                                                 .executes(ctx -> setBond(ctx.getSource(),
                                                         StringArgumentType.getString(ctx, "id"),
                                                         IntegerArgumentType.getInteger(ctx, "affinity"))))))));

@@ -1,5 +1,6 @@
 package com.tranquoc.soulfellow.ai;
 
+import com.tranquoc.soulfellow.mc.McSounds;
 import com.tranquoc.soulfellow.entity.CompanionPickup;
 import com.tranquoc.soulfellow.entity.SoulfellowEntity;
 import com.tranquoc.soulfellow.task.RecoverTask;
@@ -11,7 +12,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.EntityTypeTags;
 import net.minecraft.tags.ItemTags;
 import net.minecraft.world.InteractionHand;
@@ -705,7 +705,7 @@ public class CompanionRecoverGoal extends Goal {
         breakProgress++;
         if (breakProgress % 4 == 1) {
             companion.swing(InteractionHand.MAIN_HAND, SwingAnimation.DEFAULT, false);
-            BlockSounds.playHit(level, breaking, level.getBlockState(breaking));
+            McSounds.playHit(level, breaking, level.getBlockState(breaking));
         }
         int stage = Math.min(9, (int) (breakProgress * 10.0F / breakNeeded));
         level.destroyBlockProgress(companion.getId(), breaking, stage);
@@ -810,7 +810,7 @@ public class CompanionRecoverGoal extends Goal {
         if (track) {
             t().placed.add(pos.immutable());
         }
-        BlockSounds.playPlace(level, pos, state);
+        McSounds.playPlace(level, pos, state);
         level.gameEvent(companion, GameEvent.BLOCK_PLACE, pos);
         companion.swing(InteractionHand.MAIN_HAND, SwingAnimation.DEFAULT, false);
         companion.getLookControl().setLookAt(Vec3.atCenterOf(pos));

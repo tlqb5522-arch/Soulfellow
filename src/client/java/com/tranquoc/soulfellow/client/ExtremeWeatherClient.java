@@ -1,5 +1,6 @@
 package com.tranquoc.soulfellow.client;
 
+import com.tranquoc.soulfellow.client.mc.McParticles;
 import com.tranquoc.soulfellow.network.ExtremeWeatherPayload;
 import com.tranquoc.soulfellow.weather.ExtremeWeather;
 import com.tranquoc.soulfellow.weather.ExtremeWeather.Kind;
@@ -13,7 +14,6 @@ import net.minecraft.client.renderer.fog.FogData;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.BlockParticleOption;
 import net.minecraft.core.particles.DustParticleOptions;
-import net.minecraft.core.particles.ItemParticleOption;
 import net.minecraft.core.particles.ParticleTypes;
 import com.tranquoc.soulfellow.registry.ModSounds;
 import net.minecraft.sounds.SoundSource;
@@ -32,10 +32,6 @@ import org.joml.Vector3fc;
 // đá bay theo gió; âm thanh riêng (ModSounds); gió lốc là phễu mây xám đen xoáy thấy từ xa, tới gần bị hút và nhấc lên.
 // Sương nhạt dần khi vào trong nhà (theo ánh sáng trời chỗ mắt).
 public final class ExtremeWeatherClient {
-    // 26.4: không còn ParticleTypes.ITEM_SNOWBALL -> hạt vụn Quả cầu tuyết.
-    private static final ItemParticleOption SNOWBALL_BITS =
-            new ItemParticleOption(ParticleTypes.ITEM, net.minecraft.world.item.Items.SNOWBALL);
-
     private static Kind kind = Kind.NONE;
     private static float fog;
     private static int fogColor = 0xFFFFFF;
@@ -229,7 +225,7 @@ public final class ExtremeWeatherClient {
             double z = player.getZ() + (random.nextDouble() * 2 - 1) * 10;
             double y = player.getEyeY() + 2 + random.nextDouble() * 8;
             if (level.canSeeSky(BlockPos.containing(x, y, z))) {
-                level.addParticle(SNOWBALL_BITS, x, y, z, 0.0, -1.4, 0.0);
+                level.addParticle(McParticles.snowball(), x, y, z, 0.0, -1.4, 0.0);
             }
         }
         int impacts = Math.round(12 * strength);
@@ -244,7 +240,7 @@ public final class ExtremeWeatherClient {
                 level.addParticle(new BlockParticleOption(ParticleTypes.BLOCK, ice), x, top + 0.05, z,
                         (random.nextDouble() - 0.5) * 0.3, 0.35, (random.nextDouble() - 0.5) * 0.3);
             }
-            level.addParticle(SNOWBALL_BITS, x, top + 0.1, z, (random.nextDouble() - 0.5) * 0.2, 0.2,
+            level.addParticle(McParticles.snowball(), x, top + 0.1, z, (random.nextDouble() - 0.5) * 0.2, 0.2,
                     (random.nextDouble() - 0.5) * 0.2);
         }
         if (strength > 0.2F && level.getGameTime() % 10 == 0) {

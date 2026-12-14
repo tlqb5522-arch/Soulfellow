@@ -1,5 +1,6 @@
 package com.tranquoc.soulfellow.entity;
 
+import com.tranquoc.soulfellow.mc.McPathfinderMob;
 import com.tranquoc.soulfellow.registry.ModAdvancements;
 import com.tranquoc.soulfellow.registry.ModComponents;
 import com.tranquoc.soulfellow.Soulfellow;
@@ -133,7 +134,7 @@ import net.minecraft.world.item.equipment.trim.ArmorTrim;
 import net.minecraft.world.item.equipment.trim.TrimMaterials;
 import net.minecraft.world.level.storage.TagValueOutput;
 
-public class SoulfellowEntity extends PathfinderMob implements TraitView {
+public class SoulfellowEntity extends McPathfinderMob implements TraitView {
 
     public static final int DATA_VERSION = 1;
     public static final int BAG_SIZE = 27;
@@ -1630,7 +1631,7 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
             return false;
         }
         net.minecraft.world.level.block.state.BlockState state = blockItem.getBlock().defaultBlockState();
-        return com.tranquoc.soulfellow.ai.BlockSounds.isGrass(state) && !state.canOcclude()
+        return com.tranquoc.soulfellow.mc.McSounds.isGrass(state) && !state.canOcclude()
                 && !state.is(net.minecraft.tags.BlockTags.LEAVES) && !stack.is(ItemTags.SAPLINGS);
     }
 
@@ -1680,7 +1681,7 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
         }
         level.setBlock(spot, Blocks.CAMPFIRE.defaultBlockState()
                 .setValue(CampfireBlock.FACING, Direction.fromYRot(owner.getYRot()).getOpposite()), 3);
-        com.tranquoc.soulfellow.ai.BlockSounds.play(level, spot, SoundEvents.WOOD.placeSound(), SoundSource.BLOCKS, 1.0F, 0.9F);
+        com.tranquoc.soulfellow.mc.McSounds.woodPlace(level, spot, SoundSource.BLOCKS, 1.0F, 0.9F);
         this.swing(InteractionHand.MAIN_HAND, SwingAnimation.DEFAULT, false);
         this.getLookControl().setLookAt(spot.getX() + 0.5, spot.getY(), spot.getZ() + 0.5);
         this.campPos = spot;
@@ -1783,7 +1784,7 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
                 this.getLookControl().setLookAt(cushion);
                 this.swing(InteractionHand.MAIN_HAND, SwingAnimation.DEFAULT, false);
                 ItemStack item = cushion.getPickResult();
-                SoundEvents.WOOL.breakSound().ifPresent(s -> level.playSound(null, cushion.getX(), cushion.getY(), cushion.getZ(), s, SoundSource.NEUTRAL, 1.0F, 1.0F));
+                com.tranquoc.soulfellow.mc.McSounds.woolBreak(level, cushion.getX(), cushion.getY(), cushion.getZ(), SoundSource.NEUTRAL, 1.0F, 1.0F);
                 cushion.discard();
                 CompanionCrafting.give(this, item);
             }
@@ -2307,12 +2308,9 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
     }
 
     // A1f: game chỉ trừ độ bền khiên cho người chơi; Companion tự trừ theo cùng công thức.
+    // (Gọi từ McPathfinderMob.applyItemBlocking, chữ ký hàm đó khác nhau giữa các bản Minecraft.)
     @Override
-    public java.util.Optional<Float> applyItemBlocking(ServerLevel level, DamageSource source, float damage) {
-        ItemStack shield = this.getItemBlockingWith();
-        int damageBefore = shield != null ? shield.getDamageValue() : 0;
-        java.util.Optional<Float> result = super.applyItemBlocking(level, source, damage);
-        float blocked = result.orElse(0.0F);
+    protected void afterItemBlocking(ItemStack shield, int damageBefore, float blocked) {
         if (shield != null && !shield.isEmpty() && blocked >= 3.0F && shield.getDamageValue() == damageBefore) {
             shield.hurtAndBreak(1 + Mth.floor(blocked), this, this.getUsedItemHand());
         }
@@ -2322,7 +2320,6 @@ public class SoulfellowEntity extends PathfinderMob implements TraitView {
                 gainTeamwork(1.0F); // Beta 1: đỡ đòn thay chủ
             }
         }
-        return result;
     }
 
     // Chết thật thì rơi toàn bộ đồ trên người và trong túi, như người chơi.

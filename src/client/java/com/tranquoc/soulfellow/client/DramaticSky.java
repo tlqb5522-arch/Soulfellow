@@ -1,5 +1,6 @@
 package com.tranquoc.soulfellow.client;
 
+import com.tranquoc.soulfellow.client.mc.McSky;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.ByteBufferBuilder;
@@ -10,14 +11,10 @@ import com.mojang.renderpearl.api.buffers.GpuBuffer;
 import com.mojang.renderpearl.api.buffers.GpuBufferSlice;
 import com.mojang.renderpearl.api.commands.RenderPass;
 import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
-import com.mojang.renderpearl.api.textures.FilterMode;
 import com.mojang.renderpearl.api.textures.GpuSampler;
 import com.tranquoc.soulfellow.Soulfellow;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.SkyRenderer;
-import net.minecraft.client.renderer.pipeline.RenderPipelines;
 import net.minecraft.client.renderer.state.level.SkyRenderState;
-import net.minecraft.client.renderer.texture.TextureHandle;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.Level;
@@ -30,7 +27,7 @@ import org.joml.Vector4f;
 import org.jspecify.annotations.Nullable;
 
 // Bầu trời kiểu "Dramatic Skys" (ảnh tự vẽ của mod, assets/soulfellow/textures/environment/sky/*.png):
-// quả cầu trời gắn ảnh toàn cảnh (equirectangular) vẽ bằng pipeline trời END_SKY (26.4: RenderPipelines.sky) (ảnh x màu, pha trong suốt).
+// quả cầu trời gắn ảnh toàn cảnh (equirectangular) vẽ bằng pipeline END_SKY (ảnh x màu, pha trong suốt).
 // - Ngày / hoàng hôn / giông: ảnh nửa trên (tới -11,25 độ), mờ dần sát chân trời để hòa vào sương vanilla.
 //   Hoàng hôn xoay về phía mặt trời (Đông buổi sáng, Tây buổi chiều).
 // - Đêm: cả bầu trời (Dải Ngân Hà, sao), xoay theo sao vanilla.
@@ -64,7 +61,6 @@ public final class DramaticSky {
     private static @Nullable GpuBuffer glowQuad;
     private static @Nullable GpuSampler sampler;
     private static boolean failed;
-    private static final java.util.Map<Identifier, TextureHandle> textures = new java.util.HashMap<>();
 
     // Trạng thái khung hình này (prepare).
     private static boolean active;
@@ -77,7 +73,7 @@ public final class DramaticSky {
 
     // ---------- Bật / tắt ----------
 
-    // Gọi ở đầu SkyRenderer.prepare (26.4: trước khi mở lượt vẽ; render nhận lượt vẽ đã mở sẵn).
+    // Gọi ở đầu SkyRenderer.render.
     public static void prepare(SkyRenderState state) {
         active = false;
         Minecraft mc = Minecraft.getInstance();
@@ -91,7 +87,7 @@ public final class DramaticSky {
         // Nạp ảnh và xin bộ đệm chỉ số đủ lớn ở đây, TRƯỚC lượt vẽ trời: trong lượt vẽ không được tải gì lên GPU
         // ("Close the existing render pass before performing additional commands").
         for (Identifier id : new Identifier[]{DAY, CLOUDY, SUNSET, NIGHT, STORM, MOON, SUN_GLOW, SUN}) {
-            textures.put(id, mc.getTextureManager().getTexture(id)); // lấy lại mỗi khung (F3+T nạp lại ảnh)
+            McSky.loadTexture(id); // lấy lại mỗi khung (F3+T nạp lại ảnh)
         }
         RenderSystem.AutoStorageIndexBuffer quads = RenderSystem.getSequentialBuffer(PrimitiveTopology.QUADS);
         quads.getBuffer(Math.max(fullIndices, topIndices));
@@ -222,18 +218,16 @@ public final class DramaticSky {
         if (buffer == null) {
             return;
         }
-        TextureHandle tex = textures.get(texture);
-        if (tex == null) {
-            return;
-        }
         GpuBufferSlice transforms = RenderSystem.getDynamicUniforms().writeTransform(matrix, new Vector4f(r, g, b, a));
         RenderSystem.AutoStorageIndexBuffer quads = RenderSystem.getSequentialBuffer(PrimitiveTopology.QUADS);
         pass.pushDebugGroup(() -> "Soulfellow dramatic sky");
-        pass.setPipeline(RenderSystem.getCompiledPipeline(
-                RenderPipelines.sky(new RenderPipelines.SkyParameters(SkyRenderer.SkyElement.END_SKY)), pass.activeSubpass()));
+        McSky.usePipeline(pass, McSky.Element.END_SKY);
         RenderSystem.bindDefaultUniforms(pass);
         pass.setUniform("DynamicTransforms", transforms);
-        pass.setUniform("Sampler0", tex.textureView(), sampler);
+        if (!McSky.bindTexture(pass, "Sampler0", texture, sampler)) {
+            pass.popDebugGroup();
+            return;
+        }
         pass.setVertexBuffer(0, buffer.slice());
         pass.setIndexBuffer(quads.getBuffer(indices), quads.type());
         pass.drawIndexed(indices, 1, 0, 0, 0);
@@ -241,18 +235,16 @@ public final class DramaticSky {
     }
 
     private static void drawQuad(RenderPass pass, Identifier texture, GpuBuffer buffer, int baseVertex, Matrix4f matrix, float alpha) {
-        TextureHandle tex = textures.get(texture);
-        if (tex == null) {
-            return;
-        }
         GpuBufferSlice transforms = RenderSystem.getDynamicUniforms().writeTransform(matrix, new Vector4f(1.0F, 1.0F, 1.0F, alpha));
         RenderSystem.AutoStorageIndexBuffer quads = RenderSystem.getSequentialBuffer(PrimitiveTopology.QUADS);
         pass.pushDebugGroup(() -> "Soulfellow sky body");
-        pass.setPipeline(RenderSystem.getCompiledPipeline(
-                RenderPipelines.sky(new RenderPipelines.SkyParameters(SkyRenderer.SkyElement.END_SKY)), pass.activeSubpass()));
+        McSky.usePipeline(pass, McSky.Element.END_SKY);
         RenderSystem.bindDefaultUniforms(pass);
         pass.setUniform("DynamicTransforms", transforms);
-        pass.setUniform("Sampler0", tex.textureView(), sampler);
+        if (!McSky.bindTexture(pass, "Sampler0", texture, sampler)) {
+            pass.popDebugGroup();
+            return;
+        }
         pass.setVertexBuffer(0, buffer.slice());
         pass.setIndexBuffer(quads.getBuffer(6), quads.type());
         pass.drawIndexed(6, 1, 0, baseVertex, 0);
@@ -280,7 +272,7 @@ public final class DramaticSky {
 
     private static boolean build() {
         try {
-            sampler = RenderSystem.getSamplerCache().getRepeat(FilterMode.LINEAR);
+            sampler = McSky.linearRepeatSampler();
             topSphere = sphere("Soulfellow sky (top)", 90.0F, TOP_LOW_DEG, n -> topIndices = n);
             fullSphere = sphere("Soulfellow sky (full)", 90.0F, -90.0F, n -> fullIndices = n);
             moonQuads = moonPhases();

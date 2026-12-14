@@ -1,9 +1,10 @@
-#
-# https://help.github.com/articles/dealing-with-line-endings/
-#
-# Linux start script should use lf
-/gradlew        text eol=lf
-
-# These are Windows script files and should use crlf
-*.bat           text eol=crlf
-
+# File riêng từng phiên bản Minecraft: khi merge master vào port-26.4 (hoặc ngược lại) GIỮ bản của nhánh hiện tại.
+# Cần chạy một lần trên mỗi máy: git config merge.ours.driver true
+# Lưu ý: Git chỉ dùng driver này khi cả hai nhánh đều đã sửa file. Thêm hàm mới vào lớp tương thích ở master thì
+# nhánh port báo thiếu hàm khi build -> viết bản 26.4 của hàm đó.
+mc.properties merge=ours
+src/main/java/com/tranquoc/soulfellow/mc/** merge=ours
+src/client/java/com/tranquoc/soulfellow/client/mc/** merge=ours
+src/main/java/com/tranquoc/soulfellow/mixin/FoodDataThirstMixin.java merge=ours
+src/client/java/com/tranquoc/soulfellow/client/mixin/SkyRendererMixin.java merge=ours
+src/client/java/com/tranquoc/soulfellow/client/mixin/CloudRendererMixin.java merge=ours

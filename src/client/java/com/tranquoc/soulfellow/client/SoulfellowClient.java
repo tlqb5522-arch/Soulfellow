@@ -1,5 +1,6 @@
 package com.tranquoc.soulfellow.client;
 
+import com.tranquoc.soulfellow.client.mc.McClientRegistry;
 import com.tranquoc.soulfellow.client.render.CapeTextures;
 import com.tranquoc.soulfellow.client.render.SoulfellowModelLayers;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
@@ -17,13 +18,6 @@ import com.tranquoc.soulfellow.client.render.SoulBlocksClient;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.client.rendering.v1.ModelLayerRegistry;
-import net.minecraft.client.gui.screens.MenuScreens;
-import com.tranquoc.soulfellow.menu.FletchingMenu;
-import com.tranquoc.soulfellow.menu.SoulfellowMenu;
-import net.minecraft.client.renderer.entity.EntityRenderers;
-import net.minecraft.client.core.registries.BuiltInClientRegistries;
-import net.minecraft.core.Registry;
-import net.minecraft.core.registries.BuiltInRegistries;
 
 public class SoulfellowClient implements ClientModInitializer {
 	private static net.minecraft.client.multiplayer.ClientLevel seasonLevel;
@@ -45,12 +39,9 @@ public class SoulfellowClient implements ClientModInitializer {
 		// Áo choàng từ file: rời thế giới thì quên, lần sau vào đọc lại (đổi file áo không cần tắt game).
 		ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> CapeTextures.clear());
 		ModelLayerRegistry.registerArmorModelLayers(SoulfellowModelLayers.ARMOR, SoulfellowModelLayers::createArmorLayers);
-		// 26.4: renderer và màn hình nằm trong registry phía client.
-		EntityRenderers.register(BuiltInClientRegistries.ENTITY_RENDERER, ModEntities.SOULFELLOW, SoulfellowRenderer::new);
-		MenuScreens.ScreenConstructor<SoulfellowMenu, SoulfellowScreen> soulfellowScreen = SoulfellowScreen::new;
-		Registry.register(BuiltInClientRegistries.MENU_SCREEN, BuiltInRegistries.MENU.getKey(ModMenus.SOULFELLOW), soulfellowScreen);
-		MenuScreens.ScreenConstructor<FletchingMenu, FletchingScreen> fletchingScreen = FletchingScreen::new;
-		Registry.register(BuiltInClientRegistries.MENU_SCREEN, BuiltInRegistries.MENU.getKey(ModMenus.FLETCHING), fletchingScreen);
+		McClientRegistry.entityRenderer(ModEntities.SOULFELLOW, SoulfellowRenderer::new);
+		McClientRegistry.menuScreen(ModMenus.SOULFELLOW, SoulfellowScreen::new);
+		McClientRegistry.menuScreen(ModMenus.FLETCHING, FletchingScreen::new);
 		CompanionHud.register();
 		ThirstHud.register(); // thanh nước, uống tay không
 		ExtremeWeatherClient.register(); // bão cát, bão tuyết, mưa đá, gió lốc

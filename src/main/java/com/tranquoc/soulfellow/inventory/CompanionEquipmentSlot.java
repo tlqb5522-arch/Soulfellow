@@ -1,5 +1,6 @@
 package com.tranquoc.soulfellow.inventory;
 
+import com.tranquoc.soulfellow.mc.McSlot;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.world.Container;
 import net.minecraft.world.entity.EquipmentSlot;
@@ -8,12 +9,12 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.equipment.Equippable;
 
 // Ô giáp chỉ nhận đồ mặc đúng vị trí; ô tay nhận mọi thứ.
-public class CompanionEquipmentSlot extends Slot {
+public class CompanionEquipmentSlot extends McSlot {
 
     private final EquipmentSlot equipmentSlot;
 
     public CompanionEquipmentSlot(Container container, int index, int x, int y, EquipmentSlot equipmentSlot) {
-        super(container, index, x, y, Slot.Section.EQUIPMENT);
+        super(container, index, x, y, McSlot.Kind.EQUIPMENT);
         this.equipmentSlot = equipmentSlot;
     }
 

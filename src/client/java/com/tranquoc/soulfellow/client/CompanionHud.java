@@ -1,5 +1,6 @@
 package com.tranquoc.soulfellow.client;
 
+import com.tranquoc.soulfellow.client.mc.McGui;
 import com.mojang.blaze3d.platform.InputConstants;
 import com.tranquoc.soulfellow.Soulfellow;
 import com.tranquoc.soulfellow.entity.SoulfellowEntity;
@@ -8,12 +9,10 @@ import java.util.List;
 import java.util.UUID;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
-import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.tags.FluidTags;
@@ -73,7 +72,7 @@ public final class CompanionHud {
                 visible = !visible;
             }
         });
-        HudElementRegistry.addLast(ID, CompanionHud::extract);
+        McGui.addHud(ID, CompanionHud::extract);
     }
 
     private static void extract(GuiGraphicsExtractor graphics) {
@@ -158,7 +157,7 @@ public final class CompanionHud {
             for (int i = 0; i < 10; i++) {
                 int x = left + i * STEP;
                 Identifier sprite = i * 2 + 1 < armor ? ARMOR_FULL : i * 2 + 1 == armor ? ARMOR_HALF : ARMOR_EMPTY;
-                graphics.blitSprite(GuiPipeline.TEXTURED, sprite, x, y, ICON, ICON);
+                McGui.blitSprite(graphics, sprite, x, y, ICON, ICON);
             }
             y += LINE;
         }
@@ -171,7 +170,7 @@ public final class CompanionHud {
         for (int i = 0; i < slots; i++) {
             int x = left + (i % 10) * STEP;
             int hy = y + (i / 10) * LINE;
-            graphics.blitSprite(GuiPipeline.TEXTURED, HEART_CONTAINER, x, hy, ICON, ICON);
+            McGui.blitSprite(graphics, HEART_CONTAINER, x, hy, ICON, ICON);
             Identifier fill = null;
             if (i < maxHearts) {
                 if (i * 2 + 1 < health) {
@@ -188,7 +187,7 @@ public final class CompanionHud {
                 }
             }
             if (fill != null) {
-                graphics.blitSprite(GuiPipeline.TEXTURED, fill, x, hy, ICON, ICON);
+                McGui.blitSprite(graphics, fill, x, hy, ICON, ICON);
             }
         }
         y += Math.max(1, Mth.ceil(slots / 10.0F)) * LINE;
@@ -210,7 +209,7 @@ public final class CompanionHud {
                 } else {
                     sprite = AIR_EMPTY;
                 }
-                graphics.blitSprite(GuiPipeline.TEXTURED, sprite, x, y, ICON, ICON);
+                McGui.blitSprite(graphics, sprite, x, y, ICON, ICON);
             }
             y += LINE;
         }
@@ -219,11 +218,11 @@ public final class CompanionHud {
         int food = companion.getSyncedFood();
         for (int i = 0; i < 10; i++) {
             int x = right - i * STEP - ICON;
-            graphics.blitSprite(GuiPipeline.TEXTURED, FOOD_EMPTY, x, y, ICON, ICON);
+            McGui.blitSprite(graphics, FOOD_EMPTY, x, y, ICON, ICON);
             if (i * 2 + 1 < food) {
-                graphics.blitSprite(GuiPipeline.TEXTURED, FOOD_FULL, x, y, ICON, ICON);
+                McGui.blitSprite(graphics, FOOD_FULL, x, y, ICON, ICON);
             } else if (i * 2 + 1 == food) {
-                graphics.blitSprite(GuiPipeline.TEXTURED, FOOD_HALF, x, y, ICON, ICON);
+                McGui.blitSprite(graphics, FOOD_HALF, x, y, ICON, ICON);
             }
         }
         y += LINE;
@@ -235,17 +234,17 @@ public final class CompanionHud {
             if (thirst >= 0) {
                 for (int i = 0; i < 10; i++) {
                     int x = right - i * STEP - ICON;
-                    graphics.blitSprite(GuiPipeline.TEXTURED, THIRST_EMPTY, x, y, ICON, ICON);
+                    McGui.blitSprite(graphics, THIRST_EMPTY, x, y, ICON, ICON);
                     if (i * 2 + 1 < thirst) {
-                        graphics.blitSprite(GuiPipeline.TEXTURED, THIRST_FULL, x, y, ICON, ICON);
+                        McGui.blitSprite(graphics, THIRST_FULL, x, y, ICON, ICON);
                     } else if (i * 2 + 1 == thirst) {
-                        graphics.blitSprite(GuiPipeline.TEXTURED, THIRST_HALF, x, y, ICON, ICON);
+                        McGui.blitSprite(graphics, THIRST_HALF, x, y, ICON, ICON);
                     }
                 }
             }
             if (body != Integer.MIN_VALUE) {
                 int index = body <= -90 ? 0 : body <= -50 ? 1 : body < 50 ? 2 : body < 90 ? 3 : 4;
-                graphics.blitSprite(GuiPipeline.TEXTURED, THERMO[index], right - 10 * STEP - ICON - 2, y, ICON, ICON);
+                McGui.blitSprite(graphics, THERMO[index], right - 10 * STEP - ICON - 2, y, ICON, ICON);
             }
             y += LINE;
         }

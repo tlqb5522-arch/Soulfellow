@@ -1,5 +1,6 @@
 package com.tranquoc.soulfellow.client.render;
 
+import com.tranquoc.soulfellow.client.mc.McTextures;
 import com.mojang.blaze3d.platform.NativeImage;
 import com.tranquoc.soulfellow.Soulfellow;
 import java.io.InputStream;
@@ -12,8 +13,6 @@ import java.util.UUID;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.PlayerInfo;
-import net.minecraft.client.renderer.texture.ExternalTextureProvider;
-import net.minecraft.client.renderer.texture.TextureResources;
 import net.minecraft.core.ClientAsset;
 import net.minecraft.resources.Identifier;
 
@@ -23,8 +22,6 @@ import net.minecraft.resources.Identifier;
 // Mod không kèm file áo nào. Ảnh đọc một lần rồi nhớ (kể cả khi không có file, để khỏi đọc đĩa mỗi khung hình).
 public final class CapeTextures {
     private static final Map<String, Optional<Identifier>> FILES = new HashMap<>();
-    // 26.4: texture tự nạp phải tự giải phóng (thay DynamicTexture).
-    private static final Map<Identifier, TextureResources> LOADED = new HashMap<>();
 
     private CapeTextures() {}
 
@@ -67,15 +64,10 @@ public final class CapeTextures {
             Soulfellow.LOGGER.info("Cape file not found: {}", file);
             return Optional.empty();
         }
-        try (InputStream in = Files.newInputStream(file); NativeImage image = NativeImage.read(in)) {
+        try (InputStream in = Files.newInputStream(file)) {
+            NativeImage image = NativeImage.read(in);
             Identifier id = Soulfellow.id("dynamic/cape/" + name);
-            // Cùng cách game nạp skin tải về (SkinTextureDownloader): tạo texture từ ảnh rồi đăng ký qua ExternalTextureProvider.
-            TextureResources texture = TextureResources.from2dImage(() -> "Soulfellow cape " + name, image);
-            Minecraft.getInstance().getTextureManager().registerProvider(id, new ExternalTextureProvider(texture));
-            TextureResources old = LOADED.put(id, texture);
-            if (old != null) {
-                old.close();
-            }
+            McTextures.registerImage(id, "Soulfellow cape " + name, image); // nhận luôn ảnh, không tự đóng
             return Optional.of(id);
         } catch (Exception e) {
             Soulfellow.LOGGER.warn("Could not load cape {}: {}", file, e.getMessage());
@@ -86,10 +78,6 @@ public final class CapeTextures {
     // Gọi khi người chơi muốn nạp lại áo (vd. đổi file rồi vào lại thế giới).
     public static void clear() {
         FILES.clear();
-        LOADED.forEach((id, texture) -> {
-            Minecraft.getInstance().getTextureManager().release(id);
-            texture.close();
-        });
-        LOADED.clear();
+        McTextures.releaseAll();
     }
 }

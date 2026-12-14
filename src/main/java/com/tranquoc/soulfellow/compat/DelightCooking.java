@@ -169,7 +169,7 @@ public final class DelightCooking {
             }
             int servings = state.getValue(prop);
             if (servings == 0) {
-                com.tranquoc.soulfellow.ai.BlockSounds.play(level, pos, SoundEvents.WOOD.breakSound(), SoundSource.BLOCKS, 0.8F, 0.8F);
+                com.tranquoc.soulfellow.mc.McSounds.woodBreak(level, pos, SoundSource.BLOCKS, 0.8F, 0.8F);
                 level.destroyBlock(pos, true);
                 return;
             }
