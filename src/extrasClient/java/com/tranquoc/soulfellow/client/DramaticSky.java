@@ -136,7 +136,11 @@ public final class DramaticSky {
         float rain = 1.0F - rainBrightness;
         float sunY = Mth.cos(sunAngle);              // độ cao mặt trời (1 = giữa trưa, -1 = nửa đêm)
         float day = smooth(-0.05F, 0.3F, sunY);
-        float dusk = (float) Math.exp(-(sunY * sunY) / (0.2F * 0.2F));
+        // Hoàng hôn: trước khi lặn rộng, sau khi lặn tắt nhanh (mặt trời xuống sâu thì mây không còn được rọi hồng).
+        float duskWidth = sunY >= 0.0F ? 0.2F : 0.09F;
+        float dusk = (float) Math.exp(-(sunY * sunY) / (duskWidth * duskWidth));
+        // Mây hoàng hôn tối dần thành bóng mây khi mặt trời xuống dưới chân trời.
+        float duskLight = 0.25F + 0.75F * smooth(-0.12F, 0.04F, sunY);
         float night = 1.0F - smooth(-0.3F, 0.02F, sunY);
         float light = 0.12F + 0.88F * smooth(-0.2F, 0.35F, sunY); // trời giông về đêm thì tối
 
@@ -160,7 +164,7 @@ public final class DramaticSky {
         if (duskAlpha > 0.01F) {
             // Ảnh hoàng hôn vẽ mặt trời ở hướng Đông (+X). Mặt trời ở x = -sin(sunAngle): chiều thì quay sang Tây.
             Matrix4f m = Mth.sin(sunAngle) > 0.0F ? new Matrix4f(view).rotateY(Mth.PI) : view;
-            draw(pass, SUNSET, topSphere, topIndices, m, 1.0F, 1.0F, 1.0F, duskAlpha);
+            draw(pass, SUNSET, topSphere, topIndices, m, duskLight, duskLight, duskLight, duskAlpha);
         }
         float stormAlpha = rain * (0.6F + 0.4F * thunder) * fogDim;
         if (stormAlpha > 0.01F) {
