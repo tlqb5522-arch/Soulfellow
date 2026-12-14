@@ -349,6 +349,7 @@ public final class ChatCommands {
     }
 
     public static Intent parse(String normalizedRest) {
+        String full = " " + normalizedRest + " ";
         String padded = padded(normalizedRest);
         if (containsAny(padded, HOME_CANCEL)) return Intent.HOME_CANCEL;
         if (containsAny(padded, HOME_SET)) return Intent.HOME_SET;
