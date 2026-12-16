@@ -1,6 +1,7 @@
 package com.tranquoc.soulfellow.ai;
 
 import com.tranquoc.soulfellow.compat.DelightCooking;
+import com.tranquoc.soulfellow.entity.CompanionCrafting;
 import com.tranquoc.soulfellow.entity.CompanionProfession;
 import com.tranquoc.soulfellow.entity.SoulfellowEntity;
 import java.util.ArrayList;
@@ -26,6 +27,7 @@ import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.Consumable;
 import net.minecraft.world.item.consume_effects.ApplyStatusEffectsConsumeEffect;
 import net.minecraft.world.item.consume_effects.ConsumeEffect;
@@ -85,6 +87,15 @@ public final class CompanionParty {
 
         public boolean realDrunk() {
             return reason == VICTORY;
+        }
+
+        // Tên dịp trong khóa câu thoại: weekly / harvest / victory.
+        public String occasion() {
+            return switch (reason) {
+                case VICTORY -> "victory";
+                case HARVEST -> "harvest";
+                default -> "weekly";
+            };
         }
     }
 
@@ -188,11 +199,7 @@ public final class CompanionParty {
             c.setPartyPending(NONE);
         }
         ACTIVE.put(owner, party);
-        cook.tellOwner(Component.translatable(switch (reason) {
-            case VICTORY -> "soulfellow.party.start.victory";
-            case HARVEST -> "soulfellow.party.start.harvest";
-            default -> "soulfellow.party.start.weekly";
-        }));
+        cook.tellOwner(Component.translatable("soulfellow.party.start." + party.occasion()));
         return party;
     }
 
@@ -286,5 +293,77 @@ public final class CompanionParty {
 
     public static ItemStack takeFeast(SoulfellowEntity cook, ServerLevel level) {
         return take(cook, level, DelightCooking::isFeastItem);
+    }
+
+    // ---------- Dọn tiệc ----------
+
+    private static final Identifier TANKARD = Identifier.fromNamespaceAndPath("brewinandchewin", "tankard");
+
+    // Cốc vại, Bát, Chai thủy tinh rỗng và đồ uống tiệc còn thừa.
+    public static boolean isPartyMess(ItemStack stack) {
+        return !stack.isEmpty() && (stack.is(Items.BOWL) || stack.is(Items.GLASS_BOTTLE)
+                || BuiltInRegistries.ITEM.getKey(stack.getItem()).equals(TANKARD) || isPartyDrink(stack));
+    }
+
+    // Tiệc tàn: Đầu bếp múc nốt món tiệc (dọn cả phần xương thừa), gom cốc bát và đồ uống thừa trong túi
+    // mọi người về rương nhà; rương đầy thì giữ trong túi mình. Trả về true nếu có dọn được gì.
+    public static boolean cleanUp(Party party, SoulfellowEntity cook, ServerLevel level) {
+        boolean done = false;
+        if (party.feast != null && DelightCooking.isFeastBlock(level.getBlockState(party.feast))) {
+            ItemStack bowl = DelightCooking.containerFor(level.getBlockState(party.feast));
+            for (int n = 0; n < 16 && DelightCooking.isFeastBlock(level.getBlockState(party.feast)); n++) {
+                if (!bowl.isEmpty() && CompanionCrafting.count(cook.getBag(), s -> ItemStack.isSameItem(s, bowl)) == 0) {
+                    ItemStack more = take(cook, level, s -> ItemStack.isSameItem(s, bowl));
+                    if (more.isEmpty()) {
+                        break; // hết Bát: để phần còn lại trên bàn
+                    }
+                    CompanionCrafting.give(cook, more);
+                }
+                if (!DelightCooking.serveOne(cook, level, party.feast)) {
+                    break; // hết phần: khối thừa đã được dọn đi
+                }
+                done = true;
+            }
+            if (!DelightCooking.isFeastBlock(level.getBlockState(party.feast))) {
+                done = true;
+            }
+        }
+        List<Container> chests = new ArrayList<>();
+        for (BlockPos pos : CompanionStoreGoal.homeContainers(cook, level)) {
+            if (level.getBlockEntity(pos) instanceof Container container) {
+                chests.add(container);
+            }
+        }
+        for (UUID id : party.guests) {
+            if (!(level.getEntity(id) instanceof SoulfellowEntity guest)) {
+                continue;
+            }
+            Container bag = guest.getBag();
+            for (int i = 0; i < bag.getContainerSize(); i++) {
+                ItemStack stack = bag.getItem(i);
+                if (!isPartyMess(stack)) {
+                    continue;
+                }
+                ItemStack left = stack.copy();
+                for (Container chest : chests) {
+                    left = CompanionStoreGoal.insertInto(chest, left);
+                    if (left.isEmpty()) {
+                        break;
+                    }
+                }
+                bag.setItem(i, ItemStack.EMPTY);
+                if (!left.isEmpty()) {
+                    if (guest == cook) {
+                        bag.setItem(i, left);
+                    } else {
+                        CompanionCrafting.give(cook, left);
+                    }
+                }
+                if (left.getCount() != stack.getCount() || guest != cook) {
+                    done = true;
+                }
+            }
+        }
+        return done;
     }
 }

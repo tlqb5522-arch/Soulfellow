@@ -179,7 +179,7 @@ public class CompanionPartyGoal extends Goal {
             if (slot >= 0) {
                 if (drinks == 0 && !toasted) {
                     toasted = true;
-                    companion.tellOwner(Component.translatable("soulfellow.party.toast." + companion.getRandom().nextInt(4)));
+                    companion.tellOwner(toast());
                 }
                 startUse(slot, true);
                 return;
@@ -190,8 +190,16 @@ public class CompanionPartyGoal extends Goal {
         companion.swing(InteractionHand.MAIN_HAND, SwingAnimation.DEFAULT, false);
         if (!toasted) {
             toasted = true;
-            companion.tellOwner(Component.translatable("soulfellow.party.toast." + companion.getRandom().nextInt(4)));
+            companion.tellOwner(toast());
         }
+    }
+
+    // Nâng cốc: nửa câu chung, nửa câu riêng của dịp.
+    private Component toast() {
+        if (companion.getRandom().nextBoolean()) {
+            return Component.translatable("soulfellow.party.toast." + party.occasion() + "." + companion.getRandom().nextInt(3));
+        }
+        return Component.translatable("soulfellow.party.toast." + companion.getRandom().nextInt(4));
     }
 
     private int findSlot(java.util.function.Predicate<ItemStack> match) {
@@ -351,7 +359,10 @@ public class CompanionPartyGoal extends Goal {
             }
             if (party != null && party.cook.equals(companion.getUUID()) && level.getGameTime() > party.end && !party.closed) {
                 party.closed = true;
-                companion.tellOwner(Component.translatable("soulfellow.party.end"));
+                companion.tellOwner(Component.translatable("soulfellow.party.end." + party.occasion()));
+                if (CompanionParty.cleanUp(party, companion, level)) {
+                    companion.tellOwner(Component.translatable("soulfellow.party.cleanup"));
+                }
                 CompanionParty.end(party);
             }
         }
