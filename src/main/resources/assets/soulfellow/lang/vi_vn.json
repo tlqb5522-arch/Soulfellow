@@ -808,5 +808,21 @@
   "soulfellow.work.need_coal": "%12$s hết Than để làm Đuốc rồi, quanh đây cũng không thấy quặng than. Cho %11$s ít Than nhé!",
   "soulfellow.freeze.warn_brittle": "Cẩn thận, %13$s đang đứng trên Băng giòn, sắp vỡ rồi!",
   "soulfellow.freeze.warn_icicle": "Trên đầu %13$s có Nhũ băng, đừng đứng ngay dưới!",
-  "soulfellow.freeze.leather_crafted": "Lạnh quá, %12$s làm đôi Ủng da cho khỏi bị đóng băng."
+  "soulfellow.freeze.leather_crafted": "Lạnh quá, %12$s làm đôi Ủng da cho khỏi bị đóng băng.",
+  "soulfellow.party.start.weekly": "Một tuần làm việc vất vả rồi! Tối nay mở tiệc nhé, mọi người tụ lại bên lửa nào!",
+  "soulfellow.party.start.harvest": "Vụ này được mùa lớn! Tối nay mở tiệc mừng thu hoạch, %13$s nhớ ghé qua nhé!",
+  "soulfellow.party.start.victory": "Chúng ta thắng rồi! Tối nay phải mở tiệc ăn mừng cho thật lớn, không say không về!",
+  "soulfellow.party.feast": "%s đã bày ra rồi đây, mọi người cứ tự nhiên!",
+  "soulfellow.party.no_feast": "Tiếc là không có món tiệc nào để bày. Lần sau %11$s sẽ nấu sẵn!",
+  "soulfellow.party.no_drinks": "Hết đồ uống mất rồi... Lần sau %11$s sẽ ủ sẵn vài thùng.",
+  "soulfellow.party.offer_owner": "%14$s, mời %13$s một cốc %s! Hôm nay phải vui hết mình!",
+  "soulfellow.party.toast.0": "Nâng cốc nào! Vì những chuyến đi cùng nhau!",
+  "soulfellow.party.toast.1": "Cạn ly! Chúc cả nhà luôn mạnh khỏe!",
+  "soulfellow.party.toast.2": "Vì %13$s, người đã dẫn đường cho tất cả chúng ta!",
+  "soulfellow.party.toast.3": "Một, hai, ba... dô!",
+  "soulfellow.party.drunk.0": "Hì hì... sao cái lửa trại cứ quay vòng vòng thế nhỉ...",
+  "soulfellow.party.drunk.1": "%12$s... %12$s vẫn tỉnh mà! Thêm một cốc nữa thôi!",
+  "soulfellow.party.drunk.2": "Ai đó đứng yên giùm %11$s cái... à, là %11$s đang lắc.",
+  "soulfellow.party.passed_out": "Khò... khò... cho %11$s ngủ một lát thôi...",
+  "soulfellow.party.end": "Tiệc tàn rồi. Cảm ơn mọi người, mai lại cố gắng tiếp nhé!"
 }

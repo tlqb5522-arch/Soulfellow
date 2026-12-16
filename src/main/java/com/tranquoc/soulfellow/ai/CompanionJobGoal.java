@@ -590,6 +590,7 @@ public class CompanionJobGoal extends Goal {
         if (state.is(Blocks.PUMPKIN) || state.is(Blocks.MELON)) {
             if (BlockBreaking.mayBreak(companion, level, pos, state)) {
                 BlockBreaking.breakBlock(companion, level, pos, state);
+                CompanionParty.onHarvest(companion);
             }
             return;
         }
@@ -610,6 +611,7 @@ public class CompanionJobGoal extends Goal {
             }
             // Như người chơi: cây hái bằng chuột phải (Cà chua của Farmer's Delight, mod hái nhanh...) thì hái, không phá cây.
             if (pickByHand(level, pos, state)) {
+                CompanionParty.onHarvest(companion);
                 return;
             }
             if (level.getBlockState(pos.below()).is(state.getBlock())) {
@@ -617,6 +619,7 @@ public class CompanionJobGoal extends Goal {
             }
             plant = state.getBlock();
             BlockBreaking.breakBlock(companion, level, pos, state);
+            CompanionParty.onHarvest(companion);
         }
         if (!level.getBlockState(pos).isAir() || !isFarmland(level.getBlockState(pos.below()))) {
             return;

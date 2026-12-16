@@ -808,5 +808,21 @@
   "soulfellow.work.need_coal": "I'm out of coal for torches and there's no coal ore around. Could you give me some?",
   "soulfellow.freeze.warn_brittle": "Careful, you're standing on Brittle Ice, it's about to break!",
   "soulfellow.freeze.warn_icicle": "There's an Icicle above you, don't stand right under it!",
-  "soulfellow.freeze.leather_crafted": "It's freezing, I made some Leather Boots so I won't freeze."
+  "soulfellow.freeze.leather_crafted": "It's freezing, I made some Leather Boots so I won't freeze.",
+  "soulfellow.party.start.weekly": "A whole week of hard work! Let's throw a party tonight, everyone gather by the fire!",
+  "soulfellow.party.start.harvest": "What a harvest! Tonight we celebrate, come join us!",
+  "soulfellow.party.start.victory": "We won! Tonight we celebrate big, nobody goes home sober!",
+  "soulfellow.party.feast": "%s is served, help yourselves!",
+  "soulfellow.party.no_feast": "Sadly there's no feast to serve. I'll cook one next time!",
+  "soulfellow.party.no_drinks": "We're out of drinks... I'll brew a few kegs next time.",
+  "soulfellow.party.offer_owner": "Here, have a %s! Let's enjoy ourselves today!",
+  "soulfellow.party.toast.0": "Raise your cups! To all our journeys together!",
+  "soulfellow.party.toast.1": "Cheers! To everyone's health!",
+  "soulfellow.party.toast.2": "To our leader, who brought us all together!",
+  "soulfellow.party.toast.3": "One, two, three... bottoms up!",
+  "soulfellow.party.drunk.0": "Hehe... why is the campfire spinning...",
+  "soulfellow.party.drunk.1": "I'm... I'm totally fine! Just one more!",
+  "soulfellow.party.drunk.2": "Can someone hold still... oh, it's me swaying.",
+  "soulfellow.party.passed_out": "Zzz... just a little nap...",
+  "soulfellow.party.end": "The party's over. Thanks everyone, back to work tomorrow!"
 }
