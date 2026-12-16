@@ -305,6 +305,11 @@ public class SoulfellowEntity extends McPathfinderMob implements TraitView {
     private com.tranquoc.soulfellow.ai.CompanionCoverGoal coverGoal;     // Beta 1: che khiên cho chủ
     private CompanionCampGoal campGoal;   // để /companion debug đọc bước cắm trại
     private CompanionWorkGoal workGoal;   // để /companion debug đọc việc đang làm
+
+    // Chế độ làm việc đang thật sự làm một việc (không phải đứng chờ vì hết việc / không thấy quặng).
+    public boolean isWorkJobActive() {
+        return workGoal != null && workGoal.busy();
+    }
     private CompanionShelterGoal shelterGoal;
 
     // Việc đầu game (CompanionWorkGoal): mới gọi ra thì hỏi chủ; chủ đưa rìu / cuốc thì làm bằng đồ đó,

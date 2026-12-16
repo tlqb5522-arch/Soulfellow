@@ -92,6 +92,11 @@ public class CompanionWorkGoal extends Goal {
         return SoulfellowConfig.get().work;
     }
 
+    // Đang làm một việc (đi tới / đập / nhặt). Chế độ làm việc mà không có việc (vd. cần quặng mà không thấy) thì false.
+    public boolean busy() {
+        return phase != null;
+    }
+
     public String debugReason() {
         if (phase != null) {
             return job.name() + " " + phase.name() + (phase == Phase.BREAK ? String.format(" %.0f%%", progress * 100) : "");
