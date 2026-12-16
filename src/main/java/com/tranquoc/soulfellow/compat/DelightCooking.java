@@ -58,8 +58,22 @@ public final class DelightCooking {
 
     private DelightCooking() {}
 
+    // Nồi nấu của FD, và nồi của mod khác dựng trên CookingPotBlock của FD (Nồi nấu bằng gốm của Trail&Tales...):
+    // dùng chung block entity Nồi nấu nên bỏ nguyên liệu / lấy món y như nhau.
     public static boolean isPot(BlockState state) {
-        return BuiltInRegistries.BLOCK.getKey(state.getBlock()).equals(POT);
+        Block block = state.getBlock();
+        return BuiltInRegistries.BLOCK.getKey(block).equals(POT) || POT_BLOCKS.computeIfAbsent(block.getClass(), DelightCooking::isFdPotClass);
+    }
+
+    private static final java.util.Map<Class<?>, Boolean> POT_BLOCKS = new java.util.concurrent.ConcurrentHashMap<>();
+
+    private static boolean isFdPotClass(Class<?> type) {
+        for (Class<?> c = type; c != null && c != Block.class; c = c.getSuperclass()) {
+            if (c.getName().equals("vectorwing.farmersdelight.common.block.CookingPotBlock")) {
+                return true;
+            }
+        }
+        return false;
     }
 
     public static boolean heated(ServerLevel level, BlockPos pot) {
@@ -178,11 +192,21 @@ public final class DelightCooking {
             }
             ItemStack serving = servingOf(state);
             ItemStackTemplate container = serving.getCraftingRemainder();
-            if (container != null) {
-                ItemStack bowl = container.create();
-                if (!CompanionCrafting.take(cook.getBag(), s -> ItemStack.isSameItem(s, bowl), 1)) {
+            ItemStack bowl = container != null ? container.create() : ItemStack.EMPTY;
+            // Món có cách múc riêng (Trứng Sniffer chín / nhồi của Trail&Tales để lại vỏ...): để chính khối xử lý,
+            // như người chơi cầm Bát bấm vào.
+            Method own = ownTakeServing(state.getBlock());
+            if (own != null) {
+                if (!bowl.isEmpty() && !CompanionCrafting.take(cook.getBag(), s -> ItemStack.isSameItem(s, bowl), 1)) {
                     return;
                 }
+                if (!takeByBlock(cook, level, pos, state, own, bowl)) {
+                    return; // Bát chưa dùng đã được trả lại túi trong takeByBlock
+                }
+                continue;
+            }
+            if (!bowl.isEmpty() && !CompanionCrafting.take(cook.getBag(), s -> ItemStack.isSameItem(s, bowl), 1)) {
+                return;
             }
             level.setBlock(pos, state.setValue(prop, servings - 1), 3);
             CompanionCrafting.give(cook, serving.copy());
@@ -192,6 +216,57 @@ public final class DelightCooking {
                 return;
             }
         }
+    }
+
+    // takeServing(LevelAccessor, BlockPos, BlockState, Player, InteractionHand) mà lớp con của FeastBlock tự viết lại
+    // (FeastBlock gốc thì dùng cách múc chung ở trên).
+    private static final java.util.Map<Class<?>, java.util.Optional<Method>> OWN_TAKE = new java.util.concurrent.ConcurrentHashMap<>();
+
+    private static @Nullable Method ownTakeServing(Block block) {
+        return OWN_TAKE.computeIfAbsent(block.getClass(), type -> {
+            for (Class<?> c = type; c != null && c != Block.class; c = c.getSuperclass()) {
+                if (c.getName().equals("vectorwing.farmersdelight.common.block.FeastBlock")) {
+                    return java.util.Optional.empty();
+                }
+                try {
+                    Method m = c.getDeclaredMethod("takeServing", net.minecraft.world.level.LevelAccessor.class, BlockPos.class,
+                            BlockState.class, Player.class, net.minecraft.world.InteractionHand.class);
+                    m.setAccessible(true);
+                    return java.util.Optional.of(m);
+                } catch (NoSuchMethodException | RuntimeException e) {
+                    // xem lớp cha
+                }
+            }
+            return java.util.Optional.empty();
+        }).orElse(null);
+    }
+
+    // Người chơi giả cầm Bát (nếu cần) bấm vào khối; món múc được và vỏ / Bát thừa chuyển vào túi Đầu bếp.
+    private static boolean takeByBlock(SoulfellowEntity cook, ServerLevel level, BlockPos pos, BlockState state, Method take, ItemStack bowl) {
+        Player hand = net.fabricmc.fabric.api.entity.FakePlayer.get(level);
+        hand.setPos(cook.getX(), cook.getY(), cook.getZ());
+        hand.getInventory().clearContent();
+        hand.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, bowl.copy());
+        boolean took;
+        try {
+            Object result = take.invoke(state.getBlock(), level, pos, state, hand, net.minecraft.world.InteractionHand.MAIN_HAND);
+            took = result instanceof net.minecraft.world.InteractionResult r && r.consumesAction();
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            took = false;
+        }
+        // Gom hết những gì người chơi giả đang có (món, Bát chưa dùng) về túi Đầu bếp.
+        net.minecraft.world.entity.player.Inventory inventory = hand.getInventory();
+        for (int i = 0; i < inventory.getContainerSize(); i++) {
+            ItemStack stack = inventory.getItem(i);
+            if (!stack.isEmpty()) {
+                CompanionCrafting.give(cook, stack.copy());
+            }
+        }
+        inventory.clearContent();
+        if (took) {
+            level.playSound(null, pos, SoundEvents.ARMOR_EQUIP_GENERIC.value(), SoundSource.BLOCKS, 1.0F, 1.0F);
+        }
+        return took;
     }
 
     private static boolean hasLeftovers(Block block) {

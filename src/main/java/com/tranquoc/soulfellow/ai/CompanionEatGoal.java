@@ -194,6 +194,12 @@ public class CompanionEatGoal extends Goal {
             }
         }
 
+        // Fright's Delight: dính Hoảng loạn / Ớn lạnh / Nhiễm bệnh / Đói mà có món giải trong túi thì ăn ngay (như uống sữa).
+        int antidote = com.tranquoc.soulfellow.ai.Antidotes.slot(companion);
+        if (antidote >= 0) {
+            return antidote;
+        }
+
         // Khát: uống Chai nước / ăn món có nước trong túi (lúc yên ổn, không có địch quanh).
         LivingEntity busyWith = companion.getTarget();
         if ((busyWith == null || !busyWith.isAlive()) && (companion.isSheltered() || nearestThreat(SAFE_DIST) > SAFE_DIST)) {

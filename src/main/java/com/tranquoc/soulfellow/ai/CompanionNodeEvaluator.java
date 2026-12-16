@@ -141,7 +141,19 @@ public class CompanionNodeEvaluator extends WalkNodeEvaluator {
             }
         }
         PathType trap = TrapAwareness.trapPathType(context.level(), pos);
-        return trap != null ? trap : base;
+        if (trap != null) {
+            return trap;
+        }
+        // Bụi quả mọng của mod khác (Bụi quả mọng linh hồn / Wither của Fright's Delight) gây sát thương và làm chậm
+        // y như Bụi dâu ngọt, nhưng game chỉ biết Bụi dâu ngọt: coi như nhau để đi vòng.
+        if (base != PathType.DAMAGE_OTHER && isOtherBerryBush(context.level().getBlockState(pos))) {
+            return PathType.DAMAGE_OTHER;
+        }
+        return base;
+    }
+
+    public static boolean isOtherBerryBush(net.minecraft.world.level.block.state.BlockState state) {
+        return !state.isAir() && net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(state.getBlock()).getPath().endsWith("berry_bush");
     }
 
     private static final float DROP_COST_PER_BLOCK = 0.3F;

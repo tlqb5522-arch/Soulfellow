@@ -85,7 +85,8 @@ public final class FallSafety {
     // Các khối gọi Entity.makeStuckInBlock (đặt lại quãng rơi) hoặc cho bám (thang, dây leo, giàn giáo...).
     public static boolean resetsFall(BlockState state) {
         Block block = state.getBlock();
-        return block instanceof WebBlock || block instanceof SweetBerryBushBlock || state.is(BlockTags.CLIMBABLE);
+        return block instanceof WebBlock || block instanceof SweetBerryBushBlock || state.is(BlockTags.CLIMBABLE)
+                || CompanionNodeEvaluator.isOtherBerryBush(state);
     }
 
     private static boolean harmfulFloor(BlockState state) {
