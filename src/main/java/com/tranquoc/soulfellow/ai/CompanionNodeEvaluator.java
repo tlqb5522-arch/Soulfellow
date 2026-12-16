@@ -146,8 +146,8 @@ public class CompanionNodeEvaluator extends WalkNodeEvaluator {
         }
         // Bụi quả mọng của mod khác (Bụi quả mọng linh hồn / Wither của Fright's Delight) gây sát thương và làm chậm
         // y như Bụi dâu ngọt, nhưng game chỉ biết Bụi dâu ngọt: coi như nhau để đi vòng.
-        if (base != PathType.DAMAGE_OTHER && isOtherBerryBush(context.level().getBlockState(pos))) {
-            return PathType.DAMAGE_OTHER;
+        if (base != PathType.DAMAGING && isOtherBerryBush(context.level().getBlockState(pos))) {
+            return PathType.DAMAGING;
         }
         return base;
     }
