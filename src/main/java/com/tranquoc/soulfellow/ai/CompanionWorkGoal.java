@@ -162,7 +162,9 @@ public class CompanionWorkGoal extends Goal {
             debugReason = switch (job) {
                 case WOOD -> "no tree";
                 case STONE -> "no stone";
-                case ORE -> "no ore seen";
+                case ORE -> "no ore seen (" + (CompanionProgression.wantsCopper(companion) ? "copper " : "")
+                        + (CompanionProgression.wantsIron(companion) ? "iron " : "")
+                        + (CompanionProgression.wantsCoal(companion) ? "coal" : "coal ok") + ")";
                 default -> "no target";
             };
             return false;
@@ -648,11 +650,21 @@ public class CompanionWorkGoal extends Goal {
 
     // Quặng đang muốn (Đồng còn thiếu, Sắt chưa đủ tích, Than làm nhiên liệu) mà mắt thấy được.
     private BlockPos findOre(ServerLevel level, Player owner) {
+        BlockPos ore = findOre(level, owner, false);
+        // Không thấy quặng đang cần mà Than lộ ra ngay đó: đào thêm Than (dư thì mang về cho chủ) thay vì đứng chờ.
+        if (ore == null && CompanionProgression.pickaxeLevel(companion) >= 1 && !CompanionProgression.wantsCoal(companion)
+                && CompanionProgression.wantsSpareCoal(companion)) {
+            ore = findOre(level, owner, true);
+        }
+        return ore;
+    }
+
+    private BlockPos findOre(ServerLevel level, Player owner, boolean spareCoal) {
         int pick = CompanionProgression.pickaxeLevel(companion);
-        boolean copper = pick >= 2 && CompanionProgression.wantsCopper(companion); // Đồng, Sắt cần cuốc đá trở lên
-        boolean iron = pick >= 2 && CompanionProgression.wantsIron(companion);
-        boolean coal = pick >= 1 && CompanionProgression.wantsCoal(companion);
-        boolean valuable = pick >= 1 && cfg().mineValuableOres; // Vàng, Đá đỏ, Lưu ly, Kim cương, Ngọc lục bảo: thấy là đào
+        boolean copper = !spareCoal && pick >= 2 && CompanionProgression.wantsCopper(companion); // Đồng, Sắt cần cuốc đá trở lên
+        boolean iron = !spareCoal && pick >= 2 && CompanionProgression.wantsIron(companion);
+        boolean coal = pick >= 1 && (spareCoal || CompanionProgression.wantsCoal(companion));
+        boolean valuable = !spareCoal && pick >= 1 && cfg().mineValuableOres; // Vàng, Đá đỏ, Lưu ly, Kim cương, Ngọc lục bảo: thấy là đào
         if (!copper && !iron && !coal && !valuable) {
             return null;
         }

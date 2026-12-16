@@ -351,6 +351,14 @@ public final class CompanionProgression {
         return count(companion, COAL) + 9 * count(companion, s -> s.is(Items.COAL_BLOCK)) < COAL_STOCK + forOre;
     }
 
+    // Than dư mang về cho chủ: đủ Than để dành rồi nhưng đang không thấy quặng cần (Đồng / Sắt) mà có Than lộ ra
+    // thì đào tiếp tới chừng này.
+    public static final int COAL_SPARE = 64;
+
+    public static boolean wantsSpareCoal(SoulfellowEntity companion) {
+        return count(companion, COAL) + 9 * count(companion, s -> s.is(Items.COAL_BLOCK)) < COAL_SPARE;
+    }
+
     // Còn quặng thô mà hết sạch nhiên liệu (không Than, không gỗ dư, chưa đặt lò): xin chủ ít Than / gỗ.
     public static boolean outOfFuel(SoulfellowEntity companion) {
         return count(companion, RAW_ORE) >= FUEL_ASK_ORE && hasFurnaceItem(companion)
