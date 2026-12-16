@@ -100,6 +100,9 @@ public final class CompanionParty {
     }
 
     private static final Map<UUID, Party> ACTIVE = new HashMap<>();
+    private static final Map<UUID, Party> UNCLEANED = new HashMap<>();
+    private static final long CLEANUP_WINDOW = 24000L; // một ngày
+    private static final double CLEANUP_RANGE = 48.0;
     private static final Map<UUID, long[]> HARVESTS = new HashMap<>(); // chủ → {ngày, số lần thu hoạch}
 
     private CompanionParty() {}
@@ -109,8 +112,31 @@ public final class CompanionParty {
         Party party = owner == null ? null : ACTIVE.get(owner);
         if (party != null && companion.level() instanceof ServerLevel level && level.getGameTime() > party.end) {
             ACTIVE.remove(owner);
+            if (!party.closed) {
+                UNCLEANED.put(owner, party); // Đầu bếp chưa dọn (bỏ tiệc giữa chừng): để người khác dọn
+            }
             return null;
         }
+        return party;
+    }
+
+    // Tiệc đã tàn mà Đầu bếp chưa dọn: khách nào còn ở gần chỗ tiệc thì nhận dọn (một lần).
+    public static @Nullable Party takeUncleaned(SoulfellowEntity companion, ServerLevel level) {
+        UUID owner = companion.getOwnerUuid();
+        Party party = owner == null ? null : UNCLEANED.get(owner);
+        if (party == null) {
+            return null;
+        }
+        if (party.closed || level.getGameTime() > party.end + CLEANUP_WINDOW) {
+            UNCLEANED.remove(owner); // đã dọn, hoặc để lâu quá thì thôi
+            return null;
+        }
+        if (!party.guests.contains(companion.getUUID()) || level.dimension() != party.dimension || companion.isDowned()
+                || companion.distanceToSqr(net.minecraft.world.phys.Vec3.atCenterOf(party.center)) > CLEANUP_RANGE * CLEANUP_RANGE) {
+            return null;
+        }
+        UNCLEANED.remove(owner);
+        party.closed = true;
         return party;
     }
 

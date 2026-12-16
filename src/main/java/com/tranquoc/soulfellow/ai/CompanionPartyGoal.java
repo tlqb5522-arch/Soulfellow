@@ -63,6 +63,12 @@ public class CompanionPartyGoal extends Goal {
             return false;
         }
         CompanionParty.Party current = CompanionParty.of(companion);
+        if (current == null) {
+            CompanionParty.Party left = CompanionParty.takeUncleaned(companion, level);
+            if (left != null && CompanionParty.cleanUp(left, companion, level)) {
+                companion.tellOwner(Component.translatable("soulfellow.party.cleanup"));
+            }
+        }
         if (current == null && companion.getProfession() == CompanionProfession.COOK) {
             current = CompanionParty.tryStart(companion, level);
         }
