@@ -94,13 +94,22 @@ public class CompanionJobGoal extends Goal {
                 job = CompanionProfession.NONE;
             }
         }
+        // Mỗi nghề (trừ nghề cần nhiều người như Nông dân) chỉ một bạn đồng hành trong nhà nhận. Nghề do chủ giao
+        // bằng lệnh thì giữ. Hai người lỡ cùng nhận (nhận cùng lúc, hoặc bản cũ) thì người đến sau thôi.
+        java.util.Set<CompanionProfession> taken = takenJobs(companion, level);
+        if (job != CompanionProfession.NONE && !job.shared() && !companion.isProfessionManual() && taken.contains(job)) {
+            companion.setJobSite(null);
+            companion.setProfession(CompanionProfession.NONE, false);
+            job = CompanionProfession.NONE;
+        }
         BlockPos base = companion.blockPosition();
         BlockPos best = null;
         CompanionProfession bestJob = CompanionProfession.NONE;
         double bestDist = Double.MAX_VALUE;
         for (BlockPos pos : BlockPos.betweenClosed(base.offset(-CLAIM_RADIUS, -4, -CLAIM_RADIUS), base.offset(CLAIM_RADIUS, 4, CLAIM_RADIUS))) {
             CompanionProfession p = CompanionProfession.forBlock(level.getBlockState(pos));
-            if (p == CompanionProfession.NONE || (job != CompanionProfession.NONE && p != job)) {
+            if (p == CompanionProfession.NONE || (job != CompanionProfession.NONE && p != job)
+                    || (job == CompanionProfession.NONE && !p.shared() && taken.contains(p))) {
                 continue;
             }
             double d = pos.distSqr(base);
@@ -116,6 +125,29 @@ public class CompanionJobGoal extends Goal {
             boolean kitchen = bestJob == CompanionProfession.COOK && CompanionProfession.isKitchenStove(level.getBlockState(best));
             companion.tellOwner(Component.translatable("soulfellow.job.claim." + bestJob.key() + (kitchen ? "_kitchen" : "")));
         }
+    }
+
+    // Nghề mà bạn đồng hành khác cùng chủ, cùng nhà đang giữ. Hai người cùng nghề thì người có mã nhỏ hơn được giữ,
+    // nên với người có mã lớn hơn, nghề đó tính là "đã có người".
+    private static java.util.Set<CompanionProfession> takenJobs(SoulfellowEntity companion, ServerLevel level) {
+        java.util.Set<CompanionProfession> taken = java.util.EnumSet.noneOf(CompanionProfession.class);
+        java.util.UUID owner = companion.getOwnerUuid();
+        if (owner == null || companion.getHome() == null) {
+            return taken;
+        }
+        for (SoulfellowEntity other : level.getEntitiesOfClass(SoulfellowEntity.class, companion.getBoundingBox().inflate(96.0),
+                o -> o != companion && o.isAlive() && owner.equals(o.getOwnerUuid()) && companion.getHome().equals(o.getHome()))) {
+            CompanionProfession p = other.getProfession();
+            if (p == CompanionProfession.NONE || p.shared()) {
+                continue;
+            }
+            // Người kia được giữ nghề nếu: chủ giao, hoặc mình đang không giữ nghề đó, hoặc người kia có mã nhỏ hơn.
+            if (other.isProfessionManual() || companion.getProfession() != p
+                    || other.getCompanionId().compareTo(companion.getCompanionId()) < 0) {
+                taken.add(p);
+            }
+        }
+        return taken;
     }
 
     // Khối nghề của com khác, hoặc lò com nào đó đặt tạm lúc làm việc (Lò luyện kim mang theo) thì không nhận.
