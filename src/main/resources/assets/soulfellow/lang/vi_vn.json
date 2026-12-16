@@ -351,6 +351,7 @@
   "soulfellow.chat.reply.work": "%12$s làm ngay, sẽ thu thập tài nguyên khi %13$s ở gần.",
   "soulfellow.chat.reply.work_stop": "Được rồi, %11$s sẽ dừng công việc và chỉ đi theo %13$s.",
   "soulfellow.work.smelting": "%12$s sẽ đặt lò nung ở đây để nung quặng trong lúc tiếp tục làm việc.",
+  "soulfellow.work.tunnel": "Quanh đây không thấy quặng. %12$s đào hầm đi tìm thử, %13$s đừng đi xa quá nhé!",
   "soulfellow.shelter.start": "Trời sắp tối mà chúng ta chưa có giường. Đứng yên nhé, %11$s sẽ dựng một nơi trú ẩn nhỏ quanh đây.",
   "soulfellow.shelter.ok": "Được, %11$s sẽ xây nơi trú ẩn ngay tại đây.",
   "soulfellow.shelter.already": "Tối nay chúng ta đã có nơi trú ẩn rồi.",

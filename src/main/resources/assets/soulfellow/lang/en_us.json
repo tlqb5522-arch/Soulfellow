@@ -351,6 +351,7 @@
   "soulfellow.chat.reply.work": "On it, I'll gather while you're around.",
   "soulfellow.chat.reply.work_stop": "Okay, no more work. I'll just follow you.",
   "soulfellow.work.smelting": "I'll set a furnace down here and smelt the ore while I keep working.",
+  "soulfellow.work.tunnel": "No ore in sight. I'll dig a tunnel to look for some, don't wander too far!",
   "soulfellow.shelter.start": "It's getting dark and we've got no bed. Stay put, I'll throw up a little shelter around us.",
   "soulfellow.shelter.ok": "Sure, I'll build a shelter right here.",
   "soulfellow.shelter.already": "We already have a shelter for tonight.",

@@ -94,6 +94,9 @@ public final class SoulfellowConfig {
         // Thấy quặng nào đào được (đúng cuốc) là đào hết, ép thành khối và cất vào rương nhà, dù không cần cho đồ của mình.
         // Tắt: chỉ đào quặng đang cần (Đồng, Sắt, Than).
         public boolean mineValuableOres = true;
+        // Cần quặng (Đồng, Sắt, Than cho đồ) mà ở dưới lòng đất không thấy quặng nào: đào đường hầm 1x2 tìm quặng,
+        // không xa chủ quá tầm làm việc.
+        public boolean tunnelForOre = true;
     }
 
     // Chòi trú đêm (chưa có giường): chòi 3x3 bằng Đá cuội / Đất, Lửa trại, đào bậc thang tìm quặng.
