@@ -277,10 +277,11 @@ public class CompanionPartyGoal extends Goal {
             party.ownerServed = true;
             ItemStack drink = CompanionParty.takeDrink(companion, level);
             if (!drink.isEmpty()) {
+                Component name = drink.getHoverName(); // lấy tên trước: add() làm stack rỗng
                 if (!owner.getInventory().add(drink)) {
                     Block.popResource(level, owner.blockPosition(), drink);
                 }
-                companion.tellOwner(Component.translatable("soulfellow.party.offer_owner", drink.getHoverName()));
+                companion.tellOwner(Component.translatable("soulfellow.party.offer_owner", name));
             }
         }
     }
@@ -315,7 +316,7 @@ public class CompanionPartyGoal extends Goal {
     // Mỗi khách một cốc (thắng trận: hai cốc), kèm cái Bát / vật chứa để múc món tiệc.
     private void shareDrinks(ServerLevel level) {
         ItemStack container = party.feast != null ? DelightCooking.containerFor(level.getBlockState(party.feast)) : ItemStack.EMPTY;
-        int each = party.realDrunk() ? 2 : 1;
+        int each = party.realDrunk() ? REAL_DRINKS : MILD_DRINKS;
         int given = 0;
         for (java.util.UUID id : party.guests) {
             Entity entity = level.getEntity(id);
