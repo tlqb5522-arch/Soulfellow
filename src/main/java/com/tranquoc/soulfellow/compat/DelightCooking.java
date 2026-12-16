@@ -83,7 +83,8 @@ public final class DelightCooking {
 
     public static boolean isKitchen(ServerLevel level, BlockPos pos) {
         BlockState state = level.getBlockState(pos);
-        return isPot(state) || board(level, pos) != null || isFeast(state) || stove(level, pos) != null || skillet(level, pos) != null;
+        return isPot(state) || board(level, pos) != null || isFeast(state) || stove(level, pos) != null || skillet(level, pos) != null
+                || KegBrewing.isKeg(state);
     }
 
     // Đồ bếp gần chỗ làm của Đầu bếp đang có việc. Thứ tự: Nồi (lấy món, nấu mới), món đặt thành khối (múc ra Bát),
@@ -92,6 +93,7 @@ public final class DelightCooking {
         BlockPos board = null;
         BlockPos feast = null;
         BlockPos griddle = null;
+        BlockPos keg = null;
         boolean cutChecked = false;
         boolean canCut = false;
         for (BlockPos pos : BlockPos.betweenClosed(site.offset(-SEARCH, -3, -SEARCH), site.offset(SEARCH, 3, SEARCH))) {
@@ -103,6 +105,10 @@ public final class DelightCooking {
             } else if (isFeast(state)) {
                 if (feast == null && feastWork(cook, state)) {
                     feast = pos.immutable();
+                }
+            } else if (KegBrewing.isKeg(state)) {
+                if (keg == null && KegBrewing.hasWork(cook, level, pos)) {
+                    keg = pos.immutable();
                 }
             } else if (stove(level, pos) != null || skillet(level, pos) != null) {
                 if (griddle == null && griddleWork(cook, level, pos)) {
@@ -121,7 +127,7 @@ public final class DelightCooking {
                 }
             }
         }
-        return feast != null ? feast : griddle != null ? griddle : board;
+        return feast != null ? feast : griddle != null ? griddle : keg != null ? keg : board;
     }
 
     public static void service(SoulfellowEntity cook, ServerLevel level, BlockPos pos) {
@@ -130,6 +136,8 @@ public final class DelightCooking {
             servicePot(cook, level, pos);
         } else if (isFeast(state)) {
             serveFeast(cook, level, pos);
+        } else if (KegBrewing.isKeg(state)) {
+            KegBrewing.service(cook, level, pos);
         } else if (stove(level, pos) != null || skillet(level, pos) != null) {
             serviceGriddle(cook, level, pos);
         } else {
@@ -570,7 +578,7 @@ public final class DelightCooking {
         level.playSound(null, pot, SoundEvents.BUCKET_FILL, SoundSource.BLOCKS, 0.3F, 1.4F);
     }
 
-    private static ItemStack takeOne(SoulfellowEntity cook, ServerLevel level, Ingredient need) {
+    static ItemStack takeOne(SoulfellowEntity cook, ServerLevel level, Ingredient need) {
         SimpleContainer bag = cook.getBag();
         for (int i = 0; i < bag.getContainerSize(); i++) {
             ItemStack stack = bag.getItem(i);
