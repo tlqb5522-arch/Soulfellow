@@ -1,5 +1,6 @@
 package com.tranquoc.soulfellow.compat;
 
+import com.tranquoc.soulfellow.ai.CompanionParty;
 import com.tranquoc.soulfellow.ai.CompanionStoreGoal;
 import com.tranquoc.soulfellow.entity.CompanionCrafting;
 import com.tranquoc.soulfellow.entity.SoulfellowEntity;
@@ -40,7 +41,7 @@ import org.jspecify.annotations.Nullable;
 // Brewin' And Chewin': Đầu bếp ủ đồ uống bằng Thùng ủ (brewinandchewin:keg). Không cần Brewin' lúc build:
 // Thùng ủ nhận theo id khối; nguyên liệu bỏ vào mặt trên, Cốc vại vào mặt bên, đồ uống rót sẵn lấy ra từ mặt bên
 // (Fabric Transfer API, như phễu); nước đổ vào bằng Xô nước qua FluidStorage. Công thức đọc theo kiểu
-// "brewinandchewin:fermenting", chỉ chọn món nền Nước và đúng nhiệt độ Thùng đang có (Đầu bếp không chỉnh nhiệt).
+// "brewinandchewin:fermenting", chọn món nền Nước, Sữa hoặc Mật ong và đúng nhiệt độ Thùng đang có (Đầu bếp không chỉnh nhiệt).
 // Thùng ủ lớn để người chơi tự lo.
 public final class KegBrewing {
     private static final Identifier KEG = Identifier.fromNamespaceAndPath("brewinandchewin", "keg");
@@ -65,7 +66,8 @@ public final class KegBrewing {
         if (isDrink(fluid)) {
             var holder = sideSlot(level, keg, CONTAINER_SLOT);
             boolean holderFree = holder != null && (holder.isResourceBlank() || holder.getAmount() == 0);
-            return holderFree && wantsMore(cook, fluid) && tankards(cook, level) > 0 && !hasInputs(level, keg);
+            return holderFree && wantsMore(cook, fluid) && !hasInputs(level, keg)
+                    && (tankards(cook, level) > 0 || canCraftTankards(cook, level));
         }
         return !hasInputs(level, keg) && (fluid == Fluids.EMPTY) && pickBrew(cook, level, keg) != null;
     }
@@ -75,6 +77,9 @@ public final class KegBrewing {
         Fluid fluid = fluid(level, keg);
         if (isDrink(fluid)) {
             if (!hasInputs(level, keg) && wantsMore(cook, fluid)) {
+                if (tankards(cook, level) == 0) {
+                    craftTankards(cook, level);
+                }
                 giveTankards(cook, level, keg);
             }
             return;
@@ -106,7 +111,11 @@ public final class KegBrewing {
     }
 
     private static boolean isDrink(Fluid fluid) {
-        return fluid != Fluids.EMPTY && fluid != Fluids.WATER && fluid != Fluids.FLOWING_WATER;
+        if (fluid == Fluids.EMPTY || fluid == Fluids.WATER || fluid == Fluids.FLOWING_WATER) {
+            return false;
+        }
+        String path = BuiltInRegistries.FLUID.getKey(fluid).getPath();
+        return !path.contains("milk") && !path.contains("honey"); // Sữa, Mật ong là nền, không phải đồ uống
     }
 
     private static boolean hasInputs(ServerLevel level, BlockPos keg) {
@@ -185,6 +194,47 @@ public final class KegBrewing {
         return n;
     }
 
+    // ---------- Làm Cốc vại ----------
+
+    // Cốc vại: 5 Ván gỗ + 2 Hạt sắt → 4 cái (Thỏi sắt thì tách ra 9 Hạt sắt). Lấy trong túi hoặc rương nhà.
+    private static boolean canCraftTankards(SoulfellowEntity cook, ServerLevel level) {
+        return tankardItem() != Items.AIR && owned(cook, level, s -> s.is(net.minecraft.tags.ItemTags.PLANKS)) >= 5
+                && (owned(cook, level, s -> s.is(Items.IRON_NUGGET)) >= 2 || owned(cook, level, s -> s.is(Items.IRON_INGOT)) >= 1);
+    }
+
+    private static void craftTankards(SoulfellowEntity cook, ServerLevel level) {
+        if (!canCraftTankards(cook, level)) {
+            return;
+        }
+        if (owned(cook, level, s -> s.is(Items.IRON_NUGGET)) < 2) {
+            CompanionParty.take(cook, level, s -> s.is(Items.IRON_INGOT));
+            CompanionCrafting.give(cook, new ItemStack(Items.IRON_NUGGET, 9));
+        }
+        for (int i = 0; i < 5; i++) {
+            CompanionParty.take(cook, level, s -> s.is(net.minecraft.tags.ItemTags.PLANKS));
+        }
+        for (int i = 0; i < 2; i++) {
+            CompanionParty.take(cook, level, s -> s.is(Items.IRON_NUGGET));
+        }
+        ItemStack made = new ItemStack(tankardItem(), 4);
+        CompanionCrafting.give(cook, made.copy());
+        cook.tellOwner(com.tranquoc.soulfellow.entity.CompanionProgression.craftedMessage(made));
+    }
+
+    private static int owned(SoulfellowEntity cook, ServerLevel level, java.util.function.Predicate<ItemStack> match) {
+        int n = CompanionCrafting.count(cook.getBag(), match);
+        for (BlockPos pos : CompanionStoreGoal.homeContainers(cook, level)) {
+            if (level.getBlockEntity(pos) instanceof Container container) {
+                for (int i = 0; i < container.getContainerSize(); i++) {
+                    if (match.test(container.getItem(i))) {
+                        n += container.getItem(i).getCount();
+                    }
+                }
+            }
+        }
+        return n;
+    }
+
     // ---------- Lấy đồ uống ----------
 
     private static void collectOutput(SoulfellowEntity cook, ServerLevel level, BlockPos keg) {
@@ -234,7 +284,7 @@ public final class KegBrewing {
 
     // ---------- Ủ mẻ mới ----------
 
-    // Món nền Nước, đúng nhiệt độ Thùng đang có, đủ nguyên liệu (túi + rương nhà) và đủ Xô nước. Ưu tiên Bia.
+    // Món nền Nước / Sữa / Mật ong, đúng nhiệt độ Thùng đang có, đủ nguyên liệu (túi + rương nhà) và đủ Xô nước / Xô sữa / Chai mật ong. Ưu tiên Bia.
     private static @Nullable Recipe<?> pickBrew(SoulfellowEntity cook, ServerLevel level, BlockPos keg) {
         BlockEntity entity = level.getBlockEntity(keg);
         Object kegTemp = entity == null ? null : call(entity, "getTemperature", new Class<?>[0]);
@@ -251,12 +301,12 @@ public final class KegBrewing {
             if (result == null || !wantsMore(cook, result)) {
                 continue;
             }
-            int buckets = waterBuckets(recipe);
-            if (buckets <= 0 || !temperatureOk(entity, recipe, temperature)) {
+            BaseNeed base = baseNeed(recipe);
+            if (base == null || !temperatureOk(entity, recipe, temperature)) {
                 continue;
             }
             List<Ingredient> needs = recipe.placementInfo().ingredients();
-            if (needs.isEmpty() || needs.size() > INPUT_SLOTS || !available(cook, level, needs, buckets)) {
+            if (needs.isEmpty() || needs.size() > INPUT_SLOTS || !available(cook, level, needs, base)) {
                 continue;
             }
             if (BEER.equals(BuiltInRegistries.FLUID.getKey(result))) {
@@ -275,12 +325,15 @@ public final class KegBrewing {
         if (!(in instanceof SlottedStorage<ItemVariant> slots) || slots.getSlotCount() < INPUT_SLOTS || tank == null) {
             return;
         }
-        int buckets = waterBuckets(recipe);
+        BaseNeed base = baseNeed(recipe);
+        if (base == null) {
+            return;
+        }
         List<ItemStack> water = new ArrayList<>();
         List<ItemStack> picked = new ArrayList<>();
-        Ingredient waterBucket = Ingredient.of(Items.WATER_BUCKET);
-        for (int i = 0; i < buckets; i++) {
-            ItemStack one = DelightCooking.takeOne(cook, level, waterBucket);
+        Ingredient baseItem = Ingredient.of(base.base().item());
+        for (int i = 0; i < base.units(); i++) {
+            ItemStack one = DelightCooking.takeOne(cook, level, baseItem);
             if (one.isEmpty()) {
                 giveBack(cook, water, picked);
                 return;
@@ -296,8 +349,8 @@ public final class KegBrewing {
             picked.add(one);
         }
         try (Transaction tx = Transaction.openOuter()) {
-            long amount = (long) buckets * FluidConstants.BUCKET;
-            if (tank.insert(FluidVariant.of(Fluids.WATER), amount, tx) != amount) {
+            long amount = base.units() * base.base().unit();
+            if (tank.insert(FluidVariant.of(base.fluid()), amount, tx) != amount) {
                 giveBack(cook, water, picked);
                 return; // không commit: Thùng giữ nguyên
             }
@@ -309,8 +362,8 @@ public final class KegBrewing {
             }
             tx.commit();
         }
-        for (int i = 0; i < buckets; i++) {
-            CompanionCrafting.give(cook, new ItemStack(Items.BUCKET));
+        for (int i = 0; i < base.units(); i++) {
+            CompanionCrafting.give(cook, new ItemStack(base.base().empty()));
         }
         level.playSound(null, keg, SoundEvents.BUCKET_EMPTY, SoundSource.BLOCKS, 0.8F, 1.0F);
     }
@@ -320,7 +373,7 @@ public final class KegBrewing {
         picked.forEach(s -> CompanionCrafting.give(cook, s));
     }
 
-    private static boolean available(SoulfellowEntity cook, ServerLevel level, List<Ingredient> needs, int buckets) {
+    private static boolean available(SoulfellowEntity cook, ServerLevel level, List<Ingredient> needs, BaseNeed base) {
         List<ItemStack> pool = new ArrayList<>();
         collect(cook.getBag(), pool);
         for (BlockPos pos : CompanionStoreGoal.homeContainers(cook, level)) {
@@ -328,14 +381,14 @@ public final class KegBrewing {
                 collect(container, pool);
             }
         }
-        int waterFound = 0;
+        int baseFound = 0;
         for (ItemStack stack : pool) {
-            if (stack.is(Items.WATER_BUCKET)) {
-                waterFound += stack.getCount();
+            if (stack.is(base.base().item())) {
+                baseFound += stack.getCount();
                 stack.setCount(0);
             }
         }
-        if (waterFound < buckets) {
+        if (baseFound < base.units()) {
             return false;
         }
         for (Ingredient need : needs) {
@@ -379,34 +432,86 @@ public final class KegBrewing {
         return null;
     }
 
-    // Số Xô nước nền cần (0 nếu nền không phải Nước hoặc không tròn Xô).
-    private static int waterBuckets(Recipe<?> recipe) {
+    // Nền của món ủ: Nước (Xô nước), Sữa (Xô sữa) hay Mật ong (Chai mật ong, 4 chai một xô).
+    private enum Base {
+        WATER(Items.WATER_BUCKET, Items.BUCKET, FluidConstants.BUCKET),
+        MILK(Items.MILK_BUCKET, Items.BUCKET, FluidConstants.BUCKET),
+        HONEY(Items.HONEY_BOTTLE, Items.GLASS_BOTTLE, FluidConstants.BUCKET / 4);
+
+        private final Item item;
+        private final Item empty;
+        private final long unit;
+
+        Base(Item item, Item empty, long unit) {
+            this.item = item;
+            this.empty = empty;
+            this.unit = unit;
+        }
+
+        Item item() {
+            return item;
+        }
+
+        Item empty() {
+            return empty;
+        }
+
+        long unit() {
+            return unit;
+        }
+
+        // Chất lỏng đổ vào Thùng: Sữa lấy loại đã đăng ký (minecraft:milk hoặc của Brewin'), Mật ong của Brewin'.
+        @Nullable Fluid fluid() {
+            return switch (this) {
+                case WATER -> Fluids.WATER;
+                case MILK -> fluidById("minecraft", "milk") != null ? fluidById("minecraft", "milk") : fluidById("brewinandchewin", "milk");
+                case HONEY -> fluidById("brewinandchewin", "honey");
+            };
+        }
+    }
+
+    private record BaseNeed(Base base, int units, Fluid fluid) {
+    }
+
+    private static @Nullable Fluid fluidById(String ns, String path) {
+        return BuiltInRegistries.FLUID.get(Identifier.fromNamespaceAndPath(ns, path))
+                .map(net.minecraft.core.Holder::value).orElse(null);
+    }
+
+    // Nền công thức cần: loại nào và bao nhiêu (Xô / Chai); null nếu nền là đồ uống khác hoặc không tròn đơn vị.
+    private static @Nullable BaseNeed baseNeed(Recipe<?> recipe) {
         Object opt = call(recipe, "getFluidIngredient", new Class<?>[0]);
         if (!(opt instanceof Optional<?> o) || o.isEmpty()) {
-            return 0;
+            return null;
         }
         Object withAmount = o.get();
         Object amount = call(withAmount, "loaderAmount", new Class<?>[0]);
         Object ingredient = call(withAmount, "ingredient", new Class<?>[0]);
-        if (!(amount instanceof Long droplets) || ingredient == null || droplets <= 0 || droplets % FluidConstants.BUCKET != 0) {
-            return 0;
+        if (!(amount instanceof Long droplets) || ingredient == null || droplets <= 0) {
+            return null;
         }
-        Object water = waterStack(droplets);
-        if (water == null) {
-            return 0;
+        for (Base base : Base.values()) {
+            Fluid fluid = base.fluid();
+            if (fluid == null || droplets % base.unit() != 0) {
+                continue;
+            }
+            Object stack = fluidStack(fluid, droplets);
+            Method matches = stack == null ? null : findMethod(ingredient.getClass(), "matches", stack.getClass());
+            try {
+                if (matches != null && Boolean.TRUE.equals(matches.invoke(ingredient, stack))) {
+                    return new BaseNeed(base, (int) (droplets / base.unit()), fluid);
+                }
+            } catch (ReflectiveOperationException | RuntimeException e) {
+                return null;
+            }
         }
-        Method matches = findMethod(ingredient.getClass(), "matches", water.getClass());
-        try {
-            return matches != null && Boolean.TRUE.equals(matches.invoke(ingredient, water)) ? (int) (droplets / FluidConstants.BUCKET) : 0;
-        } catch (ReflectiveOperationException | RuntimeException e) {
-            return 0;
-        }
+        return null;
     }
 
-    private static @Nullable Object waterStack(long droplets) {
+    private static @Nullable Object fluidStack(Fluid fluid, long droplets) {
         try {
             Class<?> type = Class.forName("umpaz.brewinandchewin.common.utility.AbstractedFluidStack");
-            return type.getConstructor(Fluid.class, long.class).newInstance(Fluids.WATER, droplets);
+            return type.getConstructor(Fluid.class, long.class).newInstance(fluid, droplets);
         } catch (ReflectiveOperationException | RuntimeException e) {
             return null;
         }
