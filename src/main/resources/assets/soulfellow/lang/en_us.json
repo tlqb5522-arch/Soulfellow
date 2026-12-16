@@ -392,6 +392,7 @@
   "soulfellow.home.none": "We don't have a home yet.",
   "soulfellow.home.bed": "I put my bed next to yours.",
   "soulfellow.job.claim.cook": "I'll be the Cook at this Smoker.",
+  "soulfellow.job.duplicate": "We already have a %s at home, so I'll step aside and find other work.",
   "soulfellow.job.claim.farmer": "I'll be the Farmer at this Composter.",
   "soulfellow.job.claim.armorer": "I'll be the Armorer at this Blast Furnace.",
   "soulfellow.job.claim.fletcher": "I'll be the Fletcher at this Fletching Table.",

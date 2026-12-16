@@ -84,6 +84,18 @@ public class CompanionJobGoal extends Goal {
         }
         BlockPos site = companion.getJobSite();
         CompanionProfession job = companion.getProfession();
+        // Mỗi nghề (trừ nghề cần nhiều người như Nông dân) chỉ một bạn đồng hành trong nhà nhận. Nghề do chủ giao
+        // bằng lệnh thì giữ. Hai người lỡ cùng nhận (nhận cùng lúc, hoặc bản cũ) thì người đến sau thôi.
+        // Xét trước khi kiểm khối nghề: người đang giữ khối nghề còn nguyên cũng phải nhường.
+        java.util.Set<CompanionProfession> taken = takenJobs(companion, level);
+        if (job != CompanionProfession.NONE && !job.shared() && !companion.isProfessionManual() && taken.contains(job)) {
+            companion.tellOwner(Component.translatable("soulfellow.job.duplicate", Component.translatable(
+                    "soulfellow.profession." + job.key())));
+            companion.setJobSite(null);
+            companion.setProfession(CompanionProfession.NONE, false);
+            job = CompanionProfession.NONE;
+            site = null;
+        }
         if (site != null && job != CompanionProfession.NONE && level.isLoaded(site)) {
             if (job.isJobBlock(level.getBlockState(site))) {
                 return;
@@ -93,14 +105,6 @@ public class CompanionJobGoal extends Goal {
                 companion.setProfession(CompanionProfession.NONE, false);
                 job = CompanionProfession.NONE;
             }
-        }
-        // Mỗi nghề (trừ nghề cần nhiều người như Nông dân) chỉ một bạn đồng hành trong nhà nhận. Nghề do chủ giao
-        // bằng lệnh thì giữ. Hai người lỡ cùng nhận (nhận cùng lúc, hoặc bản cũ) thì người đến sau thôi.
-        java.util.Set<CompanionProfession> taken = takenJobs(companion, level);
-        if (job != CompanionProfession.NONE && !job.shared() && !companion.isProfessionManual() && taken.contains(job)) {
-            companion.setJobSite(null);
-            companion.setProfession(CompanionProfession.NONE, false);
-            job = CompanionProfession.NONE;
         }
         BlockPos base = companion.blockPosition();
         BlockPos best = null;

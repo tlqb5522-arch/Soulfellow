@@ -392,6 +392,7 @@
   "soulfellow.home.none": "Chúng ta vẫn chưa có nhà.",
   "soulfellow.home.bed": "%12$s đã đặt giường của mình cạnh giường %13$s.",
   "soulfellow.job.claim.cook": "%12$s sẽ làm Đầu Bếp tại Lò Hun Khói này.",
+  "soulfellow.job.duplicate": "Nhà mình đã có %s rồi, %11$s nhường lại, đi tìm việc khác làm.",
   "soulfellow.job.claim.farmer": "%12$s sẽ làm Nông Dân tại Thùng Ủ Phân này.",
   "soulfellow.job.claim.armorer": "%12$s sẽ làm Thợ Rèn Giáp tại Lò Cao này.",
   "soulfellow.job.claim.fletcher": "%12$s sẽ làm Thợ Chế Tạo Cung Tên tại Bàn Chế Tạo Cung.",
