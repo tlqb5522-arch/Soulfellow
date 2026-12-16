@@ -11,6 +11,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.item.component.SwingAnimation;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EquipmentSlot;
@@ -186,7 +187,7 @@ public class CompanionPartyGoal extends Goal {
         }
         // 3. Nhảy
         companion.getJumpControl().jump();
-        companion.swing(InteractionHand.MAIN_HAND);
+        companion.swing(InteractionHand.MAIN_HAND, SwingAnimation.DEFAULT, false);
         if (!toasted) {
             toasted = true;
             companion.tellOwner(Component.translatable("soulfellow.party.toast." + companion.getRandom().nextInt(4)));
