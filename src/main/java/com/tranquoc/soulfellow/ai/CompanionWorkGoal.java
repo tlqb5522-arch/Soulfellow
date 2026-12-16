@@ -648,24 +648,16 @@ public class CompanionWorkGoal extends Goal {
         return best;
     }
 
-    // Quặng đang muốn (Đồng còn thiếu, Sắt chưa đủ tích, Than làm nhiên liệu) mà mắt thấy được.
+    // Quặng mắt thấy được. Bật "mineValuableOres" (mặc định): thấy quặng nào đào được (đúng cuốc) là đào hết, mang về
+    // ép thành khối (packIngots) rồi cất vào rương nhà (CompanionStoreGoal). Tắt: chỉ đào quặng đang cần cho đồ
+    // (Đồng còn thiếu, Sắt chưa đủ tích, Than làm nhiên liệu).
     private BlockPos findOre(ServerLevel level, Player owner) {
-        BlockPos ore = findOre(level, owner, false);
-        // Không thấy quặng đang cần mà Than lộ ra ngay đó: đào thêm Than (dư thì mang về cho chủ) thay vì đứng chờ.
-        if (ore == null && CompanionProgression.pickaxeLevel(companion) >= 1 && !CompanionProgression.wantsCoal(companion)
-                && CompanionProgression.wantsSpareCoal(companion)) {
-            ore = findOre(level, owner, true);
-        }
-        return ore;
-    }
-
-    private BlockPos findOre(ServerLevel level, Player owner, boolean spareCoal) {
         int pick = CompanionProgression.pickaxeLevel(companion);
-        boolean copper = !spareCoal && pick >= 2 && CompanionProgression.wantsCopper(companion); // Đồng, Sắt cần cuốc đá trở lên
-        boolean iron = !spareCoal && pick >= 2 && CompanionProgression.wantsIron(companion);
-        boolean coal = pick >= 1 && (spareCoal || CompanionProgression.wantsCoal(companion));
-        boolean valuable = !spareCoal && pick >= 1 && cfg().mineValuableOres; // Vàng, Đá đỏ, Lưu ly, Kim cương, Ngọc lục bảo: thấy là đào
-        if (!copper && !iron && !coal && !valuable) {
+        boolean copper = pick >= 2 && CompanionProgression.wantsCopper(companion); // Đồng, Sắt cần cuốc đá trở lên
+        boolean iron = pick >= 2 && CompanionProgression.wantsIron(companion);
+        boolean coal = pick >= 1 && CompanionProgression.wantsCoal(companion);
+        boolean all = pick >= 1 && cfg().mineValuableOres;
+        if (!copper && !iron && !coal && !all) {
             return null;
         }
         BlockPos from = companion.blockPosition();
@@ -675,16 +667,16 @@ public class CompanionWorkGoal extends Goal {
         double bestScore = Double.MAX_VALUE;
         for (BlockPos pos : BlockPos.betweenClosed(from.offset(-ORE_SIGHT, -6, -ORE_SIGHT), from.offset(ORE_SIGHT, 6, ORE_SIGHT))) {
             BlockState state = level.getBlockState(pos);
-            boolean wanted = copper && state.is(BlockTags.COPPER_ORES) || iron && state.is(BlockTags.IRON_ORES)
-                    || coal && state.is(COAL_ORES)
-                    || valuable && VALUABLE_ORE.test(state) && CompanionProgression.canHarvest(companion, state);
+            boolean needed = copper && state.is(BlockTags.COPPER_ORES) || iron && state.is(BlockTags.IRON_ORES)
+                    || coal && state.is(COAL_ORES);
+            boolean wanted = needed || all && ORE.test(state) && CompanionProgression.canHarvest(companion, state);
             if (!wanted || unreachable.contains(pos)
                     || owner.distanceToSqr(Vec3.atCenterOf(pos)) > ownerRange * ownerRange) {
                 continue;
             }
-            // Quặng quý trước, rồi Đồng (đang cần làm đồ), Sắt, Than.
-            double score = eye.distanceToSqr(Vec3.atCenterOf(pos)) + (VALUABLE_ORE.test(state) ? -25.0
-                    : state.is(BlockTags.COPPER_ORES) ? 0.0 : state.is(BlockTags.IRON_ORES) ? 25.0 : 50.0);
+            // Quặng đang cần trước (Đồng, Sắt, Than), quặng quý, rồi quặng dư; cùng loại thì gần trước.
+            double score = eye.distanceToSqr(Vec3.atCenterOf(pos)) + (needed ? (state.is(BlockTags.COPPER_ORES) ? 0.0
+                    : state.is(BlockTags.IRON_ORES) ? 25.0 : 50.0) : VALUABLE_ORE.test(state) ? 60.0 : 100.0);
             if (score >= bestScore || !isMineable(level, pos, state, owner, ORE) || inShelter(pos)
                     || !sees(level, eye, pos) || !BlockBreaking.mayBreak(companion, level, pos, state)) {
                 continue;

@@ -91,7 +91,8 @@ public final class SoulfellowConfig {
         public int torchesToCollect = 4;
         // Chỗ dưới mái / trong hang có ánh đuốc, lửa từ mức này trở xuống thì com cắm Đuốc lên vách (0–15).
         public int torchLightLevel = 7;
-        // Thấy quặng quý (Vàng, Đá đỏ, Lưu ly, Kim cương, Ngọc lục bảo) là đào mang về, dù không cần cho đồ của mình.
+        // Thấy quặng nào đào được (đúng cuốc) là đào hết, ép thành khối và cất vào rương nhà, dù không cần cho đồ của mình.
+        // Tắt: chỉ đào quặng đang cần (Đồng, Sắt, Than).
         public boolean mineValuableOres = true;
     }
 
