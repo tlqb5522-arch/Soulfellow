@@ -21,6 +21,38 @@
     {
       "id": "farmersdelight:rice_panicles",
       "required": false
+    },
+    {
+      "id": "gardendelight:pineapple_crop",
+      "required": false
+    },
+    {
+      "id": "gardendelight:cassava_crop",
+      "required": false
+    },
+    {
+      "id": "gardendelight:water_spinach_crop",
+      "required": false
+    },
+    {
+      "id": "gardendelight:taro_crop",
+      "required": false
+    },
+    {
+      "id": "gardendelight:mung_bean_crop",
+      "required": false
+    },
+    {
+      "id": "gardendelight:banana_stalk",
+      "required": false
+    },
+    {
+      "id": "gardendelight:banana_canopy",
+      "required": false
+    },
+    {
+      "id": "vegandelight:soybean_crop",
+      "required": false
     }
   ]
 }

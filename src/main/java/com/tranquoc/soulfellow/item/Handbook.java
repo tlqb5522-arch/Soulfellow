@@ -106,6 +106,9 @@ public final class Handbook {
                 given++;
             }
         }
+        if (CropAlmanac.giveAgain(companion)) {
+            given++;
+        }
         companion.tellOwner(Component.translatable(given > 0 ? "soulfellow.handbook.given_all" : "soulfellow.handbook.have_all"));
     }
 

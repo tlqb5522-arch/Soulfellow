@@ -2563,6 +2563,9 @@ public class SoulfellowEntity extends McPathfinderMob implements TraitView {
         if (profession != CompanionProfession.NONE && this.tickCount > 20) {
             com.tranquoc.soulfellow.item.Handbook.unlock(this, profession == CompanionProfession.FARMER
                     ? com.tranquoc.soulfellow.item.Handbook.Book.FARM : com.tranquoc.soulfellow.item.Handbook.Book.WORK);
+            if (profession == CompanionProfession.FARMER) {
+                com.tranquoc.soulfellow.item.CropAlmanac.unlock(this);
+            }
         }
     }
     public BlockPos getJobSite() { return jobSite; }

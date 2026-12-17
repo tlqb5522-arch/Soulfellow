@@ -15,6 +15,18 @@
     {
       "id": "farmersdelight:onions",
       "required": false
+    },
+    {
+      "id": "gardendelight:pineapple_crop",
+      "required": false
+    },
+    {
+      "id": "gardendelight:kale_crop",
+      "required": false
+    },
+    {
+      "id": "vegandelight:soybean_crop",
+      "required": false
     }
   ]
 }

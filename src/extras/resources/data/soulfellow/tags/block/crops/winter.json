@@ -7,6 +7,10 @@
     {
       "id": "farmersdelight:cabbages",
       "required": false
+    },
+    {
+      "id": "gardendelight:kale_crop",
+      "required": false
     }
   ]
 }

@@ -2548,6 +2548,31 @@ public class SoulfellowGameTest {
     }
 
     @GameTest
+    public void cropAlmanacListsCrops(GameTestHelper helper) {
+        var entries = com.tranquoc.soulfellow.item.CropAlmanac.entries();
+        java.util.Set<String> ids = new java.util.HashSet<>();
+        entries.forEach(e -> ids.add(e.id().toString()));
+        for (String id : new String[]{"minecraft:wheat", "minecraft:carrots", "minecraft:pumpkin_stem", "minecraft:nether_wart",
+                "minecraft:sugar_cane", "minecraft:sweet_berry_bush"}) {
+            helper.assertTrue(ids.contains(id), "Almanac lists " + id);
+        }
+        helper.assertFalse(ids.contains("minecraft:oak_sapling"), "No saplings");
+        helper.assertTrue(entries.get(0).id().getNamespace().equals("minecraft"), "Minecraft crops first");
+        ItemStack book = com.tranquoc.soulfellow.item.CropAlmanac.create(null);
+        var content = book.get(net.minecraft.core.component.DataComponents.WRITTEN_BOOK_CONTENT);
+        helper.assertTrue(content != null && content.pages().size() == Math.min(100, entries.size() + 2), "Cover, intro, one page per crop");
+        helper.assertTrue(helper.getLevel().getServer().getAdvancements().get(Soulfellow.id(com.tranquoc.soulfellow.item.CropAlmanac.ADVANCEMENT)) != null,
+                "Once-only almanac advancement exists");
+        for (String lang : new String[]{"vi_vn", "en_us"}) {
+            com.google.gson.JsonObject json = readLang(lang);
+            for (String key : com.tranquoc.soulfellow.item.CropAlmanac.langKeys()) {
+                helper.assertTrue(json.has(key), lang + " missing " + key);
+            }
+        }
+        helper.succeed();
+    }
+
+    @GameTest
     public void vanillaCombatWithoutBetterCombat(GameTestHelper helper) {
         if (net.fabricmc.loader.api.FabricLoader.getInstance().isModLoaded("bettercombat")) {
             helper.succeed();

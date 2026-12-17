@@ -32,6 +32,16 @@ public interface CropSeasons {
         return false;
     }
 
+    // Có lịch mùa vụ không (sổ Ký ức nhà nông ghi mùa hợp cho từng cây).
+    default boolean hasCalendar() {
+        return false;
+    }
+
+    // Mùa hợp của cây: "spring", "summer", "autumn", "winter", "year_round"; rỗng nếu lịch không ghi cây này.
+    default List<String> seasonKeys(Block crop) {
+        return List.of();
+    }
+
     // Ghi log: "SPRING day 3".
     default String describe(ServerLevel level) {
         return "";

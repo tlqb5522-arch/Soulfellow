@@ -20,6 +20,22 @@
     {
       "id": "farmersdelight:rice_panicles",
       "required": false
+    },
+    {
+      "id": "gardendelight:cassava_crop",
+      "required": false
+    },
+    {
+      "id": "gardendelight:strawberry_crop",
+      "required": false
+    },
+    {
+      "id": "gardendelight:taro_crop",
+      "required": false
+    },
+    {
+      "id": "gardendelight:mung_bean_crop",
+      "required": false
     }
   ]
 }
