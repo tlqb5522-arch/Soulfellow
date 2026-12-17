@@ -53,6 +53,62 @@
     {
       "id": "vegandelight:soybean_crop",
       "required": false
+    },
+    {
+      "id": "culturaldelights:cucumbers",
+      "required": false
+    },
+    {
+      "id": "culturaldelights:eggplants",
+      "required": false
+    },
+    {
+      "id": "culturaldelights:corn",
+      "required": false
+    },
+    {
+      "id": "culturaldelights:budding_beans",
+      "required": false
+    },
+    {
+      "id": "culturaldelights:beans",
+      "required": false
+    },
+    {
+      "id": "rusticdelight:cotton",
+      "required": false
+    },
+    {
+      "id": "rusticdelight:bell_peppers",
+      "required": false
+    },
+    {
+      "id": "rusticdelight:pale_bell_peppers",
+      "required": false
+    },
+    {
+      "id": "rusticdelight:dark_bell_peppers",
+      "required": false
+    },
+    {
+      "id": "rusticdelight:coffee",
+      "required": false
+    },
+    {
+      "id": "ubesdelight:ube_crop",
+      "required": false
+    },
+    {
+      "id": "ubesdelight:ginger_crop",
+      "required": false
+    },
+    {
+      "id": "ubesdelight:lemongrass_stalk_crop",
+      "required": false
+    },
+    {
+      "id": "ubesdelight:lemongrass_leaf_crop",
+      "required": false
     }
   ]
 }

@@ -61,7 +61,13 @@ public final class CropAlmanac {
             "farmersdelight:cabbages", "farmersdelight:budding_tomatoes", "farmersdelight:onions", "farmersdelight:rice",
             "vegandelight:soybean_crop",
             "gardendelight:pineapple_crop", "gardendelight:cassava_crop", "gardendelight:kale_crop", "gardendelight:strawberry_crop",
-            "gardendelight:water_spinach_crop", "gardendelight:taro_crop", "gardendelight:mung_bean_crop", "gardendelight:banana_stalk");
+            "gardendelight:water_spinach_crop", "gardendelight:taro_crop", "gardendelight:mung_bean_crop", "gardendelight:banana_stalk",
+            "culturaldelights:cucumbers", "culturaldelights:eggplants", "culturaldelights:corn", "culturaldelights:budding_beans",
+            "culturaldelights:avocado_pit",
+            "rusticdelight:cotton", "rusticdelight:bell_peppers", "rusticdelight:pale_bell_peppers", "rusticdelight:dark_bell_peppers",
+            "rusticdelight:coffee",
+            "ubesdelight:ube_crop", "ubesdelight:garlic_crop", "ubesdelight:ginger_crop", "ubesdelight:lemongrass_stalk_crop",
+            "mynethersdelight:powdery_cannon", "mynethersdelight:bullet_pepper");
 
     private CropAlmanac() {
     }
@@ -128,12 +134,13 @@ public final class CropAlmanac {
                 continue;
             }
             Block block = blockItem.getBlock();
-            ItemStack stack = new ItemStack(item);
-            boolean seedTagged = stack.is(C_SEEDS);
-            if (!isCrop(block) && !(seedTagged && !(block instanceof SaplingBlock))) {
+            Identifier id = BuiltInRegistries.BLOCK.getKey(block);
+            // Cây có lời ghi riêng luôn vào sổ (Lúa, Đậu leo, Hạt bơ, Pháo bột... không phải CropBlock).
+            boolean noted = NOTED.contains(id.toString());
+            boolean seedTagged = new ItemStack(item).is(C_SEEDS) && !(block instanceof SaplingBlock);
+            if (!noted && !isCrop(block) && !seedTagged) {
                 continue;
             }
-            Identifier id = BuiltInRegistries.BLOCK.getKey(block);
             byBlock.putIfAbsent(id, new Entry(id, block, item));
         }
         List<Entry> list = new ArrayList<>(byBlock.values());

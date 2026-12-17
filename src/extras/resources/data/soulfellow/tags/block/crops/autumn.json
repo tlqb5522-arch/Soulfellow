@@ -27,6 +27,18 @@
     {
       "id": "vegandelight:soybean_crop",
       "required": false
+    },
+    {
+      "id": "culturaldelights:corn",
+      "required": false
+    },
+    {
+      "id": "rusticdelight:cotton",
+      "required": false
+    },
+    {
+      "id": "ubesdelight:garlic_crop",
+      "required": false
     }
   ]
 }
