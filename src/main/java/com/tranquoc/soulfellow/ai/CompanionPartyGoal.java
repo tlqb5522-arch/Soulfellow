@@ -302,7 +302,7 @@ public class CompanionPartyGoal extends Goal {
 
     // Bày món tiệc (khối) cạnh Lửa trại, lấy trong túi hoặc rương nhà.
     private void placeFeast(ServerLevel level) {
-        ItemStack item = CompanionParty.takeFeast(companion, level);
+        ItemStack item = CompanionParty.takeFeast(companion, level, party);
         if (item.isEmpty() || !(item.getItem() instanceof net.minecraft.world.item.BlockItem blockItem)) {
             companion.tellOwner(Component.translatable("soulfellow.party.no_feast"));
             return;

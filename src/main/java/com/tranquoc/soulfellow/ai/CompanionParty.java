@@ -47,6 +47,8 @@ public final class CompanionParty {
     public static final int VICTORY = 1;
     public static final int HARVEST = 2;
     public static final int WEEKLY = 3;
+    // Thắng Rồng Ender: như VICTORY, nhưng Đầu bếp ưu tiên bày món tiệc của End's Delight.
+    public static final int DRAGON = 4;
 
     public static final int MIN_GUESTS = 3;           // tính cả Đầu bếp
     public static final int HARVEST_GOAL = 64;        // thu hoạch chừng này lần trong ngày là "cuối vụ"
@@ -86,13 +88,13 @@ public final class CompanionParty {
         }
 
         public boolean realDrunk() {
-            return reason == VICTORY;
+            return reason == VICTORY || reason == DRAGON;
         }
 
         // Tên dịp trong khóa câu thoại: weekly / harvest / victory.
         public String occasion() {
             return switch (reason) {
-                case VICTORY -> "victory";
+                case VICTORY, DRAGON -> "victory";
                 case HARVEST -> "harvest";
                 default -> "weekly";
             };
@@ -157,8 +159,21 @@ public final class CompanionParty {
     // ---------- Dịp ----------
 
     // Hạ trùm (CompanionBond): mọi bạn đồng hành ở gần ghi nhớ "thắng trận", Đầu bếp sẽ mở tiệc tối đó.
-    public static void onBossKilled(SoulfellowEntity companion) {
-        companion.setPartyPending(VICTORY);
+    public static void onBossKilled(SoulfellowEntity companion, net.minecraft.world.entity.Entity boss) {
+        boolean dragon = boss instanceof net.minecraft.world.entity.boss.enderdragon.EnderDragon;
+        if (dragon || companion.getPartyPending() != DRAGON) {
+            companion.setPartyPending(dragon ? DRAGON : VICTORY);
+        }
+    }
+
+    // Lý do mở tiệc quan trọng nhất trong đội: Rồng > thắng trận > được mùa.
+    private static int rank(int reason) {
+        return switch (reason) {
+            case DRAGON -> 3;
+            case VICTORY -> 2;
+            case HARVEST -> 1;
+            default -> 0;
+        };
     }
 
     // Nông dân thu hoạch một cây.
@@ -202,13 +217,20 @@ public final class CompanionParty {
         if (cook.getPartyPending() == NONE && player.hasEffect(MobEffects.HERO_OF_THE_VILLAGE)) {
             cook.setPartyPending(VICTORY);
         }
-        int reason = cook.getPartyPending() != NONE ? cook.getPartyPending() : day % 7 == 6 ? WEEKLY : NONE;
-        if (reason == NONE) {
-            return null;
-        }
         List<SoulfellowEntity> team = team(cook, level, TEAM_RANGE);
         team.removeIf(c -> c.isDowned() || c.isQuarantined());
         if (team.size() < MIN_GUESTS) {
+            return null;
+        }
+        // Đầu bếp ở nhà không đi đánh trận thì vẫn biết tin thắng trận từ người trong đội.
+        int pending = cook.getPartyPending();
+        for (SoulfellowEntity c : team) {
+            if (rank(c.getPartyPending()) > rank(pending)) {
+                pending = c.getPartyPending();
+            }
+        }
+        int reason = pending != NONE ? pending : day % 7 == 6 ? WEEKLY : NONE;
+        if (reason == NONE) {
             return null;
         }
         BlockPos center = CompanionCampGoal.findLitCampfire(level, cook.blockPosition(), 16);
@@ -225,7 +247,7 @@ public final class CompanionParty {
             c.setPartyPending(NONE);
         }
         ACTIVE.put(owner, party);
-        cook.tellOwner(Component.translatable("soulfellow.party.start." + party.occasion()));
+        cook.tellOwner(Component.translatable("soulfellow.party.start." + (reason == DRAGON ? "dragon" : party.occasion())));
         return party;
     }
 
@@ -317,7 +339,15 @@ public final class CompanionParty {
         return ItemStack.EMPTY;
     }
 
-    public static ItemStack takeFeast(SoulfellowEntity cook, ServerLevel level) {
+    public static ItemStack takeFeast(SoulfellowEntity cook, ServerLevel level, Party party) {
+        if (party.reason == DRAGON) {
+            // Tiệc mừng hạ Rồng Ender: có món tiệc End's Delight (Trứng Rồng hấp, Thịt rồng hầm, Shulker nướng) thì bày món đó
+            ItemStack end = take(cook, level, s -> DelightCooking.isFeastItem(s)
+                    && BuiltInRegistries.ITEM.getKey(s.getItem()).getNamespace().equals("ends_delight"));
+            if (!end.isEmpty()) {
+                return end;
+            }
+        }
         return take(cook, level, DelightCooking::isFeastItem);
     }
 

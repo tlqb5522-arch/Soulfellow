@@ -210,7 +210,7 @@ public final class CompanionBond {
             if (boss) {
                 companion.gainAffinity(Source.MILESTONE, cfg().bossKill);
                 companion.remember(CompanionMemories.Kind.BOSS, victim.getType().getDescriptionId());
-                com.tranquoc.soulfellow.ai.CompanionParty.onBossKilled(companion); // tối nay mở tiệc mừng
+                com.tranquoc.soulfellow.ai.CompanionParty.onBossKilled(companion, victim); // tối nay mở tiệc mừng
             } else {
                 companion.gainAffinity(Source.FIGHT, cfg().fightKill);
             }
