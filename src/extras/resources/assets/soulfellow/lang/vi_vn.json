@@ -138,5 +138,9 @@
   "gamerule.soulfellow_extras.extreme_weather": "Thời tiết cực đoan",
   "gamerule.soulfellow_extras.extreme_weather.description": "Bão cát, bão tuyết, nắng nóng, mưa đá, gió lốc, bão lớn, lũ lụt, rét đậm rét hại, hạn hán.",
   "gamerule.soulfellow_extras.ambient_weather": "Thời tiết thường",
-  "gamerule.soulfellow_extras.ambient_weather.description": "Sương mù, mưa phùn, nồm ẩm, gió lớn, sương giá, cầu vồng, sao băng, cực quang."
+  "gamerule.soulfellow_extras.ambient_weather.description": "Sương mù, mưa phùn, nồm ẩm, gió lớn, sương giá, cầu vồng, sao băng, cực quang.",
+  "soulfellow.almanac.hud_seasons": "Mùa trồng: %s",
+  "soulfellow.almanac.hud_year_round": "Trồng quanh năm",
+  "soulfellow.almanac.hud_unlisted": "Chưa có trong lịch mùa — lớn quanh năm",
+  "soulfellow.cmd.crops.header": "%s cây của mod (tag = theo tag, tên = đoán theo tên, ? = chưa có lịch). Danh sách đủ: %s"
 }
