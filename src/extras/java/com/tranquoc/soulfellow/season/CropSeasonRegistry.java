@@ -55,7 +55,7 @@ public final class CropSeasonRegistry {
     }
 
     public static Growth growth(Level level, BlockPos pos, BlockState state) {
-        if (!isKnown(state)) {
+        if (!isKnown(state) || !com.tranquoc.soulfellow.extras.ExtrasRules.seasons()) { // tắt luật mùa vụ: cây lớn như vanilla
             return Growth.NORMAL;
         }
         Season season = SeasonManager.currentSeason(level);

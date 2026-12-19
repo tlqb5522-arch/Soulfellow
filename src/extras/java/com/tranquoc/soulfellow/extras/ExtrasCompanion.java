@@ -91,8 +91,8 @@ public final class ExtrasCompanion implements CompanionAddon {
     @Override
     public void syncHud(SoulfellowEntity companion, int[] slots) {
         ExtrasConfig.Survival cfg = ExtrasConfig.get().survival;
-        slots[HUD_THIRST] = cfg.thirst ? CompanionSurvival.thirst(companion).level() : Integer.MIN_VALUE;
-        slots[HUD_BODY_TEMP] = cfg.temperature ? CompanionSurvival.temperature(companion).body() : Integer.MIN_VALUE;
+        slots[HUD_THIRST] = com.tranquoc.soulfellow.survival.Thirst.enabled() ? CompanionSurvival.thirst(companion).level() : Integer.MIN_VALUE;
+        slots[HUD_BODY_TEMP] = com.tranquoc.soulfellow.survival.Temperature.on() ? CompanionSurvival.temperature(companion).body() : Integer.MIN_VALUE;
     }
 
     @Override

@@ -38,6 +38,11 @@ public final class Temperature {
         ServerTickEvents.END_SERVER_TICK.register(Temperature::tick);
     }
 
+    // Bật thân nhiệt: cấu hình chung và luật của thế giới.
+    public static boolean on() {
+        return cfg().temperature && com.tranquoc.soulfellow.extras.ExtrasRules.temperature();
+    }
+
     private static com.tranquoc.soulfellow.extras.ExtrasConfig.Survival cfg() {
         return com.tranquoc.soulfellow.extras.ExtrasConfig.get().survival;
     }
@@ -47,7 +52,7 @@ public final class Temperature {
     }
 
     public static boolean applies(Player player) {
-        return cfg().temperature && !player.getAbilities().invulnerable && !player.isSpectator();
+        return on() && !player.getAbilities().invulnerable && !player.isSpectator();
     }
 
     private static void tick(MinecraftServer server) {
@@ -70,7 +75,7 @@ public final class Temperature {
         }
         if (data.needsSync()) {
             data.markSent();
-            ServerPlayNetworking.send(player, new TemperatureSyncPayload(cfg().temperature ? data.body() : Integer.MIN_VALUE));
+            ServerPlayNetworking.send(player, new TemperatureSyncPayload(on() ? data.body() : Integer.MIN_VALUE));
         }
     }
 

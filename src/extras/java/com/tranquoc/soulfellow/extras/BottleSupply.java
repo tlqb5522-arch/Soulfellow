@@ -49,7 +49,7 @@ public final class BottleSupply {
 
     // Còn thiếu bao nhiêu chai, tính cả Thủy tinh và Cát đã có (mỗi thứ một chai).
     public static int missing(SoulfellowEntity companion) {
-        if (!ExtrasConfig.get().survival.thirst) {
+        if (!com.tranquoc.soulfellow.survival.Thirst.enabled()) {
             return 0;
         }
         SimpleContainer bag = companion.getBag();
@@ -59,13 +59,13 @@ public final class BottleSupply {
 
     // Còn cần nung Cát không (Thủy tinh + chai chưa đủ).
     public static boolean needsGlass(SoulfellowEntity companion) {
-        return ExtrasConfig.get().survival.thirst
+        return com.tranquoc.soulfellow.survival.Thirst.enabled()
                 && bottles(companion) + CompanionCrafting.count(companion.getBag(), s -> s.is(Items.GLASS)) < TARGET;
     }
 
     // Mỗi giây: Thủy tinh → Chai; đứng sát nước thì múc đầy chai rỗng.
     public static void tick(SoulfellowEntity companion, ServerLevel level) {
-        if (!ExtrasConfig.get().survival.thirst || companion.isDowned() || companion.getOwnerPlayer() == null) {
+        if (!com.tranquoc.soulfellow.survival.Thirst.enabled() || companion.isDowned() || companion.getOwnerPlayer() == null) {
             return;
         }
         SimpleContainer bag = companion.getBag();

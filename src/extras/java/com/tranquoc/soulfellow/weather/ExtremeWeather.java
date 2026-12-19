@@ -229,7 +229,7 @@ public class ExtremeWeather extends SavedData {
         if (!w.flood.isEmpty() && w.kind != Kind.FLOOD && level.getGameTime() >= w.floodRecedeAt) {
             w.recede(level, 64); // nước lũ rút dần
         }
-        if (!cfg().enabled) {
+        if (!cfg().enabled || !com.tranquoc.soulfellow.extras.ExtrasRules.extremeWeather()) {
             if (w.kind != Kind.NONE) {
                 w.stop(level, false);
             }

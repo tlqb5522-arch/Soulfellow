@@ -20,7 +20,7 @@ public final class SeasonAnnouncer {
             return;
         }
         ServerLevel overworld = server.overworld();
-        if (overworld == null) {
+        if (overworld == null || !com.tranquoc.soulfellow.extras.ExtrasRules.seasons()) { // tắt luật mùa vụ: không báo sang mùa
             return;
         }
         Season now = SeasonManager.currentSeason(overworld);

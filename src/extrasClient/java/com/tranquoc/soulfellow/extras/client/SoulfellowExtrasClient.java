@@ -40,6 +40,12 @@ public class SoulfellowExtrasClient implements ClientModInitializer {
 
     @Override
     public void onInitializeClient() {
+        // Luật trò chơi của thế giới (khát nước, thân nhiệt, mùa vụ, thời tiết) do máy chủ gửi xuống.
+        net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking.registerGlobalReceiver(
+                com.tranquoc.soulfellow.network.ExtrasRulesPayload.TYPE,
+                (payload, context) -> com.tranquoc.soulfellow.extras.ExtrasRules.receive(payload.flags()));
+        net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents.DISCONNECT.register(
+                (handler, client) -> com.tranquoc.soulfellow.extras.ExtrasRules.resetClient());
         // Gói tài nguyên đi kèm (menu Gói tài nguyên): kéo dài thanh Độ sáng như Fullslide nhưng vẫn thấy rõ nguồn sáng.
         // File trong src/extras/resources/resourcepacks/<tên>/ (shader lightmap.fsh của game, thêm phần nâng sáng).
         FabricLoader.getInstance().getModContainer("soulfellow_extras").ifPresent(mod -> {

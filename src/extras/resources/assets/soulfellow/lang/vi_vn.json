@@ -127,5 +127,16 @@
   "subtitles.soulfellow.weather.meteor": "Thiên thạch rơi",
   "subtitles.soulfellow.weather.meteor_impact": "Thiên thạch nổ",
   "soulfellow.bottles.start": "Để %12$s đi đào ít Cát về nung làm Chai thủy tinh đựng nước nhé.",
-  "soulfellow.bottles.crafted": "Có %1$s Chai thủy tinh rồi, gặp nước là %12$s múc đầy."
+  "soulfellow.bottles.crafted": "Có %1$s Chai thủy tinh rồi, gặp nước là %12$s múc đầy.",
+  "gamerule.category.soulfellow_extras.survival": "Soulfellow: Sinh tồn và thời tiết",
+  "gamerule.soulfellow_extras.thirst": "Khát nước",
+  "gamerule.soulfellow_extras.thirst.description": "Người chơi và bạn đồng hành có thanh nước, phải uống nước (nước sông hồ là nước bẩn).",
+  "gamerule.soulfellow_extras.body_temperature": "Thân nhiệt",
+  "gamerule.soulfellow_extras.body_temperature.description": "Lạnh, nóng theo mùa, quần xã, thời tiết; sưởi ấm bằng lửa, giáp da.",
+  "gamerule.soulfellow_extras.seasons": "Mùa màng mùa vụ",
+  "gamerule.soulfellow_extras.seasons.description": "Bốn mùa: cây trái mùa lớn chậm, mùa Đông có tuyết và băng, mưa nắng và màu cỏ lá đổi theo mùa.",
+  "gamerule.soulfellow_extras.extreme_weather": "Thời tiết cực đoan",
+  "gamerule.soulfellow_extras.extreme_weather.description": "Bão cát, bão tuyết, nắng nóng, mưa đá, gió lốc, bão lớn, lũ lụt, rét đậm rét hại, hạn hán.",
+  "gamerule.soulfellow_extras.ambient_weather": "Thời tiết thường",
+  "gamerule.soulfellow_extras.ambient_weather.description": "Sương mù, mưa phùn, nồm ẩm, gió lớn, sương giá, cầu vồng, sao băng, cực quang."
 }

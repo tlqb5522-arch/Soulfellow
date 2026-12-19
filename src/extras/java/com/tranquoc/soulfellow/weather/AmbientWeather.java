@@ -133,7 +133,7 @@ public final class AmbientWeather {
         if (level == null) {
             return;
         }
-        if (!cfg().enabled) {
+        if (!cfg().enabled || !com.tranquoc.soulfellow.extras.ExtrasRules.ambientWeather()) {
             active = 0;
             sync(server, level);
             return;
