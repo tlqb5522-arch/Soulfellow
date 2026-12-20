@@ -4,17 +4,8 @@
     "minecraft:carrots",
     "minecraft:beetroots",
     "minecraft:potatoes",
-    {
-      "id": "farmersdelight:cabbages",
-      "required": false
-    },
-    {
-      "id": "gardendelight:kale_crop",
-      "required": false
-    },
-    {
-      "id": "ubesdelight:garlic_crop",
-      "required": false
-    }
+    { "id": "farmersdelight:cabbages", "required": false },
+    { "id": "ubesdelight:garlic_crop", "required": false },
+    { "id": "gardendelight:kale_crop", "required": false }
   ]
 }
