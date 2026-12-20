@@ -30,8 +30,8 @@
   "soulfellow.crop_name.muffins_thaidelight.basil": "Húng quế",
   "soulfellow.crop_name.muffins_thaidelight.budding_butterfly_pea": "Đậu biếc",
   "soulfellow.crop_name.muffins_thaidelight.butterfly_pea_vine": "Đậu biếc",
-  "soulfellow.crop_name.muffins_thaidelight.pepper_crop": "Ớt",
-  "soulfellow.crop_name.muffins_thaidelight.budding_pepper_crop": "Ớt",
+  "soulfellow.crop_name.muffins_thaidelight.pepper_crop": "Ớt hiểm",
+  "soulfellow.crop_name.muffins_thaidelight.budding_pepper_crop": "Ớt hiểm",
   "soulfellow.crop_name.muffins_thaidelight.hanging_durian": "Sầu riêng",
   "soulfellow.crop_name.muffins_thaidelight.lime_plant": "Chanh",
   "soulfellow.crop_name.muffins_thaidelight.mango_block": "Xoài",
@@ -42,5 +42,6 @@
   "soulfellow.crop_name.gardendelight.orange_leaves": "Cam",
   "soulfellow.crop_name.gardendelight.tangerine_leaves": "Quýt",
   "soulfellow.crop_name.gardendelight.pomelo_leaves": "Bưởi",
-  "soulfellow.crop_name.gardendelight.jackfruit_leaves": "Mít"
+  "soulfellow.crop_name.gardendelight.jackfruit_leaves": "Mít",
+  "soulfellow.crop_name.expandeddelight.chili_pepper_crop": "Ớt sừng"
 }
