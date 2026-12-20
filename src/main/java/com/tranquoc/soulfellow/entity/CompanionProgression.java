@@ -383,6 +383,9 @@ public final class CompanionProgression {
                 return new Need("coal", 4);
             }
         }
+        if (blocked == Job.NONE) {
+            return homeKitNeed(companion); // Beta 2: đồ chuẩn bị ở nhà
+        }
         return null;
     }
 
@@ -551,7 +554,288 @@ public final class CompanionProgression {
                         st -> st.getItem() instanceof net.minecraft.world.item.BoatItem)).isEmpty()) {
             return made;
         }
+        // Beta 2: ở nhà thì chuẩn bị đồ trước khi đi xa (Xẻng, Cung, Mũi tên, giáp Sắt / Kim cương, nâng Netherite).
+        if (companion.isAtHome() && !(made = craftHomeKit(companion, level)).isEmpty()) {
+            return made;
+        }
         return ItemStack.EMPTY;
+    }
+
+    // ---------- Beta 2: đồ chuẩn bị ở nhà ----------
+    // Chỉ làm khi ở nhà (chủ đã đặt nhà), dùng đồ đang mang trong túi; Sắt / Kim cương chừa đủ cho công cụ trước.
+    //   Xẻng: tốt nhất làm được (Kim cương → Sắt → Đồng → Đá).
+    //   Cung: 3 Sợi chỉ + 3 Que. Mũi tên: Đá lửa + Que + Lông vũ → 4, giữ tới ARROW_STOCK (có Thợ làm tên ở nhà thì thôi).
+    //   Giáp Sắt (nhà không có Thợ rèn giáp) rồi Kim cương cho chính mình.
+    //   Netherite: Bàn rèn (trong túi hoặc đặt gần) + Mẫu nâng cấp Netherite + Thỏi Netherite (4 Mảnh vụn + 4 Thỏi vàng),
+    //   nâng lần lượt Kiếm, Cuốc chim, giáp, Rìu, Xẻng kim cương.
+
+    public static final int ARROW_STOCK = 32;
+    private static final BlockState DIRT_BLOCK = Blocks.DIRT.defaultBlockState();
+    public static final Predicate<ItemStack> STRING = s -> s.is(Items.STRING);
+    public static final Predicate<ItemStack> FLINT = s -> s.is(Items.FLINT);
+    public static final Predicate<ItemStack> FEATHER = s -> s.is(Items.FEATHER);
+
+    private static ItemStack craftHomeKit(SoulfellowEntity companion, ServerLevel level) {
+        ItemStack made;
+        if (!(made = craftShovel(companion, level)).isEmpty()) {
+            return made;
+        }
+        if (!hasRangedWeapon(companion) && count(companion, STRING) >= 3
+                && !(made = craft(companion, level, " SMS M SM", 3, 3, STRING, null,
+                        st -> st.getItem() instanceof net.minecraft.world.item.BowItem)).isEmpty()) {
+            return made;
+        }
+        if (hasRangedWeapon(companion) && arrowCount(companion) < ARROW_STOCK && !mateAtHome(companion, level, CompanionProfession.FLETCHER)
+                && !(made = craft(companion, level, "MSI", 1, 3, FLINT, FEATHER, st -> st.is(Items.ARROW))).isEmpty()) {
+            return made;
+        }
+        if (!(made = craftHomeArmor(companion, level)).isEmpty()) {
+            return made;
+        }
+        return upgradeNetherite(companion, level);
+    }
+
+    private static boolean hasRangedWeapon(SoulfellowEntity companion) {
+        for (ItemStack stack : allItems(companion)) {
+            if (stack.getItem() instanceof net.minecraft.world.item.BowItem
+                    || stack.getItem() instanceof net.minecraft.world.item.CrossbowItem) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    public static int arrowCount(SoulfellowEntity companion) {
+        int n = 0;
+        for (ItemStack stack : allItems(companion)) {
+            if (stack.is(ItemTags.ARROWS)) {
+                n += stack.getCount();
+            }
+        }
+        return n;
+    }
+
+    // Có bạn đồng hành cùng chủ làm nghề này ở nhà không.
+    private static boolean mateAtHome(SoulfellowEntity companion, ServerLevel level, CompanionProfession profession) {
+        java.util.UUID owner = companion.getOwnerUuid();
+        return owner != null && !level.getEntitiesOfClass(SoulfellowEntity.class, companion.getBoundingBox().inflate(64.0),
+                m -> owner.equals(m.getOwnerUuid()) && m.getProfession() == profession && m.isAtHome()).isEmpty();
+    }
+
+    // Số món tính cả khối (1 khối = 9), để xét đủ Sắt / Kim cương trước khi tách khối ra.
+    private static int withBlocks(SoulfellowEntity companion, Item small, Item block) {
+        return count(companion, s -> s.is(small)) + 9 * count(companion, s -> s.is(block));
+    }
+
+    private static boolean hasShovelAtLeast(SoulfellowEntity companion, Item reference) {
+        float speed = new ItemStack(reference).getDestroySpeed(DIRT_BLOCK);
+        for (ItemStack stack : allItems(companion)) {
+            if (stack.is(ItemTags.SHOVELS) && stack.getDestroySpeed(DIRT_BLOCK) >= speed - 1.0E-3) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static ItemStack craftShovel(SoulfellowEntity companion, ServerLevel level) {
+        if (hasShovelAtLeast(companion, Items.DIAMOND_SHOVEL)) {
+            return ItemStack.EMPTY;
+        }
+        if (withBlocks(companion, Items.DIAMOND, Items.DIAMOND_BLOCK) >= 1 + diamondToKeep(companion)) {
+            unpack(companion, level, Items.DIAMOND, 1 + diamondToKeep(companion));
+            ItemStack made = craft(companion, level, "MSS", 1, 3, DIAMOND, null, st -> st.is(Items.DIAMOND_SHOVEL));
+            if (!made.isEmpty()) {
+                return made;
+            }
+        }
+        if (hasShovelAtLeast(companion, Items.IRON_SHOVEL)) {
+            return ItemStack.EMPTY;
+        }
+        if (withBlocks(companion, Items.IRON_INGOT, Items.IRON_BLOCK) >= 1 + ironToKeep(companion)) {
+            unpack(companion, level, Items.IRON_INGOT, 1 + ironToKeep(companion));
+            ItemStack made = craft(companion, level, "MSS", 1, 3, IRON, null, st -> st.is(Items.IRON_SHOVEL));
+            if (!made.isEmpty()) {
+                return made;
+            }
+        }
+        if (hasShovelAtLeast(companion, Items.COPPER_SHOVEL)) {
+            return ItemStack.EMPTY;
+        }
+        if (count(companion, COPPER) >= 1 + copperNeeded(companion)) {
+            ItemStack made = craft(companion, level, "MSS", 1, 3, COPPER, null, st -> st.is(Items.COPPER_SHOVEL));
+            if (!made.isEmpty()) {
+                return made;
+            }
+        }
+        if (hasShovelAtLeast(companion, Items.STONE_SHOVEL)) {
+            return ItemStack.EMPTY;
+        }
+        return craft(companion, level, "MSS", 1, 3, STONE, null, st -> st.is(Items.STONE_SHOVEL));
+    }
+
+    private static Item armorPiece(EquipmentSlot slot, boolean diamond) {
+        return switch (slot) {
+            case HEAD -> diamond ? Items.DIAMOND_HELMET : Items.IRON_HELMET;
+            case CHEST -> diamond ? Items.DIAMOND_CHESTPLATE : Items.IRON_CHESTPLATE;
+            case LEGS -> diamond ? Items.DIAMOND_LEGGINGS : Items.IRON_LEGGINGS;
+            default -> diamond ? Items.DIAMOND_BOOTS : Items.IRON_BOOTS;
+        };
+    }
+
+    // Giáp tốt nhất đang có cho ô này (mặc hoặc trong túi).
+    private static double bestArmor(SoulfellowEntity companion, EquipmentSlot slot) {
+        double best = 0.0;
+        for (ItemStack stack : allItems(companion)) {
+            Equippable equippable = stack.get(DataComponents.EQUIPPABLE);
+            if (equippable != null && equippable.slot() == slot) {
+                best = Math.max(best, modifierSum(stack, slot, false));
+            }
+        }
+        return best;
+    }
+
+    private static ItemStack craftHomeArmor(SoulfellowEntity companion, ServerLevel level) {
+        boolean armorer = mateAtHome(companion, level, CompanionProfession.ARMORER);
+        for (boolean diamond : new boolean[] {true, false}) {
+            if (!diamond && armorer) {
+                continue; // giáp Sắt: nhường Thợ rèn giáp ở nhà
+            }
+            Item small = diamond ? Items.DIAMOND : Items.IRON_INGOT;
+            Item block = diamond ? Items.DIAMOND_BLOCK : Items.IRON_BLOCK;
+            int keep = diamond ? diamondToKeep(companion) : ironToKeep(companion);
+            for (EquipmentSlot slot : ARMOR) {
+                Item piece = armorPiece(slot, diamond);
+                int cost = copperArmorCost(slot);
+                if (bestArmor(companion, slot) >= modifierSum(new ItemStack(piece), slot, false) - 1.0E-3
+                        || withBlocks(companion, small, block) < cost + keep) {
+                    continue;
+                }
+                unpack(companion, level, small, cost + keep);
+                String pattern = switch (slot) {
+                    case CHEST -> "M MMMMMMM";
+                    case LEGS -> "MMMM MM M";
+                    case HEAD -> "MMMM M";
+                    default -> "M MM M";
+                };
+                int h = slot == EquipmentSlot.CHEST || slot == EquipmentSlot.LEGS ? 3 : 2;
+                ItemStack made = craft(companion, level, pattern, 3, h, diamond ? DIAMOND : IRON, null, st -> st.is(piece));
+                if (!made.isEmpty()) {
+                    companion.autoEquip(false);
+                    return made;
+                }
+            }
+        }
+        return ItemStack.EMPTY;
+    }
+
+    private static final List<Item> NETHERITE_ORDER = List.of(Items.DIAMOND_SWORD, Items.DIAMOND_PICKAXE,
+            Items.DIAMOND_CHESTPLATE, Items.DIAMOND_LEGGINGS, Items.DIAMOND_HELMET, Items.DIAMOND_BOOTS,
+            Items.DIAMOND_AXE, Items.DIAMOND_SHOVEL);
+
+    private static boolean smithingTableNearby(SoulfellowEntity companion, ServerLevel level) {
+        if (count(companion, s -> s.is(Items.SMITHING_TABLE)) > 0) {
+            return true;
+        }
+        BlockPos center = companion.blockPosition();
+        for (BlockPos pos : BlockPos.betweenClosed(center.offset(-5, -2, -5), center.offset(5, 2, 5))) {
+            if (level.getBlockState(pos).is(Blocks.SMITHING_TABLE)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static ItemStack upgradeNetherite(SoulfellowEntity companion, ServerLevel level) {
+        Predicate<ItemStack> template = s -> s.is(Items.NETHERITE_UPGRADE_SMITHING_TEMPLATE);
+        if (count(companion, template) == 0) {
+            return ItemStack.EMPTY;
+        }
+        // Món kim cương cần nâng (đang mặc / cầm, hoặc trong túi).
+        ItemStack base = ItemStack.EMPTY;
+        for (Item item : NETHERITE_ORDER) {
+            for (ItemStack stack : allItems(companion)) {
+                if (stack.is(item)) {
+                    base = stack;
+                    break;
+                }
+            }
+            if (!base.isEmpty()) {
+                break;
+            }
+        }
+        if (base.isEmpty()) {
+            return ItemStack.EMPTY;
+        }
+        // Thỏi Netherite: 4 Mảnh vụn Netherite + 4 Thỏi vàng (không theo thứ tự).
+        if (count(companion, s -> s.is(Items.NETHERITE_INGOT)) == 0) {
+            unpack(companion, level, Items.GOLD_INGOT, 4);
+            if (craft(companion, level, "MMMMIIII ", 3, 3, s -> s.is(Items.NETHERITE_SCRAP), s -> s.is(Items.GOLD_INGOT),
+                    s -> s.is(Items.NETHERITE_INGOT)).isEmpty()) {
+                return ItemStack.EMPTY;
+            }
+        }
+        // Bàn rèn: đặt gần hoặc trong túi; chưa có thì làm (2 Thỏi sắt trên 4 Ván).
+        if (!smithingTableNearby(companion, level)) {
+            if (withBlocks(companion, Items.IRON_INGOT, Items.IRON_BLOCK) < 2 + ironToKeep(companion)) {
+                return ItemStack.EMPTY;
+            }
+            unpack(companion, level, Items.IRON_INGOT, 2 + ironToKeep(companion));
+            if (craft(companion, level, "IIMMMM", 2, 3, PLANK, IRON, s -> s.is(Items.SMITHING_TABLE)).isEmpty()) {
+                return ItemStack.EMPTY;
+            }
+        }
+        net.minecraft.world.item.crafting.SmithingRecipeInput input = new net.minecraft.world.item.crafting.SmithingRecipeInput(
+                new ItemStack(Items.NETHERITE_UPGRADE_SMITHING_TEMPLATE), base.copy(), new ItemStack(Items.NETHERITE_INGOT));
+        ItemStack result = level.recipeAccess()
+                .getRecipeFor(net.minecraft.world.item.crafting.RecipeType.SMITHING, input, level)
+                .map(holder -> holder.value().assemble(input))
+                .orElse(ItemStack.EMPTY);
+        if (result.isEmpty() || !CompanionCrafting.take(companion.getBag(), template, 1)
+                || !CompanionCrafting.take(companion.getBag(), s -> s.is(Items.NETHERITE_INGOT), 1)) {
+            return ItemStack.EMPTY;
+        }
+        // Thay món cũ ngay tại chỗ (giữ phù phép, độ mòn: công thức Bàn rèn tự chép sang).
+        for (EquipmentSlot slot : EquipmentSlot.VALUES) {
+            if (companion.getItemBySlot(slot) == base) {
+                companion.setItemSlot(slot, result);
+                return result.copy();
+            }
+        }
+        SimpleContainer bag = companion.getBag();
+        for (int i = 0; i < bag.getContainerSize(); i++) {
+            if (bag.getItem(i) == base) {
+                bag.setItem(i, result);
+                return result.copy();
+            }
+        }
+        return ItemStack.EMPTY;
+    }
+
+    // Nguyên liệu cho đồ chuẩn bị ở nhà: giữ lại, không cất vào rương.
+    public static boolean wantsForKit(SoulfellowEntity companion, ItemStack stack) {
+        if (stack.is(Items.STRING)) {
+            return !hasRangedWeapon(companion);
+        }
+        if (stack.is(Items.FLINT) || stack.is(Items.FEATHER)) {
+            return hasRangedWeapon(companion) && arrowCount(companion) < ARROW_STOCK;
+        }
+        return stack.is(Items.NETHERITE_UPGRADE_SMITHING_TEMPLATE) || stack.is(Items.NETHERITE_SCRAP)
+                || stack.is(Items.NETHERITE_INGOT);
+    }
+
+    // Ở nhà còn thiếu gì cho đồ đi xa mà không tự kiếm được: xin chủ.
+    private static Need homeKitNeed(SoulfellowEntity companion) {
+        if (!companion.isAtHome()) {
+            return null;
+        }
+        if (!hasRangedWeapon(companion) && count(companion, STRING) < 3) {
+            return new Need("string", 3 - count(companion, STRING));
+        }
+        if (hasRangedWeapon(companion) && arrowCount(companion) < ARROW_STOCK / 4
+                && (count(companion, FLINT) == 0 || count(companion, FEATHER) == 0)) {
+            return new Need("arrow_parts", (ARROW_STOCK - arrowCount(companion) + 3) / 4);
+        }
+        return null;
     }
 
     // Kéo chỉ làm khi cần (cần Len mà có Cừu gần): 2 Sắt, làm trong túi.
