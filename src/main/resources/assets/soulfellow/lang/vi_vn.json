@@ -967,5 +967,10 @@
   "soulfellow.tools.dir.northwest": "Tây Bắc",
   "soulfellow.handbook.travel.tools.title": "Đồ đi đường",
   "soulfellow.handbook.travel.tools.1": "§lĐỒ ĐI ĐƯỜNG§r\n\nBạn đồng hành tự làm Bật lửa, Mắt Ender, Cần câu.\n\nBạn đứng cạnh khung Cổng Nether đủ khối là được thắp. Đánh thú lấy thịt thì châm lửa cho rơi thịt chín.",
-  "soulfellow.handbook.travel.tools.2": "§lĐỒ ĐI ĐƯỜNG§r\n\nRảnh cạnh nước thì câu cá. Hỏi Hầm ngục thì ném Mắt Ender chỉ đường.\n\n<tên> tìm hầm ngục\n<tên> thắp cổng"
+  "soulfellow.handbook.travel.tools.2": "§lĐỒ ĐI ĐƯỜNG§r\n\nRảnh cạnh nước thì câu cá. Hỏi Hầm ngục thì ném Mắt Ender. Đứng sát vách nhờ bắc Thang. Đồ lặt vặt gom vào Túi.\n\n<tên> tìm hầm ngục\n<tên> thắp cổng\n<tên> bắc thang",
+  "soulfellow.ladder.start": "Để %12$s bắc Thang lên vách này cho.",
+  "soulfellow.ladder.no_wall": "%14$s đứng sát vách, nhìn thẳng vào vách rồi nhờ %11$s bắc Thang nhé.",
+  "soulfellow.ladder.done": "Bắc xong rồi, %1$s bậc Thang. Leo cẩn thận nhé!",
+  "soulfellow.ladder.no_sticks": "%12$s hết gỗ làm Thang rồi (mới bắc được %1$s bậc). Cho %11$s ít gỗ nhé!",
+  "soulfellow.ladder.cant_reach": "%12$s không tới chỗ bắc Thang được."
 }
