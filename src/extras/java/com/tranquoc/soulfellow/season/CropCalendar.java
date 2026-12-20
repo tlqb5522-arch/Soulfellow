@@ -71,6 +71,7 @@ public final class CropCalendar {
         put(set(T, D), "orange", "pomelo", "tangerine", "mandarin", "lemon", "lime", "citrus", "kumquat", "grapefruit",
                 "persimmon");
         put(set(T, D), "potato");
+        put(set(H, T), "avocado", "lantern_fruit");
         put(ALL, "wheat", "coconut", "mushroom", "fungus", "wart", "chorus", "nether", "warped", "crimson");
 
         List<String> keys = new ArrayList<>(KEYWORDS.keySet());
@@ -168,7 +169,9 @@ public final class CropCalendar {
         if (token.length() > 4 && token.endsWith("oes")) {
             return token.substring(0, token.length() - 2);
         }
-        if (token.length() > 3 && token.endsWith("s") && !token.endsWith("ss") && !token.equals("hops")) {
+        // Bỏ "s" số nhiều, trừ từ vốn tận cùng bằng -us/-ss (asparagus, lotus, citrus, grass).
+        if (token.length() > 3 && token.endsWith("s") && !token.endsWith("ss") && !token.endsWith("us")
+                && !token.equals("hops")) {
             return token.substring(0, token.length() - 1);
         }
         return token;
