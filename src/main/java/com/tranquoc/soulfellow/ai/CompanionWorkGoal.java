@@ -275,6 +275,11 @@ public class CompanionWorkGoal extends Goal {
                         next(level); // lấy thỏi, bỏ thêm quặng; lò còn nung tiếp
                         return;
                     }
+                    if (job == Job.FURNACE && CompanionHome.isInHome(companion, level, Vec3.atCenterOf(target))) {
+                        companion.setWorkFurnace(null); // Beta 2: lò ở nhà để lại, không đập mang theo
+                        next(level);
+                        return;
+                    }
                     beginBreak();
                 } else if (ticks > GOTO_TIMEOUT || (companion.getNavigation().isDone() && ticks > 10)) {
                     unreachable.add(target);

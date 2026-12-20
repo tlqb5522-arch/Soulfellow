@@ -243,6 +243,10 @@ public final class CompanionProgression {
         if (count(companion, s -> s.is(Items.BLAST_FURNACE)) > 0) {
             return true;
         }
+        if (companion.level() instanceof ServerLevel level
+                && com.tranquoc.soulfellow.ai.HomeStations.has(companion, level, Blocks.BLAST_FURNACE)) {
+            return true; // Beta 2: nhà có Lò luyện kim rồi thì không làm thêm
+        }
         AbstractFurnaceBlockEntity placed = placedFurnace(companion);
         return placed != null && placed.getBlockState().is(Blocks.BLAST_FURNACE);
     }
@@ -401,8 +405,25 @@ public final class CompanionProgression {
     }
 
     // Còn quặng thô (hoặc đá cần nung) và có nhiên liệu cho ít nhất 1 món: nung được ngay, dù gỗ chưa đủ cả mẻ.
+    // Beta 2: lò rảnh đặt sẵn ở nhà (trống, không phải khối nghề hay lò đang nung của bạn đồng hành khác).
+    // Quặng thì ưu tiên Lò luyện kim; nung Đá làm Đá nhẵn thì chỉ Lò nung.
+    public static BlockPos freeHomeFurnace(SoulfellowEntity companion, ServerLevel level) {
+        if (!companion.isAtHome()) {
+            return null;
+        }
+        Predicate<BlockPos> free = pos -> level.getBlockEntity(pos) instanceof AbstractFurnaceBlockEntity f
+                && f.getItem(0).isEmpty() && f.getItem(2).isEmpty()
+                && !com.tranquoc.soulfellow.ai.HomeStations.claimedByOther(companion, level, pos);
+        BlockPos pos = null;
+        if (stoneToSmelt(companion) == null && count(companion, RAW_ORE) > 0) {
+            pos = com.tranquoc.soulfellow.ai.HomeStations.nearest(companion, level, Blocks.BLAST_FURNACE, free);
+        }
+        return pos != null ? pos : com.tranquoc.soulfellow.ai.HomeStations.nearest(companion, level, Blocks.FURNACE, free);
+    }
+
     public static boolean canSmeltNow(SoulfellowEntity companion) {
-        return hasFurnaceItem(companion) && companion.getWorkFurnace() == null
+        boolean homeFurnace = companion.level() instanceof ServerLevel level && freeHomeFurnace(companion, level) != null;
+        return (hasFurnaceItem(companion) || homeFurnace) && companion.getWorkFurnace() == null
                 && (count(companion, RAW_ORE) > 0 || stoneToSmelt(companion) != null
                 || count(companion, s -> isAddonFurnaceInput(companion, s)) > 0)
                 && fuelCapacity(companion) >= 1;
@@ -566,7 +587,7 @@ public final class CompanionProgression {
     //   Xẻng: tốt nhất làm được (Kim cương → Sắt → Đồng → Đá).
     //   Cung: 3 Sợi chỉ + 3 Que. Mũi tên: Đá lửa + Que + Lông vũ → 4, giữ tới ARROW_STOCK (có Thợ làm tên ở nhà thì thôi).
     //   Giáp Sắt (nhà không có Thợ rèn giáp) rồi Kim cương cho chính mình.
-    //   Netherite: Bàn rèn (trong túi hoặc đặt gần) + Mẫu nâng cấp Netherite + Thỏi Netherite (4 Mảnh vụn + 4 Thỏi vàng),
+    //   Netherite: Bàn rèn (của nhà, không có thì làm rồi đặt ở nhà) + Mẫu nâng cấp Netherite + Thỏi Netherite (4 Mảnh vụn + 4 Thỏi vàng),
     //   nâng lần lượt Kiếm, Cuốc chim, giáp, Rìu, Xẻng kim cương.
 
     public static final int ARROW_STOCK = 32;
@@ -733,7 +754,11 @@ public final class CompanionProgression {
             Items.DIAMOND_AXE, Items.DIAMOND_SHOVEL);
 
     private static boolean smithingTableNearby(SoulfellowEntity companion, ServerLevel level) {
+        if (com.tranquoc.soulfellow.ai.HomeStations.has(companion, level, Blocks.SMITHING_TABLE)) {
+            return true; // có Bàn rèn đặt sẵn ở nhà
+        }
         if (count(companion, s -> s.is(Items.SMITHING_TABLE)) > 0) {
+            CompanionCrafting.placeAtHome(companion, level, Items.SMITHING_TABLE, Blocks.SMITHING_TABLE);
             return true;
         }
         BlockPos center = companion.blockPosition();
@@ -783,6 +808,7 @@ public final class CompanionProgression {
             if (craft(companion, level, "IIMMMM", 2, 3, PLANK, IRON, s -> s.is(Items.SMITHING_TABLE)).isEmpty()) {
                 return ItemStack.EMPTY;
             }
+            CompanionCrafting.placeAtHome(companion, level, Items.SMITHING_TABLE, Blocks.SMITHING_TABLE); // để luôn ở nhà
         }
         net.minecraft.world.item.crafting.SmithingRecipeInput input = new net.minecraft.world.item.crafting.SmithingRecipeInput(
                 new ItemStack(Items.NETHERITE_UPGRADE_SMITHING_TEMPLATE), base.copy(), new ItemStack(Items.NETHERITE_INGOT));
@@ -1277,6 +1303,12 @@ public final class CompanionProgression {
     // Đặt lò ở ô trống cạnh mình rồi bỏ quặng và nhiên liệu vào. Quặng thì dùng Lò luyện kim nếu có;
     // nung Đá / Đá cuội (làm Đá nhẵn) hoặc không có Lò luyện kim thì dùng Lò nung. Trả về true nếu đã đặt.
     public static boolean placeFurnace(SoulfellowEntity companion, ServerLevel level) {
+        // Beta 2: ở nhà có sẵn lò rảnh thì dùng lò của nhà (tới nơi mới bỏ quặng vào, xong để lò lại đó).
+        BlockPos homeFurnace = freeHomeFurnace(companion, level);
+        if (homeFurnace != null) {
+            companion.setWorkFurnace(homeFurnace);
+            return true;
+        }
         BlockPos spot = findFurnaceSpot(companion, level);
         if (spot == null) {
             return false;
@@ -1299,6 +1331,10 @@ public final class CompanionProgression {
             loadFurnace(companion, level, furnace);
         }
         return true;
+    }
+
+    public static BlockPos findPlaceSpot(SoulfellowEntity companion, ServerLevel level) {
+        return findFurnaceSpot(companion, level);
     }
 
     private static BlockPos findFurnaceSpot(SoulfellowEntity companion, ServerLevel level) {
