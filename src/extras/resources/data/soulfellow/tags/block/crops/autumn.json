@@ -8,37 +8,15 @@
     "minecraft:melon_stem",
     "minecraft:sweet_berry_bush",
     "minecraft:cocoa",
-    {
-      "id": "farmersdelight:cabbages",
-      "required": false
-    },
-    {
-      "id": "farmersdelight:onions",
-      "required": false
-    },
-    {
-      "id": "gardendelight:pineapple_crop",
-      "required": false
-    },
-    {
-      "id": "gardendelight:kale_crop",
-      "required": false
-    },
-    {
-      "id": "vegandelight:soybean_crop",
-      "required": false
-    },
-    {
-      "id": "culturaldelights:corn",
-      "required": false
-    },
-    {
-      "id": "rusticdelight:cotton",
-      "required": false
-    },
-    {
-      "id": "ubesdelight:garlic_crop",
-      "required": false
-    }
+    { "id": "farmersdelight:cabbages", "required": false },
+    { "id": "farmersdelight:onions", "required": false },
+    { "id": "gardendelight:pineapple_crop", "required": false },
+    { "id": "vegandelight:soybean_crop", "required": false },
+    { "id": "culturaldelights:corn", "required": false },
+    { "id": "rusticdelight:cotton", "required": false },
+    { "id": "ubesdelight:garlic_crop", "required": false },
+    { "id": "gardendelight:banana_stalk", "required": false },
+    { "id": "gardendelight:banana_canopy", "required": false },
+    { "id": "gardendelight:kale_crop", "required": false }
   ]
 }
