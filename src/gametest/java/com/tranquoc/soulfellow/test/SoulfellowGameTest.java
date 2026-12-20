@@ -2931,6 +2931,7 @@ public class SoulfellowGameTest {
         helper.assertTrue(is.apply("expandeddelight:asparagus_crop", java.util.EnumSet.of(spring)), "Asparagus keeps its final s");
         helper.assertTrue(is.apply("culturaldelights:fruiting_avocado_leaves", java.util.EnumSet.of(summer, autumn)), "Avocado");
         helper.assertTrue(is.apply("trailandtales_delight:budding_lantern_fruit", java.util.EnumSet.of(summer, autumn)), "Lantern fruit");
+        helper.assertTrue(is.apply("frightsdelight:soul_berry_bush", java.util.EnumSet.of(autumn)), "Soul berries only in autumn");
         helper.assertTrue(is.apply("gardendelight:kale_crop", java.util.EnumSet.of(spring, autumn, winter)), "Kale is a cool-season crop");
         helper.assertTrue(is.apply("mynethersdelight:unknown_thing", java.util.EnumSet.allOf(Season.class)), "Nether mods have no seasons");
         helper.assertTrue(com.tranquoc.soulfellow.season.CropCalendar.guessFromName("somemod:mystery_crop") == null, "Unknown names stay unlisted");

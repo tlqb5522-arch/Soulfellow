@@ -72,6 +72,7 @@ public final class CropCalendar {
                 "persimmon");
         put(set(T, D), "potato");
         put(set(H, T), "avocado", "lantern_fruit");
+        put(set(T), "soul_berry", "wither_berry"); // Fright's Delight: quả ma quái chỉ mùa Thu
         put(ALL, "wheat", "coconut", "mushroom", "fungus", "wart", "chorus", "nether", "warped", "crimson");
 
         List<String> keys = new ArrayList<>(KEYWORDS.keySet());
