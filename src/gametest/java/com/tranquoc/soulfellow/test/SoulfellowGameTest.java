@@ -2936,6 +2936,10 @@ public class SoulfellowGameTest {
         helper.assertTrue(is.apply("mynethersdelight:unknown_thing", java.util.EnumSet.allOf(Season.class)), "Nether mods have no seasons");
         helper.assertTrue(com.tranquoc.soulfellow.season.CropCalendar.guessFromName("somemod:mystery_crop") == null, "Unknown names stay unlisted");
         helper.assertFalse(com.tranquoc.soulfellow.season.CropCalendar.isModdedCrop(Blocks.CARROTS.defaultBlockState()), "Vanilla crops use tags only");
+        helper.assertFalse(com.tranquoc.soulfellow.season.CropCalendar.isCropLike(Blocks.OAK_LEAVES.defaultBlockState()), "Plain leaves have no age");
+        helper.assertFalse(com.tranquoc.soulfellow.season.CropCalendar.isCropLike(Blocks.LILY_PAD.defaultBlockState()), "Plain lily pads have no age");
+        helper.assertTrue(is.apply("gardendelight:lychee_leaves", java.util.EnumSet.of(summer)), "Lychee leaves");
+        helper.assertTrue(is.apply("gardendelight:lotus", java.util.EnumSet.of(summer)), "Lotus");
         helper.succeed();
     }
 

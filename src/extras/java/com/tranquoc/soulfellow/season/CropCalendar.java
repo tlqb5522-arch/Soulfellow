@@ -14,6 +14,8 @@ import net.minecraft.world.level.block.AttachedStemBlock;
 import net.minecraft.world.level.block.BonemealableBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.CropBlock;
+import net.minecraft.world.level.block.LeavesBlock;
+import net.minecraft.world.level.block.LilyPadBlock;
 import net.minecraft.world.level.block.StemBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.IntegerProperty;
@@ -93,13 +95,16 @@ public final class CropCalendar {
         }
     }
 
-    /** Khối có giống cây trồng không (lúa, thân leo, bụi quả có tuổi lớn dần...). */
+    /**
+     * Khối có giống cây trồng không: lúa, thân leo, bụi quả có tuổi lớn dần,
+     * lá cây ăn quả có tuổi (lá vải, lá cam... ra hoa rồi kết quả), sen trên mặt nước có tuổi.
+     */
     public static boolean isCropLike(BlockState state) {
         Block block = state.getBlock();
         if (block instanceof CropBlock || block instanceof StemBlock || block instanceof AttachedStemBlock) {
             return true;
         }
-        if (!(block instanceof BonemealableBlock)) {
+        if (!(block instanceof BonemealableBlock || block instanceof LeavesBlock || block instanceof LilyPadBlock)) {
             return false;
         }
         for (Property<?> property : state.getProperties()) {
