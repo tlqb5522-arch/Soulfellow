@@ -575,6 +575,10 @@ public final class CompanionProgression {
                         st -> st.getItem() instanceof net.minecraft.world.item.BoatItem)).isEmpty()) {
             return made;
         }
+        // Beta 2: đồ đi đường (Bật lửa, Mắt Ender, Cần câu), làm ở đâu cũng được.
+        if (!(made = craftTravelTools(companion, level)).isEmpty()) {
+            return made;
+        }
         // Beta 2: ở nhà thì chuẩn bị đồ trước khi đi xa (Xẻng, Cung, Mũi tên, giáp Sắt / Kim cương, nâng Netherite).
         if (companion.isAtHome() && !(made = craftHomeKit(companion, level)).isEmpty()) {
             return made;
@@ -837,16 +841,67 @@ public final class CompanionProgression {
         return ItemStack.EMPTY;
     }
 
-    // Nguyên liệu cho đồ chuẩn bị ở nhà: giữ lại, không cất vào rương.
+    // Nguyên liệu cho đồ chuẩn bị ở nhà và đồ đi đường: giữ lại, không cất vào rương.
     public static boolean wantsForKit(SoulfellowEntity companion, ItemStack stack) {
         if (stack.is(Items.STRING)) {
-            return !hasRangedWeapon(companion);
+            return !hasRangedWeapon(companion) || count(companion, s -> s.is(Items.FISHING_ROD)) == 0;
         }
-        if (stack.is(Items.FLINT) || stack.is(Items.FEATHER)) {
+        if (stack.is(Items.FLINT)) {
+            return (hasRangedWeapon(companion) && arrowCount(companion) < ARROW_STOCK)
+                    || com.tranquoc.soulfellow.ai.TravelTools.findFlint(companion).isEmpty();
+        }
+        if (stack.is(Items.FEATHER)) {
             return hasRangedWeapon(companion) && arrowCount(companion) < ARROW_STOCK;
         }
         return stack.is(Items.NETHERITE_UPGRADE_SMITHING_TEMPLATE) || stack.is(Items.NETHERITE_SCRAP)
-                || stack.is(Items.NETHERITE_INGOT);
+                || stack.is(Items.NETHERITE_INGOT) || stack.is(Items.ENDER_PEARL) || stack.is(Items.BLAZE_ROD)
+                || stack.is(Items.BLAZE_POWDER) || stack.is(Items.ENDER_EYE);
+    }
+
+    public static final int EYE_STOCK = 12;
+
+    // Bật lửa (Thỏi sắt + Đá lửa), Bột Blaze (Que Blaze), Mắt Ender (Ngọc Ender + Bột Blaze, giữ tới 12),
+    // Cần câu (3 Que + 2 Sợi chỉ; chưa có Cung thì chừa 3 Sợi chỉ cho Cung trước).
+    public static ItemStack craftTravelTools(SoulfellowEntity companion, ServerLevel level) {
+        ItemStack made;
+        Predicate<ItemStack> pearl = s -> s.is(Items.ENDER_PEARL);
+        Predicate<ItemStack> powder = s -> s.is(Items.BLAZE_POWDER);
+        if (com.tranquoc.soulfellow.ai.TravelTools.findFlint(companion).isEmpty() && count(companion, FLINT) > 0
+                && withBlocks(companion, Items.IRON_INGOT, Items.IRON_BLOCK) >= 1 + ironToKeep(companion)) {
+            unpack(companion, level, Items.IRON_INGOT, 1 + ironToKeep(companion));
+            if (!(made = craft(companion, level, "MI", 2, 1, IRON, FLINT, s -> s.is(Items.FLINT_AND_STEEL))).isEmpty()) {
+                return made;
+            }
+        }
+        // Mắt Ender làm một lượt tới đủ (báo chủ một lần).
+        int eyes = count(companion, s -> s.is(Items.ENDER_EYE));
+        ItemStack eyesMade = ItemStack.EMPTY;
+        while (eyes < EYE_STOCK && count(companion, pearl) > 0) {
+            if (count(companion, powder) == 0
+                    && craft(companion, level, "M", 1, 1, s -> s.is(Items.BLAZE_ROD), null, powder).isEmpty()) {
+                break;
+            }
+            made = craft(companion, level, "MI", 2, 1, pearl, powder, s -> s.is(Items.ENDER_EYE));
+            if (made.isEmpty()) {
+                break;
+            }
+            if (eyesMade.isEmpty()) {
+                eyesMade = made.copy();
+            } else {
+                eyesMade.grow(made.getCount());
+            }
+            eyes += made.getCount();
+        }
+        if (!eyesMade.isEmpty()) {
+            return eyesMade;
+        }
+        int stringKeep = hasRangedWeapon(companion) ? 0 : 3;
+        if (count(companion, s -> s.is(Items.FISHING_ROD)) == 0 && !companion.getMainHandItem().is(Items.FISHING_ROD)
+                && count(companion, STRING) >= 2 + stringKeep
+                && !(made = craft(companion, level, "  S SMS M", 3, 3, STRING, null, s -> s.is(Items.FISHING_ROD))).isEmpty()) {
+            return made;
+        }
+        return ItemStack.EMPTY;
     }
 
     // Ở nhà còn thiếu gì cho đồ đi xa mà không tự kiếm được: xin chủ.
