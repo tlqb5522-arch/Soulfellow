@@ -56,6 +56,17 @@ public class AlmanacScreen extends McScreen {
                 crops.add(new Crop(block, com.tranquoc.soulfellow.client.CropNames.of(block, new ItemStack(item).getHoverName())));
             }
         }
+        // Tên trùng nhau (hai mod cùng có Ớt...) thì thêm tên mod.
+        java.util.Map<String, Integer> counts = new java.util.HashMap<>();
+        for (Crop crop : crops) {
+            counts.merge(crop.name().getString(), 1, Integer::sum);
+        }
+        for (int i = 0; i < crops.size(); i++) {
+            Crop crop = crops.get(i);
+            if (counts.get(crop.name().getString()) > 1) {
+                crops.set(i, new Crop(crop.block(), com.tranquoc.soulfellow.client.CropNames.withMod(crop.block(), crop.name())));
+            }
+        }
         scroll = Math.min(scroll, maxScroll());
     }
 
