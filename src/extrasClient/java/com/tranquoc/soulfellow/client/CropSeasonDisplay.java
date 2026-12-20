@@ -46,7 +46,7 @@ public final class CropSeasonDisplay {
         Season season = SeasonManager.currentSeason(client.level);
         CropSeasonRegistry.Growth growth = CropSeasonRegistry.growth(client.level, pos, state);
         boolean inSeason = growth == CropSeasonRegistry.Growth.NORMAL;
-        Component cropName = state.getBlock().getName();
+        Component cropName = CropNames.of(state.getBlock(), state.getBlock().getName());
         Component seasonName = Component.translatable("soulfellow.season." + season.name().toLowerCase());
         // Mùa Đông: cây trái mùa ngoài trời ngừng lớn; dưới mái che vẫn lớn chậm.
         String statusKey = switch (growth) {
@@ -86,7 +86,7 @@ public final class CropSeasonDisplay {
 
     // Cây của mod chưa có trong lịch mùa: vẫn hiện bảng (viền xám) để biết cây lớn quanh năm như thường.
     private static void renderUnlisted(GuiGraphicsExtractor graphics, Minecraft client, BlockState state) {
-        Component cropName = state.getBlock().getName();
+        Component cropName = CropNames.of(state.getBlock(), state.getBlock().getName());
         Component line = Component.translatable("soulfellow.almanac.hud_unlisted");
         int centerX = graphics.guiWidth() / 2;
         int top = graphics.guiHeight() / 2 + 18;
