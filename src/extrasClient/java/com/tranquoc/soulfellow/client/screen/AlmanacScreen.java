@@ -36,6 +36,8 @@ public class AlmanacScreen extends McScreen {
     private int panelLeft;
     private int panelTop;
     private int panelBottom;
+    // Dòng đầu tiên đang hiện của bảng cây (cuộn chuột để xem hết).
+    private int scroll;
 
     private record Crop(Block block, Component name) {
     }
@@ -51,9 +53,21 @@ public class AlmanacScreen extends McScreen {
         for (Block block : CropSeasonRegistry.knownCrops()) {
             Item item = block.asItem();
             if (item != Items.AIR && seen.add(item)) {
-                crops.add(new Crop(block, new ItemStack(item).getHoverName()));
+                crops.add(new Crop(block, com.tranquoc.soulfellow.client.CropNames.of(block, new ItemStack(item).getHoverName())));
             }
         }
+        // Tên trùng nhau (hai mod cùng có Ớt...) thì thêm tên mod.
+        java.util.Map<String, Integer> counts = new java.util.HashMap<>();
+        for (Crop crop : crops) {
+            counts.merge(crop.name().getString(), 1, Integer::sum);
+        }
+        for (int i = 0; i < crops.size(); i++) {
+            Crop crop = crops.get(i);
+            if (counts.get(crop.name().getString()) > 1) {
+                crops.set(i, new Crop(crop.block(), com.tranquoc.soulfellow.client.CropNames.withMod(crop.block(), crop.name())));
+            }
+        }
+        scroll = Math.min(scroll, maxScroll());
     }
 
     private static int seasonColor(Season season) {
@@ -89,8 +103,18 @@ public class AlmanacScreen extends McScreen {
         return (crops.size() + columns() - 1) / columns();
     }
 
+    // Số dòng bảng cây hiện được cùng lúc, để khung lịch vừa màn hình.
+    private int visibleRows() {
+        int fit = (this.height - 8 - 96 - 30) / ROW_H;
+        return Math.max(3, Math.min(rows(), fit));
+    }
+
+    private int maxScroll() {
+        return Math.max(0, rows() - visibleRows());
+    }
+
     private int panelHeight() {
-        return 96 + rows() * ROW_H + 30;
+        return 96 + visibleRows() * ROW_H + 30;
     }
 
     @Override
@@ -155,10 +179,14 @@ public class AlmanacScreen extends McScreen {
             }
         }
         int rows = rows();
+        int visible = visibleRows();
         for (int i = 0; i < crops.size(); i++) {
             Crop crop = crops.get(i);
             int c = i / rows;
-            int r = i % rows;
+            int r = i % rows - scroll;
+            if (r < 0 || r >= visible) {
+                continue;
+            }
             int colLeft = left + 12 + c * colW;
             int cellsLeft = colLeft + colW - 4 * (CELL + 3) - 6;
             int y = tableTop + 14 + r * ROW_H;
@@ -169,7 +197,7 @@ public class AlmanacScreen extends McScreen {
                 case SLOW -> SLOW_COLOR;
                 case STOPPED -> STOPPED_COLOR;
             };
-            graphics.text(this.font, crop.name(), colLeft, y, color, false);
+            graphics.text(this.font, fitName(crop.name(), cellsLeft - colLeft - 4), colLeft, y, color, false);
             for (Season s : Season.values()) {
                 int x = cellsLeft + s.ordinal() * (CELL + 3);
                 if (s == season) {
@@ -180,12 +208,41 @@ public class AlmanacScreen extends McScreen {
             }
         }
 
+        // Thanh cuộn ở mép phải khi bảng dài hơn khung
+        if (maxScroll() > 0) {
+            int trackTop = tableTop + 14;
+            int trackH = visible * ROW_H;
+            int thumbH = Math.max(8, trackH * visible / rows);
+            int thumbY = trackTop + (trackH - thumbH) * scroll / maxScroll();
+            graphics.fill(right - 5, trackTop, right - 3, trackTop + trackH, 0x40FFFFFF);
+            graphics.fill(right - 5, thumbY, right - 3, thumbY + thumbH, 0xC0FFFFFF);
+        }
+
         // Chú thích
         int legendY = top + panelH - 24;
         graphics.centeredText(this.font, Component.translatable("soulfellow.almanac.legend").getVisualOrderText(), cx, legendY, GRAY);
         graphics.centeredText(this.font, Component.translatable("soulfellow.almanac.legend_roof").getVisualOrderText(), cx, legendY + 11, GRAY);
 
         extractDefault(graphics);
+    }
+
+    // Tên dài quá cột thì cắt bớt và thêm "…", không đè lên các ô mùa.
+    private Component fitName(Component name, int maxWidth) {
+        if (this.font.width(name) <= maxWidth) {
+            return name;
+        }
+        String cut = this.font.plainSubstrByWidth(name.getString(), maxWidth - this.font.width("…"));
+        return Component.literal(cut.stripTrailing() + "…");
+    }
+
+    // Cuộn chuột để xem hết bảng cây.
+    @Override
+    public boolean mouseScrolled(final double mouseX, final double mouseY, final double scrollX, final double scrollY) {
+        if (maxScroll() > 0 && scrollY != 0) {
+            scroll = Math.max(0, Math.min(maxScroll(), scroll - (int) Math.signum(scrollY) * 2));
+            return true;
+        }
+        return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
     }
 
     // Đóng bằng phím Túi đồ (E) như màn hình rương, không chỉ Esc.

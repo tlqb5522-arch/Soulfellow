@@ -2548,6 +2548,31 @@ public class SoulfellowGameTest {
     }
 
     @GameTest
+    public void cropAlmanacListsCrops(GameTestHelper helper) {
+        var entries = com.tranquoc.soulfellow.item.CropAlmanac.entries();
+        java.util.Set<String> ids = new java.util.HashSet<>();
+        entries.forEach(e -> ids.add(e.id().toString()));
+        for (String id : new String[]{"minecraft:wheat", "minecraft:carrots", "minecraft:pumpkin_stem", "minecraft:nether_wart",
+                "minecraft:sugar_cane", "minecraft:sweet_berry_bush"}) {
+            helper.assertTrue(ids.contains(id), "Almanac lists " + id);
+        }
+        helper.assertFalse(ids.contains("minecraft:oak_sapling"), "No saplings");
+        helper.assertTrue(entries.get(0).id().getNamespace().equals("minecraft"), "Minecraft crops first");
+        ItemStack book = com.tranquoc.soulfellow.item.CropAlmanac.create(null);
+        var content = book.get(net.minecraft.core.component.DataComponents.WRITTEN_BOOK_CONTENT);
+        helper.assertTrue(content != null && content.pages().size() == Math.min(100, entries.size() + 2), "Cover, intro, one page per crop");
+        helper.assertTrue(helper.getLevel().getServer().getAdvancements().get(Soulfellow.id(com.tranquoc.soulfellow.item.CropAlmanac.ADVANCEMENT)) != null,
+                "Once-only almanac advancement exists");
+        for (String lang : new String[]{"vi_vn", "en_us"}) {
+            com.google.gson.JsonObject json = readLang(lang);
+            for (String key : com.tranquoc.soulfellow.item.CropAlmanac.langKeys()) {
+                helper.assertTrue(json.has(key), lang + " missing " + key);
+            }
+        }
+        helper.succeed();
+    }
+
+    @GameTest
     public void vanillaCombatWithoutBetterCombat(GameTestHelper helper) {
         if (net.fabricmc.loader.api.FabricLoader.getInstance().isModLoaded("bettercombat")) {
             helper.succeed();
@@ -2887,6 +2912,34 @@ public class SoulfellowGameTest {
         helper.assertTrue(summer.contains(Blocks.WHEAT), "Wheat every season");
         helper.assertFalse(summer.contains(Blocks.CARROTS), "No carrots in summer");
         helper.assertTrue(CropSeasonRegistry.knownCrops().contains(Blocks.SUGAR_CANE), "Calendar knows sugar cane");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void moddedCropSeasonsGuessedFromName(GameTestHelper helper) {
+        var spring = Season.SPRING;
+        var summer = Season.SUMMER;
+        var autumn = Season.AUTUMN;
+        var winter = Season.WINTER;
+        java.util.function.BiFunction<String, java.util.Set<Season>, Boolean> is =
+                (id, want) -> want.equals(com.tranquoc.soulfellow.season.CropCalendar.guessFromName(id));
+        helper.assertTrue(is.apply("gardendelight:water_spinach_crop", java.util.EnumSet.of(spring, summer)), "Water spinach: spring, summer");
+        helper.assertTrue(is.apply("expandeddelight:sweet_potato_crop", java.util.EnumSet.of(summer, autumn)), "Sweet potato before potato");
+        helper.assertTrue(is.apply("farmersdelight:budding_tomatoes", java.util.EnumSet.of(summer)), "Plural tomatoes");
+        helper.assertTrue(is.apply("somemod:strawberries", java.util.EnumSet.of(spring)), "Plural strawberries");
+        helper.assertTrue(is.apply("somemod:green_onion_crop", java.util.EnumSet.of(spring, summer, autumn)), "Green onion before onion");
+        helper.assertTrue(is.apply("expandeddelight:asparagus_crop", java.util.EnumSet.of(spring)), "Asparagus keeps its final s");
+        helper.assertTrue(is.apply("culturaldelights:fruiting_avocado_leaves", java.util.EnumSet.of(summer, autumn)), "Avocado");
+        helper.assertTrue(is.apply("trailandtales_delight:budding_lantern_fruit", java.util.EnumSet.of(summer, autumn)), "Lantern fruit");
+        helper.assertTrue(is.apply("frightsdelight:soul_berry_bush", java.util.EnumSet.of(autumn)), "Soul berries only in autumn");
+        helper.assertTrue(is.apply("gardendelight:kale_crop", java.util.EnumSet.of(spring, autumn, winter)), "Kale is a cool-season crop");
+        helper.assertTrue(is.apply("mynethersdelight:unknown_thing", java.util.EnumSet.allOf(Season.class)), "Nether mods have no seasons");
+        helper.assertTrue(com.tranquoc.soulfellow.season.CropCalendar.guessFromName("somemod:mystery_crop") == null, "Unknown names stay unlisted");
+        helper.assertFalse(com.tranquoc.soulfellow.season.CropCalendar.isModdedCrop(Blocks.CARROTS.defaultBlockState()), "Vanilla crops use tags only");
+        helper.assertFalse(com.tranquoc.soulfellow.season.CropCalendar.isCropLike(Blocks.OAK_LEAVES.defaultBlockState()), "Plain leaves have no age");
+        helper.assertFalse(com.tranquoc.soulfellow.season.CropCalendar.isCropLike(Blocks.LILY_PAD.defaultBlockState()), "Plain lily pads have no age");
+        helper.assertTrue(is.apply("gardendelight:lychee_leaves", java.util.EnumSet.of(summer)), "Lychee leaves");
+        helper.assertTrue(is.apply("gardendelight:lotus", java.util.EnumSet.of(summer)), "Lotus");
         helper.succeed();
     }
 

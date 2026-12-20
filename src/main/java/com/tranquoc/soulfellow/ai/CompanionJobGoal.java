@@ -84,6 +84,18 @@ public class CompanionJobGoal extends Goal {
         }
         BlockPos site = companion.getJobSite();
         CompanionProfession job = companion.getProfession();
+        // Mỗi nghề (trừ nghề cần nhiều người như Nông dân) chỉ một bạn đồng hành trong nhà nhận. Nghề do chủ giao
+        // bằng lệnh thì giữ. Hai người lỡ cùng nhận (nhận cùng lúc, hoặc bản cũ) thì người đến sau thôi.
+        // Xét trước khi kiểm khối nghề: người đang giữ khối nghề còn nguyên cũng phải nhường.
+        java.util.Set<CompanionProfession> taken = takenJobs(companion, level);
+        if (job != CompanionProfession.NONE && !job.shared() && !companion.isProfessionManual() && taken.contains(job)) {
+            companion.tellOwner(Component.translatable("soulfellow.job.duplicate", Component.translatable(
+                    "soulfellow.profession." + job.key())));
+            companion.setJobSite(null);
+            companion.setProfession(CompanionProfession.NONE, false);
+            job = CompanionProfession.NONE;
+            site = null;
+        }
         if (site != null && job != CompanionProfession.NONE && level.isLoaded(site)) {
             if (job.isJobBlock(level.getBlockState(site))) {
                 return;
@@ -100,7 +112,8 @@ public class CompanionJobGoal extends Goal {
         double bestDist = Double.MAX_VALUE;
         for (BlockPos pos : BlockPos.betweenClosed(base.offset(-CLAIM_RADIUS, -4, -CLAIM_RADIUS), base.offset(CLAIM_RADIUS, 4, CLAIM_RADIUS))) {
             CompanionProfession p = CompanionProfession.forBlock(level.getBlockState(pos));
-            if (p == CompanionProfession.NONE || (job != CompanionProfession.NONE && p != job)) {
+            if (p == CompanionProfession.NONE || (job != CompanionProfession.NONE && p != job)
+                    || (job == CompanionProfession.NONE && !p.shared() && taken.contains(p))) {
                 continue;
             }
             double d = pos.distSqr(base);
@@ -116,6 +129,29 @@ public class CompanionJobGoal extends Goal {
             boolean kitchen = bestJob == CompanionProfession.COOK && CompanionProfession.isKitchenStove(level.getBlockState(best));
             companion.tellOwner(Component.translatable("soulfellow.job.claim." + bestJob.key() + (kitchen ? "_kitchen" : "")));
         }
+    }
+
+    // Nghề mà bạn đồng hành khác cùng chủ, cùng nhà đang giữ. Hai người cùng nghề thì người có mã nhỏ hơn được giữ,
+    // nên với người có mã lớn hơn, nghề đó tính là "đã có người".
+    private static java.util.Set<CompanionProfession> takenJobs(SoulfellowEntity companion, ServerLevel level) {
+        java.util.Set<CompanionProfession> taken = java.util.EnumSet.noneOf(CompanionProfession.class);
+        java.util.UUID owner = companion.getOwnerUuid();
+        if (owner == null || companion.getHome() == null) {
+            return taken;
+        }
+        for (SoulfellowEntity other : level.getEntitiesOfClass(SoulfellowEntity.class, companion.getBoundingBox().inflate(96.0),
+                o -> o != companion && o.isAlive() && owner.equals(o.getOwnerUuid()) && companion.getHome().equals(o.getHome()))) {
+            CompanionProfession p = other.getProfession();
+            if (p == CompanionProfession.NONE || p.shared()) {
+                continue;
+            }
+            // Người kia được giữ nghề nếu: chủ giao, hoặc mình đang không giữ nghề đó, hoặc người kia có mã nhỏ hơn.
+            if (other.isProfessionManual() || companion.getProfession() != p
+                    || other.getCompanionId().compareTo(companion.getCompanionId()) < 0) {
+                taken.add(p);
+            }
+        }
+        return taken;
     }
 
     // Khối nghề của com khác, hoặc lò com nào đó đặt tạm lúc làm việc (Lò luyện kim mang theo) thì không nhận.
@@ -590,6 +626,7 @@ public class CompanionJobGoal extends Goal {
         if (state.is(Blocks.PUMPKIN) || state.is(Blocks.MELON)) {
             if (BlockBreaking.mayBreak(companion, level, pos, state)) {
                 BlockBreaking.breakBlock(companion, level, pos, state);
+                CompanionParty.onHarvest(companion);
             }
             return;
         }
@@ -610,6 +647,7 @@ public class CompanionJobGoal extends Goal {
             }
             // Như người chơi: cây hái bằng chuột phải (Cà chua của Farmer's Delight, mod hái nhanh...) thì hái, không phá cây.
             if (pickByHand(level, pos, state)) {
+                CompanionParty.onHarvest(companion);
                 return;
             }
             if (level.getBlockState(pos.below()).is(state.getBlock())) {
@@ -617,6 +655,7 @@ public class CompanionJobGoal extends Goal {
             }
             plant = state.getBlock();
             BlockBreaking.breakBlock(companion, level, pos, state);
+            CompanionParty.onHarvest(companion);
         }
         if (!level.getBlockState(pos).isAir() || !isFarmland(level.getBlockState(pos.below()))) {
             return;

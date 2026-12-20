@@ -69,7 +69,7 @@ public final class CompanionSurvival {
         TemperatureData temp = temperature(companion);
         State state = state(companion);
         float activity = companion.getHunger().takeThirstExhaustion();
-        if (cfg().thirst) {
+        if (Thirst.enabled()) {
             thirst.addExhaustion(cfg().thirstPerTick + activity * cfg().thirstFromActivity
                     + com.tranquoc.soulfellow.weather.ExtremeWeather.extraThirst(level, companion.blockPosition()));
             thirst.consumeExhaustion();
@@ -87,7 +87,7 @@ public final class CompanionSurvival {
         } else {
             thirst.setLevel(ThirstData.MAX);
         }
-        if (cfg().temperature) {
+        if (Temperature.on()) {
             if (companion.tickCount % 20 == 0) {
                 temp.stepToward(Temperature.bodyTarget(Temperature.environment(companion, temp)));
             }
@@ -138,23 +138,23 @@ public final class CompanionSurvival {
             String name = com.tranquoc.soulfellow.weather.AmbientWeather.NAMES[Integer.numberOfTrailingZeros(Integer.lowestOneBit(fresh))];
             companion.tellOwner(Component.translatable("soulfellow.ambient.say." + name));
         }
-        if (cfg().thirst && thirst(companion).level() <= DIRTY_AT && drinkSlot(companion, true) < 0
+        if (Thirst.enabled() && thirst(companion).level() <= DIRTY_AT && drinkSlot(companion, true) < 0
                 && now - state.askedWater > ASK_TICKS && findWater(level, companion.blockPosition(), 10) == null) {
             state.askedWater = now;
             companion.tellOwner(Component.translatable("soulfellow.survival.need_water"));
         }
         int body = temperature(companion).body();
-        if (cfg().temperature && body <= TemperatureData.COLD && now - state.saidCold > FEEL_TICKS) {
+        if (Temperature.on() && body <= TemperatureData.COLD && now - state.saidCold > FEEL_TICKS) {
             state.saidCold = now;
             companion.tellOwner(Component.translatable("soulfellow.survival.cold"));
-        } else if (cfg().temperature && body >= TemperatureData.HOT && now - state.saidHot > FEEL_TICKS) {
+        } else if (Temperature.on() && body >= TemperatureData.HOT && now - state.saidHot > FEEL_TICKS) {
             state.saidHot = now;
             companion.tellOwner(Component.translatable("soulfellow.survival.hot"));
         }
         if (!Thirst.applies(owner)) {
             return;
         }
-        if (cfg().thirst && Thirst.of(owner).level() <= ThirstData.LOW && now - state.remindedThirst > REMIND_TICKS) {
+        if (Thirst.enabled() && Thirst.of(owner).level() <= ThirstData.LOW && now - state.remindedThirst > REMIND_TICKS) {
             state.remindedThirst = now;
             companion.tellOwner(Component.translatable("soulfellow.survival.owner_thirsty"));
         }
@@ -172,7 +172,7 @@ public final class CompanionSurvival {
 
     // Ô túi có món nên uống bây giờ (-1: không). `any`: bỏ qua mức khát, chỉ hỏi "có gì uống được không".
     public static int drinkSlot(SoulfellowEntity companion, boolean any) {
-        if (!cfg().thirst) {
+        if (!Thirst.enabled()) {
             return -1;
         }
         int level = thirst(companion).level();
@@ -207,7 +207,7 @@ public final class CompanionSurvival {
     // Uống / ăn xong món có nước (SoulfellowEntity.completeUsingItem).
     public static void onConsumed(SoulfellowEntity companion, ItemStack stack) {
         int amount = Thirst.hydration(stack);
-        if (amount <= 0 || !cfg().thirst) {
+        if (amount <= 0 || !Thirst.enabled()) {
             return;
         }
         thirst(companion).drink(amount);

@@ -5,21 +5,22 @@
     "minecraft:beetroots",
     "minecraft:melon_stem",
     "minecraft:sugar_cane",
-    {
-      "id": "farmersdelight:cabbages",
-      "required": false
-    },
-    {
-      "id": "farmersdelight:onions",
-      "required": false
-    },
-    {
-      "id": "farmersdelight:rice",
-      "required": false
-    },
-    {
-      "id": "farmersdelight:rice_panicles",
-      "required": false
-    }
+    { "id": "farmersdelight:cabbages", "required": false },
+    { "id": "farmersdelight:onions", "required": false },
+    { "id": "farmersdelight:rice", "required": false },
+    { "id": "farmersdelight:rice_panicles", "required": false },
+    { "id": "gardendelight:cassava_crop", "required": false },
+    { "id": "gardendelight:strawberry_crop", "required": false },
+    { "id": "gardendelight:taro_crop", "required": false },
+    { "id": "gardendelight:mung_bean_crop", "required": false },
+    { "id": "culturaldelights:budding_beans", "required": false },
+    { "id": "culturaldelights:beans", "required": false },
+    { "id": "rusticdelight:coffee", "required": false },
+    { "id": "ubesdelight:ube_crop", "required": false },
+    { "id": "ubesdelight:ginger_crop", "required": false },
+    { "id": "gardendelight:banana_stalk", "required": false },
+    { "id": "gardendelight:banana_canopy", "required": false },
+    { "id": "gardendelight:kale_crop", "required": false },
+    { "id": "gardendelight:water_spinach_crop", "required": false }
   ]
 }

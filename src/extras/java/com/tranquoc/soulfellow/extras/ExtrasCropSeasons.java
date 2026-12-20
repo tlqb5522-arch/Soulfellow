@@ -41,6 +41,23 @@ public final class ExtrasCropSeasons implements CropSeasons {
     }
 
     @Override
+    public boolean hasCalendar() {
+        return true;
+    }
+
+    @Override
+    public List<String> seasonKeys(Block crop) {
+        BlockState state = crop.defaultBlockState();
+        List<String> keys = new java.util.ArrayList<>();
+        if (state.is(CropSeasonRegistry.SPRING_CROPS)) keys.add("spring");
+        if (state.is(CropSeasonRegistry.SUMMER_CROPS)) keys.add("summer");
+        if (state.is(CropSeasonRegistry.AUTUMN_CROPS)) keys.add("autumn");
+        if (state.is(CropSeasonRegistry.WINTER_CROPS)) keys.add("winter");
+        if (state.is(CropSeasonRegistry.YEAR_ROUND_CROPS)) keys.add("year_round");
+        return keys;
+    }
+
+    @Override
     public String describe(ServerLevel level) {
         return SeasonManager.currentSeason(level) + " day " + SeasonManager.dayOfSeason(level);
     }

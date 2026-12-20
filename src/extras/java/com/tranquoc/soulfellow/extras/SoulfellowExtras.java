@@ -47,6 +47,7 @@ public class SoulfellowExtras implements ModInitializer {
         ExtrasConfig.load(); // config/soulfellow-extras.json
         ExtrasItems.init();
         registerNetworking();
+        ExtrasRules.register(); // luật trò chơi bật/tắt từng thế giới
         Thirst.register(); // khát nước
         Temperature.register(); // thân nhiệt
         ExtremeWeather.register(); // thời tiết cực đoan
@@ -69,6 +70,7 @@ public class SoulfellowExtras implements ModInitializer {
     private static void registerNetworking() {
         PayloadTypeRegistry.clientboundPlay().register(OpenAlmanacScreenPayload.TYPE, OpenAlmanacScreenPayload.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(ThirstSyncPayload.TYPE, ThirstSyncPayload.CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(com.tranquoc.soulfellow.network.ExtrasRulesPayload.TYPE, com.tranquoc.soulfellow.network.ExtrasRulesPayload.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(TemperatureSyncPayload.TYPE, TemperatureSyncPayload.CODEC);
         PayloadTypeRegistry.serverboundPlay().register(DrinkWaterPayload.TYPE, DrinkWaterPayload.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(ExtremeWeatherPayload.TYPE, ExtremeWeatherPayload.CODEC);

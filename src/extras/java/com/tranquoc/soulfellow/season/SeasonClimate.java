@@ -35,7 +35,7 @@ public final class SeasonClimate {
     public static boolean clientTick(net.minecraft.world.level.Level level) {
         Season season = SeasonManager.currentSeason(level);
         current = season;
-        Season wanted = cfg().colors ? season : Season.SUMMER;
+        Season wanted = cfg().colors && com.tranquoc.soulfellow.extras.ExtrasRules.seasons() ? season : Season.SUMMER;
         if (wanted != tint) {
             tint = wanted;
             return true;
@@ -70,7 +70,7 @@ public final class SeasonClimate {
     }
 
     public static float adjust(float temperature) {
-        if (RAW.get() || !cfg().winterSnow) {
+        if (RAW.get() || !cfg().winterSnow || !com.tranquoc.soulfellow.extras.ExtrasRules.seasons()) {
             return temperature;
         }
         return temperature + temperatureOffset(season());
@@ -192,11 +192,11 @@ public final class SeasonClimate {
     }
 
     public static boolean weatherEnabled() {
-        return cfg().weather;
+        return cfg().weather && com.tranquoc.soulfellow.extras.ExtrasRules.seasons();
     }
 
     public static boolean snowEnabled() {
-        return cfg().winterSnow;
+        return cfg().winterSnow && com.tranquoc.soulfellow.extras.ExtrasRules.seasons();
     }
 
     // Chưa dùng: để dành nếu cần ngẫu nhiên theo mùa.

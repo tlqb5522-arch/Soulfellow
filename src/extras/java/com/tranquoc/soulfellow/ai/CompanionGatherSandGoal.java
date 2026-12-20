@@ -14,7 +14,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 
 // Đầu game: thiếu Chai đựng nước (BottleSupply) thì tự đào Cát / Cát đỏ lộ thiên gần đó (12 khối), đủ số còn thiếu thì thôi.
-// Chỉ lúc rảnh: không đánh nhau, không đang làm việc theo lệnh, chủ ở gần (24 khối). Mỗi lượt tối đa 40 giây.
+// Chỉ lúc rảnh: không đánh nhau, không đang dở một việc của chế độ làm việc, chủ ở gần (24 khối). Mỗi lượt tối đa 40 giây.
 public class CompanionGatherSandGoal extends Goal {
     private static final int RADIUS = 12;
     private static final int MAX_TICKS = 800;
@@ -52,7 +52,8 @@ public class CompanionGatherSandGoal extends Goal {
         return !companion.isQuarantined() && !companion.isDowned() && !companion.isEating()
                 && (target == null || !target.isAlive()) && owner != null && owner.level() == companion.level()
                 && owner.distanceToSqr(companion) < 24.0 * 24.0
-                && companion.getWorkMode() != SoulfellowEntity.WorkMode.WORK;
+                // Chế độ làm việc mà đang không có việc (vd. cần quặng mà không thấy quặng lộ ra) thì vẫn đi đào Cát.
+                && (companion.getWorkMode() != SoulfellowEntity.WorkMode.WORK || !companion.isWorkJobActive());
     }
 
     private BlockPos findSand(ServerLevel level) {

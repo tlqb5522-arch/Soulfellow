@@ -127,5 +127,20 @@
   "subtitles.soulfellow.weather.meteor": "Meteorite falls",
   "subtitles.soulfellow.weather.meteor_impact": "Meteorite explodes",
   "soulfellow.bottles.start": "I'll dig some Sand to smelt into Glass Bottles for water.",
-  "soulfellow.bottles.crafted": "Made %1$s Glass Bottles, I'll fill them when we pass water."
+  "soulfellow.bottles.crafted": "Made %1$s Glass Bottles, I'll fill them when we pass water.",
+  "gamerule.category.soulfellow_extras.survival": "Soulfellow: Survival and Weather",
+  "gamerule.soulfellow_extras.thirst": "Thirst",
+  "gamerule.soulfellow_extras.thirst.description": "Players and companions have a water bar and must drink (river water is dirty).",
+  "gamerule.soulfellow_extras.body_temperature": "Body temperature",
+  "gamerule.soulfellow_extras.body_temperature.description": "Feel cold or hot from season, biome and weather; warm up by fires and leather armor.",
+  "gamerule.soulfellow_extras.seasons": "Seasons",
+  "gamerule.soulfellow_extras.seasons.description": "Four seasons: off-season crops grow slowly, winter brings snow and ice, weather and foliage colors change.",
+  "gamerule.soulfellow_extras.extreme_weather": "Extreme weather",
+  "gamerule.soulfellow_extras.extreme_weather.description": "Sandstorms, blizzards, heatwaves, hail, tornadoes, typhoons, floods, cold snaps, droughts.",
+  "gamerule.soulfellow_extras.ambient_weather": "Ambient weather",
+  "gamerule.soulfellow_extras.ambient_weather.description": "Fog, drizzle, humid days, windy days, frost, rainbows, meteors, auroras.",
+  "soulfellow.almanac.hud_seasons": "Grows in: %s",
+  "soulfellow.almanac.hud_year_round": "Grows all year",
+  "soulfellow.almanac.hud_unlisted": "Not in the crop calendar — grows all year",
+  "soulfellow.cmd.crops.header": "%s mod crops (tag = from tags, name = guessed from the name, ? = no calendar). Full list: %s"
 }

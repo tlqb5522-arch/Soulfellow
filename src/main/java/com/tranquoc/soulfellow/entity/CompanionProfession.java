@@ -25,6 +25,11 @@ public enum CompanionProfession {
         return jobBlock;
     }
 
+    // Nghề cần nhiều người (ruộng rộng): ở nhà nhiều bạn đồng hành cùng nhận được. Nghề khác mỗi nhà chỉ một người.
+    public boolean shared() {
+        return this == FARMER;
+    }
+
     public String key() {
         return name().toLowerCase(Locale.ROOT);
     }

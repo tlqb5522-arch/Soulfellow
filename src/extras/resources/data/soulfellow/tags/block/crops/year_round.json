@@ -1,7 +1,8 @@
-
 {
   "replace": false,
   "values": [
-    "minecraft:wheat"
+    "minecraft:wheat",
+    { "id": "mynethersdelight:powdery_cannon", "required": false },
+    { "id": "mynethersdelight:bullet_pepper", "required": false }
   ]
 }

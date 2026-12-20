@@ -53,8 +53,10 @@ public final class Thirst {
     }
 
     public static boolean enabled() {
-        return cfg().thirst;
+        return cfg().thirst && com.tranquoc.soulfellow.extras.ExtrasRules.thirst();
     }
+
+    private static boolean lastEnabled = true;
 
     public static ThirstData of(Player player) {
         return ((ThirstHolder) player).soulfellow$thirst();
@@ -66,8 +68,14 @@ public final class Thirst {
     }
 
     private static void tick(MinecraftServer server) {
+        boolean on = enabled();
+        boolean flipped = on != lastEnabled; // vừa bật/tắt luật: gửi lại thanh nước cho mọi người
+        lastEnabled = on;
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {
             tick(player);
+            if (flipped) {
+                ServerPlayNetworking.send(player, new ThirstSyncPayload(on ? of(player).level() : -1));
+            }
         }
     }
 

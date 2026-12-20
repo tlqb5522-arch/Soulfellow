@@ -58,8 +58,22 @@ public final class DelightCooking {
 
     private DelightCooking() {}
 
+    // Nồi nấu của FD, và nồi của mod khác dựng trên CookingPotBlock của FD (Nồi nấu bằng gốm của Trail&Tales...):
+    // dùng chung block entity Nồi nấu nên bỏ nguyên liệu / lấy món y như nhau.
     public static boolean isPot(BlockState state) {
-        return BuiltInRegistries.BLOCK.getKey(state.getBlock()).equals(POT);
+        Block block = state.getBlock();
+        return BuiltInRegistries.BLOCK.getKey(block).equals(POT) || POT_BLOCKS.computeIfAbsent(block.getClass(), DelightCooking::isFdPotClass);
+    }
+
+    private static final java.util.Map<Class<?>, Boolean> POT_BLOCKS = new java.util.concurrent.ConcurrentHashMap<>();
+
+    private static boolean isFdPotClass(Class<?> type) {
+        for (Class<?> c = type; c != null && c != Block.class; c = c.getSuperclass()) {
+            if (c.getName().equals("vectorwing.farmersdelight.common.block.CookingPotBlock")) {
+                return true;
+            }
+        }
+        return false;
     }
 
     public static boolean heated(ServerLevel level, BlockPos pot) {
@@ -69,7 +83,8 @@ public final class DelightCooking {
 
     public static boolean isKitchen(ServerLevel level, BlockPos pos) {
         BlockState state = level.getBlockState(pos);
-        return isPot(state) || board(level, pos) != null || isFeast(state) || stove(level, pos) != null || skillet(level, pos) != null;
+        return isPot(state) || board(level, pos) != null || isFeast(state) || stove(level, pos) != null || skillet(level, pos) != null
+                || KegBrewing.isKeg(state);
     }
 
     // Đồ bếp gần chỗ làm của Đầu bếp đang có việc. Thứ tự: Nồi (lấy món, nấu mới), món đặt thành khối (múc ra Bát),
@@ -78,6 +93,7 @@ public final class DelightCooking {
         BlockPos board = null;
         BlockPos feast = null;
         BlockPos griddle = null;
+        BlockPos keg = null;
         boolean cutChecked = false;
         boolean canCut = false;
         for (BlockPos pos : BlockPos.betweenClosed(site.offset(-SEARCH, -3, -SEARCH), site.offset(SEARCH, 3, SEARCH))) {
@@ -87,8 +103,12 @@ public final class DelightCooking {
                     return pos.immutable();
                 }
             } else if (isFeast(state)) {
-                if (feast == null && feastWork(cook, state)) {
+                if (feast == null && !com.tranquoc.soulfellow.ai.CompanionParty.isPartyFeast(level, pos) && feastWork(cook, state)) {
                     feast = pos.immutable();
+                }
+            } else if (KegBrewing.isKeg(state)) {
+                if (keg == null && KegBrewing.hasWork(cook, level, pos)) {
+                    keg = pos.immutable();
                 }
             } else if (stove(level, pos) != null || skillet(level, pos) != null) {
                 if (griddle == null && griddleWork(cook, level, pos)) {
@@ -107,7 +127,7 @@ public final class DelightCooking {
                 }
             }
         }
-        return feast != null ? feast : griddle != null ? griddle : board;
+        return feast != null ? feast : griddle != null ? griddle : keg != null ? keg : board;
     }
 
     public static void service(SoulfellowEntity cook, ServerLevel level, BlockPos pos) {
@@ -116,6 +136,8 @@ public final class DelightCooking {
             servicePot(cook, level, pos);
         } else if (isFeast(state)) {
             serveFeast(cook, level, pos);
+        } else if (KegBrewing.isKeg(state)) {
+            KegBrewing.service(cook, level, pos);
         } else if (stove(level, pos) != null || skillet(level, pos) != null) {
             serviceGriddle(cook, level, pos);
         } else {
@@ -163,35 +185,119 @@ public final class DelightCooking {
     private static void serveFeast(SoulfellowEntity cook, ServerLevel level, BlockPos pos) {
         for (int n = 0; n < KEEP_MEALS; n++) {
             BlockState state = level.getBlockState(pos);
-            IntegerProperty prop = isFeast(state) ? servingsProperty(state) : null;
-            if (prop == null) {
-                return;
-            }
-            int servings = state.getValue(prop);
-            if (servings == 0) {
-                com.tranquoc.soulfellow.mc.McSounds.woodBreak(level, pos, SoundSource.BLOCKS, 0.8F, 0.8F);
-                level.destroyBlock(pos, true);
-                return;
-            }
-            if (!feastWork(cook, state)) {
-                return;
-            }
-            ItemStack serving = servingOf(state);
-            ItemStackTemplate container = serving.getCraftingRemainder();
-            if (container != null) {
-                ItemStack bowl = container.create();
-                if (!CompanionCrafting.take(cook.getBag(), s -> ItemStack.isSameItem(s, bowl), 1)) {
-                    return;
-                }
-            }
-            level.setBlock(pos, state.setValue(prop, servings - 1), 3);
-            CompanionCrafting.give(cook, serving.copy());
-            level.playSound(null, pos, SoundEvents.ARMOR_EQUIP_GENERIC.value(), SoundSource.BLOCKS, 1.0F, 1.0F);
-            if (servings - 1 == 0 && !hasLeftovers(state.getBlock())) {
-                level.destroyBlock(pos, true);
+            if (!isFeast(state) || servingsProperty(state) == null || !feastWork(cook, state) || !serveOne(cook, level, pos)) {
                 return;
             }
         }
+    }
+
+    // Múc một phần món tiệc (đặt thành khối) vào túi, như người chơi cầm Bát bấm vào. Hết phần thì dọn đĩa / xương.
+    // Trả về false nếu không múc được (đã hết, thiếu Bát...). Dùng cho Đầu bếp và cho tiệc (CompanionParty).
+    public static boolean serveOne(SoulfellowEntity who, ServerLevel level, BlockPos pos) {
+        BlockState state = level.getBlockState(pos);
+        IntegerProperty prop = isFeast(state) ? servingsProperty(state) : null;
+        if (prop == null) {
+            return false;
+        }
+        int servings = state.getValue(prop);
+        if (servings == 0) {
+            com.tranquoc.soulfellow.mc.McSounds.woodBreak(level, pos, SoundSource.BLOCKS, 0.8F, 0.8F);
+            level.destroyBlock(pos, true);
+            return false;
+        }
+        ItemStack serving = servingOf(state);
+        ItemStackTemplate container = serving.getCraftingRemainder();
+        ItemStack bowl = container != null ? container.create() : ItemStack.EMPTY;
+        // Món có cách múc riêng (Trứng Sniffer chín / nhồi của Trail&Tales để lại vỏ...): để chính khối xử lý.
+        Method own = ownTakeServing(state.getBlock());
+        if (own != null) {
+            if (!bowl.isEmpty() && !CompanionCrafting.take(who.getBag(), s -> ItemStack.isSameItem(s, bowl), 1)) {
+                return false;
+            }
+            return takeByBlock(who, level, pos, state, own, bowl); // Bát chưa dùng được trả lại túi trong takeByBlock
+        }
+        if (!bowl.isEmpty() && !CompanionCrafting.take(who.getBag(), s -> ItemStack.isSameItem(s, bowl), 1)) {
+            return false;
+        }
+        level.setBlock(pos, state.setValue(prop, servings - 1), 3);
+        CompanionCrafting.give(who, serving.copy());
+        level.playSound(null, pos, SoundEvents.ARMOR_EQUIP_GENERIC.value(), SoundSource.BLOCKS, 1.0F, 1.0F);
+        if (servings - 1 == 0 && !hasLeftovers(state.getBlock())) {
+            level.destroyBlock(pos, true);
+        }
+        return true;
+    }
+
+    // Món tiệc đặt thành khối: vật phẩm là khối có số phần ăn (Gà nướng, Bí ngô nhồi, Trứng Sniffer nhồi...).
+    public static boolean isFeastItem(ItemStack stack) {
+        return stack.getItem() instanceof net.minecraft.world.item.BlockItem item && isFeast(item.getBlock().defaultBlockState());
+    }
+
+    // Một phần ăn của món tiệc này.
+    public static ItemStack servingFor(BlockState feast) {
+        return isFeast(feast) ? servingOf(feast) : ItemStack.EMPTY;
+    }
+
+    public static boolean isFeastBlock(BlockState state) {
+        return isFeast(state) && servingsProperty(state) != null;
+    }
+
+    // Bát / vật chứa cần để múc một phần món tiệc này (rỗng nếu không cần).
+    public static ItemStack containerFor(BlockState feast) {
+        ItemStack serving = servingOf(feast);
+        ItemStackTemplate container = serving.getCraftingRemainder();
+        return container != null ? container.create() : ItemStack.EMPTY;
+    }
+
+    // takeServing(LevelAccessor, BlockPos, BlockState, Player, InteractionHand) mà lớp con của FeastBlock tự viết lại
+    // (FeastBlock gốc thì dùng cách múc chung ở trên).
+    private static final java.util.Map<Class<?>, java.util.Optional<Method>> OWN_TAKE = new java.util.concurrent.ConcurrentHashMap<>();
+
+    private static @Nullable Method ownTakeServing(Block block) {
+        return OWN_TAKE.computeIfAbsent(block.getClass(), type -> {
+            for (Class<?> c = type; c != null && c != Block.class; c = c.getSuperclass()) {
+                if (c.getName().equals("vectorwing.farmersdelight.common.block.FeastBlock")) {
+                    return java.util.Optional.empty();
+                }
+                try {
+                    Method m = c.getDeclaredMethod("takeServing", net.minecraft.world.level.LevelAccessor.class, BlockPos.class,
+                            BlockState.class, Player.class, net.minecraft.world.InteractionHand.class);
+                    m.setAccessible(true);
+                    return java.util.Optional.of(m);
+                } catch (NoSuchMethodException | RuntimeException e) {
+                    // xem lớp cha
+                }
+            }
+            return java.util.Optional.empty();
+        }).orElse(null);
+    }
+
+    // Người chơi giả cầm Bát (nếu cần) bấm vào khối; món múc được và vỏ / Bát thừa chuyển vào túi Đầu bếp.
+    private static boolean takeByBlock(SoulfellowEntity cook, ServerLevel level, BlockPos pos, BlockState state, Method take, ItemStack bowl) {
+        Player hand = net.fabricmc.fabric.api.entity.FakePlayer.get(level);
+        hand.setPos(cook.getX(), cook.getY(), cook.getZ());
+        hand.getInventory().clearContent();
+        hand.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, bowl.copy());
+        boolean took;
+        try {
+            Object result = take.invoke(state.getBlock(), level, pos, state, hand, net.minecraft.world.InteractionHand.MAIN_HAND);
+            took = result instanceof net.minecraft.world.InteractionResult r && r.consumesAction();
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            took = false;
+        }
+        // Gom hết những gì người chơi giả đang có (món, Bát chưa dùng) về túi Đầu bếp.
+        net.minecraft.world.entity.player.Inventory inventory = hand.getInventory();
+        for (int i = 0; i < inventory.getContainerSize(); i++) {
+            ItemStack stack = inventory.getItem(i);
+            if (!stack.isEmpty()) {
+                CompanionCrafting.give(cook, stack.copy());
+            }
+        }
+        inventory.clearContent();
+        if (took) {
+            level.playSound(null, pos, SoundEvents.ARMOR_EQUIP_GENERIC.value(), SoundSource.BLOCKS, 1.0F, 1.0F);
+        }
+        return took;
     }
 
     private static boolean hasLeftovers(Block block) {
@@ -495,7 +601,7 @@ public final class DelightCooking {
         level.playSound(null, pot, SoundEvents.BUCKET_FILL, SoundSource.BLOCKS, 0.3F, 1.4F);
     }
 
-    private static ItemStack takeOne(SoulfellowEntity cook, ServerLevel level, Ingredient need) {
+    static ItemStack takeOne(SoulfellowEntity cook, ServerLevel level, Ingredient need) {
         SimpleContainer bag = cook.getBag();
         for (int i = 0; i < bag.getContainerSize(); i++) {
             ItemStack stack = bag.getItem(i);

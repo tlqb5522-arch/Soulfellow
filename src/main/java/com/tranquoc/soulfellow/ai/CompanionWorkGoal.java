@@ -92,6 +92,11 @@ public class CompanionWorkGoal extends Goal {
         return SoulfellowConfig.get().work;
     }
 
+    // Đang làm một việc (đi tới / đập / nhặt). Chế độ làm việc mà không có việc (vd. cần quặng mà không thấy) thì false.
+    public boolean busy() {
+        return phase != null;
+    }
+
     public String debugReason() {
         if (phase != null) {
             return job.name() + " " + phase.name() + (phase == Phase.BREAK ? String.format(" %.0f%%", progress * 100) : "");
@@ -132,6 +137,9 @@ public class CompanionWorkGoal extends Goal {
                 announceSmelting(level);
                 job = Job.NONE;
             }
+            if (target == null && job == Job.ORE) {
+                tunnelInstead(level);
+            }
             askForNeed(level, target == null ? job : Job.NONE);
         } else {
             job = CompanionProgression.furnaceNeedsService(companion) ? Job.FURNACE : Job.NONE;
@@ -157,7 +165,10 @@ public class CompanionWorkGoal extends Goal {
             debugReason = switch (job) {
                 case WOOD -> "no tree";
                 case STONE -> "no stone";
-                case ORE -> "no ore seen";
+                case ORE -> "no ore seen (" + (CompanionProgression.wantsCopper(companion) ? "copper " : "")
+                        + (CompanionProgression.wantsIron(companion) ? "iron " : "")
+                        + (CompanionProgression.wantsCoal(companion) ? "coal" : "coal ok") + ")";
+                case TUNNEL -> "tunnel blocked";
                 default -> "no target";
             };
             return false;
@@ -402,6 +413,9 @@ public class CompanionWorkGoal extends Goal {
         boolean ownerNear = ready(Math.max(4.0, cfg().ownerRange - 4.0));
         job = ownerNear ? decide(level) : CompanionProgression.furnaceNeedsService(companion) ? Job.FURNACE : Job.NONE;
         target = job == Job.NONE ? null : find(level, job);
+        if (target == null && job == Job.ORE && ownerNear) {
+            tunnelInstead(level);
+        }
         if (target == null && job == Job.NONE && ownerNear) {
             job = clearIfHome(level);
             target = job == Job.NONE ? null : find(level, job);
@@ -609,6 +623,9 @@ public class CompanionWorkGoal extends Goal {
         if (kind == Job.STAIRS) {
             return nextStairTarget(level);
         }
+        if (kind == Job.TUNNEL) {
+            return nextTunnelTarget(level, owner);
+        }
         if (kind == Job.CLEAR) {
             return findClear(level);
         }
@@ -641,14 +658,16 @@ public class CompanionWorkGoal extends Goal {
         return best;
     }
 
-    // Quặng đang muốn (Đồng còn thiếu, Sắt chưa đủ tích, Than làm nhiên liệu) mà mắt thấy được.
+    // Quặng mắt thấy được. Bật "mineValuableOres" (mặc định): thấy quặng nào đào được (đúng cuốc) là đào hết, mang về
+    // ép thành khối (packIngots) rồi cất vào rương nhà (CompanionStoreGoal). Tắt: chỉ đào quặng đang cần cho đồ
+    // (Đồng còn thiếu, Sắt chưa đủ tích, Than làm nhiên liệu).
     private BlockPos findOre(ServerLevel level, Player owner) {
         int pick = CompanionProgression.pickaxeLevel(companion);
         boolean copper = pick >= 2 && CompanionProgression.wantsCopper(companion); // Đồng, Sắt cần cuốc đá trở lên
         boolean iron = pick >= 2 && CompanionProgression.wantsIron(companion);
         boolean coal = pick >= 1 && CompanionProgression.wantsCoal(companion);
-        boolean valuable = pick >= 1 && cfg().mineValuableOres; // Vàng, Đá đỏ, Lưu ly, Kim cương, Ngọc lục bảo: thấy là đào
-        if (!copper && !iron && !coal && !valuable) {
+        boolean all = pick >= 1 && cfg().mineValuableOres;
+        if (!copper && !iron && !coal && !all) {
             return null;
         }
         BlockPos from = companion.blockPosition();
@@ -658,16 +677,16 @@ public class CompanionWorkGoal extends Goal {
         double bestScore = Double.MAX_VALUE;
         for (BlockPos pos : BlockPos.betweenClosed(from.offset(-ORE_SIGHT, -6, -ORE_SIGHT), from.offset(ORE_SIGHT, 6, ORE_SIGHT))) {
             BlockState state = level.getBlockState(pos);
-            boolean wanted = copper && state.is(BlockTags.COPPER_ORES) || iron && state.is(BlockTags.IRON_ORES)
-                    || coal && state.is(COAL_ORES)
-                    || valuable && VALUABLE_ORE.test(state) && CompanionProgression.canHarvest(companion, state);
+            boolean needed = copper && state.is(BlockTags.COPPER_ORES) || iron && state.is(BlockTags.IRON_ORES)
+                    || coal && state.is(COAL_ORES);
+            boolean wanted = needed || all && ORE.test(state) && CompanionProgression.canHarvest(companion, state);
             if (!wanted || unreachable.contains(pos)
                     || owner.distanceToSqr(Vec3.atCenterOf(pos)) > ownerRange * ownerRange) {
                 continue;
             }
-            // Quặng quý trước, rồi Đồng (đang cần làm đồ), Sắt, Than.
-            double score = eye.distanceToSqr(Vec3.atCenterOf(pos)) + (VALUABLE_ORE.test(state) ? -25.0
-                    : state.is(BlockTags.COPPER_ORES) ? 0.0 : state.is(BlockTags.IRON_ORES) ? 25.0 : 50.0);
+            // Quặng đang cần trước (Đồng, Sắt, Than), quặng quý, rồi quặng dư; cùng loại thì gần trước.
+            double score = eye.distanceToSqr(Vec3.atCenterOf(pos)) + (needed ? (state.is(BlockTags.COPPER_ORES) ? 0.0
+                    : state.is(BlockTags.IRON_ORES) ? 25.0 : 50.0) : VALUABLE_ORE.test(state) ? 60.0 : 100.0);
             if (score >= bestScore || !isMineable(level, pos, state, owner, ORE) || inShelter(pos)
                     || !sees(level, eye, pos) || !BlockBreaking.mayBreak(companion, level, pos, state)) {
                 continue;
@@ -696,7 +715,7 @@ public class CompanionWorkGoal extends Goal {
     }
 
     private boolean diggable() {
-        return job == Job.WOOD || job == Job.STONE || job == Job.ORE || job == Job.CLEAR;
+        return job == Job.WOOD || job == Job.STONE || job == Job.ORE || job == Job.CLEAR || job == Job.TUNNEL;
     }
 
     // Khối ngay dưới chân (cùng cột, thấp hơn): không đào thẳng xuống, phải bước sang bên rồi mới đào.
@@ -842,12 +861,119 @@ public class CompanionWorkGoal extends Goal {
         if (job == Job.STAIRS) {
             return !state.isAir() && level instanceof ServerLevel server && pos.equals(nextStairTarget(server));
         }
+        if (job == Job.TUNNEL) {
+            return !passable(level, pos) && isStairDiggable(state) && level instanceof ServerLevel server
+                    && BlockBreaking.mayBreak(companion, server, pos, state);
+        }
         if (level instanceof ServerLevel server && !BlockBreaking.mayBreak(companion, server, pos, state)) {
             return false;
         }
         return isMineable(level, pos, state, companion.getOwnerPlayer(), job == Job.ORE ? ORE : NATURAL_STONE);
     }
 
+
+    // ---------- Đào hầm tìm quặng ----------
+
+    private static final int TUNNEL_LENGTH = 8;
+    private static final int TUNNEL_NOTICE_TICKS = 6000;
+    private BlockPos tunnelStart;
+    private Direction tunnelDir;
+    private long lastTunnelNotice = -100000L;
+
+    // Cần quặng mà không thấy: dưới lòng đất thì đào hầm đi tìm (như người chơi đào nhánh mỏ).
+    private void tunnelInstead(ServerLevel level) {
+        Player owner = companion.getOwnerPlayer();
+        BlockPos dig = owner == null ? null : nextTunnelTarget(level, owner);
+        if (dig == null) {
+            return;
+        }
+        job = Job.TUNNEL;
+        target = dig;
+        long now = level.getGameTime();
+        if (now - lastTunnelNotice > TUNNEL_NOTICE_TICKS) {
+            lastTunnelNotice = now;
+            companion.tellOwner(Component.translatable("soulfellow.work.tunnel"));
+        }
+    }
+
+    // Khối kế tiếp của đường hầm 1x2 (đầu rồi chân) dài TUNNEL_LENGTH; hết hầm thì mở hầm mới từ chỗ đang đứng
+    // theo hướng còn đá đặc. Không đào khi trên mặt đất, gặp nước / dung nham, sỏi / cát treo trên đầu, hố dưới chân,
+    // khối không tự nhiên, hay đi quá tầm làm việc quanh chủ.
+    private BlockPos nextTunnelTarget(ServerLevel level, Player owner) {
+        BlockPos feet = companion.blockPosition();
+        if (!cfg().tunnelForOre || CompanionProgression.pickaxeLevel(companion) < 1 || companion.isAtHome()
+                || level.canSeeSky(feet.above()) || feet.getY() >= level.getSeaLevel() || feet.getY() <= level.getMinY() + 5) {
+            tunnelDir = null;
+            return null;
+        }
+        double range = Math.max(4.0, cfg().ownerRange - 3.0);
+        for (int attempt = 0; attempt < 2; attempt++) {
+            if (tunnelDir == null && !pickTunnel(level, owner, feet, range)) {
+                return null;
+            }
+            for (int i = 1; i <= TUNNEL_LENGTH; i++) {
+                BlockPos step = tunnelStart.relative(tunnelDir, i);
+                if (owner.distanceToSqr(Vec3.atCenterOf(step)) > range * range || tunnelProblem(level, step) != null
+                        || passable(level, step.below())) {
+                    break; // xa chủ, nguy hiểm, hoặc hố / hang: thôi hầm này
+                }
+                for (int dy = 1; dy >= 0; dy--) {
+                    BlockPos pos = step.above(dy);
+                    if (!passable(level, pos) && !unreachable.contains(pos)) {
+                        return pos.immutable();
+                    }
+                }
+            }
+            tunnelDir = null; // hết hầm: mở hầm mới từ chỗ đứng
+        }
+        return null;
+    }
+
+    private boolean pickTunnel(ServerLevel level, Player owner, BlockPos feet, double range) {
+        java.util.List<Direction> dirs = new java.util.ArrayList<>(Direction.Plane.HORIZONTAL.stream().toList());
+        java.util.Collections.shuffle(dirs, new java.util.Random(companion.getRandom().nextLong()));
+        for (Direction dir : dirs) {
+            BlockPos first = feet.relative(dir);
+            BlockPos end = feet.relative(dir, TUNNEL_LENGTH);
+            boolean solid = !passable(level, first) || !passable(level, first.above());
+            if (solid && tunnelProblem(level, first) == null && !passable(level, first.below())
+                    && owner.distanceToSqr(Vec3.atCenterOf(end)) <= range * range) {
+                tunnelStart = feet.immutable();
+                tunnelDir = dir;
+                return true;
+            }
+        }
+        return false;
+    }
+
+    // Ô hầm (chân, đầu) có nguy hiểm gì không; null nếu đào được.
+    private String tunnelProblem(ServerLevel level, BlockPos feet) {
+        if (level.getBlockState(feet.above(2)).getBlock() instanceof FallingBlock) {
+            return "gravel";
+        }
+        for (int dy = 0; dy <= 1; dy++) {
+            BlockPos pos = feet.above(dy);
+            if (!level.getFluidState(pos).isEmpty()) {
+                return "fluid";
+            }
+            for (Direction dir : Direction.values()) {
+                if (!level.getFluidState(pos.relative(dir)).isEmpty()) {
+                    return "fluid";
+                }
+            }
+            if (passable(level, pos)) {
+                continue;
+            }
+            BlockState state = level.getBlockState(pos);
+            if (!isStairDiggable(state) || !BlockBreaking.mayBreak(companion, level, pos, state)) {
+                return "structure";
+            }
+            if (state.requiresCorrectToolForDrops() && !hasCorrectTool(state)) {
+                return "tool";
+            }
+        }
+        return null;
+    }
 
     // ---------- Bậc thang trong chòi ----------
 

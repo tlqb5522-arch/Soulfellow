@@ -225,6 +225,9 @@ public class SoulfellowEntity extends McPathfinderMob implements TraitView {
     // Beta 1: chủ chết: chỗ chết, lúc chết (giờ game), đồ giữ hộ.
     private net.minecraft.core.GlobalPos ownerDeathPos;
     private long ownerDeathTime;
+    // Tiệc (CompanionParty): ngày mở tiệc gần nhất, và dịp đang chờ mở (0 không, 1 thắng trận, 2 cuối vụ).
+    private long partyDay = -1L;
+    private int partyPending;
     private final java.util.List<ItemStack> ownerStash = new java.util.ArrayList<>();
     // Beta 1: theo chủ qua cổng, lên phương tiện, rương loot.
     private final com.tranquoc.soulfellow.ai.CompanionTravel travel = new com.tranquoc.soulfellow.ai.CompanionTravel(this);
@@ -305,6 +308,11 @@ public class SoulfellowEntity extends McPathfinderMob implements TraitView {
     private com.tranquoc.soulfellow.ai.CompanionCoverGoal coverGoal;     // Beta 1: che khiên cho chủ
     private CompanionCampGoal campGoal;   // để /companion debug đọc bước cắm trại
     private CompanionWorkGoal workGoal;   // để /companion debug đọc việc đang làm
+
+    // Chế độ làm việc đang thật sự làm một việc (không phải đứng chờ vì hết việc / không thấy quặng).
+    public boolean isWorkJobActive() {
+        return workGoal != null && workGoal.busy();
+    }
     private CompanionShelterGoal shelterGoal;
 
     // Việc đầu game (CompanionWorkGoal): mới gọi ra thì hỏi chủ; chủ đưa rìu / cuốc thì làm bằng đồ đó,
@@ -604,6 +612,8 @@ public class SoulfellowEntity extends McPathfinderMob implements TraitView {
         this.goalSelector.addGoal(1, new CompanionShareGoal(this));
         // Đêm cắm trại: ngồi bên lửa / lên Đệm, nướng đồ, kể chuyện. Phải ưu tiên hơn goal đi theo
         // (goal đi theo chạy mãi khi có chủ, cùng mức thì không chen được).
+        // Tiệc của bạn đồng hành (có Đầu bếp, từ 3 bạn đồng hành): mức 1 để chen được việc nhà, nghề, cắm trại.
+        this.goalSelector.addGoal(1, new com.tranquoc.soulfellow.ai.CompanionPartyGoal(this));
         // Chòi trú đêm (chưa có giường): xét trước cắm trại và làm việc.
         shelterGoal = new CompanionShelterGoal(this);
         this.goalSelector.addGoal(2, shelterGoal);
@@ -2553,6 +2563,9 @@ public class SoulfellowEntity extends McPathfinderMob implements TraitView {
         if (profession != CompanionProfession.NONE && this.tickCount > 20) {
             com.tranquoc.soulfellow.item.Handbook.unlock(this, profession == CompanionProfession.FARMER
                     ? com.tranquoc.soulfellow.item.Handbook.Book.FARM : com.tranquoc.soulfellow.item.Handbook.Book.WORK);
+            if (profession == CompanionProfession.FARMER) {
+                com.tranquoc.soulfellow.item.CropAlmanac.unlock(this);
+            }
         }
     }
     public BlockPos getJobSite() { return jobSite; }
@@ -2568,6 +2581,10 @@ public class SoulfellowEntity extends McPathfinderMob implements TraitView {
     public net.minecraft.core.GlobalPos getOwnerDeathPos() { return ownerDeathPos; }
     public void setOwnerDeathPos(net.minecraft.core.GlobalPos pos) { this.ownerDeathPos = pos; }
     public long getOwnerDeathTime() { return ownerDeathTime; }
+    public long getPartyDay() { return partyDay; }
+    public void setPartyDay(long day) { this.partyDay = day; }
+    public int getPartyPending() { return partyPending; }
+    public void setPartyPending(int pending) { this.partyPending = pending; }
     public void setOwnerDeathTime(long time) { this.ownerDeathTime = time; }
     public java.util.List<ItemStack> getOwnerStash() { return ownerStash; }
     public void stashOwnerItem(ItemStack stack) {
@@ -2940,6 +2957,8 @@ public class SoulfellowEntity extends McPathfinderMob implements TraitView {
         output.storeNullable("JobSite", BlockPos.CODEC, jobSite);
         output.storeNullable("OwnerDeath", net.minecraft.core.GlobalPos.CODEC, ownerDeathPos);
         output.putLong("OwnerDeathTime", ownerDeathTime);
+        output.putLong("PartyDay", partyDay);
+        output.putInt("PartyPending", partyPending);
         output.store("OwnerStash", ItemStack.CODEC.listOf(), ownerStash);
         output.putInt("AnnouncedUnlock", announcedUnlock);
         bond.save(output);
@@ -3049,6 +3068,8 @@ public class SoulfellowEntity extends McPathfinderMob implements TraitView {
         jobSite = input.read("JobSite", BlockPos.CODEC).orElse(null);
         ownerDeathPos = input.read("OwnerDeath", net.minecraft.core.GlobalPos.CODEC).orElse(null);
         ownerDeathTime = input.getLongOr("OwnerDeathTime", 0L);
+        partyDay = input.getLongOr("PartyDay", -1L);
+        partyPending = input.getIntOr("PartyPending", 0);
         ownerStash.clear();
         input.read("OwnerStash", ItemStack.CODEC.listOf()).ifPresent(ownerStash::addAll);
         announcedUnlock = input.getIntOr("AnnouncedUnlock", 0);
