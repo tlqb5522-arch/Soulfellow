@@ -633,6 +633,8 @@ public class SoulfellowEntity extends McPathfinderMob implements TraitView {
         this.goalSelector.addGoal(2, new com.tranquoc.soulfellow.ai.CompanionStoreGoal(this));
         this.goalSelector.addGoal(2, workGoal);
         this.goalSelector.addGoal(2, new com.tranquoc.soulfellow.ai.CompanionSitGoal(this)); // Beta 1: ngồi Đệm lúc rảnh
+        this.goalSelector.addGoal(2, new com.tranquoc.soulfellow.ai.CompanionFishGoal(this)); // Beta 2: câu cá lúc rảnh
+        this.goalSelector.addGoal(1, new com.tranquoc.soulfellow.ai.CompanionLadderGoal(this)); // Beta 2: bắc Thang khi chủ nhờ
         this.goalSelector.addGoal(3, new CompanionFollowGoal(this, 1.0, 6.0F, 3.0F));
         this.goalSelector.addGoal(4, new LookAtPlayerGoal(this, Player.class, 8.0F));
         this.goalSelector.addGoal(5, new RandomLookAroundGoal(this));
@@ -787,6 +789,8 @@ public class SoulfellowEntity extends McPathfinderMob implements TraitView {
                 tickTorchMemory();
                 if (this.level() instanceof ServerLevel homeLevel && ownerUuid != null) {
                     com.tranquoc.soulfellow.ai.CompanionHome.tickSecond(this, homeLevel); // Beta 1: căn cứ
+                    com.tranquoc.soulfellow.ai.TravelTools.tickSecond(this, homeLevel); // Beta 2: Bật lửa (thắp cổng, nướng thịt)
+                    com.tranquoc.soulfellow.ai.BagBundles.tickSecond(this, homeLevel); // Beta 2: gom đồ lặt vặt vào Túi
                     com.tranquoc.soulfellow.ai.CompanionJobGoal.tickClaim(this, homeLevel); // Beta 1: nhận khối nghề
                     com.tranquoc.soulfellow.ai.CompanionOwnerDeathGoal.tickOwner(this, homeLevel); // chủ chết: giữ hộ đồ
                     travel.tickLoot(homeLevel); // rương loot
@@ -1579,6 +1583,9 @@ public class SoulfellowEntity extends McPathfinderMob implements TraitView {
             if (addon.wantsItem(this, stack)) {
                 return true; // đồ mod cài thêm cần (vd. nước uống của Soulfellow Extras)
             }
+        }
+        if (CompanionProgression.wantsForKit(this, stack)) {
+            return true; // Beta 2: Sợi chỉ làm Cung, Đá lửa + Lông vũ làm Mũi tên, đồ nâng Netherite
         }
         if ((profession == CompanionProfession.FARMER || farmSafeMode) && CompanionPickup.isFarmItem(stack)) {
             return true; // Nông dân / đang làm ruộng: nhặt hạt giống và nông sản vừa thu hoạch
