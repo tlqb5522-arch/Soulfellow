@@ -87,7 +87,7 @@ public final class BagBundles {
             if (contents == null || bundle == stack) {
                 continue;
             }
-            BundleContents.Mutable mutable = new BundleContents.Mutable(contents);
+            BundleContents.Mutable mutable = contents.asMutable();
             if (mutable.tryInsert(stack) > 0) {
                 bundle.set(DataComponents.BUNDLE_CONTENTS, mutable.toImmutable());
                 any = true;
@@ -104,7 +104,7 @@ public final class BagBundles {
             if (contents == null || contents.isEmpty()) {
                 continue;
             }
-            BundleContents.Mutable mutable = new BundleContents.Mutable(contents);
+            BundleContents.Mutable mutable = contents.asMutable();
             ItemStack out = mutable.removeOne();
             if (out == null || out.isEmpty()) {
                 continue;
