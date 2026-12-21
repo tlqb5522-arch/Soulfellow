@@ -34,6 +34,16 @@ public final class ModItems {
             new BondTemplateItem(new Item.Properties().setId(BOND_TEMPLATE_KEY))
     );
 
+    public static final ResourceKey<Item> BLUEPRINT_KEY =
+            ResourceKey.create(Registries.ITEM, Soulfellow.id("blueprint"));
+
+    // Beta 2: Bản vẽ — chọn mẫu công trình, đặt góc, đưa cho bạn đồng hành xây.
+    public static final Item BLUEPRINT = Registry.register(
+            BuiltInRegistries.ITEM,
+            BLUEPRINT_KEY,
+            new com.tranquoc.soulfellow.item.BlueprintItem(new Item.Properties().setId(BLUEPRINT_KEY).stacksTo(1))
+    );
+
     private ModItems() {
     }
 
@@ -45,6 +55,7 @@ public final class ModItems {
                 .register(output -> {
                     output.accept(BOND_BRACELET);
                     output.accept(BOND_TEMPLATE);
+                    output.accept(BLUEPRINT);
                 });
     }
 }

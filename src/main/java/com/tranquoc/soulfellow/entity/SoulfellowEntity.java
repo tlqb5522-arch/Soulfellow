@@ -2700,7 +2700,7 @@ public class SoulfellowEntity extends McPathfinderMob implements TraitView {
     // Beta 1: bị Cầu gió hất lên thì như người chơi (ServerPlayer.onExplosionHit): chỉ tính sát thương rơi
     // phần thấp hơn chỗ bị hất, nên ném Cầu gió xuống chân lúc rơi là cách chống rơi.
     @Override
-    public void onExplosionHit(final @org.jspecify.annotations.Nullable Entity explosionCausedBy) {
+    public void onExplosionHit(final Entity explosionCausedBy) {
         super.onExplosionHit(explosionCausedBy);
         this.setIgnoreFallDamageFromCurrentImpulse(explosionCausedBy != null
                 && explosionCausedBy.is(net.minecraft.world.entity.EntityTypes.WIND_CHARGE), this.position());
@@ -2857,7 +2857,8 @@ public class SoulfellowEntity extends McPathfinderMob implements TraitView {
     @Override
     protected InteractionResult mobInteract(Player player, InteractionHand hand) {
         // Cầm gì cũng mở túi / ra lệnh được; riêng vòng tay để vòng tay tự xử lý (kết bạn, liên kết, ẩn/hiện).
-        if (hand != InteractionHand.MAIN_HAND || player.getItemInHand(hand).getItem() instanceof BondBraceletItem) {
+        if (hand != InteractionHand.MAIN_HAND || player.getItemInHand(hand).getItem() instanceof BondBraceletItem
+                || player.getItemInHand(hand).getItem() instanceof com.tranquoc.soulfellow.item.BlueprintItem) {
             return super.mobInteract(player, hand);
         }
         if (this.level().isClientSide()) {
@@ -2921,6 +2922,45 @@ public class SoulfellowEntity extends McPathfinderMob implements TraitView {
 
     // ---------- Lưu / đọc dữ liệu ----------
 
+    // ---------- Beta 2: việc xây theo bản vẽ ----------
+    private String buildId;
+    private BlockPos buildAnchor;
+    private int buildRotation;
+    private int buildProgress;
+
+    public String getBuildId() {
+        return buildId;
+    }
+
+    public BlockPos getBuildAnchor() {
+        return buildAnchor;
+    }
+
+    public net.minecraft.world.level.block.Rotation getBuildRotation() {
+        return net.minecraft.world.level.block.Rotation.values()[Math.floorMod(buildRotation, 4)];
+    }
+
+    public int getBuildProgress() {
+        return buildProgress;
+    }
+
+    public void setBuildProgress(int progress) {
+        buildProgress = progress;
+    }
+
+    public void assignBuild(String id, BlockPos anchor, int rotation) {
+        buildId = id;
+        buildAnchor = anchor.immutable();
+        buildRotation = rotation;
+        buildProgress = 0;
+    }
+
+    public void clearBuild() {
+        buildId = null;
+        buildAnchor = null;
+        buildProgress = 0;
+    }
+
     @Override
     protected void addAdditionalSaveData(final ValueOutput output) {
         super.addAdditionalSaveData(output);
@@ -2932,6 +2972,12 @@ public class SoulfellowEntity extends McPathfinderMob implements TraitView {
         }
         output.putInt("Generation", generation);
         output.putString("Command", command.name());
+        if (buildId != null && buildAnchor != null) {
+            output.putString("BuildId", buildId);
+            output.store("BuildAnchor", BlockPos.CODEC, buildAnchor);
+            output.putInt("BuildRotation", buildRotation);
+            output.putInt("BuildProgress", buildProgress);
+        }
         output.putString("CompostField", compostField.stream().map(p -> Long.toString(p.asLong()))
                 .collect(java.util.stream.Collectors.joining(",")));
         output.putString("FarmPlots", farmPlots.stream().map(p -> Long.toString(p.asLong()))
@@ -3023,6 +3069,16 @@ public class SoulfellowEntity extends McPathfinderMob implements TraitView {
         ownerUuid = input.read("Owner", UUIDUtil.CODEC).orElse(null);
         generation = input.getIntOr("Generation", 1);
         command = Command.fromName(input.getStringOr("Command", "STAY"));
+        String savedBuild = input.getStringOr("BuildId", "");
+        if (!savedBuild.isEmpty()) {
+            buildId = savedBuild;
+            buildAnchor = input.read("BuildAnchor", BlockPos.CODEC).orElse(null);
+            buildRotation = input.getIntOr("BuildRotation", 0);
+            buildProgress = input.getIntOr("BuildProgress", 0);
+            if (buildAnchor == null) {
+                buildId = null;
+            }
+        }
         stance = Stance.fromName(input.getStringOr("Stance", "AGGRESSIVE"));
         try {
             workMode = WorkMode.valueOf(input.getStringOr("WorkMode", WorkMode.UNASKED.name()));

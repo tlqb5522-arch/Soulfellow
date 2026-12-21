@@ -85,6 +85,34 @@ public final class ModComponents {
                     .build()
     );
 
+    // Beta 2: Bản vẽ — mẫu đang chọn, góc đặt công trình, hướng xoay (0..3 = Rotation).
+    public static final DataComponentType<String> BLUEPRINT_ID = Registry.register(
+            BuiltInRegistries.DATA_COMPONENT_TYPE,
+            Soulfellow.id("blueprint_id"),
+            DataComponentType.<String>builder()
+                    .persistent(com.mojang.serialization.Codec.STRING)
+                    .networkSynchronized(ByteBufCodecs.STRING_UTF8)
+                    .build()
+    );
+
+    public static final DataComponentType<net.minecraft.core.BlockPos> BLUEPRINT_ANCHOR = Registry.register(
+            BuiltInRegistries.DATA_COMPONENT_TYPE,
+            Soulfellow.id("blueprint_anchor"),
+            DataComponentType.<net.minecraft.core.BlockPos>builder()
+                    .persistent(net.minecraft.core.BlockPos.CODEC)
+                    .networkSynchronized(net.minecraft.core.BlockPos.STREAM_CODEC)
+                    .build()
+    );
+
+    public static final DataComponentType<Integer> BLUEPRINT_ROTATION = Registry.register(
+            BuiltInRegistries.DATA_COMPONENT_TYPE,
+            Soulfellow.id("blueprint_rotation"),
+            DataComponentType.<Integer>builder()
+                    .persistent(com.mojang.serialization.Codec.INT)
+                    .networkSynchronized(ByteBufCodecs.VAR_INT)
+                    .build()
+    );
+
     public static final DataComponentType<Integer> BOND_FROM = Registry.register(
             BuiltInRegistries.DATA_COMPONENT_TYPE,
             Soulfellow.id("bond_from"),

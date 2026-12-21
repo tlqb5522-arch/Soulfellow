@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "minecraft:paper",
+    "minecraft:blue_dye"
+  ],
+  "result": {
+    "id": "soulfellow:blueprint",
+    "count": 1
+  }
+}

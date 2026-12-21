@@ -972,5 +972,15 @@
   "soulfellow.ladder.no_wall": "%14$s đứng sát vách, nhìn thẳng vào vách rồi nhờ %11$s bắc Thang nhé.",
   "soulfellow.ladder.done": "Bắc xong rồi, %1$s bậc Thang. Leo cẩn thận nhé!",
   "soulfellow.ladder.no_sticks": "%12$s hết gỗ làm Thang rồi (mới bắc được %1$s bậc). Cho %11$s ít gỗ nhé!",
-  "soulfellow.ladder.cant_reach": "%12$s không tới chỗ bắc Thang được."
+  "soulfellow.ladder.cant_reach": "%12$s không tới chỗ bắc Thang được.",
+  "item.soulfellow.blueprint": "Bản vẽ",
+  "soulfellow.blueprint.none": "Chưa chọn bản vẽ",
+  "soulfellow.blueprint.selected": "Bản vẽ: %1$s (%2$s×%3$s×%4$s, %5$s khối). Bấm vào khối để đặt góc.",
+  "soulfellow.blueprint.anchor": "Đặt %1$s tại %2$s %3$s %4$s, quay về hướng %5$s. Bấm vào bạn đồng hành để giao việc xây.",
+  "soulfellow.blueprint.no_anchor": "Bấm vào một khối để đặt góc công trình trước đã.",
+  "soulfellow.blueprint.empty_list": "Chưa có bản vẽ nào. Bỏ file .nbt hoặc .litematic vào config/soulfellow/blueprints rồi gõ /companion admin reload.",
+  "soulfellow.build.accepted": "Để %12$s xây %1$s nhé (%2$s khối).",
+  "soulfellow.blueprint.name.small_house": "Nhà nhỏ",
+  "soulfellow.blueprint.name.animal_pen": "Chuồng thú",
+  "soulfellow.blueprint.name.greenhouse_roof": "Mái kính che ruộng"
 }
