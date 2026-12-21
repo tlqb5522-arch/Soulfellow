@@ -138,5 +138,9 @@
   "gamerule.soulfellow_extras.extreme_weather": "Extreme weather",
   "gamerule.soulfellow_extras.extreme_weather.description": "Sandstorms, blizzards, heatwaves, hail, tornadoes, typhoons, floods, cold snaps, droughts.",
   "gamerule.soulfellow_extras.ambient_weather": "Ambient weather",
-  "gamerule.soulfellow_extras.ambient_weather.description": "Fog, drizzle, humid days, windy days, frost, rainbows, meteors, auroras."
+  "gamerule.soulfellow_extras.ambient_weather.description": "Fog, drizzle, humid days, windy days, frost, rainbows, meteors, auroras.",
+  "soulfellow.almanac.hud_seasons": "Grows in: %s",
+  "soulfellow.almanac.hud_year_round": "Grows all year",
+  "soulfellow.almanac.hud_unlisted": "Not in the crop calendar — grows all year",
+  "soulfellow.cmd.crops.header": "%s mod crops (tag = from tags, name = guessed from the name, ? = no calendar). Full list: %s"
 }

@@ -41,9 +41,31 @@ public final class ExtrasCommands {
                                     ctx.getSource().sendSuccess(() -> Component.literal(line), false);
                                     return 1;
                                 }))
+                        .then(Commands.literal("crops")
+                                .executes(ctx -> listCrops(ctx.getSource())))
                         .then(Commands.literal("weather")
                                 .then(Commands.argument("kind", McCommands.word()).suggests(WEATHER_KINDS)
                                         .executes(ctx -> extremeWeather(ctx.getSource(), StringArgumentType.getString(ctx, "kind")))))));
+    }
+
+    // /companion admin crops: liệt kê mọi cây của mod và mùa (theo tag / đoán theo tên / chưa có),
+    // ghi đủ ra soulfellow-crops.txt trong thư mục game; trong khung chat chỉ hiện các cây chưa có lịch.
+    private static int listCrops(CommandSourceStack source) {
+        List<String> lines = com.tranquoc.soulfellow.season.CropCalendar.describeModdedCrops();
+        java.nio.file.Path file = net.fabricmc.loader.api.FabricLoader.getInstance().getGameDir().resolve("soulfellow-crops.txt");
+        try {
+            java.nio.file.Files.write(file, lines, java.nio.charset.StandardCharsets.UTF_8);
+        } catch (java.io.IOException e) {
+            source.sendFailure(Component.literal(e.toString()));
+            return 0;
+        }
+        source.sendSuccess(() -> Component.translatable("soulfellow.cmd.crops.header", lines.size(), file.getFileName().toString()), false);
+        for (String line : lines) {
+            if (line.contains(" [?] ")) {
+                source.sendSuccess(() -> Component.literal(" - " + line), false);
+            }
+        }
+        return lines.size();
     }
 
     // /companion admin weather <loại|clear>: bắt đầu ngay một đợt thời tiết cực đoan ở chỗ người gõ, hoặc dừng.

@@ -16,10 +16,15 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 
 import java.util.ArrayList;
+import java.util.EnumSet;
 import java.util.List;
+import java.util.Set;
 
 /**
  * Data-pack-extensible crop calendar.
+ *
+ * Crops of other mods that are missing from the tags get seasons guessed
+ * from their block name (see {@link CropCalendar}); tags always win.
  *
  * Seasonal tags describe recommended sowing seasons, not an absolute
  * botanical impossibility. Out-of-season crops remain plantable but grow
@@ -33,6 +38,8 @@ public final class CropSeasonRegistry {
     public static final TagKey<Block> AUTUMN_CROPS = tag("crops/autumn");
     public static final TagKey<Block> WINTER_CROPS = tag("crops/winter");
     public static final TagKey<Block> YEAR_ROUND_CROPS = tag("crops/year_round");
+
+    private static final Set<Season> ALL_SEASONS = java.util.Collections.unmodifiableSet(EnumSet.allOf(Season.class));
 
     /** Tốc độ lớn của cây theo lịch mùa. */
     public enum Growth { NORMAL, SLOW, STOPPED }
@@ -122,26 +129,51 @@ public final class CropSeasonRegistry {
         return TagKey.create(Registries.BLOCK, Soulfellow.id(path));
     }
 
-    public static boolean isSeasonTagged(BlockState state) {
-        return state.is(SPRING_CROPS) || state.is(SUMMER_CROPS)
+    /** Cây có trong tag crops/* (do mod hoặc datapack ghi rõ). */
+    public static boolean isTagged(BlockState state) {
+        return state.is(YEAR_ROUND_CROPS) || state.is(SPRING_CROPS) || state.is(SUMMER_CROPS)
                 || state.is(AUTUMN_CROPS) || state.is(WINTER_CROPS);
     }
 
+    // Lịch mùa của cây: tag trước, không có tag thì đoán theo tên (cây của mod khác). null = không có lịch.
+    private static Set<Season> calendar(BlockState state) {
+        if (state.is(YEAR_ROUND_CROPS)) {
+            return ALL_SEASONS;
+        }
+        boolean spring = state.is(SPRING_CROPS), summer = state.is(SUMMER_CROPS);
+        boolean autumn = state.is(AUTUMN_CROPS), winter = state.is(WINTER_CROPS);
+        if (spring || summer || autumn || winter) {
+            EnumSet<Season> seasons = EnumSet.noneOf(Season.class);
+            if (spring) seasons.add(Season.SPRING);
+            if (summer) seasons.add(Season.SUMMER);
+            if (autumn) seasons.add(Season.AUTUMN);
+            if (winter) seasons.add(Season.WINTER);
+            return seasons;
+        }
+        return CropCalendar.guess(state);
+    }
+
+    /** Cây có lịch mùa riêng (không phải quanh năm). */
+    public static boolean isSeasonTagged(BlockState state) {
+        Set<Season> seasons = calendar(state);
+        return seasons != null && seasons.size() < 4;
+    }
+
     public static boolean isKnown(BlockState state) {
-        return state.is(YEAR_ROUND_CROPS) || isSeasonTagged(state);
+        return calendar(state) != null;
+    }
+
+    /** Cây của mod chưa có lịch mùa (vẫn lớn quanh năm như thường): HUD vẫn hiện để người chơi biết. */
+    public static boolean isUnlistedCrop(BlockState state) {
+        return !isKnown(state) && CropCalendar.isModdedCrop(state);
     }
 
     public static List<Season> seasonsFor(BlockState state) {
-        if (state.is(YEAR_ROUND_CROPS) || !isSeasonTagged(state)) {
+        Set<Season> seasons = calendar(state);
+        if (seasons == null || seasons.size() == 4) {
             return List.of(Season.SPRING, Season.SUMMER, Season.AUTUMN, Season.WINTER);
         }
-
-        List<Season> seasons = new ArrayList<>(4);
-        if (state.is(SPRING_CROPS)) seasons.add(Season.SPRING);
-        if (state.is(SUMMER_CROPS)) seasons.add(Season.SUMMER);
-        if (state.is(AUTUMN_CROPS)) seasons.add(Season.AUTUMN);
-        if (state.is(WINTER_CROPS)) seasons.add(Season.WINTER);
-        return List.copyOf(seasons);
+        return List.copyOf(EnumSet.copyOf(seasons));
     }
 
     public static List<Season> seasonsFor(ItemStack stack) {
@@ -166,15 +198,8 @@ public final class CropSeasonRegistry {
     }
 
     public static boolean isInSeason(BlockState state, Season season) {
-        if (state.is(YEAR_ROUND_CROPS) || !isSeasonTagged(state)) {
-            return true;
-        }
-        return switch (season) {
-            case SPRING -> state.is(SPRING_CROPS);
-            case SUMMER -> state.is(SUMMER_CROPS);
-            case AUTUMN -> state.is(AUTUMN_CROPS);
-            case WINTER -> state.is(WINTER_CROPS);
-        };
+        Set<Season> seasons = calendar(state);
+        return seasons == null || seasons.contains(season);
     }
 
     public static boolean canPlant(ServerLevel level, Block crop, BlockPos pos) {

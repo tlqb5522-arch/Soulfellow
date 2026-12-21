@@ -2916,6 +2916,26 @@ public class SoulfellowGameTest {
     }
 
     @GameTest
+    public void moddedCropSeasonsGuessedFromName(GameTestHelper helper) {
+        var spring = Season.SPRING;
+        var summer = Season.SUMMER;
+        var autumn = Season.AUTUMN;
+        var winter = Season.WINTER;
+        java.util.function.BiFunction<String, java.util.Set<Season>, Boolean> is =
+                (id, want) -> want.equals(com.tranquoc.soulfellow.season.CropCalendar.guessFromName(id));
+        helper.assertTrue(is.apply("gardendelight:water_spinach_crop", java.util.EnumSet.of(spring, summer)), "Water spinach: spring, summer");
+        helper.assertTrue(is.apply("expandeddelight:sweet_potato_crop", java.util.EnumSet.of(summer, autumn)), "Sweet potato before potato");
+        helper.assertTrue(is.apply("farmersdelight:budding_tomatoes", java.util.EnumSet.of(summer)), "Plural tomatoes");
+        helper.assertTrue(is.apply("somemod:strawberries", java.util.EnumSet.of(spring)), "Plural strawberries");
+        helper.assertTrue(is.apply("somemod:green_onion_crop", java.util.EnumSet.of(spring, summer, autumn)), "Green onion before onion");
+        helper.assertTrue(is.apply("gardendelight:kale_crop", java.util.EnumSet.of(spring, autumn, winter)), "Kale is a cool-season crop");
+        helper.assertTrue(is.apply("mynethersdelight:unknown_thing", java.util.EnumSet.allOf(Season.class)), "Nether mods have no seasons");
+        helper.assertTrue(com.tranquoc.soulfellow.season.CropCalendar.guessFromName("somemod:mystery_crop") == null, "Unknown names stay unlisted");
+        helper.assertFalse(com.tranquoc.soulfellow.season.CropCalendar.isModdedCrop(Blocks.CARROTS.defaultBlockState()), "Vanilla crops use tags only");
+        helper.succeed();
+    }
+
+    @GameTest
     public void farmerSeasonChangeRules(GameTestHelper helper) {
         helper.assertFalse(CropSeasonRegistry.seasonEnding(21), "Day 21 is not the season end");
         helper.assertTrue(CropSeasonRegistry.seasonEnding(22), "Last 3 days are the season end");

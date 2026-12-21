@@ -37,6 +37,9 @@ public final class CropSeasonDisplay {
         // MelonStemBlock and PumpkinStemBlock are not CropBlock instances, but
         // they are seasonal crops and must receive the same HUD information.
         if (!CropSeasonRegistry.isKnown(state)) {
+            if (CropSeasonRegistry.isUnlistedCrop(state)) {
+                renderUnlisted(graphics, client, state);
+            }
             return;
         }
 
@@ -66,12 +69,43 @@ public final class CropSeasonDisplay {
         int centerX = graphics.guiWidth() / 2;
         int top = graphics.guiHeight() / 2 + 18;
         Component statusLine = Component.translatable("soulfellow.almanac.hud_status", seasonName, status);
-        int width = Math.max(150, Math.max(client.font.width(cropName), client.font.width(statusLine)) + 20);
+        // Dòng 3: các mùa trồng của cây này (cây quanh năm ghi "quanh năm").
+        Component seasonsLine = CropSeasonRegistry.isSeasonTagged(state)
+                ? Component.translatable("soulfellow.almanac.hud_seasons", seasonList(CropSeasonRegistry.seasonsFor(state)))
+                : Component.translatable("soulfellow.almanac.hud_year_round");
+        int width = Math.max(150, Math.max(client.font.width(cropName),
+                Math.max(client.font.width(statusLine), client.font.width(seasonsLine))) + 20);
         int left = centerX - width / 2;
 
-        graphics.fill(left, top, left + width, top + 38, 0xB0000000);
+        graphics.fill(left, top, left + width, top + 49, 0xB0000000);
         graphics.fill(left, top, left + width, top + 1, accent);
         graphics.centeredText(client.font, cropName.getVisualOrderText(), centerX, top + 5, 0xFFFFFFFF);
         graphics.centeredText(client.font, statusLine.getVisualOrderText(), centerX, top + 20, textColor);
+        graphics.centeredText(client.font, seasonsLine.getVisualOrderText(), centerX, top + 33, 0xFFB8B8B8);
+    }
+
+    // Cây của mod chưa có trong lịch mùa: vẫn hiện bảng (viền xám) để biết cây lớn quanh năm như thường.
+    private static void renderUnlisted(GuiGraphicsExtractor graphics, Minecraft client, BlockState state) {
+        Component cropName = state.getBlock().getName();
+        Component line = Component.translatable("soulfellow.almanac.hud_unlisted");
+        int centerX = graphics.guiWidth() / 2;
+        int top = graphics.guiHeight() / 2 + 18;
+        int width = Math.max(150, Math.max(client.font.width(cropName), client.font.width(line)) + 20);
+        int left = centerX - width / 2;
+        graphics.fill(left, top, left + width, top + 38, 0xB0000000);
+        graphics.fill(left, top, left + width, top + 1, 0xFF8A8A8A);
+        graphics.centeredText(client.font, cropName.getVisualOrderText(), centerX, top + 5, 0xFFFFFFFF);
+        graphics.centeredText(client.font, line.getVisualOrderText(), centerX, top + 20, 0xFFB8B8B8);
+    }
+
+    private static Component seasonList(java.util.List<Season> seasons) {
+        net.minecraft.network.chat.MutableComponent out = Component.empty();
+        for (int i = 0; i < seasons.size(); i++) {
+            if (i > 0) {
+                out.append(" · ");
+            }
+            out.append(Component.translatable("soulfellow.season." + seasons.get(i).name().toLowerCase()));
+        }
+        return out;
     }
 }
