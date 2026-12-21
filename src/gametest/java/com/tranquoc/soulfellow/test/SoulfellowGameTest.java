@@ -1642,6 +1642,12 @@ public class SoulfellowGameTest {
         helper.assertTrue(p.apply("bỏ vai trò") == com.tranquoc.soulfellow.command.ChatCommands.Intent.ROLE_GUARD, "bỏ vai trò = Hộ vệ");
         helper.assertTrue(p.apply("làm việc đi") == com.tranquoc.soulfellow.command.ChatCommands.Intent.WORK, "làm việc vẫn là WORK");
         helper.assertTrue(p.apply("dựng chòi đi") == com.tranquoc.soulfellow.command.ChatCommands.Intent.SHELTER, "dựng chòi vẫn là SHELTER");
+        // Beta 2: nghề chiến đấu
+        helper.assertTrue(p.apply("làm pháp sư nhé") == com.tranquoc.soulfellow.command.ChatCommands.Intent.CLASS_MAGE, "pháp sư");
+        helper.assertTrue(p.apply("làm thầy tu đi") == com.tranquoc.soulfellow.command.ChatCommands.Intent.CLASS_PRIEST, "thầy tu");
+        helper.assertTrue(p.apply("làm cung thủ") == com.tranquoc.soulfellow.command.ChatCommands.Intent.CLASS_ARCHER, "cung thủ");
+        helper.assertTrue(p.apply("làm chiến binh") == com.tranquoc.soulfellow.command.ChatCommands.Intent.CLASS_WARRIOR, "chiến binh");
+        helper.assertTrue(p.apply("tự chọn cách đánh đi") == com.tranquoc.soulfellow.command.ChatCommands.Intent.CLASS_AUTO, "tự chọn cách đánh");
         helper.succeed();
     }
 

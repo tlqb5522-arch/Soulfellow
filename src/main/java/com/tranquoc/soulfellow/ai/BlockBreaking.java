@@ -356,6 +356,20 @@ public final class BlockBreaking {
     // Xong việc: cầm lại vũ khí đánh mạnh nhất theo thời gian (kiếm đồng trở lên, không thì Rìu đá).
     public static void equipBestWeapon(SoulfellowEntity companion) {
         SimpleContainer bag = companion.getBag();
+        // Beta 2: Pháp sư / Thầy tu cầm lại vũ khí phép (RPG Series).
+        if (companion.getCombatClass().caster() && com.tranquoc.soulfellow.compat.SpellCompat.available()) {
+            if (com.tranquoc.soulfellow.compat.SpellCompat.isSpellWeapon(companion.getMainHandItem())) {
+                return;
+            }
+            for (int i = 0; i < bag.getContainerSize(); i++) {
+                ItemStack s = bag.getItem(i);
+                if (com.tranquoc.soulfellow.compat.SpellCompat.hasHarmful(companion, s)
+                        || com.tranquoc.soulfellow.compat.SpellCompat.hasHelpful(companion, s)) {
+                    swap(companion, i);
+                    return;
+                }
+            }
+        }
         double best = WeaponSwitcher.dpsScore(companion.getMainHandItem());
         int bestSlot = -1;
         for (int i = 0; i < bag.getContainerSize(); i++) {

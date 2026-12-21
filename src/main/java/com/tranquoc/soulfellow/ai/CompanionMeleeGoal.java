@@ -122,13 +122,15 @@ public class CompanionMeleeGoal extends Goal {
         if (target instanceof Creeper creeper && CreeperTactics.prefersRanged(companion, creeper)) {
             return true;
         }
-        return companion.getWeaponSwitcher().rangedReady() && companion.distanceToSqr(target) >= 9.0;
+        double close = companion.getCombatClass() == com.tranquoc.soulfellow.entity.CombatClass.ARCHER ? 4.0 : 9.0;
+        return companion.getWeaponSwitcher().rangedReady() && companion.distanceToSqr(target) >= close;
     }
 
     @Override
     public boolean canUse() {
         LivingEntity target = companion.getTarget();
-        if (!CompanionTargetRules.isValidTarget(companion, target) || bowShouldHandle(target)) {
+        if (!CompanionTargetRules.isValidTarget(companion, target) || bowShouldHandle(target)
+                || CompanionSpellGoal.shouldCast(companion, target)) {
             return false;
         }
         if (staying()) {
@@ -140,7 +142,8 @@ public class CompanionMeleeGoal extends Goal {
     @Override
     public boolean canContinueToUse() {
         LivingEntity target = companion.getTarget();
-        if (!CompanionTargetRules.isValidTarget(companion, target) || bowShouldHandle(target)) {
+        if (!CompanionTargetRules.isValidTarget(companion, target) || bowShouldHandle(target)
+                || CompanionSpellGoal.shouldCast(companion, target)) {
             return false;
         }
         if (staying()) {

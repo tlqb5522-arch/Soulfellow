@@ -1009,5 +1009,16 @@
   "soulfellow.blueprint.name.small_house": "Small House",
   "soulfellow.blueprint.name.animal_pen": "Animal Pen",
   "soulfellow.blueprint.name.greenhouse_roof": "Greenhouse Roof",
-  "soulfellow.home.go": "Let's head home! Follow me."
+  "soulfellow.home.go": "Let's head home! Follow me.",
+  "soulfellow.combat_class.auto": "Auto",
+  "soulfellow.combat_class.mage": "Mage",
+  "soulfellow.combat_class.priest": "Priest",
+  "soulfellow.combat_class.archer": "Archer",
+  "soulfellow.combat_class.warrior": "Warrior",
+  "soulfellow.combat_class.reply.auto": "Okay, I'll pick how to fight on my own again.",
+  "soulfellow.combat_class.reply.no_spells": "I'll be a %1$s, but there's no magic in this world (RPG Series isn't installed), so I'll fight as usual.",
+  "soulfellow.combat_class.reply.set.mage": "I'm a Mage now: I'll cast spells from a distance with a staff and wear spell power gear. Hand me a staff, wand or spell book.",
+  "soulfellow.combat_class.reply.set.priest": "I'm a Priest now: I'll cast healing spells on anyone hurt and wear spell power gear. Hand me a weapon with a healing spell.",
+  "soulfellow.combat_class.reply.set.archer": "I'm an Archer now: I'll keep shooting even when enemies get within 3 blocks, and wear ranged damage gear.",
+  "soulfellow.combat_class.reply.set.warrior": "I'm a Warrior now: I'll always fight up close and wear the toughest armor."
 }

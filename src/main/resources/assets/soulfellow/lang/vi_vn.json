@@ -1009,5 +1009,16 @@
   "soulfellow.blueprint.name.small_house": "Nhà nhỏ",
   "soulfellow.blueprint.name.animal_pen": "Chuồng thú",
   "soulfellow.blueprint.name.greenhouse_roof": "Mái kính che ruộng",
-  "soulfellow.home.go": "Về nhà thôi! Đi theo %11$s nhé."
+  "soulfellow.home.go": "Về nhà thôi! Đi theo %11$s nhé.",
+  "soulfellow.combat_class.auto": "Tự chọn",
+  "soulfellow.combat_class.mage": "Pháp sư",
+  "soulfellow.combat_class.priest": "Thầy tu",
+  "soulfellow.combat_class.archer": "Cung thủ",
+  "soulfellow.combat_class.warrior": "Chiến binh",
+  "soulfellow.combat_class.reply.auto": "Được, %11$s tự chọn cách đánh như trước nhé.",
+  "soulfellow.combat_class.reply.no_spells": "%11$s nhận làm %1$s, nhưng thế giới này chưa có phép thuật (chưa cài RPG Series) nên %11$s vẫn đánh như thường.",
+  "soulfellow.combat_class.reply.set.mage": "Từ giờ %11$s làm Pháp sư: cầm gậy phép đứng xa niệm phép, mặc giáp tăng sức mạnh phép. Đưa %11$s gậy, đũa hay sách phép nhé.",
+  "soulfellow.combat_class.reply.set.priest": "Từ giờ %11$s làm Thầy tu: ai bị thương thì %11$s niệm phép hồi máu, mặc giáp tăng sức mạnh phép. Đưa %11$s vũ khí có phép hồi máu nhé.",
+  "soulfellow.combat_class.reply.set.archer": "Từ giờ %11$s làm Cung thủ: địch tới gần 3 khối vẫn bắn, mặc giáp tăng sát thương tầm xa.",
+  "soulfellow.combat_class.reply.set.warrior": "Từ giờ %11$s làm Chiến binh: luôn xông lên đánh gần, mặc giáp dày nhất."
 }

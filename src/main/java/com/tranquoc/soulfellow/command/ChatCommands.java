@@ -32,6 +32,7 @@ public final class ChatCommands {
 
     public enum Intent { FOLLOW, STAY, AGGRESSIVE, DEFENSIVE, HUNGER, CAMP, SHELTER, WORK, WORK_STOP,
         ROLE_MINER, ROLE_BUILDER, ROLE_GUARD, ROLE_AUTO, HOME_SET, HOME_CANCEL,
+        CLASS_MAGE, CLASS_PRIEST, CLASS_ARCHER, CLASS_WARRIOR, CLASS_AUTO,
         JOB_COOK, JOB_FARMER, JOB_ARMORER, JOB_FLETCHER, JOB_BEEKEEPER, JOB_NONE, MONUMENT, FIND_STRONGHOLD, LIGHT_PORTAL, LADDER, GO_HOME, BUILD_CANCEL, TILL, TILL_RICH, TILL_ALL_SEEDS, HANDBOOK, ADDON_TOPIC, WEATHER_QUERY, WORK_QUERY, STATUS_QUERY,
         GREET, THANKS, PRAISE, SCOLD, GOODNIGHT, COMFORT, JOKE, STORY, LIKE, UNKNOWN }
 
@@ -47,6 +48,13 @@ public final class ChatCommands {
             "chi di theo", "stop work", "stop working", "rest"};
     private static final String[] WORK = {"lam viec", "di lam", "lam di", "chat cay", "dao da", "kiem go", "tu lam",
             "tu lo", "work", "gather"};
+    // Beta 2: nghề chiến đấu: "<tên> làm pháp sư / thầy tu / cung thủ / chiến binh", "com tự chọn cách đánh".
+    private static final String[] CLASS_MAGE = {"phap su", "mage", "wizard"};
+    private static final String[] CLASS_PRIEST = {"thay tu", "muc su", "tu si", "thay thuoc", "healer", "priest"};
+    private static final String[] CLASS_ARCHER = {"cung thu", "xa thu", "archer"};
+    private static final String[] CLASS_WARRIOR = {"chien binh", "kiem si", "warrior"};
+    private static final String[] CLASS_AUTO = {"tu chon cach danh", "danh tu do", "bo nghe", "khong theo nghe nao",
+            "auto class"};
     // Vai trò (có tác dụng khi có từ 2 com): "<tên> làm thợ mỏ", "com tự chia việc".
     private static final String[] ROLE_MINER = {"tho mo", "miner"};
     private static final String[] ROLE_BUILDER = {"tho xay", "builder"};
@@ -486,6 +494,11 @@ public final class ChatCommands {
         if (containsAny(padded, WORK_QUERY)) return Intent.WORK_QUERY;
         if (containsAny(padded, STATUS_QUERY)) return Intent.STATUS_QUERY;
         if (containsAny(padded, HUNGER)) return Intent.HUNGER;
+        if (containsAny(padded, CLASS_AUTO)) return Intent.CLASS_AUTO;
+        if (containsAny(padded, CLASS_MAGE)) return Intent.CLASS_MAGE;
+        if (containsAny(padded, CLASS_PRIEST)) return Intent.CLASS_PRIEST;
+        if (containsAny(padded, CLASS_ARCHER)) return Intent.CLASS_ARCHER;
+        if (containsAny(padded, CLASS_WARRIOR)) return Intent.CLASS_WARRIOR;
         if (containsAny(padded, ROLE_AUTO)) return Intent.ROLE_AUTO;
         if (containsAny(padded, ROLE_GUARD)) return Intent.ROLE_GUARD;
         if (containsAny(padded, ROLE_MINER)) return Intent.ROLE_MINER;
@@ -621,6 +634,11 @@ public final class ChatCommands {
                 companion.setWorkMode(SoulfellowEntity.WorkMode.OFF);
                 companion.tellOwner(Component.translatable("soulfellow.chat.reply.work_stop"));
             }
+            case CLASS_MAGE -> assignClass(companion, com.tranquoc.soulfellow.entity.CombatClass.MAGE);
+            case CLASS_PRIEST -> assignClass(companion, com.tranquoc.soulfellow.entity.CombatClass.PRIEST);
+            case CLASS_ARCHER -> assignClass(companion, com.tranquoc.soulfellow.entity.CombatClass.ARCHER);
+            case CLASS_WARRIOR -> assignClass(companion, com.tranquoc.soulfellow.entity.CombatClass.WARRIOR);
+            case CLASS_AUTO -> assignClass(companion, com.tranquoc.soulfellow.entity.CombatClass.AUTO);
             case ROLE_MINER -> assignRole(companion, CompanionRole.MINER, true);
             case ROLE_BUILDER -> assignRole(companion, CompanionRole.BUILDER, true);
             case ROLE_GUARD -> assignRole(companion, CompanionRole.GUARD, true);
@@ -752,6 +770,18 @@ public final class ChatCommands {
     }
 
     // Chủ giao vai trò (manual) hoặc trả về tự chia; com trả lời trong chat.
+    // Beta 2: giao nghề chiến đấu. Pháp sư / Thầy tu mà chưa cài RPG Series (Spell Engine) thì báo là chưa có phép.
+    public static void assignClass(SoulfellowEntity companion, com.tranquoc.soulfellow.entity.CombatClass cls) {
+        companion.setCombatClass(cls);
+        if (cls == com.tranquoc.soulfellow.entity.CombatClass.AUTO) {
+            companion.tellOwner(Component.translatable("soulfellow.combat_class.reply.auto"));
+        } else if (cls.caster() && !com.tranquoc.soulfellow.compat.SpellCompat.available()) {
+            companion.tellOwner(Component.translatable("soulfellow.combat_class.reply.no_spells", Component.translatable(cls.key())));
+        } else {
+            companion.tellOwner(Component.translatable("soulfellow.combat_class.reply.set." + cls.name().toLowerCase(java.util.Locale.ROOT)));
+        }
+    }
+
     public static void assignRole(SoulfellowEntity companion, CompanionRole role, boolean manual) {
         companion.setRole(role, manual);
         companion.tellOwner(roleReply(companion, role, manual));

@@ -44,6 +44,7 @@ public class Soulfellow implements ModInitializer {
 		com.tranquoc.soulfellow.talk.CompanionTalk.register();
 		UseBlockCallback.EVENT.register(FletchingMenu::onUseBlock); // Beta 1: giao diện Bàn làm tên
 		com.tranquoc.soulfellow.compat.BetterCombatCompat.init(); // Beta 1: Better Combat (không bắt buộc)
+		com.tranquoc.soulfellow.compat.SpellCompat.init(); // Beta 2: RPG Series / Spell Engine (không bắt buộc)
 
 		ServerEntityEvents.ENTITY_UNLOAD.register((entity, level) -> {
 			if (entity instanceof SoulfellowEntity companion) {

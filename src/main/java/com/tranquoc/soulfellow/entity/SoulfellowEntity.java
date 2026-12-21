@@ -338,6 +338,7 @@ public class SoulfellowEntity extends McPathfinderMob implements TraitView {
     private long griefWarnDay = Long.MIN_VALUE;
     // Vai trò khi có từ 2 com cùng chủ (ai/CompanionRoles). teamSize, buildDuty, mineDuty tính lại mỗi giây, không lưu.
     private CompanionRole role = CompanionRole.NONE;
+    private CombatClass combatClass = CombatClass.AUTO; // Beta 2: nghề chiến đấu chủ giao
     private boolean roleManual;          // chủ giao (không tự chia lại)
     private int teamSize = 1;
     private boolean buildDuty = true;
@@ -590,6 +591,7 @@ public class SoulfellowEntity extends McPathfinderMob implements TraitView {
         this.goalSelector.addGoal(0, new CompanionFortGoal(this, recoverGoal));
         // Đánh rồng Ender: phá pha lê, bắn đầu khi rồng bay, chém đầu / nổ giường khi rồng đậu, né hơi thở.
         this.goalSelector.addGoal(0, new com.tranquoc.soulfellow.ai.CompanionDragonGoal(this));
+        this.goalSelector.addGoal(1, new com.tranquoc.soulfellow.ai.CompanionSpellGoal(this)); // Beta 2: RPG Series
         this.goalSelector.addGoal(1, new CompanionMeleeGoal(this, 1.2));
         this.goalSelector.addGoal(1, new CompanionRangedGoal(this, 1.0));
         this.goalSelector.addGoal(2, new StayGoal(this));
@@ -1421,6 +1423,8 @@ public class SoulfellowEntity extends McPathfinderMob implements TraitView {
     // ---------- Vai trò (nhiều com cùng chủ) ----------
 
     public CompanionRole getRole() { return role; }
+    public CombatClass getCombatClass() { return combatClass; }
+    public void setCombatClass(CombatClass combatClass) { this.combatClass = combatClass; }
     public boolean isRoleManual() { return roleManual; }
     public int getTeamSize() { return teamSize; }
     public boolean hasBuildDuty() { return buildDuty; }
@@ -2333,6 +2337,17 @@ public class SoulfellowEntity extends McPathfinderMob implements TraitView {
     // Beta 1: ủng có Rơi nhẹ được ưu tiên: mỗi cấp tính như 0,5 điểm giáp. Ô khác so như mob thường.
     // Beta 1 (dưới nước): đang lặn thì Mũ rùa, mũ Hô hấp / Thủy chiến, ủng Lướt nước sâu được cộng điểm (UnderwaterGear).
     private boolean betterArmor(ItemStack candidate, ItemStack current, EquipmentSlot slot) {
+        // Beta 2: nghề chiến đấu: Pháp sư / Thầy tu ưu tiên giáp tăng sức mạnh phép, Cung thủ giáp tăng sát thương
+        // tầm xa (mỗi thuộc tính như 3 điểm giáp).
+        double cb = classBonus(candidate);
+        double kb = current.isEmpty() ? 0.0 : classBonus(current);
+        if (Math.abs(cb - kb) > 1.0E-3) {
+            double c = armorValue(candidate, slot) + gearBonus(candidate, slot) + cb;
+            double b = current.isEmpty() ? -1.0 : armorValue(current, slot) + gearBonus(current, slot) + kb;
+            if (Math.abs(c - b) > 1.0E-3) {
+                return c > b;
+            }
+        }
         if (slot == EquipmentSlot.FEET || slot == EquipmentSlot.HEAD) {
             double c = armorValue(candidate, slot) + gearBonus(candidate, slot);
             double b = current.isEmpty() ? -1.0 : armorValue(current, slot) + gearBonus(current, slot);
@@ -2341,6 +2356,14 @@ public class SoulfellowEntity extends McPathfinderMob implements TraitView {
             }
         }
         return this.canReplaceCurrentItem(candidate, current, slot);
+    }
+
+    private double classBonus(ItemStack stack) {
+        return switch (combatClass) {
+            case MAGE, PRIEST -> 3.0 * com.tranquoc.soulfellow.compat.SpellCompat.spellPowerBonuses(stack);
+            case ARCHER -> 3.0 * com.tranquoc.soulfellow.compat.SpellCompat.rangedBonuses(stack);
+            default -> 0.0;
+        };
     }
 
     private double gearBonus(ItemStack stack, EquipmentSlot slot) {
@@ -3132,6 +3155,7 @@ public class SoulfellowEntity extends McPathfinderMob implements TraitView {
         output.putLong("ShelterDay", shelterDay);
         tasks.save(output);
         output.putString("Role", role.name());
+        output.putString("CombatClass", combatClass.name());
         output.putBoolean("RoleManual", roleManual);
         ContainerHelper.saveAllItems(output, bag.getItems());
 
@@ -3233,6 +3257,7 @@ public class SoulfellowEntity extends McPathfinderMob implements TraitView {
         tasks.load(input);
         loadLegacyTasks(input);
         role = CompanionRole.byName(input.getStringOr("Role", CompanionRole.NONE.name()));
+        combatClass = CombatClass.byName(input.getStringOr("CombatClass", CombatClass.AUTO.name()));
         roleManual = input.getBooleanOr("RoleManual", false);
         if (role == CompanionRole.NONE && roleManual) {
             role = CompanionRole.GUARD; // bản cũ chủ giao "không vai trò": nay là Hộ vệ
