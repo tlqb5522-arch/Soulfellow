@@ -631,6 +631,7 @@ public class SoulfellowEntity extends McPathfinderMob implements TraitView {
         this.goalSelector.addGoal(2, new com.tranquoc.soulfellow.ai.CompanionJobGoal(this)); // Beta 1: nghề ở nhà
         this.goalSelector.addGoal(2, new com.tranquoc.soulfellow.ai.CompanionPassStringGoal(this)); // Beta 1: đưa Chỉ cho Thợ nuôi ong
         this.goalSelector.addGoal(2, new com.tranquoc.soulfellow.ai.CompanionForageGoal(this)); // Beta 1: Nông dân hái cây hoang (Farmer's Delight)
+        this.goalSelector.addGoal(1, new com.tranquoc.soulfellow.ai.CompanionMusicGoal(this)); // Beta 2: chơi nhạc
         this.goalSelector.addGoal(1, new com.tranquoc.soulfellow.ai.CompanionStoreGoal(this)); // Beta 2: trước việc làm, để về nhà là cất được
         buildGoal = new com.tranquoc.soulfellow.ai.CompanionBuildGoal(this);
         this.goalSelector.addGoal(2, buildGoal); // Beta 2: xây theo Bản vẽ
@@ -3015,6 +3016,26 @@ public class SoulfellowEntity extends McPathfinderMob implements TraitView {
     // Gỗ (quy ra Ván) / Đá cuội việc xây đang chờ đi kiếm (CompanionWorkGoal chặt cây, đào đá thêm cho đủ).
     private int buildPlanksNeed;
     private int buildStoneNeed;
+
+    // Beta 2: chủ nhờ chơi nhạc (Khối nhạc / Máy hát đĩa); CompanionMusicGoal nhận rồi xóa.
+    private com.tranquoc.soulfellow.ai.CompanionMusicGoal.Request musicRequest;
+    private boolean musicStop;
+
+    public com.tranquoc.soulfellow.ai.CompanionMusicGoal.Request getMusicRequest() { return musicRequest; }
+
+    public void setMusicRequest(com.tranquoc.soulfellow.ai.CompanionMusicGoal.Request request) {
+        musicRequest = request;
+        musicStop = false;
+    }
+
+    public boolean isMusicStopped() { return musicStop; }
+
+    public void stopMusic() {
+        musicRequest = null;
+        musicStop = true;
+    }
+
+    public void clearMusicStop() { musicStop = false; }
 
     // Cát việc xây còn thiếu (đi đào, CompanionGatherSandGoal).
     private int buildSandNeed;

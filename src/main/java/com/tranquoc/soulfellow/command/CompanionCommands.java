@@ -312,6 +312,7 @@ public final class CompanionCommands {
     // Đọc lại config/soulfellow.json.
     private static int reloadConfig(CommandSourceStack source) {
         com.tranquoc.soulfellow.blueprint.Blueprints.reload(); // Beta 2: đọc lại bản vẽ
+        com.tranquoc.soulfellow.music.Songs.reload(); // Beta 2: đọc lại bài hát
         com.tranquoc.soulfellow.ai.Cookery.clearCache();
         if (SoulfellowConfig.load()) {
             for (com.tranquoc.soulfellow.api.CompanionAddon addon : com.tranquoc.soulfellow.api.SoulfellowAddons.all()) {

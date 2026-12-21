@@ -2927,6 +2927,21 @@ public class SoulfellowGameTest {
     }
 
     @GameTest
+    public void builtInSongsLoad(GameTestHelper helper) {
+        com.tranquoc.soulfellow.music.Songs.reload();
+        var songs = com.tranquoc.soulfellow.music.Songs.all();
+        helper.assertTrue(songs.size() >= 5, "Built-in songs load: " + songs.size());
+        var twinkle = com.tranquoc.soulfellow.music.Songs.find("ngoi sao nho", net.minecraft.util.RandomSource.create(1L));
+        helper.assertTrue(twinkle != null && twinkle.notes().size() > 40, "Twinkle has its notes");
+        helper.assertTrue(twinkle.notes().stream().allMatch(n -> n.pitch() >= 0 && n.pitch() <= 24), "Pitches fit a note block");
+        helper.assertTrue(com.tranquoc.soulfellow.command.ChatCommands.isMusicCommand("choi nhac di"), "choi nhac di");
+        helper.assertTrue(com.tranquoc.soulfellow.command.ChatCommands.isMusicCommand("bat dia"), "bat dia");
+        helper.assertTrue(com.tranquoc.soulfellow.command.ChatCommands.isMusicCommand("tat nhac"), "tat nhac");
+        helper.assertFalse(com.tranquoc.soulfellow.command.ChatCommands.isMusicCommand("di theo minh"), "follow is not music");
+        helper.succeed();
+    }
+
+    @GameTest
     public void glassRoofCountsAsGreenhouse(GameTestHelper helper) {
         BlockPos farm = new BlockPos(1, 1, 1);
         helper.setBlock(farm, Blocks.FARMLAND);

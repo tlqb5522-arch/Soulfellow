@@ -150,6 +150,19 @@ public final class ChatCommands {
                 addressed.add(companion);
             }
         }
+        if (!addressed.isEmpty() && !isAreaCommand(text, said)) {
+            SoulfellowEntity nearest = addressed.stream().min(Comparator.comparingDouble(c -> c.distanceToSqr(sender))).get();
+            String rest = addressedPart(said, nearest.getDisplayName().getString());
+            if (rest != null && isMusicCommand(rest)) {
+                server.schedule(server.wrapRunnable(() -> {
+                    if (!nearest.isRemoved()) {
+                        applyMusic(nearest, rest);
+                        ModAdvancements.award(sender, ModAdvancements.TALK);
+                    }
+                }));
+                return;
+            }
+        }
         if (!addressed.isEmpty() && isAreaCommand(text, said)) {
             SoulfellowEntity nearest = addressed.stream().min(Comparator.comparingDouble(c -> c.distanceToSqr(sender))).get();
             server.schedule(server.wrapRunnable(() -> {
@@ -217,6 +230,60 @@ public final class ChatCommands {
                 }
             }));
         }
+    }
+
+    // ---------- Beta 2: chơi nhạc ----------
+
+    private static final String[] MUSIC_STOP = {"tat nhac", "dung nhac", "ngung nhac", "thoi choi nhac", "thoi nhac",
+            "stop music", "stop playing", "stop the music"};
+    private static final String[] MUSIC_LIST = {"biet bai gi", "biet bai nao", "co bai gi", "nhung bai nao", "danh sach bai",
+            "bai hat nao", "list songs", "what songs", "which songs"};
+    private static final String[] MUSIC_DISC = {"bat dia", "mo dia", "bat may hat", "mo may hat", "cho dia", "bat nhac dia",
+            "play a disc", "play a record", "put on a record", "play the jukebox"};
+    private static final Pattern MUSIC_PLAY = Pattern.compile(
+            "(?:^| )(?:choi|danh|go|bat|hat)(?: mot)? (?:bai|nhac)(?: bai)?(?: (.*))?$|(?:^| )play(?: a| the)?(?: song| music| tune)?(?: (.*))?$");
+
+    public static boolean isMusicCommand(String normalized) {
+        String p = " " + normalized + " ";
+        return containsAny(p, MUSIC_STOP) || containsAny(p, MUSIC_LIST) || containsAny(p, MUSIC_DISC)
+                || MUSIC_PLAY.matcher(normalized).find();
+    }
+
+    private static void applyMusic(SoulfellowEntity companion, String rest) {
+        if (companion.isDowned()) {
+            companion.tellOwner(Component.translatable("soulfellow.chat.reply.downed"));
+            return;
+        }
+        String p = " " + rest + " ";
+        if (containsAny(p, MUSIC_STOP)) {
+            companion.stopMusic();
+            companion.tellOwner(Component.translatable("soulfellow.music.stop"));
+            return;
+        }
+        if (containsAny(p, MUSIC_LIST)) {
+            companion.tellOwner(Component.translatable("soulfellow.music.list", com.tranquoc.soulfellow.music.Songs.titles()));
+            return;
+        }
+        if (containsAny(p, MUSIC_DISC)) {
+            companion.setMusicRequest(new com.tranquoc.soulfellow.ai.CompanionMusicGoal.Request(
+                    com.tranquoc.soulfellow.ai.CompanionMusicGoal.Kind.JUKEBOX, null));
+            return;
+        }
+        Matcher m = MUSIC_PLAY.matcher(rest);
+        String name = "";
+        if (m.find()) {
+            name = m.group(1) != null ? m.group(1) : m.group(2) != null ? m.group(2) : "";
+        }
+        // bỏ chữ đệm đầu / cuối câu ("chơi nhạc đi", "chơi bài ngôi sao nhỏ cho mình nghe nhé")
+        name = (" " + name + " ").replaceAll(" (?:di|nhe|nha|nao|voi|cho minh nghe|cho tao nghe|cho to nghe|cho em nghe"
+                + "|cho anh nghe|cho chi nghe|for me|please|now) ", " ").replaceAll(" (?:di|nhe|nha|nao|voi|please) ", " ").trim();
+        com.tranquoc.soulfellow.music.Song song = com.tranquoc.soulfellow.music.Songs.find(name, companion.getRandom());
+        if (song == null) {
+            companion.tellOwner(Component.translatable("soulfellow.music.unknown", name, com.tranquoc.soulfellow.music.Songs.titles()));
+            return;
+        }
+        companion.setMusicRequest(new com.tranquoc.soulfellow.ai.CompanionMusicGoal.Request(
+                com.tranquoc.soulfellow.ai.CompanionMusicGoal.Kind.NOTE_BLOCKS, song));
     }
 
     // ---------- Khu vực ghi nhớ ----------
