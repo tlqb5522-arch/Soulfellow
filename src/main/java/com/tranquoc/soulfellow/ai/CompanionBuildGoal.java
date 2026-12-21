@@ -46,7 +46,8 @@ import org.jspecify.annotations.Nullable;
 //   (theo mob_griefing và khoanh đất). Khối chủ đặt (mọi khối khác) thì không phá: báo chủ, xây chỗ khác trước.
 // - Vật liệu: trong túi; thiếu thì tự chế từ đồ trong túi (Ván từ Khúc gỗ, Cầu thang, Phiến, Cửa, Hàng rào...),
 //   rồi về rương ở nhà lấy, rồi (đang bật làm việc) tự đi chặt cây / đào đá cho đồ gỗ, đồ đá; còn lại thì xin chủ.
-// - Ô quá cao với không tới (bản vẽ cao hơn tầm với) thì để dành, xong hết thì báo chủ làm giúp.
+// - Ô quá cao: dựng giàn giáo (cột khối lót, nhảy đặt dưới chân như người chơi) ngay cạnh để với, xong thì dỡ, nhặt
+//   lại khối. Không có khối lót hay chỗ dựng thì để dành, xong hết thì báo chủ làm giúp.
 // - Chủ phải ở trong 64 khối (vùng đất còn được tải); lệnh "ở yên", đánh nhau, gục thì tạm dừng; "thôi xây" thì bỏ.
 public class CompanionBuildGoal extends Goal {
     private static final double OWNER_RANGE = 64.0;
@@ -72,6 +73,14 @@ public class CompanionBuildGoal extends Goal {
     private boolean outOfWork;      // hết việc làm được lúc này (xong, hoặc toàn việc để dành)
     private int unreachableRounds;
     private long sandFailedUntil;
+    // Giàn giáo: cột khối lót dựng dưới chân để với chỗ cao (như người chơi nhảy đặt khối), xây xong thì dỡ.
+    private final List<BlockPos> scaffold = new ArrayList<>();
+    private @Nullable BlockPos scaffoldSpot;      // chỗ dựng cột (ô chân lúc đứng dưới đất)
+    private @Nullable BlockPos scaffoldFor;       // ô cao đang cần với tới
+    private int scaffoldHeight;                   // cột cần cao bao nhiêu khối
+    private @Nullable BlockPos jumpFeet;          // ô chân lúc vừa nhảy (đặt khối vào đây)
+    private boolean teardownForFinish;
+    private Set<BlockPos> solidTaskPositions = Set.of();
     private final Set<BlockPos> badChests = new HashSet<>(); // rương không có đường tới
     private int placeCooldown;
     private final Map<Item, Long> craftFailed = new HashMap<>();
@@ -184,6 +193,13 @@ public class CompanionBuildGoal extends Goal {
             list.addAll(layer);
         }
         tasks = list;
+        Set<BlockPos> solid = new HashSet<>();
+        for (Task t : list) {
+            if (!t.clear()) {
+                solid.add(t.pos());
+            }
+        }
+        solidTaskPositions = solid;
         loadedId = id;
         loadedAnchor = anchor;
         deferred.clear();
@@ -260,7 +276,7 @@ public class CompanionBuildGoal extends Goal {
             return best;
         }
         if (progress >= tasks.size()) {
-            finish(level);
+            finishOrTeardown(level);
             return -1;
         }
         // Còn lại toàn việc để dành: vướng khối chủ đặt, thiếu đồ, hoặc với không tới.
@@ -277,7 +293,7 @@ public class CompanionBuildGoal extends Goal {
                 }
             }
             if (left == 0) {
-                finish(level);
+                finishOrTeardown(level);
                 return -1;
             }
             companion.tellOwner(Component.translatable("soulfellow.build.unreachable",
@@ -322,6 +338,17 @@ public class CompanionBuildGoal extends Goal {
             tickFetch(level);
             return;
         }
+        if (teardownForFinish) {
+            // Xây xong: dỡ giàn giáo rồi mới báo xong.
+            if (scaffold.isEmpty()) {
+                teardownForFinish = false;
+                finish(level);
+                outOfWork = true;
+            } else {
+                tickTeardown(level);
+            }
+            return;
+        }
         if (current < 0 || done(level, tasks.get(current))) {
             if (current >= 0) {
                 BlockBreaking.clearCrack(companion, level, tasks.get(current).pos());
@@ -330,12 +357,16 @@ public class CompanionBuildGoal extends Goal {
             taskTicks = 0;
             breakProgress = 0.0F;
             if (current < 0) {
-                outOfWork = true;
+                outOfWork = !teardownForFinish;
                 return;
             }
         }
         taskTicks++;
         Task t = tasks.get(current);
+        if (scaffold.contains(t.pos())) {
+            defer(false); // ô đang là giàn giáo của mình: dỡ giàn xong mới làm
+            return;
+        }
         BlockState here = level.getBlockState(t.pos());
         boolean needsClear = !here.isAir() && level.getFluidState(t.pos()).isEmpty()
                 && !(here.canBeReplaced() && !BlockBreaking.isPlant(level, t.pos(), here));
@@ -389,6 +420,13 @@ public class CompanionBuildGoal extends Goal {
             companion.getLookControl().setLookAt(Vec3.atCenterOf(pos));
             return true;
         }
+        if (!scaffold.isEmpty() && !standingOnScaffoldFor(pos)) {
+            tickTeardown(level); // đang đứng trên giàn mà ô này với không tới từ đây: xuống trước
+            return false;
+        }
+        if (pos.equals(scaffoldFor) || tooHigh(pos)) {
+            return tickScaffold(level, pos);
+        }
         if (taskTicks > TASK_TIMEOUT) {
             defer(true);
             return false;
@@ -405,8 +443,186 @@ public class CompanionBuildGoal extends Goal {
         return false;
     }
 
+    // ---------- Giàn giáo ----------
+
+    private static final double SCAFFOLD_REACH = 4.2;
+    private static final int SCAFFOLD_MAX = 6;
+
+    // Ô cao quá tầm với từ mặt đất (đứng dưới đất mà còn cách từ 4 khối trở lên theo chiều cao).
+    private boolean tooHigh(BlockPos pos) {
+        return pos.getY() - companion.getBlockY() >= 4;
+    }
+
+    // Đang đứng trên giàn mà với được ô này (hoặc cột đang dựng chính là để với ô này).
+    private boolean standingOnScaffoldFor(BlockPos pos) {
+        return pos.equals(scaffoldFor) || BlockBreaking.canReachToPlace(companion, pos);
+    }
+
+    private @Nullable ItemStack scaffoldBlock() {
+        SimpleContainer bag = companion.getBag();
+        for (int i : com.tranquoc.soulfellow.entity.CompanionPickup.fillerOrder(bag)) {
+            ItemStack s = bag.getItem(i);
+            if (!s.isEmpty() && com.tranquoc.soulfellow.entity.CompanionPickup.isFillerBlock(s)
+                    && s.getItem() instanceof net.minecraft.world.item.BlockItem bi
+                    && !(bi.getBlock() instanceof net.minecraft.world.level.block.FallingBlock)) {
+                return s;
+            }
+        }
+        return null;
+    }
+
+    // Chọn cột dựng giàn: trong 2 khối quanh ô cần với, có nền đứng được, cả cột trống và không trùng khối của bản vẽ.
+    private boolean chooseScaffold(ServerLevel level, BlockPos target) {
+        List<BlockPos> cols = new ArrayList<>();
+        for (int dx = -2; dx <= 2; dx++) {
+            for (int dz = -2; dz <= 2; dz++) {
+                if (dx != 0 || dz != 0) {
+                    cols.add(target.offset(dx, 0, dz));
+                }
+            }
+        }
+        cols.sort(Comparator.comparingDouble(p -> p.distSqr(companion.blockPosition())));
+        for (BlockPos col : cols) {
+            int standY = Integer.MIN_VALUE;
+            for (int y = target.getY() - 1; y >= target.getY() - 10; y--) {
+                BlockPos feet = new BlockPos(col.getX(), y, col.getZ());
+                if (level.getBlockState(feet.below()).isFaceSturdy(level, feet.below(), Direction.UP)
+                        && level.getBlockState(feet).isAir() && level.getBlockState(feet.above()).isAir()) {
+                    standY = y;
+                    break;
+                }
+            }
+            if (standY == Integer.MIN_VALUE) {
+                continue;
+            }
+            double dh = Math.sqrt(Math.pow(col.getX() - target.getX(), 2) + Math.pow(col.getZ() - target.getZ(), 2));
+            double needFeet = target.getY() + 0.5 - 1.62 - Math.sqrt(Math.max(0.0, SCAFFOLD_REACH * SCAFFOLD_REACH - dh * dh));
+            int height = (int) Math.ceil(needFeet - standY);
+            if (height < 1 || height > SCAFFOLD_MAX) {
+                continue;
+            }
+            boolean free = true;
+            for (int y = standY; y <= standY + height + 1 && free; y++) {
+                BlockPos p = new BlockPos(col.getX(), y, col.getZ());
+                free = level.getBlockState(p).isAir() && !solidTaskPositions.contains(p);
+            }
+            if (!free) {
+                continue;
+            }
+            BlockPos spot = new BlockPos(col.getX(), standY, col.getZ());
+            Path path = companion.getNavigation().createPath(spot, 0);
+            if (path == null || !path.canReach()) {
+                continue;
+            }
+            scaffoldSpot = spot;
+            scaffoldFor = target.immutable();
+            scaffoldHeight = height;
+            return true;
+        }
+        return false;
+    }
+
+    // Dựng giàn: tới chỗ dựng, rồi mỗi lần nhảy đặt một khối lót dưới chân, tới khi với được.
+    private boolean tickScaffold(ServerLevel level, BlockPos pos) {
+        if (scaffold.isEmpty() && (scaffoldSpot == null || !pos.equals(scaffoldFor))) {
+            if (scaffoldBlock() == null || !chooseScaffold(level, pos)) {
+                defer(true); // không có khối lót hoặc không có chỗ dựng: để dành, cuối cùng nhờ chủ
+                return false;
+            }
+        }
+        if (taskTicks > TASK_TIMEOUT * 3) {
+            defer(true);
+            return false;
+        }
+        BlockPos spot = scaffoldSpot;
+        BlockPos feet = companion.blockPosition();
+        if (scaffold.isEmpty() && (feet.getX() != spot.getX() || feet.getZ() != spot.getZ())) {
+            debug = "to scaffold";
+            if (taskTicks % 20 == 1 || companion.getNavigation().isDone()) {
+                companion.getNavigation().moveTo(spot.getX() + 0.5, spot.getY(), spot.getZ() + 0.5, 1.0);
+            }
+            return false;
+        }
+        debug = "scaffold " + scaffold.size() + "/" + scaffoldHeight;
+        companion.getNavigation().stop();
+        companion.getLookControl().setLookAt(Vec3.atCenterOf(pos));
+        if (scaffold.size() >= scaffoldHeight) {
+            return false; // đủ cao mà vẫn chưa với tới (lệch chỗ): chờ hết giờ rồi để dành
+        }
+        if (companion.onGround() && jumpFeet == null) {
+            jumpFeet = feet;
+            companion.setDeltaMovement(0.0, companion.getDeltaMovement().y, 0.0);
+            companion.getMoveControl().setWantedPosition(feet.getX() + 0.5, feet.getY(), feet.getZ() + 0.5, 0.5);
+            companion.getJumpControl().jump();
+            return false;
+        }
+        if (jumpFeet != null && companion.getY() >= jumpFeet.getY() + 1.0 && level.getBlockState(jumpFeet).isAir()) {
+            ItemStack block = scaffoldBlock();
+            if (block == null) {
+                jumpFeet = null;
+                defer(true);
+                return false;
+            }
+            BlockState state = ((net.minecraft.world.item.BlockItem) block.getItem()).getBlock().defaultBlockState();
+            block.shrink(1);
+            BlockBreaking.place(companion, level, jumpFeet, state);
+            scaffold.add(jumpFeet.immutable());
+            jumpFeet = null;
+        } else if (jumpFeet != null && companion.onGround() && companion.getY() < jumpFeet.getY() + 0.5) {
+            jumpFeet = null; // nhảy hụt: nhảy lại
+        }
+        return false;
+    }
+
+    // Dỡ giàn từ trên xuống: đập khối dưới chân, nhặt lại vào túi, rơi xuống khối kế.
+    private void tickTeardown(ServerLevel level) {
+        if (scaffold.isEmpty()) {
+            return;
+        }
+        debug = "scaffold down " + scaffold.size();
+        companion.getNavigation().stop();
+        BlockPos top = scaffold.get(scaffold.size() - 1);
+        BlockState state = level.getBlockState(top);
+        if (state.isAir() || !BlockBreaking.canHit(companion, level, top)) {
+            if (state.isAir() || taskTicks % 100 == 99) {
+                scaffold.remove(scaffold.size() - 1); // đã mất (hoặc không với tới): bỏ qua
+            }
+            return;
+        }
+        if (!companion.onGround() || taskTicks % 6 != 0) {
+            return;
+        }
+        ItemStack item = new ItemStack(state.getBlock().asItem());
+        if (level.destroyBlock(top, false, companion)) {
+            companion.swing(net.minecraft.world.InteractionHand.MAIN_HAND,
+                    net.minecraft.world.item.component.SwingAnimation.DEFAULT, false);
+            ItemStack left = companion.getBag().addItem(item);
+            if (!left.isEmpty()) {
+                companion.spawnAtLocation(level, left);
+            }
+        }
+        scaffold.remove(scaffold.size() - 1);
+        if (scaffold.isEmpty()) {
+            scaffoldSpot = null;
+            scaffoldFor = null;
+        }
+    }
+
+    private void finishOrTeardown(ServerLevel level) {
+        if (scaffold.isEmpty()) {
+            finish(level);
+        } else {
+            teardownForFinish = true;
+        }
+    }
+
     private void defer(boolean cantReach) {
         debug = cantReach ? "unreachable" : "deferred";
+        jumpFeet = null;
+        if (scaffold.isEmpty()) {
+            scaffoldSpot = null;
+            scaffoldFor = null;
+        }
         if (current >= 0) {
             if (companion.level() instanceof ServerLevel level) {
                 BlockBreaking.clearCrack(companion, level, tasks.get(current).pos());
