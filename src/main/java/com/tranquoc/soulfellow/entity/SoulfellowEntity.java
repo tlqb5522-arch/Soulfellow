@@ -1580,6 +1580,9 @@ public class SoulfellowEntity extends McPathfinderMob implements TraitView {
                 return true; // đồ mod cài thêm cần (vd. nước uống của Soulfellow Extras)
             }
         }
+        if (CompanionProgression.wantsForKit(this, stack)) {
+            return true; // Beta 2: Sợi chỉ làm Cung, Đá lửa + Lông vũ làm Mũi tên, đồ nâng Netherite
+        }
         if ((profession == CompanionProfession.FARMER || farmSafeMode) && CompanionPickup.isFarmItem(stack)) {
             return true; // Nông dân / đang làm ruộng: nhặt hạt giống và nông sản vừa thu hoạch
         }

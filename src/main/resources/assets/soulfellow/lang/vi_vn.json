@@ -946,5 +946,7 @@
   "soulfellow.almanac.mynethersdelight.powdery_cannon.source": "Mọc thành bụi ở Rừng đỏ thẫm trong Nether.",
   "soulfellow.almanac.mynethersdelight.powdery_cannon.plant": "Như tre: trên Đá Nether, Nylium, cát, đất hoặc Khối magma; không cần nước.",
   "soulfellow.almanac.mynethersdelight.bullet_pepper.source": "Mọc trên bụi Pháo bột ở Rừng đỏ thẫm.",
-  "soulfellow.almanac.mynethersdelight.bullet_pepper.plant": "Trồng trên đất Pháo bột mọc được hoặc trên Thân pháo bột."
+  "soulfellow.almanac.mynethersdelight.bullet_pepper.plant": "Trồng trên đất Pháo bột mọc được hoặc trên Thân pháo bột.",
+  "soulfellow.work.need_string": "%12$s muốn làm Cung để mang theo khi đi xa mà còn thiếu %1$s Sợi chỉ. Có thì cho %11$s nhé!",
+  "soulfellow.work.need_arrow_parts": "%12$s sắp hết Mũi tên rồi, cần Đá lửa với Lông vũ để làm thêm (chừng %1$s bộ). Có thì cho %11$s nhé!"
 }

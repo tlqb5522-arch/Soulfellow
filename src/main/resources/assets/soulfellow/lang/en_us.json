@@ -946,5 +946,7 @@
   "soulfellow.almanac.mynethersdelight.powdery_cannon.source": "Grows in clumps in the Nether's Crimson Forest.",
   "soulfellow.almanac.mynethersdelight.powdery_cannon.plant": "Like bamboo: on netherrack, nylium, sand, dirt or magma; no water needed.",
   "soulfellow.almanac.mynethersdelight.bullet_pepper.source": "Grows on Powdery Cane in the Crimson Forest.",
-  "soulfellow.almanac.mynethersdelight.bullet_pepper.plant": "Plant it where Powdery Cannons grow, or on Powdery Cane."
+  "soulfellow.almanac.mynethersdelight.bullet_pepper.plant": "Plant it where Powdery Cannons grow, or on Powdery Cane.",
+  "soulfellow.work.need_string": "I'd like to make a Bow for the road but I'm short %1$s String. Could you spare some?",
+  "soulfellow.work.need_arrow_parts": "I'm running low on Arrows. I need Flint and Feathers to make more (about %1$s sets). Could you spare some?"
 }
