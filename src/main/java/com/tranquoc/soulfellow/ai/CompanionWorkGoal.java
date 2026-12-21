@@ -811,8 +811,9 @@ public class CompanionWorkGoal extends Goal {
     }
 
     private static final TagKey<Block> COAL_ORES = BlockItemTags.COAL_ORES.block();
-    // Đào lấy đá: chỉ khối ra Đá cuội (Đá, Đá cuội); Đá hoa cương, Điorit, Andesit, Tuff, Đá phiến sâu thì để yên.
-    private static final java.util.function.Predicate<BlockState> NATURAL_STONE = s -> s.is(Blocks.STONE) || s.is(Blocks.COBBLESTONE);
+    // Đào lấy đá: chỉ Đá tự nhiên (rơi ra Đá cuội). Khối Đá cuội thường là đồ người xây thì không đụng;
+    // Đá hoa cương, Điorit, Andesit, Tuff, Đá phiến sâu thì để yên.
+    private static final java.util.function.Predicate<BlockState> NATURAL_STONE = s -> s.is(Blocks.STONE);
 
     // Đá kén chọn (không đào khi đào hầm; nếu buộc phải đào thì nhặt về làm khối lót, không bỏ lại).
     private static boolean pickyStone(BlockState s) {
