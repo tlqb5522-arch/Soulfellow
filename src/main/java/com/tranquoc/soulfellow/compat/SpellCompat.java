@@ -63,6 +63,11 @@ public final class SpellCompat {
         return attributeCount(stack, "ranged_weapon");
     }
 
+    // Số thuộc tính tăng chí mạng (giáp sát thủ: mod Critical Strike).
+    public static int critBonuses(ItemStack stack) {
+        return attributeCount(stack, "critical_strike");
+    }
+
     private static int attributeCount(ItemStack stack, String namespace) {
         if (stack.isEmpty()) {
             return 0;

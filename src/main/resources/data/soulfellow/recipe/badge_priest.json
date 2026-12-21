@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "minecraft:paper",
+    "minecraft:gold_nugget",
+    "minecraft:white_dye"
+  ],
+  "result": {
+    "id": "soulfellow:badge_priest",
+    "count": 1
+  }
+}

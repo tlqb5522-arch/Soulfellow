@@ -338,7 +338,10 @@ public class SoulfellowEntity extends McPathfinderMob implements TraitView {
     private long griefWarnDay = Long.MIN_VALUE;
     // Vai trò khi có từ 2 com cùng chủ (ai/CompanionRoles). teamSize, buildDuty, mineDuty tính lại mỗi giây, không lưu.
     private CompanionRole role = CompanionRole.NONE;
-    private CombatClass combatClass = CombatClass.AUTO; // Beta 2: nghề chiến đấu chủ giao
+    private CombatClass combatClass = CombatClass.AUTO; // Beta 2: nghề chiến đấu theo Huy hiệu trong túi (tính lại mỗi giây)
+    private int combatClassAt = -100;
+    private boolean rolePlaying;     // Beta 2: chủ đã rủ chơi trò nhập vai
+    private long rolePlayPickAt;     // lúc tới lượt chọn Huy hiệu (0: không chờ chọn)
     private boolean roleManual;          // chủ giao (không tự chia lại)
     private int teamSize = 1;
     private boolean buildDuty = true;
@@ -643,6 +646,7 @@ public class SoulfellowEntity extends McPathfinderMob implements TraitView {
                 null)); // Beta 2: xây thiếu kính thì đi đào Cát
         this.goalSelector.addGoal(2, new com.tranquoc.soulfellow.ai.CompanionBackfillGoal(this));
         this.goalSelector.addGoal(2, new com.tranquoc.soulfellow.ai.CompanionCobwebGoal(this)); // Beta 2: chém Mạng nhện lấy Sợi chỉ // Beta 2: lấp hố bằng đá kén chọn
+        this.goalSelector.addGoal(2, new com.tranquoc.soulfellow.ai.CompanionBadgeGoal(this)); // Beta 2: trò nhập vai
         this.goalSelector.addGoal(2, new com.tranquoc.soulfellow.ai.CompanionRuneGoal(this)); // Beta 2: Rune (RPG Series)
         this.goalSelector.addGoal(2, workGoal);
         this.goalSelector.addGoal(2, new com.tranquoc.soulfellow.ai.CompanionSitGoal(this)); // Beta 1: ngồi Đệm lúc rảnh
@@ -1424,8 +1428,33 @@ public class SoulfellowEntity extends McPathfinderMob implements TraitView {
     // ---------- Vai trò (nhiều com cùng chủ) ----------
 
     public CompanionRole getRole() { return role; }
-    public CombatClass getCombatClass() { return combatClass; }
-    public void setCombatClass(CombatClass combatClass) { this.combatClass = combatClass; }
+    public CombatClass getCombatClass() {
+        if (this.tickCount - combatClassAt >= 20 || this.tickCount < combatClassAt) {
+            refreshCombatClass();
+        }
+        return combatClass;
+    }
+
+    public void refreshCombatClass() {
+        combatClassAt = this.tickCount;
+        combatClass = com.tranquoc.soulfellow.ai.RolePlay.badgeClass(this);
+    }
+
+    public boolean isRolePlaying() { return rolePlaying; }
+    public long rolePlayPickAt() { return rolePlayPickAt; }
+    public void clearRolePlayPick() { rolePlayPickAt = 0L; }
+    public void requestRolePlayPick(long at) { rolePlayPickAt = at; }
+
+    // Chủ rủ chơi trò nhập vai: com thích nghề nào nhất (điểm cao) thì tới lượt chọn trước.
+    public void startRolePlay() {
+        rolePlaying = true;
+        float best = 0.0F;
+        for (CombatClass c : CombatClass.values()) {
+            best = Math.max(best, com.tranquoc.soulfellow.ai.RolePlay.score(this, c));
+        }
+        int delay = 20 + Math.max(0, Math.round((6.0F - best) * 30.0F)) + this.random.nextInt(20);
+        rolePlayPickAt = this.level().getGameTime() + delay;
+    }
     public boolean isRoleManual() { return roleManual; }
     public int getTeamSize() { return teamSize; }
     public boolean hasBuildDuty() { return buildDuty; }
@@ -1604,6 +1633,9 @@ public class SoulfellowEntity extends McPathfinderMob implements TraitView {
         }
         if (com.tranquoc.soulfellow.ai.CompanionBuildGoal.wantsForBuild(this, stack)) {
             return true; // Beta 2: đồ đang cần cho công trình (không cất vào rương, nhặt khi rơi)
+        }
+        if (com.tranquoc.soulfellow.ai.RolePlay.isBadge(stack) && com.tranquoc.soulfellow.ai.RolePlay.badgeSlot(this) < 0) {
+            return true; // Beta 2: Huy hiệu nhân vật rơi ra thì nhặt lại (chỉ giữ một cái)
         }
         if (com.tranquoc.soulfellow.compat.RuneWork.wantsReagent(this, stack)
                 || com.tranquoc.soulfellow.compat.RuneWork.runeOf(stack) != null
@@ -2372,6 +2404,8 @@ public class SoulfellowEntity extends McPathfinderMob implements TraitView {
         return switch (combatClass) {
             case MAGE, PRIEST -> 3.0 * com.tranquoc.soulfellow.compat.SpellCompat.spellPowerBonuses(stack);
             case ARCHER -> 3.0 * com.tranquoc.soulfellow.compat.SpellCompat.rangedBonuses(stack);
+            case ROGUE -> 3.0 * com.tranquoc.soulfellow.compat.SpellCompat.critBonuses(stack);
+            case PALADIN -> 1.5 * com.tranquoc.soulfellow.compat.SpellCompat.spellPowerBonuses(stack);
             default -> 0.0;
         };
     }
@@ -3165,7 +3199,7 @@ public class SoulfellowEntity extends McPathfinderMob implements TraitView {
         output.putLong("ShelterDay", shelterDay);
         tasks.save(output);
         output.putString("Role", role.name());
-        output.putString("CombatClass", combatClass.name());
+        output.putBoolean("RolePlay", rolePlaying);
         output.putBoolean("RoleManual", roleManual);
         ContainerHelper.saveAllItems(output, bag.getItems());
 
@@ -3267,7 +3301,7 @@ public class SoulfellowEntity extends McPathfinderMob implements TraitView {
         tasks.load(input);
         loadLegacyTasks(input);
         role = CompanionRole.byName(input.getStringOr("Role", CompanionRole.NONE.name()));
-        combatClass = CombatClass.byName(input.getStringOr("CombatClass", CombatClass.AUTO.name()));
+        rolePlaying = input.getBooleanOr("RolePlay", false);
         roleManual = input.getBooleanOr("RoleManual", false);
         if (role == CompanionRole.NONE && roleManual) {
             role = CompanionRole.GUARD; // bản cũ chủ giao "không vai trò": nay là Hộ vệ

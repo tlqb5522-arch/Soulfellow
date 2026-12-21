@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "minecraft:paper",
+    "minecraft:gold_nugget",
+    "minecraft:arrow"
+  ],
+  "result": {
+    "id": "soulfellow:badge_archer",
+    "count": 1
+  }
+}

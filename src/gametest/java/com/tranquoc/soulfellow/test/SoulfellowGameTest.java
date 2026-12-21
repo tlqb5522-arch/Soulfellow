@@ -1642,12 +1642,23 @@ public class SoulfellowGameTest {
         helper.assertTrue(p.apply("bỏ vai trò") == com.tranquoc.soulfellow.command.ChatCommands.Intent.ROLE_GUARD, "bỏ vai trò = Hộ vệ");
         helper.assertTrue(p.apply("làm việc đi") == com.tranquoc.soulfellow.command.ChatCommands.Intent.WORK, "làm việc vẫn là WORK");
         helper.assertTrue(p.apply("dựng chòi đi") == com.tranquoc.soulfellow.command.ChatCommands.Intent.SHELTER, "dựng chòi vẫn là SHELTER");
-        // Beta 2: nghề chiến đấu
-        helper.assertTrue(p.apply("làm pháp sư nhé") == com.tranquoc.soulfellow.command.ChatCommands.Intent.CLASS_MAGE, "pháp sư");
-        helper.assertTrue(p.apply("làm thầy tu đi") == com.tranquoc.soulfellow.command.ChatCommands.Intent.CLASS_PRIEST, "thầy tu");
-        helper.assertTrue(p.apply("làm cung thủ") == com.tranquoc.soulfellow.command.ChatCommands.Intent.CLASS_ARCHER, "cung thủ");
-        helper.assertTrue(p.apply("làm chiến binh") == com.tranquoc.soulfellow.command.ChatCommands.Intent.CLASS_WARRIOR, "chiến binh");
-        helper.assertTrue(p.apply("tự chọn cách đánh đi") == com.tranquoc.soulfellow.command.ChatCommands.Intent.CLASS_AUTO, "tự chọn cách đánh");
+        // Beta 2: trò nhập vai (Huy hiệu nhân vật)
+        helper.assertTrue(p.apply("ta chơi trò nhập vai đi") == com.tranquoc.soulfellow.command.ChatCommands.Intent.ROLEPLAY, "nhập vai");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void rolePlayFollowsTraits(GameTestHelper helper) {
+        var cls = com.tranquoc.soulfellow.entity.CombatClass.class;
+        var brave = com.tranquoc.soulfellow.personality.TraitView.of(com.tranquoc.soulfellow.personality.Trait.BRAVE,
+                com.tranquoc.soulfellow.personality.Trait.HARDY);
+        var healer = com.tranquoc.soulfellow.personality.TraitView.of(com.tranquoc.soulfellow.personality.Trait.FORGIVING,
+                com.tranquoc.soulfellow.personality.Trait.GENEROUS);
+        helper.assertTrue(com.tranquoc.soulfellow.ai.RolePlay.traitScore(brave, com.tranquoc.soulfellow.entity.CombatClass.WARRIOR)
+                > com.tranquoc.soulfellow.ai.RolePlay.traitScore(brave, com.tranquoc.soulfellow.entity.CombatClass.MAGE), "dũng cảm thích Chiến binh");
+        helper.assertTrue(com.tranquoc.soulfellow.ai.RolePlay.traitScore(healer, com.tranquoc.soulfellow.entity.CombatClass.PRIEST)
+                > com.tranquoc.soulfellow.ai.RolePlay.traitScore(healer, com.tranquoc.soulfellow.entity.CombatClass.WARRIOR), "bao dung thích Thầy tu");
+        helper.assertTrue(com.tranquoc.soulfellow.registry.ModItems.BADGES.size() == cls.getEnumConstants().length - 1, "đủ Huy hiệu");
         helper.succeed();
     }
 

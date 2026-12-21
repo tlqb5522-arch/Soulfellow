@@ -134,7 +134,7 @@ public class WeaponSwitcher {
                 }
                 return false;
             }
-            case WARRIOR -> {
+            case WARRIOR, ROGUE, PALADIN -> {
                 if (!RangedCombat.isRangedWeapon(main)) {
                     return true; // không đổi sang cung
                 }
