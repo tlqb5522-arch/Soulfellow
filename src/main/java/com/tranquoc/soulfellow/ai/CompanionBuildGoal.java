@@ -362,6 +362,9 @@ public class CompanionBuildGoal extends Goal {
             }
         }
         taskTicks++;
+        if (scaffMode == ScaffMode.LADDER && !scaffold.isEmpty() && scaffold.size() >= scaffoldHeight) {
+            holdOnLadder(); // đang làm trên thang: bám giữ
+        }
         Task t = tasks.get(current);
         if (scaffold.contains(t.pos())) {
             defer(false); // ô đang là giàn giáo của mình: dỡ giàn xong mới làm
@@ -458,8 +461,28 @@ public class CompanionBuildGoal extends Goal {
         return pos.equals(scaffoldFor) || BlockBreaking.canReachToPlace(companion, pos);
     }
 
+    // Cách lên cao: Giàn giáo (khối Giàn giáo, chồng lên rồi đứng trên), Thang (gắn vào tường đã xây, leo lên),
+    // hoặc cột khối lót (Đất, Đá cuội...). Có Giàn giáo thì dùng trước, rồi Thang (cạnh có tường), rồi cột đất.
+    private enum ScaffMode { SCAFFOLDING, LADDER, PILLAR }
+
+    private ScaffMode scaffMode = ScaffMode.PILLAR;
+    private @Nullable Direction ladderWall;       // Thang gắn vào tường phía này của cột
+
+    private int countItem(Item item) {
+        return CompanionCrafting.count(companion.getBag(), x -> x.is(item));
+    }
+
     private @Nullable ItemStack scaffoldBlock() {
         SimpleContainer bag = companion.getBag();
+        if (scaffMode == ScaffMode.SCAFFOLDING || scaffMode == ScaffMode.LADDER) {
+            Item want = scaffMode == ScaffMode.SCAFFOLDING ? Items.SCAFFOLDING : Items.LADDER;
+            for (int i = 0; i < bag.getContainerSize(); i++) {
+                if (bag.getItem(i).is(want)) {
+                    return bag.getItem(i);
+                }
+            }
+            return null;
+        }
         for (int i : com.tranquoc.soulfellow.entity.CompanionPickup.fillerOrder(bag)) {
             ItemStack s = bag.getItem(i);
             if (!s.isEmpty() && com.tranquoc.soulfellow.entity.CompanionPickup.isFillerBlock(s)
@@ -471,7 +494,15 @@ public class CompanionBuildGoal extends Goal {
         return null;
     }
 
-    // Chọn cột dựng giàn: trong 2 khối quanh ô cần với, có nền đứng được, cả cột trống và không trùng khối của bản vẽ.
+    private boolean hasFiller() {
+        ScaffMode keep = scaffMode;
+        scaffMode = ScaffMode.PILLAR;
+        boolean has = scaffoldBlock() != null;
+        scaffMode = keep;
+        return has;
+    }
+
+    // Chọn cột dựng: trong 2 khối quanh ô cần với, có nền đứng được, cả cột trống và không trùng khối của bản vẽ.
     private boolean chooseScaffold(ServerLevel level, BlockPos target) {
         List<BlockPos> cols = new ArrayList<>();
         for (int dx = -2; dx <= 2; dx++) {
@@ -482,51 +513,88 @@ public class CompanionBuildGoal extends Goal {
             }
         }
         cols.sort(Comparator.comparingDouble(p -> p.distSqr(companion.blockPosition())));
-        for (BlockPos col : cols) {
-            int standY = Integer.MIN_VALUE;
-            for (int y = target.getY() - 1; y >= target.getY() - 10; y--) {
-                BlockPos feet = new BlockPos(col.getX(), y, col.getZ());
-                if (level.getBlockState(feet.below()).isFaceSturdy(level, feet.below(), Direction.UP)
-                        && level.getBlockState(feet).isAir() && level.getBlockState(feet.above()).isAir()) {
-                    standY = y;
-                    break;
+        boolean scaffolding = countItem(Items.SCAFFOLDING) > 0;
+        if (countItem(Items.LADDER) < 4) {
+            CompanionProgression.craftLadders(companion, level); // Thang làm từ Que, như lúc bắc thang
+        }
+        boolean ladders = countItem(Items.LADDER) > 0;
+        boolean filler = hasFiller();
+        for (ScaffMode mode : ScaffMode.values()) {
+            if ((mode == ScaffMode.SCAFFOLDING && !scaffolding) || (mode == ScaffMode.LADDER && !ladders)
+                    || (mode == ScaffMode.PILLAR && !filler)) {
+                continue;
+            }
+            for (BlockPos col : cols) {
+                if (tryColumn(level, target, col, mode)) {
+                    scaffMode = mode;
+                    return true;
                 }
             }
-            if (standY == Integer.MIN_VALUE) {
-                continue;
-            }
-            double dh = Math.sqrt(Math.pow(col.getX() - target.getX(), 2) + Math.pow(col.getZ() - target.getZ(), 2));
-            double needFeet = target.getY() + 0.5 - 1.62 - Math.sqrt(Math.max(0.0, SCAFFOLD_REACH * SCAFFOLD_REACH - dh * dh));
-            int height = (int) Math.ceil(needFeet - standY);
-            if (height < 1 || height > SCAFFOLD_MAX) {
-                continue;
-            }
-            boolean free = true;
-            for (int y = standY; y <= standY + height + 1 && free; y++) {
-                BlockPos p = new BlockPos(col.getX(), y, col.getZ());
-                free = level.getBlockState(p).isAir() && !solidTaskPositions.contains(p);
-            }
-            if (!free) {
-                continue;
-            }
-            BlockPos spot = new BlockPos(col.getX(), standY, col.getZ());
-            Path path = companion.getNavigation().createPath(spot, 0);
-            if (path == null || !path.canReach()) {
-                continue;
-            }
-            scaffoldSpot = spot;
-            scaffoldFor = target.immutable();
-            scaffoldHeight = height;
-            return true;
         }
         return false;
     }
 
-    // Dựng giàn: tới chỗ dựng, rồi mỗi lần nhảy đặt một khối lót dưới chân, tới khi với được.
+    private boolean tryColumn(ServerLevel level, BlockPos target, BlockPos col, ScaffMode mode) {
+        int standY = Integer.MIN_VALUE;
+        for (int y = target.getY() - 1; y >= target.getY() - 10; y--) {
+            BlockPos feet = new BlockPos(col.getX(), y, col.getZ());
+            if (level.getBlockState(feet.below()).isFaceSturdy(level, feet.below(), Direction.UP)
+                    && level.getBlockState(feet).isAir() && level.getBlockState(feet.above()).isAir()) {
+                standY = y;
+                break;
+            }
+        }
+        if (standY == Integer.MIN_VALUE) {
+            return false;
+        }
+        double dh = Math.sqrt(Math.pow(col.getX() - target.getX(), 2) + Math.pow(col.getZ() - target.getZ(), 2));
+        double needFeet = target.getY() + 0.5 - 1.62 - Math.sqrt(Math.max(0.0, SCAFFOLD_REACH * SCAFFOLD_REACH - dh * dh));
+        int height = (int) Math.ceil(needFeet - standY);
+        if (height < 1 || height > SCAFFOLD_MAX) {
+            return false;
+        }
+        int cells = mode == ScaffMode.LADDER ? height + 1 : height; // leo thang thì chân vẫn ở trong ô thang
+        for (int y = standY; y <= standY + height + 1; y++) {
+            BlockPos p = new BlockPos(col.getX(), y, col.getZ());
+            if (!level.getBlockState(p).isAir() || solidTaskPositions.contains(p)) {
+                return false;
+            }
+        }
+        Direction wall = null;
+        if (mode == ScaffMode.LADDER) {
+            for (Direction d : Direction.Plane.HORIZONTAL) {
+                boolean ok = true;
+                for (int y = standY; y < standY + cells && ok; y++) {
+                    BlockPos w = new BlockPos(col.getX(), y, col.getZ()).relative(d);
+                    ok = level.getBlockState(w).isFaceSturdy(level, w, d.getOpposite());
+                }
+                if (ok) {
+                    wall = d;
+                    break;
+                }
+            }
+            if (wall == null) {
+                return false; // cạnh đây chưa có tường để gắn Thang
+            }
+        }
+        BlockPos spot = new BlockPos(col.getX(), standY, col.getZ());
+        Path path = companion.getNavigation().createPath(spot, 0);
+        if (path == null || !path.canReach()) {
+            return false;
+        }
+        scaffoldSpot = spot;
+        scaffoldFor = target.immutable();
+        scaffoldHeight = cells;
+        ladderWall = wall;
+        return true;
+    }
+
+    // Dựng: tới chỗ dựng, rồi Giàn giáo / cột đất: mỗi lần nhảy đặt một khối dưới chân, đứng lên trên;
+    // Thang: đặt Thang ở ô chân, leo lên, đặt tiếp ô trên, tới khi với được.
     private boolean tickScaffold(ServerLevel level, BlockPos pos) {
         if (scaffold.isEmpty() && (scaffoldSpot == null || !pos.equals(scaffoldFor))) {
-            if (scaffoldBlock() == null || !chooseScaffold(level, pos)) {
-                defer(true); // không có khối lót hoặc không có chỗ dựng: để dành, cuối cùng nhờ chủ
+            if (!chooseScaffold(level, pos)) {
+                defer(true); // không có Giàn giáo, Thang, khối lót hay chỗ dựng: để dành, cuối cùng nhờ chủ
                 return false;
             }
         }
@@ -543,9 +611,13 @@ public class CompanionBuildGoal extends Goal {
             }
             return false;
         }
-        debug = "scaffold " + scaffold.size() + "/" + scaffoldHeight;
+        debug = scaffMode.name().toLowerCase(java.util.Locale.ROOT) + " " + scaffold.size() + "/" + scaffoldHeight;
         companion.getNavigation().stop();
         companion.getLookControl().setLookAt(Vec3.atCenterOf(pos));
+        if (scaffMode == ScaffMode.LADDER) {
+            tickLadder(level, spot);
+            return false;
+        }
         if (scaffold.size() >= scaffoldHeight) {
             return false; // đủ cao mà vẫn chưa với tới (lệch chỗ): chờ hết giờ rồi để dành
         }
@@ -564,6 +636,11 @@ public class CompanionBuildGoal extends Goal {
                 return false;
             }
             BlockState state = ((net.minecraft.world.item.BlockItem) block.getItem()).getBlock().defaultBlockState();
+            if (state.getBlock() instanceof net.minecraft.world.level.block.ScaffoldingBlock) {
+                // Giàn giáo: khoảng cách tới chỗ đỡ tính như lúc người chơi đặt (đặt từ dưới lên nên luôn đứng vững).
+                state = state.setValue(net.minecraft.world.level.block.ScaffoldingBlock.DISTANCE,
+                        net.minecraft.world.level.block.ScaffoldingBlock.getDistance(level, jumpFeet));
+            }
             block.shrink(1);
             BlockBreaking.place(companion, level, jumpFeet, state);
             scaffold.add(jumpFeet.immutable());
@@ -572,6 +649,43 @@ public class CompanionBuildGoal extends Goal {
             jumpFeet = null; // nhảy hụt: nhảy lại
         }
         return false;
+    }
+
+    // Thang: ô kế tiếp (từ dưới lên) ở ngay chân hoặc trên chân thì gắn Thang vào tường, rồi leo (nhảy trên thang).
+    private void tickLadder(ServerLevel level, BlockPos spot) {
+        int placed = scaffold.size();
+        if (placed < scaffoldHeight) {
+            BlockPos next = spot.above(placed);
+            if (next.getY() <= companion.getBlockY() + 1 && level.getBlockState(next).isAir()) {
+                ItemStack ladder = scaffoldBlock();
+                if (ladder == null) {
+                    defer(true);
+                    return;
+                }
+                ladder.shrink(1);
+                BlockBreaking.place(companion, level, next, Blocks.LADDER.defaultBlockState()
+                        .setValue(net.minecraft.world.level.block.LadderBlock.FACING, ladderWall.getOpposite()));
+                scaffold.add(next.immutable());
+                return;
+            }
+        }
+        // Leo: còn thấp hơn chỗ cần thì nhảy trên thang (đi lên), tới nơi thì bám giữ.
+        double topFeet = spot.getY() + scaffoldHeight - 1;
+        companion.getMoveControl().setWantedPosition(spot.getX() + 0.5, companion.getY(), spot.getZ() + 0.5, 0.3);
+        if (companion.getY() < topFeet) {
+            companion.setJumping(true);
+        } else {
+            holdOnLadder();
+        }
+    }
+
+    // Đứng trên thang thì bám, không tụt (như người chơi giữ phím ngồi).
+    private void holdOnLadder() {
+        companion.setJumping(false);
+        if (companion.onClimbable()) {
+            net.minecraft.world.phys.Vec3 v = companion.getDeltaMovement();
+            companion.setDeltaMovement(v.x * 0.5, Math.max(0.0, v.y), v.z * 0.5);
+        }
     }
 
     // Dỡ giàn từ trên xuống: đập khối dưới chân, nhặt lại vào túi, rơi xuống khối kế.
@@ -589,7 +703,7 @@ public class CompanionBuildGoal extends Goal {
             }
             return;
         }
-        if (!companion.onGround() || taskTicks % 6 != 0) {
+        if ((!companion.onGround() && !companion.onClimbable()) || taskTicks % 6 != 0) {
             return;
         }
         ItemStack item = new ItemStack(state.getBlock().asItem());
