@@ -46,7 +46,8 @@ public class CompanionSpellGoal extends Goal {
 
     private @Nullable LivingEntity findHurtAlly() {
         LivingEntity worst = null;
-        float worstRatio = HEAL_BELOW;
+        // Thầy tu chữa khi còn dưới 60% máu; nghề khác có vũ khí hồi máu thì chữa khi dưới 40%.
+        float worstRatio = companion.getCombatClass() == CombatClass.PRIEST ? HEAL_BELOW : 0.4F;
         for (LivingEntity e : companion.level().getEntitiesOfClass(LivingEntity.class,
                 companion.getBoundingBox().inflate(HEAL_RANGE), this::ally)) {
             float ratio = e.getHealth() / Math.max(1.0F, e.getMaxHealth());
@@ -63,7 +64,10 @@ public class CompanionSpellGoal extends Goal {
         if (SpellCompat.hasHelpful(companion, companion.getMainHandItem())) {
             return true;
         }
-        if (companion.getCombatClass() != CombatClass.PRIEST) {
+        // Đang đánh sát địch thì không đổi vũ khí (trừ Thầy tu).
+        LivingEntity enemy = companion.getTarget();
+        if (companion.getCombatClass() != CombatClass.PRIEST && enemy != null && enemy.isAlive()
+                && companion.distanceToSqr(enemy) < 16.0) {
             return false;
         }
         var bag = companion.getBag();
