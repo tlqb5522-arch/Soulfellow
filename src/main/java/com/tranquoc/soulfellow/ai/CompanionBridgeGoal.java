@@ -27,7 +27,7 @@ import net.minecraft.world.phys.Vec3;
 // Beta 1: bắc cầu và dựng cột nhảy lên (movement.bridge), như người chơi, bằng khối lót trong túi (soulfellow:filler_blocks).
 // - Bắc cầu: chủ ngang tầm (chênh dưới 2 khối) ở bên kia vực, đường bộ không tới: ra mép, nhìn chéo xuống, đặt khối
 //   ra trước mép rồi bước lên, liên tục như bắc cầu kiểu Bedrock (không ngồi). Qua nước thì bơi như cũ; chỉ com
-//   Sợ nước mới bắc cầu qua nước. Chỉ bắc qua vực thật (sâu từ 2 khối), chủ trong 14 khối, cầu đưa lại gần chủ.
+//   Sợ nước mới bắc cầu qua nước. Hố nhảy qua được (GapJump, 1–3 khối có lấy đà) thì không bắc. Chỉ bắc qua vực thật (sâu từ 2 khối), chủ trong 14 khối, cầu đưa lại gần chủ.
 //   Cầu ngắn (≤ 4 khối) sang tới bờ thì đập lấy lại khối; cầu dài để lại làm đường về.
 // - Dựng cột: chủ ở cao hơn từ 2 khối, không có thang (CompanionClimbGoal lo thang): tới chân vách ngay dưới mép chỗ chủ,
 //   nhảy lên và đặt khối dưới chân tới ngang chủ, rồi bước sang mép. Cột để lại (đường quay xuống; đập từ trên thì
@@ -343,6 +343,9 @@ public class CompanionBridgeGoal extends Goal {
                     }
                     for (Direction dir : Direction.Plane.HORIZONTAL) {
                         int length = gapLength(level, stand, dir, overWater);
+                        if (length > 0 && length <= GapJump.MAX_GAP && jumpable(level, stand, dir, length)) {
+                            continue; // nhảy qua được (GapJump, có lấy đà): khỏi bắc cầu
+                        }
                         if (length > 0 && length <= blocks && length <= MAX_BRIDGE
                                 && stand.relative(dir, length + 1).distToCenterSqr(owner.position())
                                         < stand.distToCenterSqr(owner.position()) - 4.0) { // cầu phải đưa mình lại gần chủ
@@ -378,6 +381,16 @@ public class CompanionBridgeGoal extends Goal {
             length++;
         }
         return 0;
+    }
+
+    // Hố này nhảy qua được như người chơi (đứng mép, đi bộ hay chạy nhanh lấy đà) thì không bắc cầu.
+    private boolean jumpable(ServerLevel level, BlockPos stand, Direction dir, int gap) {
+        for (int dy : GapJump.LANDING_DY) {
+            if (GapJump.planFor(companion, level, stand, dir, gap, dy) != null) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private double bridgeScore(Plan p, BlockPos base) {
