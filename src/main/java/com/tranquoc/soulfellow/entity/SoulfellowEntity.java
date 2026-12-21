@@ -192,6 +192,9 @@ public class SoulfellowEntity extends McPathfinderMob implements TraitView {
     // Vai trò ghi cạnh tên (chỉ khi có từ 2 com đi theo cùng chủ): CompanionRole.ordinal(), NONE thì không ghi.
     private static final EntityDataAccessor<Byte> DATA_ROLE =
             SynchedEntityData.defineId(SoulfellowEntity.class, EntityDataSerializers.BYTE);
+    // Beta 2: nghề theo Huy hiệu nhân vật ghi cạnh tên (CombatClass.ordinal(), AUTO thì không ghi).
+    private static final EntityDataAccessor<Byte> DATA_CLASS =
+            SynchedEntityData.defineId(SoulfellowEntity.class, EntityDataSerializers.BYTE);
     public static final int RISE_TICKS = 20;
     // Gọi ra bằng vòng tay: quỳ 3 giây cho linh hồn tụ lại, rồi đứng dậy chậm trong 2 giây.
     private static final int SUMMON_KNEEL_TICKS = 60;
@@ -555,6 +558,7 @@ public class SoulfellowEntity extends McPathfinderMob implements TraitView {
         entityData.define(DATA_DOWNED_SECONDS, 0);
         entityData.define(DATA_RISE, 0);
         entityData.define(DATA_ROLE, (byte) 0);
+        entityData.define(DATA_CLASS, (byte) 0);
         entityData.define(DATA_PROFESSION, (byte) 0);
     }
 
@@ -782,6 +786,7 @@ public class SoulfellowEntity extends McPathfinderMob implements TraitView {
                 }
             }
             if (this.tickCount % 20 == 0) {
+                getCombatClass(); // Beta 2: cập nhật nghề theo Huy hiệu (ghi cạnh tên)
                 checkLowDurability();
                 if (ownerUuid != null) {
                     bond.tickSecond(this, getOwnerPlayer()); // hảo cảm: ở cạnh chủ, cùng tới chiều mới
@@ -1438,6 +1443,9 @@ public class SoulfellowEntity extends McPathfinderMob implements TraitView {
     public void refreshCombatClass() {
         combatClassAt = this.tickCount;
         combatClass = com.tranquoc.soulfellow.ai.RolePlay.badgeClass(this);
+        if (!this.level().isClientSide()) {
+            this.entityData.set(DATA_CLASS, (byte) combatClass.ordinal());
+        }
     }
 
     public boolean isRolePlaying() { return rolePlaying; }
@@ -2719,6 +2727,11 @@ public class SoulfellowEntity extends McPathfinderMob implements TraitView {
     public BlockPos getJobSite() { return jobSite; }
     // Nghề ghi cạnh tên khi ở nhà (thay vai trò đi xa); null nếu không có.
     public String getShownTitleKey() {
+        // Beta 2: có Huy hiệu nhân vật thì ghi nghề theo Huy hiệu (Pháp sư, Thầy tu...) thay cho vai trò.
+        int c = this.entityData.get(DATA_CLASS);
+        if (c > 0 && c < CombatClass.values().length) {
+            return CombatClass.values()[c].key();
+        }
         int p = this.entityData.get(DATA_PROFESSION);
         if (p > 0 && p < CompanionProfession.values().length) {
             return "soulfellow.profession." + CompanionProfession.values()[p].key();
