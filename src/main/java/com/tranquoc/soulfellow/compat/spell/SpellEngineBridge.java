@@ -107,11 +107,35 @@ public final class SpellEngineBridge {
             ItemStack s = bag.getItem(i);
             SpellContainer c = s.isEmpty() ? null : SpellContainerHelper.containerFromItemStack(s);
             if (c != null && c.isValid() && !c.isResolver()) {
-                sources.add(new SpellContainerSource.SourcedContainer("bag", s, c)); // sách phép, cuộn phép
+                sources.add(new SpellContainerSource.SourcedContainer("bag", s, withPool(registry, c))); // sách phép, cuộn phép
             }
         }
         return SpellContainerSource.mergedContainerSources(sources, held.access(), held.access_param(), Spell.Type.ACTIVE,
                 companion.level());
+    }
+
+    // Sách phép: người chơi mở khóa phép trong sách bằng cây kỹ năng / bàn khắc phép (lưu trên người chơi). Com không có
+    // cây kỹ năng, nên sách trong túi com cho com dùng mọi phép thuộc sách đó (thẻ "pool" của sách).
+    private static SpellContainer withPool(net.minecraft.core.Registry<Spell> registry, SpellContainer c) {
+        String pool = c.pool();
+        if (pool == null || pool.isEmpty()) {
+            return c;
+        }
+        Identifier tag = Identifier.tryParse(pool.startsWith("#") ? pool.substring(1) : pool);
+        if (tag == null) {
+            return c;
+        }
+        List<String> ids = new ArrayList<>(c.spell_ids());
+        for (Holder<Spell> h : registry.getTagOrEmpty(net.minecraft.tags.TagKey.create(SpellRegistry.KEY, tag))) {
+            h.unwrapKey().ifPresent(k -> {
+                String id = k.identifier().toString();
+                if (!ids.contains(id)) {
+                    ids.add(id);
+                }
+            });
+        }
+        return new SpellContainer(c.access(), c.access_param(), c.pool(), c.slot(), c.max_spell_count(), ids,
+                c.extra_tier_binding());
     }
 
     private static void add(List<SpellContainerSource.SourcedContainer> sources, String name, ItemStack stack) {
@@ -135,8 +159,8 @@ public final class SpellEngineBridge {
             return false;
         }
         var intents = SpellIntents.impactIntents(spell);
-        return harmful ? intents.contains(SpellTarget.Intent.HARMFUL)
-                : intents.contains(SpellTarget.Intent.HELPFUL) && !intents.contains(SpellTarget.Intent.HARMFUL);
+        // Phép hai mặt (vd. Holy Shock: đánh địch, hồi máu đồng đội) dùng được cả hai việc: ai trúng do quan hệ quyết định.
+        return intents.contains(harmful ? SpellTarget.Intent.HARMFUL : SpellTarget.Intent.HELPFUL);
     }
 
     public static boolean has(SoulfellowEntity companion, ItemStack weapon, boolean harmful) {
