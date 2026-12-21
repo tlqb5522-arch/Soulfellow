@@ -369,11 +369,12 @@ public final class CompanionProgression {
             return new Need("fuel", count(companion, RAW_ORE));
         }
         if (blocked == Job.WOOD) {
-            int planks = planksForTools(companion) + planksForFuel(companion) - woodAvailable(companion);
+            int planks = planksForTools(companion) + planksForFuel(companion) + companion.getBuildPlanksNeed()
+                    - woodAvailable(companion);
             return planks > 0 ? new Need("wood", (planks + 3) / 4) : null;
         }
         if (blocked == Job.STONE) {
-            int stone = stoneNeeded(companion) - count(companion, STONE);
+            int stone = stoneNeeded(companion) + companion.getBuildStoneNeed() - count(companion, STONE);
             return stone > 0 ? new Need("stone", stone) : null;
         }
         if (blocked == Job.ORE) {
@@ -479,10 +480,10 @@ public final class CompanionProgression {
         if (furnaceNeedsService(companion)) {
             return Job.FURNACE;
         }
-        if (woodAvailable(companion) < planksForTools(companion) + planksForFuel(companion)) {
+        if (woodAvailable(companion) < planksForTools(companion) + planksForFuel(companion) + companion.getBuildPlanksNeed()) {
             return Job.WOOD;
         }
-        if (pickaxeLevel(companion) >= 1 && count(companion, STONE) < stoneNeeded(companion)) {
+        if (pickaxeLevel(companion) >= 1 && count(companion, STONE) < stoneNeeded(companion) + companion.getBuildStoneNeed()) {
             return Job.STONE;
         }
         if (canSmeltNow(companion)) {
@@ -1066,6 +1067,68 @@ public final class CompanionProgression {
     }
 
     // pattern: M = vật liệu chính, I = vật liệu phụ, S = Que, dấu cách = ô trống; đọc theo hàng.
+    // ---------- Beta 2: chế đồ cho việc xây ----------
+
+    // Đi kiếm gỗ / đá cho việc xây đã đủ chưa.
+    public static boolean buildGatherDone(SoulfellowEntity companion) {
+        return woodAvailable(companion) >= companion.getBuildPlanksNeed()
+                && count(companion, STONE) >= companion.getBuildStoneNeed();
+    }
+
+    // Các khuôn hay gặp khi xây: 1×1 (Ván từ Khúc gỗ), 2×2 (Gạch đá...), 3×3, Cầu thang, Phiến, Cửa (2×3),
+    // Cửa sập / Tường / Kính tấm (3×2), Hàng rào, Cổng rào, Đuốc (1×2).
+    private static final Object[][] BUILD_SHAPES = {
+            {"M", 1, 1}, {"MMMM", 2, 2}, {"M  MM MMM", 3, 3}, {"MMM", 3, 1}, {"MMMMMM", 2, 3}, {"MMMMMM", 3, 2},
+            {"MSMMSM", 3, 2}, {"SMSSMS", 3, 2}, {"MMMMMMMMM", 3, 3}, {"MS", 1, 2}};
+
+    // Chế món `wanted` từ đồ trong túi cho tới khi đủ `amount` (hay hết làm được). Thử từng khuôn với từng loại đồ
+    // trong túi làm nguyên liệu chính; thiếu Ván thì xẻ Khúc gỗ. Trả true nếu đã chế được ít nhất một lần.
+    public static boolean craftForBuild(SoulfellowEntity companion, ServerLevel level, Item wanted, int amount) {
+        Predicate<ItemStack> expect = s -> s.is(wanted);
+        boolean any = false;
+        for (int round = 0; round < 16 && count(companion, expect) < amount; round++) {
+            ItemStack made = craftOnceForBuild(companion, level, expect);
+            if (made.isEmpty() && round == 0 && count(companion, s -> s.is(ItemTags.LOGS)) > 0
+                    && count(companion, PLANK) < 6 && makePlanks(companion, level, 6)) {
+                made = craftOnceForBuild(companion, level, expect); // chưa có Ván: xẻ gỗ rồi thử lại
+            }
+            if (made.isEmpty()) {
+                break;
+            }
+            any = true;
+        }
+        return any;
+    }
+
+    private static ItemStack craftOnceForBuild(SoulfellowEntity companion, ServerLevel level, Predicate<ItemStack> expect) {
+        SimpleContainer bag = companion.getBag();
+        java.util.Set<Item> tried = new java.util.HashSet<>();
+        for (int i = 0; i < bag.getContainerSize(); i++) {
+            ItemStack mat = bag.getItem(i);
+            if (mat.isEmpty() || expect.test(mat) || !tried.add(mat.getItem()) || mat.isDamageableItem()) {
+                continue;
+            }
+            Item matItem = mat.getItem();
+            for (Object[] shape : BUILD_SHAPES) {
+                String pattern = (String) shape[0];
+                // Thử trước bằng lưới giả: khớp công thức mới chế thật (không xẻ gỗ, đặt Bàn chế tạo vô ích).
+                List<ItemStack> probe = new ArrayList<>();
+                for (char ch : pattern.toCharArray()) {
+                    probe.add(ch == 'M' ? mat.copyWithCount(1) : ch == 'S' ? new ItemStack(Items.STICK) : ItemStack.EMPTY);
+                }
+                if (!expect.test(CompanionCrafting.result(level, (Integer) shape[1], (Integer) shape[2], probe))) {
+                    continue;
+                }
+                ItemStack made = craft(companion, level, pattern, (Integer) shape[1], (Integer) shape[2],
+                        s -> s.is(matItem), null, expect);
+                if (!made.isEmpty()) {
+                    return made;
+                }
+            }
+        }
+        return ItemStack.EMPTY;
+    }
+
     private static ItemStack craft(SoulfellowEntity companion, ServerLevel level, String pattern, int w, int h,
                                    Predicate<ItemStack> main, Predicate<ItemStack> extra, Predicate<ItemStack> expect) {
         SimpleContainer bag = companion.getBag();

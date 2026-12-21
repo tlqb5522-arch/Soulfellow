@@ -1,0 +1,633 @@
+package com.tranquoc.soulfellow.ai;
+
+import com.tranquoc.soulfellow.blueprint.Blueprint;
+import com.tranquoc.soulfellow.blueprint.Blueprints;
+import com.tranquoc.soulfellow.control.Command;
+import com.tranquoc.soulfellow.entity.CompanionCrafting;
+import com.tranquoc.soulfellow.entity.CompanionProgression;
+import com.tranquoc.soulfellow.entity.SoulfellowEntity;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.EnumSet;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.tags.BlockTags;
+import net.minecraft.tags.ItemTags;
+import net.minecraft.world.Container;
+import net.minecraft.world.SimpleContainer;
+import net.minecraft.world.entity.ai.goal.Goal;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.BedBlock;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.Rotation;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BedPart;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
+import net.minecraft.world.level.pathfinder.Path;
+import net.minecraft.world.phys.Vec3;
+import org.jspecify.annotations.Nullable;
+
+// Beta 2: xây theo Bản vẽ, như người chơi xây từng lớp từ dưới lên.
+// - Mỗi lớp: dọn trước (ô bản vẽ để trống, ô sắp đặt khối mà đang có khối khác), rồi đặt khối (khối đặc trước, khối
+//   bám như Đuốc, Cửa, Thang sau). Dọn được: đất, đá tự nhiên, cát, sỏi, tuyết, lá, cây cỏ, gỗ của cây tự nhiên
+//   (theo mob_griefing và khoanh đất). Khối chủ đặt (mọi khối khác) thì không phá: báo chủ, xây chỗ khác trước.
+// - Vật liệu: trong túi; thiếu thì tự chế từ đồ trong túi (Ván từ Khúc gỗ, Cầu thang, Phiến, Cửa, Hàng rào...),
+//   rồi về rương ở nhà lấy, rồi (đang bật làm việc) tự đi chặt cây / đào đá cho đồ gỗ, đồ đá; còn lại thì xin chủ.
+// - Ô quá cao với không tới (bản vẽ cao hơn tầm với) thì để dành, xong hết thì báo chủ làm giúp.
+// - Chủ phải ở trong 64 khối (vùng đất còn được tải); lệnh "ở yên", đánh nhau, gục thì tạm dừng; "thôi xây" thì bỏ.
+public class CompanionBuildGoal extends Goal {
+    private static final double OWNER_RANGE = 64.0;
+    private static final int CHECK_INTERVAL = 40;
+    private static final int TASK_TIMEOUT = 240;       // không tới được ô này thì để dành
+    private static final int ASK_INTERVAL = 2400;      // xin đồ / báo vướng: 2 phút một lần
+    private static final int CRAFT_INTERVAL = 100;
+    private static final int GATHER_WAIT = 6000;       // đi chặt cây / đào đá tối đa 5 phút rồi xét lại
+
+    private record Task(BlockPos pos, BlockState state, boolean clear) {}
+
+    private final SoulfellowEntity companion;
+    private int checkTimer;
+    private @Nullable String loadedId;
+    private @Nullable BlockPos loadedAnchor;
+    private List<Task> tasks = List.of();
+    private final Set<Integer> deferred = new HashSet<>();
+    private final Set<Integer> unreachable = new HashSet<>();
+    private final Map<BlockPos, Long> blockedAsked = new HashMap<>();
+    private int current = -1;
+    private int taskTicks;
+    private float breakProgress;
+    private @Nullable BlockPos fetchChest;
+    private int fetchTicks;
+    private long lastNeedAsk = -100000L;
+    private long lastCraftTry = -100000L;
+    private long gatherUntil;
+    private boolean announced;
+
+    public CompanionBuildGoal(SoulfellowEntity companion) {
+        this.companion = companion;
+        this.setFlags(EnumSet.of(Goal.Flag.MOVE, Goal.Flag.LOOK));
+    }
+
+    // ---------- Khi nào xây ----------
+
+    @Override
+    public boolean canUse() {
+        if (--checkTimer > 0) {
+            return false;
+        }
+        checkTimer = CHECK_INTERVAL;
+        if (!basicOk() || !(companion.level() instanceof ServerLevel level)) {
+            return false;
+        }
+        if (level.getGameTime() < gatherUntil && !CompanionProgression.buildGatherDone(companion)) {
+            return false; // đang đi kiếm gỗ / đá cho việc xây (CompanionWorkGoal lo)
+        }
+        companion.setBuildGatherNeed(0, 0);
+        if (!load(level)) {
+            return false;
+        }
+        return nextTask(level) >= 0 || fetchChest != null;
+    }
+
+    private boolean basicOk() {
+        Player owner = companion.getOwnerPlayer();
+        return companion.getBuildId() != null && companion.getBuildAnchor() != null && owner != null
+                && owner.level() == companion.level() && !owner.isSpectator()
+                && companion.distanceToSqr(owner) <= OWNER_RANGE * OWNER_RANGE
+                && companion.getCommand() == Command.FOLLOW && companion.getTarget() == null
+                && !companion.isDowned() && !companion.isPassenger() && !companion.isWorkPaused()
+                && !companion.isEating() && !companion.isResting();
+    }
+
+    @Override
+    public boolean canContinueToUse() {
+        return basicOk() && (current >= 0 || fetchChest != null);
+    }
+
+    @Override
+    public boolean requiresUpdateEveryTick() {
+        return true;
+    }
+
+    @Override
+    public void start() {
+        taskTicks = 0;
+        breakProgress = 0.0F;
+        if (!announced) {
+            announced = true;
+            companion.tellOwner(Component.translatable("soulfellow.build.start", Blueprints.displayName(companion.getBuildId())));
+        }
+    }
+
+    @Override
+    public void stop() {
+        companion.getNavigation().stop();
+        if (current >= 0 && companion.level() instanceof ServerLevel level) {
+            BlockBreaking.clearCrack(companion, level, tasks.get(current).pos());
+        }
+        current = -1;
+        fetchChest = null;
+    }
+
+    // ---------- Danh sách việc ----------
+
+    private boolean load(ServerLevel level) {
+        String id = companion.getBuildId();
+        BlockPos anchor = companion.getBuildAnchor();
+        if (id.equals(loadedId) && anchor.equals(loadedAnchor)) {
+            return !tasks.isEmpty();
+        }
+        Blueprint bp = Blueprints.get(id);
+        if (bp == null) {
+            companion.clearBuild();
+            return false;
+        }
+        Rotation rot = companion.getBuildRotation();
+        // Từng lớp từ dưới lên: dọn ô trống của lớp, rồi đặt khối của lớp (thứ tự trong bản vẽ: đặc trước, bám sau).
+        java.util.TreeMap<Integer, List<Task>> layers = new java.util.TreeMap<>();
+        for (BlockPos local : bp.empty()) {
+            layers.computeIfAbsent(local.getY(), y -> new ArrayList<>())
+                    .add(new Task(bp.worldPos(anchor, rot, local), Blocks.AIR.defaultBlockState(), true));
+        }
+        for (Blueprint.Entry e : bp.blocks()) {
+            layers.computeIfAbsent(e.pos().getY(), y -> new ArrayList<>())
+                    .add(new Task(bp.worldPos(anchor, rot, e.pos()), bp.worldState(rot, e.state()), false));
+        }
+        List<Task> list = new ArrayList<>();
+        for (List<Task> layer : layers.values()) {
+            list.addAll(layer);
+        }
+        tasks = list;
+        loadedId = id;
+        loadedAnchor = anchor;
+        deferred.clear();
+        unreachable.clear();
+        blockedAsked.clear();
+        announced = companion.getBuildProgress() > 0;
+        return !tasks.isEmpty();
+    }
+
+    private boolean done(ServerLevel level, Task t) {
+        BlockState here = level.getBlockState(t.pos());
+        if (t.clear()) {
+            return here.isAir() || !level.getFluidState(t.pos()).isEmpty() || (here.canBeReplaced() && !BlockBreaking.isPlant(level, t.pos(), here));
+        }
+        if (here.is(t.state().getBlock())) {
+            return true;
+        }
+        if (t.state().hasProperty(BlockStateProperties.DOUBLE_BLOCK_HALF)
+                && t.state().getValue(BlockStateProperties.DOUBLE_BLOCK_HALF) == DoubleBlockHalf.UPPER) {
+            return true; // nửa trên (Cửa, Hoa cao...) đặt cùng nửa dưới
+        }
+        if (t.state().getBlock() instanceof BedBlock && t.state().getValue(BedBlock.PART) == BedPart.HEAD) {
+            return true; // đầu giường đặt cùng chân giường
+        }
+        return t.state().getBlock().asItem() == Items.AIR; // Nước, Lửa...: không đặt
+    }
+
+    // Việc kế: việc đầu tiên chưa xong, chưa để dành. Hết việc thường thì xét lại việc để dành.
+    private int nextTask(ServerLevel level) {
+        int progress = Math.max(0, companion.getBuildProgress());
+        while (progress < tasks.size() && done(level, tasks.get(progress))) {
+            progress++;
+        }
+        companion.setBuildProgress(progress);
+        for (int i = progress; i < tasks.size(); i++) {
+            if (!deferred.contains(i) && !done(level, tasks.get(i))) {
+                return i;
+            }
+        }
+        if (progress >= tasks.size()) {
+            finish(level);
+            return -1;
+        }
+        // Còn lại toàn việc để dành: vướng khối chủ đặt, thiếu đồ, hoặc với không tới.
+        if (!unreachable.isEmpty() && deferred.size() == unreachable.size()) {
+            int left = 0;
+            for (int i : unreachable) {
+                if (!done(level, tasks.get(i))) {
+                    left++;
+                }
+            }
+            if (left == 0) {
+                finish(level);
+                return -1;
+            }
+            companion.tellOwner(Component.translatable("soulfellow.build.unreachable",
+                    Blueprints.displayName(companion.getBuildId()), left));
+            companion.clearBuild();
+            loadedId = null;
+            return -1;
+        }
+        deferred.retainAll(unreachable);
+        return -1; // lần xét sau làm lại các việc để dành
+    }
+
+    private void finish(ServerLevel level) {
+        companion.tellOwner(Component.translatable("soulfellow.build.done", Blueprints.displayName(companion.getBuildId())));
+        companion.gainTeamwork(2.0F);
+        companion.clearBuild();
+        loadedId = null;
+        tasks = List.of();
+    }
+
+    // ---------- Chạy ----------
+
+    @Override
+    public void tick() {
+        if (!(companion.level() instanceof ServerLevel level)) {
+            return;
+        }
+        if (fetchChest != null) {
+            tickFetch(level);
+            return;
+        }
+        if (current < 0 || done(level, tasks.get(current))) {
+            if (current >= 0) {
+                BlockBreaking.clearCrack(companion, level, tasks.get(current).pos());
+            }
+            current = nextTask(level);
+            taskTicks = 0;
+            breakProgress = 0.0F;
+            if (current < 0) {
+                return;
+            }
+        }
+        taskTicks++;
+        Task t = tasks.get(current);
+        BlockState here = level.getBlockState(t.pos());
+        boolean needsClear = !here.isAir() && level.getFluidState(t.pos()).isEmpty()
+                && !(here.canBeReplaced() && !BlockBreaking.isPlant(level, t.pos(), here));
+        if (needsClear) {
+            if (!natural(level, t.pos(), here) || !BlockBreaking.mayBreak(companion, level, t.pos(), here)) {
+                askBlocked(level, t.pos(), here);
+                defer(false);
+                return;
+            }
+            if (!approach(level, t.pos(), true)) {
+                return;
+            }
+            breakProgress = BlockBreaking.hit(companion, level, t.pos(), here, breakProgress, taskTicks);
+            if (breakProgress >= 1.0F) {
+                BlockBreaking.breakBlock(companion, level, t.pos(), here);
+                breakProgress = 0.0F;
+            }
+            return;
+        }
+        if (t.clear()) {
+            return; // dọn xong: lần tick sau sang việc kế
+        }
+        Item item = t.state().getBlock().asItem();
+        int slot = findSlot(item);
+        if (slot < 0) {
+            if (!obtain(level, item)) {
+                defer(false);
+            }
+            return;
+        }
+        if (!approach(level, t.pos(), false)) {
+            return;
+        }
+        place(level, t, slot);
+    }
+
+    // Đi tới chỗ với được ô (đập thì phải nhìn thấy). Không tới được sau một lúc thì để dành.
+    private boolean approach(ServerLevel level, BlockPos pos, boolean hit) {
+        boolean reach = hit ? BlockBreaking.canHit(companion, level, pos) : BlockBreaking.canReachToPlace(companion, pos);
+        if (reach) {
+            companion.getNavigation().stop();
+            companion.getLookControl().setLookAt(Vec3.atCenterOf(pos));
+            return true;
+        }
+        if (taskTicks > TASK_TIMEOUT) {
+            defer(true);
+            return false;
+        }
+        if (taskTicks % 20 == 1 || companion.getNavigation().isDone()) {
+            Path path = companion.getNavigation().createPath(pos, 2);
+            if (path != null) {
+                companion.getNavigation().moveTo(path, 1.0);
+            }
+        }
+        return false;
+    }
+
+    private void defer(boolean cantReach) {
+        if (current >= 0) {
+            if (companion.level() instanceof ServerLevel level) {
+                BlockBreaking.clearCrack(companion, level, tasks.get(current).pos());
+            }
+            deferred.add(current);
+            if (cantReach) {
+                unreachable.add(current);
+            }
+        }
+        current = -1;
+        taskTicks = 0;
+        breakProgress = 0.0F;
+    }
+
+    private void place(ServerLevel level, Task t, int slot) {
+        BlockState state = t.state();
+        BlockPos pos = t.pos();
+        boolean full = state.isCollisionShapeFullBlock(level, pos);
+        if (!BlockBreaking.mayPlace(companion, level, pos, state, full)) {
+            if (companion.getBoundingBox().intersects(new net.minecraft.world.phys.AABB(pos))) {
+                // đang đứng ngay chỗ đặt: bước ra rồi đặt
+                BlockPos away = pos.relative(Direction.from2DDataValue(companion.getRandom().nextInt(4)), 2);
+                companion.getNavigation().moveTo(away.getX() + 0.5, away.getY(), away.getZ() + 0.5, 1.0);
+                return;
+            }
+            if (taskTicks > 40) {
+                defer(false); // chưa có chỗ bám (vd. Đuốc chưa có tường): làm sau
+            }
+            return;
+        }
+        ItemStack stack = companion.getBag().getItem(slot);
+        stack.shrink(1);
+        // Khối hai nửa: đặt nửa kia cùng lúc (như người chơi đặt Cửa, Giường).
+        if (state.hasProperty(BlockStateProperties.DOUBLE_BLOCK_HALF)
+                && state.getValue(BlockStateProperties.DOUBLE_BLOCK_HALF) == DoubleBlockHalf.LOWER) {
+            BlockPos up = pos.above();
+            if (BlockBreaking.freeToPlace(level, up)) {
+                BlockBreaking.place(companion, level, pos, state);
+                level.setBlock(up, state.setValue(BlockStateProperties.DOUBLE_BLOCK_HALF, DoubleBlockHalf.UPPER), 3);
+            } else {
+                stack.grow(1);
+                defer(false);
+                return;
+            }
+        } else if (state.getBlock() instanceof BedBlock && state.getValue(BedBlock.PART) == BedPart.FOOT) {
+            BlockPos head = pos.relative(state.getValue(BedBlock.FACING));
+            if (BlockBreaking.freeToPlace(level, head)) {
+                level.setBlock(head, state.setValue(BedBlock.PART, BedPart.HEAD), 18);
+                BlockBreaking.place(companion, level, pos, state);
+            } else {
+                stack.grow(1);
+                defer(false);
+                return;
+            }
+        } else {
+            BlockBreaking.place(companion, level, pos, state);
+        }
+        current = -1;
+    }
+
+    // ---------- Khối được dọn ----------
+
+    // Khối tự nhiên: dọn được. Còn lại coi là khối chủ (hay ai đó) đặt: không phá.
+    private static boolean natural(ServerLevel level, BlockPos pos, BlockState s) {
+        if (BlockBreaking.isPlant(level, pos, s) || s.is(BlockTags.DIRT) || s.is(BlockTags.SAND) || s.is(BlockTags.LEAVES)
+                || s.is(BlockTags.SAPLINGS) || s.is(Blocks.SNOW) || s.is(Blocks.GRAVEL)
+                || s.is(Blocks.CLAY) || s.is(Blocks.ICE) || s.is(Blocks.MUD) || s.is(Blocks.SNOW_BLOCK)
+                || s.is(BlockTags.BASE_STONE_OVERWORLD) || s.is(BlockTags.BASE_STONE_NETHER) || s.is(Blocks.END_STONE)
+                || s.is(Blocks.SUGAR_CANE) || s.is(Blocks.CACTUS) || s.is(Blocks.BAMBOO)
+                || s.is(Blocks.PUMPKIN) || s.is(Blocks.MELON) || s.is(Blocks.SWEET_BERRY_BUSH) || s.is(Blocks.VINE)) {
+            return true;
+        }
+        if (s.is(BlockTags.LOGS)) {
+            // Gỗ của cây tự nhiên: có Lá gần đó.
+            for (BlockPos p : BlockPos.betweenClosed(pos.offset(-2, -1, -2), pos.offset(2, 3, 2))) {
+                if (level.getBlockState(p).is(BlockTags.LEAVES)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    private void askBlocked(ServerLevel level, BlockPos pos, BlockState state) {
+        long now = level.getGameTime();
+        if (now - blockedAsked.getOrDefault(pos, -100000L) < ASK_INTERVAL) {
+            return;
+        }
+        blockedAsked.put(pos.immutable(), now);
+        companion.tellOwner(Component.translatable("soulfellow.build.blocked", Blueprints.displayName(companion.getBuildId()),
+                state.getBlock().getName(), pos.getX(), pos.getY(), pos.getZ()));
+    }
+
+    // ---------- Vật liệu ----------
+
+    private int findSlot(Item item) {
+        SimpleContainer bag = companion.getBag();
+        for (int i = 0; i < bag.getContainerSize(); i++) {
+            if (bag.getItem(i).is(item)) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    // Số khối mỗi loại còn phải đặt (trừ việc đã xong).
+    private Map<Item, Integer> remaining(ServerLevel level) {
+        Map<Item, Integer> need = new LinkedHashMap<>();
+        for (Task t : tasks) {
+            if (t.clear() || done(level, t)) {
+                continue;
+            }
+            Item item = t.state().getBlock().asItem();
+            if (item != Items.AIR) {
+                need.merge(item, 1, Integer::sum);
+            }
+        }
+        return need;
+    }
+
+    public static boolean wantsForBuild(SoulfellowEntity companion, ItemStack stack) {
+        if (companion.getBuildId() == null) {
+            return false;
+        }
+        Blueprint bp = Blueprints.get(companion.getBuildId());
+        return bp != null && itemsOf(bp).contains(stack.getItem());
+    }
+
+    private static @Nullable Blueprint cachedBp;
+    private static Set<Item> cachedItems = Set.of();
+
+    // Các món một bản vẽ dùng (nhớ bản gần nhất, vì hỏi rất nhiều lần khi nhặt đồ).
+    private static synchronized Set<Item> itemsOf(Blueprint bp) {
+        if (bp != cachedBp) {
+            Set<Item> items = new HashSet<>();
+            for (Blueprint.Entry e : bp.blocks()) {
+                items.add(e.state().getBlock().asItem());
+            }
+            items.remove(Items.AIR);
+            cachedItems = items;
+            cachedBp = bp;
+        }
+        return cachedItems;
+    }
+
+    // Thiếu món này: tự chế → rương ở nhà → đi chặt cây / đào đá → xin chủ. Trả false nếu phải để dành việc này.
+    private boolean obtain(ServerLevel level, Item item) {
+        long now = level.getGameTime();
+        Map<Item, Integer> need = remaining(level);
+        int want = need.getOrDefault(item, 1);
+        if (now - lastCraftTry >= CRAFT_INTERVAL) {
+            lastCraftTry = now;
+            if (CompanionProgression.craftForBuild(companion, level, item, want)) {
+                return true;
+            }
+        }
+        BlockPos chest = chestWith(level, need);
+        if (chest != null) {
+            fetchChest = chest;
+            fetchTicks = 0;
+            return true;
+        }
+        if (companion.getWorkMode() == SoulfellowEntity.WorkMode.WORK) {
+            int planks = 0;
+            int stone = 0;
+            for (Map.Entry<Item, Integer> e : need.entrySet()) {
+                int have = CompanionCrafting.count(companion.getBag(), s -> s.is(e.getKey()));
+                int missing = Math.max(0, e.getValue() - have);
+                if (missing == 0) {
+                    continue;
+                }
+                ItemStack probe = new ItemStack(e.getKey());
+                if (woodItem(probe)) {
+                    // quy ra Ván: Khúc gỗ 4, Ván 1, đồ làm từ Ván chừng 2
+                    planks += missing * (probe.is(ItemTags.LOGS) ? 4 : probe.is(ItemTags.PLANKS) ? 1 : 2);
+                } else if (probe.is(Items.COBBLESTONE) || probe.is(ItemTags.STONE_TOOL_MATERIALS) || stoneItem(probe)) {
+                    stone += missing;
+                }
+            }
+            ItemStack probe = new ItemStack(item);
+            if ((woodItem(probe) && planks > 0) || (stoneItem(probe) && stone > 0)) {
+                companion.setBuildGatherNeed(planks, stone);
+                gatherUntil = now + GATHER_WAIT;
+                companion.tellOwner(Component.translatable(woodItem(probe) ? "soulfellow.build.gather_wood"
+                        : "soulfellow.build.gather_stone"));
+                current = -1;
+                return true; // canContinueToUse sẽ dừng; việc làm (chặt cây, đào đá) chạy
+            }
+        }
+        if (now - lastNeedAsk >= ASK_INTERVAL) {
+            lastNeedAsk = now;
+            companion.tellOwner(Component.translatable("soulfellow.build.need", Blueprints.displayName(companion.getBuildId()),
+                    needList(need)));
+        }
+        return false;
+    }
+
+    // Đồ gỗ (Ván, Khúc gỗ, Cầu thang / Phiến / Cửa / Hàng rào gỗ...): tính quy ra Ván.
+    private static boolean woodItem(ItemStack s) {
+        String path = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(s.getItem()).getPath();
+        return s.is(ItemTags.PLANKS) || s.is(ItemTags.LOGS) || s.is(ItemTags.WOODEN_STAIRS) || s.is(ItemTags.WOODEN_SLABS)
+                || s.is(ItemTags.WOODEN_DOORS) || s.is(ItemTags.WOODEN_TRAPDOORS) || s.is(ItemTags.WOODEN_FENCES)
+                || s.is(ItemTags.FENCE_GATES) || s.is(Items.CRAFTING_TABLE) || s.is(Items.CHEST) || s.is(Items.LADDER)
+                || path.endsWith("_wood");
+    }
+
+    // Đồ đá cuội: Đá cuội, Cầu thang / Phiến / Tường đá cuội, Lò nung.
+    private static boolean stoneItem(ItemStack s) {
+        return s.is(Items.COBBLESTONE) || s.is(Items.COBBLESTONE_STAIRS) || s.is(Items.COBBLESTONE_SLAB)
+                || s.is(Items.COBBLESTONE_WALL) || s.is(Items.FURNACE);
+    }
+
+    private Component needList(Map<Item, Integer> need) {
+        MutableComponent out = Component.empty();
+        int shown = 0;
+        for (Map.Entry<Item, Integer> e : need.entrySet()) {
+            int have = CompanionCrafting.count(companion.getBag(), s -> s.is(e.getKey()));
+            int missing = e.getValue() - have;
+            if (missing <= 0) {
+                continue;
+            }
+            if (shown > 0) {
+                out.append(", ");
+            }
+            if (shown == 6) {
+                out.append("…");
+                break;
+            }
+            out.append(missing + " ").append(new ItemStack(e.getKey()).getHoverName());
+            shown++;
+        }
+        return out;
+    }
+
+    // Rương ở nhà có món đang thiếu (công trình trong 64 khối quanh nhà, cùng thế giới).
+    private @Nullable BlockPos chestWith(ServerLevel level, Map<Item, Integer> need) {
+        if (companion.getHome() == null || companion.getHome().dimension() != level.dimension()
+                || companion.getHome().pos().distSqr(companion.getBuildAnchor()) > 64 * 64) {
+            return null;
+        }
+        List<BlockPos> chests = CompanionStoreGoal.homeContainers(companion, level);
+        chests.sort(Comparator.comparingDouble(p -> p.distSqr(companion.blockPosition())));
+        for (BlockPos pos : chests) {
+            if (!(level.getBlockEntity(pos) instanceof Container c)) {
+                continue;
+            }
+            for (int i = 0; i < c.getContainerSize(); i++) {
+                ItemStack s = c.getItem(i);
+                if (!s.isEmpty() && need.containsKey(s.getItem())
+                        && CompanionCrafting.count(companion.getBag(), x -> x.is(s.getItem())) < need.get(s.getItem())) {
+                    return pos;
+                }
+            }
+        }
+        return null;
+    }
+
+    // Về rương: lấy đủ mọi món còn thiếu có trong rương (một chuyến), rồi quay lại xây.
+    private void tickFetch(ServerLevel level) {
+        BlockPos chest = fetchChest;
+        fetchTicks++;
+        if (fetchTicks > 1200) {
+            fetchChest = null;
+            return;
+        }
+        if (companion.distanceToSqr(Vec3.atCenterOf(chest)) > 6.25) {
+            if (fetchTicks % 20 == 1 || companion.getNavigation().isDone()) {
+                Path path = companion.getNavigation().createPath(chest, 1);
+                if (path == null) {
+                    fetchChest = null;
+                    return;
+                }
+                companion.getNavigation().moveTo(path, 1.0);
+            }
+            return;
+        }
+        companion.getNavigation().stop();
+        companion.getLookControl().setLookAt(Vec3.atCenterOf(chest));
+        if (level.getBlockEntity(chest) instanceof Container c) {
+            Map<Item, Integer> need = remaining(level);
+            for (int i = 0; i < c.getContainerSize(); i++) {
+                ItemStack s = c.getItem(i);
+                if (s.isEmpty() || !need.containsKey(s.getItem())) {
+                    continue;
+                }
+                int have = CompanionCrafting.count(companion.getBag(), x -> x.is(s.getItem()));
+                int take = Math.min(s.getCount(), need.get(s.getItem()) - have);
+                if (take <= 0) {
+                    continue;
+                }
+                ItemStack moved = s.split(take);
+                ItemStack left = companion.getBag().addItem(moved);
+                if (!left.isEmpty()) {
+                    s.grow(left.getCount()); // túi đầy: trả lại rương
+                    break;
+                }
+            }
+            c.setChanged();
+            companion.swing(net.minecraft.world.InteractionHand.MAIN_HAND,
+                    net.minecraft.world.item.component.SwingAnimation.DEFAULT, false);
+        }
+        fetchChest = null;
+        deferred.clear();
+    }
+}

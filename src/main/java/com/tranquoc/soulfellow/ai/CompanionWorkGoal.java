@@ -116,6 +116,11 @@ public class CompanionWorkGoal extends Goal {
             unreachable.clear();
             skipItems.clear();
         }
+        // Beta 2: đang xây thì không làm việc khác, trừ khi việc xây nhờ đi chặt cây / đào đá.
+        if (companion.getBuildId() != null && companion.getBuildPlanksNeed() == 0 && companion.getBuildStoneNeed() == 0) {
+            debugReason = "build";
+            return false;
+        }
         double start = Math.max(4.0, cfg().ownerRange - 4.0);
         boolean ownerNear = ready(start);
         // Chủ đi xa: chỉ quay về lấy Lò nung / nhổ Đuốc (trong tầm RESCUE_RANGE), không làm việc khác.

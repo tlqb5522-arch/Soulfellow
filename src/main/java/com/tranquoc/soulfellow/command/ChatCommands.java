@@ -32,7 +32,7 @@ public final class ChatCommands {
 
     public enum Intent { FOLLOW, STAY, AGGRESSIVE, DEFENSIVE, HUNGER, CAMP, SHELTER, WORK, WORK_STOP,
         ROLE_MINER, ROLE_BUILDER, ROLE_GUARD, ROLE_AUTO, HOME_SET, HOME_CANCEL,
-        JOB_COOK, JOB_FARMER, JOB_ARMORER, JOB_FLETCHER, JOB_BEEKEEPER, JOB_NONE, MONUMENT, FIND_STRONGHOLD, LIGHT_PORTAL, LADDER, GO_HOME, TILL, TILL_RICH, TILL_ALL_SEEDS, HANDBOOK, ADDON_TOPIC, WEATHER_QUERY, WORK_QUERY, STATUS_QUERY,
+        JOB_COOK, JOB_FARMER, JOB_ARMORER, JOB_FLETCHER, JOB_BEEKEEPER, JOB_NONE, MONUMENT, FIND_STRONGHOLD, LIGHT_PORTAL, LADDER, GO_HOME, BUILD_CANCEL, TILL, TILL_RICH, TILL_ALL_SEEDS, HANDBOOK, ADDON_TOPIC, WEATHER_QUERY, WORK_QUERY, STATUS_QUERY,
         GREET, THANKS, PRAISE, SCOLD, GOODNIGHT, COMFORT, JOKE, STORY, LIKE, UNKNOWN }
 
     // Tên gọi chung cho mọi com của chủ.
@@ -79,6 +79,9 @@ public final class ChatCommands {
             "find the stronghold", "find stronghold", "where is the stronghold"};
     private static final String[] LIGHT_PORTAL = {"thap cong", "thap sang cong", "thap cong nether", "dot cong", "bat cong",
             "light the portal", "light portal"};
+    // Beta 2: bỏ việc xây đang làm.
+    private static final String[] BUILD_CANCEL = {"thoi xay", "dung xay", "huy xay", "khong xay nua", "bo xay",
+            "stop building", "cancel build", "cancel the build"};
     private static final String[] LADDER = {"bac thang", "dat thang", "gan thang", "lam thang", "place a ladder", "place ladder",
             "build a ladder"};
     private static final String[] MONUMENT = {"den dai duong", "den duoi bien", "ocean monument", "monument", "danh guardian"};
@@ -376,6 +379,7 @@ public final class ChatCommands {
         if (containsAny(padded, MONUMENT)) return Intent.MONUMENT;
         if (containsAny(padded, FIND_STRONGHOLD)) return Intent.FIND_STRONGHOLD;
         if (containsAny(padded, LIGHT_PORTAL)) return Intent.LIGHT_PORTAL;
+        if (containsAny(padded, BUILD_CANCEL)) return Intent.BUILD_CANCEL;
         if (containsAny(padded, LADDER)) return Intent.LADDER;
         if (addonTopic(normalizedRest) != null) return Intent.ADDON_TOPIC;
         if (containsAny(padded, WEATHER_QUERY)) return Intent.WEATHER_QUERY;
@@ -587,6 +591,15 @@ public final class ChatCommands {
             case FIND_STRONGHOLD -> {
                 if (companion.level() instanceof net.minecraft.server.level.ServerLevel level) {
                     com.tranquoc.soulfellow.ai.TravelTools.findStronghold(companion, level);
+                }
+            }
+            case BUILD_CANCEL -> {
+                if (companion.getBuildId() == null) {
+                    companion.tellOwner(net.minecraft.network.chat.Component.translatable("soulfellow.build.none"));
+                } else {
+                    companion.tellOwner(net.minecraft.network.chat.Component.translatable("soulfellow.build.cancel",
+                            com.tranquoc.soulfellow.blueprint.Blueprints.displayName(companion.getBuildId())));
+                    companion.clearBuild();
                 }
             }
             case LADDER -> {

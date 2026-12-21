@@ -68,17 +68,7 @@ public final class CompanionPickup {
         if (companion.getBuildId() == null) {
             return false;
         }
-        com.tranquoc.soulfellow.blueprint.Blueprint bp = com.tranquoc.soulfellow.blueprint.Blueprints.get(companion.getBuildId());
-        if (bp == null) {
-            return false;
-        }
-        net.minecraft.world.item.Item item = stack.getItem();
-        for (com.tranquoc.soulfellow.blueprint.Blueprint.Entry e : bp.blocks()) {
-            if (e.state().getBlock().asItem() == item) {
-                return true;
-            }
-        }
-        return false;
+        return com.tranquoc.soulfellow.ai.CompanionBuildGoal.wantsForBuild(companion, stack);
     }
 
     // Hạt giống và nông sản thu hoạch (kể cả hạt cây của mod khác: khối cây / thân / "budding_").

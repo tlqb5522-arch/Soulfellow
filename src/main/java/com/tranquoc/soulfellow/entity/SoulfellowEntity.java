@@ -631,6 +631,7 @@ public class SoulfellowEntity extends McPathfinderMob implements TraitView {
         this.goalSelector.addGoal(2, new com.tranquoc.soulfellow.ai.CompanionPassStringGoal(this)); // Beta 1: đưa Chỉ cho Thợ nuôi ong
         this.goalSelector.addGoal(2, new com.tranquoc.soulfellow.ai.CompanionForageGoal(this)); // Beta 1: Nông dân hái cây hoang (Farmer's Delight)
         this.goalSelector.addGoal(2, new com.tranquoc.soulfellow.ai.CompanionStoreGoal(this));
+        this.goalSelector.addGoal(2, new com.tranquoc.soulfellow.ai.CompanionBuildGoal(this)); // Beta 2: xây theo Bản vẽ
         this.goalSelector.addGoal(2, new com.tranquoc.soulfellow.ai.CompanionBackfillGoal(this)); // Beta 2: lấp hố bằng đá kén chọn
         this.goalSelector.addGoal(2, workGoal);
         this.goalSelector.addGoal(2, new com.tranquoc.soulfellow.ai.CompanionSitGoal(this)); // Beta 1: ngồi Đệm lúc rảnh
@@ -1584,6 +1585,9 @@ public class SoulfellowEntity extends McPathfinderMob implements TraitView {
             if (addon.wantsItem(this, stack)) {
                 return true; // đồ mod cài thêm cần (vd. nước uống của Soulfellow Extras)
             }
+        }
+        if (com.tranquoc.soulfellow.ai.CompanionBuildGoal.wantsForBuild(this, stack)) {
+            return true; // Beta 2: đồ đang cần cho công trình (không cất vào rương, nhặt khi rơi)
         }
         if (stack.is(CompanionPickup.PICKY_STONES)) {
             return CompanionPickup.wantsPickyStone(this, stack); // Beta 2: đá khác Đá cuội chỉ giữ khi đang xây cần
@@ -2943,6 +2947,19 @@ public class SoulfellowEntity extends McPathfinderMob implements TraitView {
         return this.level().getGameTime() < this.pickyKeepUntil;
     }
 
+    // Gỗ (quy ra Ván) / Đá cuội việc xây đang chờ đi kiếm (CompanionWorkGoal chặt cây, đào đá thêm cho đủ).
+    private int buildPlanksNeed;
+    private int buildStoneNeed;
+
+    public int getBuildPlanksNeed() { return buildId == null ? 0 : buildPlanksNeed; }
+
+    public int getBuildStoneNeed() { return buildId == null ? 0 : buildStoneNeed; }
+
+    public void setBuildGatherNeed(int planks, int stone) {
+        buildPlanksNeed = planks;
+        buildStoneNeed = stone;
+    }
+
     public String getBuildId() {
         return buildId;
     }
@@ -2971,6 +2988,8 @@ public class SoulfellowEntity extends McPathfinderMob implements TraitView {
     }
 
     public void clearBuild() {
+        buildPlanksNeed = 0;
+        buildStoneNeed = 0;
         buildId = null;
         buildAnchor = null;
         buildProgress = 0;
