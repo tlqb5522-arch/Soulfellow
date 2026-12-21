@@ -82,6 +82,7 @@ public class CompanionBuildGoal extends Goal {
     private @Nullable BlockPos jumpFeet;          // ô chân lúc vừa nhảy (đặt khối vào đây)
     private boolean teardownForFinish;
     private Set<BlockPos> solidTaskPositions = Set.of();
+    private Map<BlockPos, BlockState> targetAt = Map.of();
     private final Set<BlockPos> badChests = new HashSet<>(); // rương không có đường tới
     private int placeCooldown;
     private final Map<Item, Long> craftFailed = new HashMap<>();
@@ -201,12 +202,15 @@ public class CompanionBuildGoal extends Goal {
         }
         tasks = list;
         Set<BlockPos> solid = new HashSet<>();
+        Map<BlockPos, BlockState> at = new HashMap<>();
         for (Task t : list) {
             if (!t.clear()) {
                 solid.add(t.pos());
+                at.put(t.pos(), t.state());
             }
         }
         solidTaskPositions = solid;
+        targetAt = at;
         loadedId = id;
         loadedAnchor = anchor;
         deferred.clear();
@@ -463,6 +467,10 @@ public class CompanionBuildGoal extends Goal {
         }
         if (taskTicks > TASK_TIMEOUT) {
             defer(true);
+            return false;
+        }
+        if (tickLiftOut(level)) {
+            debug = "lift out";
             return false;
         }
         debug = "walk " + pos.getX() + " " + pos.getY() + " " + pos.getZ();
@@ -825,7 +833,73 @@ public class CompanionBuildGoal extends Goal {
                 return path;
             }
         }
+        // Không còn chỗ nào: tạm gỡ một khối mình đã xây (Bộ lặp, Khối nhạc...) chắn chỗ đứng hoặc lối vào, đứng đó
+        // đặt xong rồi lắp lại (khối gỡ ra thành việc chưa xong, lát nữa tự đặt lại đúng như bản vẽ).
+        for (BlockPos p : BlockPos.betweenClosed(target.offset(-2, -2, -2), target.offset(2, 1, 2))) {
+            if (p.equals(target)) {
+                continue;
+            }
+            BlockState here = level.getBlockState(p);
+            BlockState head = level.getBlockState(p.above());
+            boolean ownHere = !here.isAir() && isOwnBuilt(p, here);
+            boolean headFree = head.isAir() || isOwnBuilt(p.above(), head);
+            if (!ownHere || !headFree || !level.getBlockState(p.below()).isFaceSturdy(level, p.below(), Direction.UP)) {
+                continue;
+            }
+            Vec3 eye = new Vec3(p.getX() + 0.5, p.getY() + 1.62, p.getZ() + 0.5);
+            if (eye.distanceToSqr(Vec3.atCenterOf(target)) > 4.3 * 4.3) {
+                continue;
+            }
+            // đi tới cạnh chỗ đó được không
+            Path path = companion.getNavigation().createPath(p.immutable(), 1);
+            if (path != null && (path.canReach() || path.getEndNode() != null
+                    && path.getEndNode().asBlockPos().distSqr(p) <= 2)) {
+                liftOut = p.immutable();
+                return path;
+            }
+        }
         return null;
+    }
+
+    private @Nullable BlockPos liftOut;   // khối mình đã xây đang tạm gỡ để lấy chỗ đứng
+
+    private boolean isOwnBuilt(BlockPos p, BlockState here) {
+        BlockState want = targetAt.get(p);
+        return want != null && !want.is(Blocks.STRUCTURE_VOID) && here.is(want.getBlock());
+    }
+
+    // Gỡ khối đã xây chắn chỗ đứng (và khối trên đầu nếu có): nhặt vào túi, đặt lại sau.
+    private boolean tickLiftOut(ServerLevel level) {
+        if (liftOut == null) {
+            return false;
+        }
+        for (BlockPos p : new BlockPos[] {liftOut.above(), liftOut}) {
+            BlockState s = level.getBlockState(p);
+            if (s.isAir() || !isOwnBuilt(p, s)) {
+                continue;
+            }
+            if (!BlockBreaking.canReachToPlace(companion, p)) {
+                if (companion.getNavigation().isDone()) {
+                    companion.getNavigation().moveTo(p.getX() + 0.5, p.getY(), p.getZ() + 0.5, 1.0);
+                }
+                return true;
+            }
+            companion.getLookControl().setLookAt(Vec3.atCenterOf(p));
+            ItemStack item = new ItemStack(s.getBlock().asItem());
+            if (level.destroyBlock(p, false, companion)) {
+                companion.swing(net.minecraft.world.InteractionHand.MAIN_HAND,
+                        net.minecraft.world.item.component.SwingAnimation.DEFAULT, false);
+                ItemStack left = companion.getBag().addItem(item);
+                if (!left.isEmpty()) {
+                    companion.spawnAtLocation(level, left);
+                }
+            }
+            return true;
+        }
+        BlockPos spot = liftOut;
+        liftOut = null;
+        companion.getNavigation().moveTo(spot.getX() + 0.5, spot.getY(), spot.getZ() + 0.5, 1.0);
+        return true;
     }
 
     private void defer(boolean cantReach) {
