@@ -282,8 +282,33 @@ public class CompanionStoreGoal extends Goal {
             return;
         }
         if (ticks % 20 == 1) {
-            companion.getNavigation().moveTo(chest.getX() + 0.5, chest.getY(), chest.getZ() + 0.5, 1.0);
+            net.minecraft.world.level.pathfinder.Path path = companion.getNavigation().createPath(chest, 1);
+            if (path == null || (!path.canReach() && ticks > 20)) {
+                // Rương không có đường tới (sau tường, cửa khóa...): bỏ qua rương này một lúc, sang rương khác.
+                unreachableChests.put(chest.immutable(), level.getGameTime() + UNREACHABLE_TICKS);
+                chest = nextChest(level);
+                if (chest == null) {
+                    finished = true;
+                }
+                return;
+            }
+            companion.getNavigation().moveTo(path, 1.0);
         }
+    }
+
+    private static final long UNREACHABLE_TICKS = 6000L;
+    private final java.util.Map<BlockPos, Long> unreachableChests = new java.util.HashMap<>();
+
+    private boolean chestUnreachable(ServerLevel level, BlockPos pos) {
+        Long until = unreachableChests.get(pos);
+        if (until == null) {
+            return false;
+        }
+        if (level.getGameTime() >= until) {
+            unreachableChests.remove(pos);
+            return false;
+        }
+        return true;
     }
 
     // Xếp túi như người chơi dọn đồ: gộp các chồng cùng món, rồi xếp theo nhóm (đồ để dành, đồ ăn, vũ khí, công cụ,
@@ -430,7 +455,7 @@ public class CompanionStoreGoal extends Goal {
                     }
                     BlockPos pos = be.getBlockPos();
                     String id = BuiltInRegistries.BLOCK.getKey(be.getBlockState().getBlock()).getPath();
-                    if (id.contains("trapped") || pos.distSqr(c) > (double) r * r) {
+                    if (id.contains("trapped") || pos.distSqr(c) > (double) r * r || chestUnreachable(level, pos)) {
                         continue;
                     }
                     list.add(new Target(pos.immutable(), hasAnyLabel(level, pos),

@@ -69,8 +69,9 @@ public class CompanionBuildGoal extends Goal {
     private final Set<Integer> unreachable = new HashSet<>();
     private final Map<BlockPos, Long> blockedAsked = new HashMap<>();
     private int current = -1;
-    private boolean outOfWork;
-    private int unreachableRounds;      // hết việc làm được lúc này (xong, hoặc toàn việc để dành)
+    private boolean outOfWork;      // hết việc làm được lúc này (xong, hoặc toàn việc để dành)
+    private int unreachableRounds;
+    private final Set<BlockPos> badChests = new HashSet<>(); // rương không có đường tới
     private int placeCooldown;
     private final Map<Item, Long> craftFailed = new HashMap<>();
     private int taskTicks;
@@ -186,6 +187,7 @@ public class CompanionBuildGoal extends Goal {
         unreachable.clear();
         blockedAsked.clear();
         unreachableRounds = 0;
+        badChests.clear();
         announced = companion.getBuildProgress() > 0;
         return !tasks.isEmpty();
     }
@@ -702,7 +704,7 @@ public class CompanionBuildGoal extends Goal {
         List<BlockPos> chests = CompanionStoreGoal.homeContainers(companion, level);
         chests.sort(Comparator.comparingDouble(p -> p.distSqr(companion.blockPosition())));
         for (BlockPos pos : chests) {
-            if (!(level.getBlockEntity(pos) instanceof Container c)) {
+            if (badChests.contains(pos) || !(level.getBlockEntity(pos) instanceof Container c)) {
                 continue;
             }
             for (int i = 0; i < c.getContainerSize(); i++) {
@@ -724,14 +726,16 @@ public class CompanionBuildGoal extends Goal {
     private void tickFetch(ServerLevel level) {
         BlockPos chest = fetchChest;
         fetchTicks++;
-        if (fetchTicks > 1200) {
+        debug = "fetch chest";
+        if (fetchTicks > 600) {
             fetchChest = null;
             return;
         }
         if (companion.distanceToSqr(Vec3.atCenterOf(chest)) > 6.25) {
             if (fetchTicks % 20 == 1 || companion.getNavigation().isDone()) {
                 Path path = companion.getNavigation().createPath(chest, 1);
-                if (path == null) {
+                if (path == null || (!path.canReach() && fetchTicks > 20)) {
+                    badChests.add(chest.immutable()); // không có đường tới rương này: thôi, dùng rương khác / xin chủ
                     fetchChest = null;
                     return;
                 }
