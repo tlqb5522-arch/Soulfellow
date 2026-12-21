@@ -632,7 +632,8 @@ public class SoulfellowEntity extends McPathfinderMob implements TraitView {
         this.goalSelector.addGoal(2, new com.tranquoc.soulfellow.ai.CompanionForageGoal(this)); // Beta 1: Nông dân hái cây hoang (Farmer's Delight)
         this.goalSelector.addGoal(2, new com.tranquoc.soulfellow.ai.CompanionStoreGoal(this));
         this.goalSelector.addGoal(2, new com.tranquoc.soulfellow.ai.CompanionBuildGoal(this)); // Beta 2: xây theo Bản vẽ
-        this.goalSelector.addGoal(2, new com.tranquoc.soulfellow.ai.CompanionBackfillGoal(this)); // Beta 2: lấp hố bằng đá kén chọn
+        this.goalSelector.addGoal(2, new com.tranquoc.soulfellow.ai.CompanionBackfillGoal(this));
+        this.goalSelector.addGoal(2, new com.tranquoc.soulfellow.ai.CompanionCobwebGoal(this)); // Beta 2: chém Mạng nhện lấy Sợi chỉ // Beta 2: lấp hố bằng đá kén chọn
         this.goalSelector.addGoal(2, workGoal);
         this.goalSelector.addGoal(2, new com.tranquoc.soulfellow.ai.CompanionSitGoal(this)); // Beta 1: ngồi Đệm lúc rảnh
         this.goalSelector.addGoal(2, new com.tranquoc.soulfellow.ai.CompanionFishGoal(this)); // Beta 2: câu cá lúc rảnh
@@ -1643,8 +1644,11 @@ public class SoulfellowEntity extends McPathfinderMob implements TraitView {
         if (profession == CompanionProfession.BEEKEEPER && wantsForWork(stack) && !isWorkMaterial(stack)) {
             return -1;
         }
-        if (stack.is(Items.WHEAT_SEEDS) || stack.is(Items.WHEAT)) {
-            return 16; // để dành trồng lúa, làm Bánh mì
+        if (stack.is(Items.WHEAT_SEEDS)) {
+            return 0; // Hạt giống lúa mì: cất hết vào rương ở nhà, không mang theo
+        }
+        if (stack.is(Items.WHEAT)) {
+            return 16; // để dành làm Bánh mì
         }
         if (stack.is(Items.HAY_BLOCK)) {
             return 2;
@@ -1722,7 +1726,7 @@ public class SoulfellowEntity extends McPathfinderMob implements TraitView {
         return (wantsWool && (stack.is(ItemTags.WOOL) || stack.is(ItemTags.WOOL_SLABS) || stack.is(ItemTags.CUSHIONS)))
                 || stack.is(Items.HAY_BLOCK) || stack.is(Items.WHEAT) // Bánh mì khi hết đồ ăn, Giường rơm
                 || stack.is(Items.STRAW_BED)
-                || stack.is(Items.WHEAT_SEEDS) // cỏ đập ra: để dành trồng lúa mì
+                || (stack.is(Items.WHEAT_SEEDS) && CompanionCrafting.count(bag, s -> s.is(Items.WHEAT_SEEDS)) < 9) // tối đa 9, về nhà cất
                 // Hoa, cây cỏ đập ra: giữ để trang trí / làm thuốc nhuộm sau này, chỉ khi túi còn nhiều chỗ.
                 || (isPlantItem(stack) && BagKeeper.freeSlots(bag) >= PLANT_FREE_SLOTS);
     }

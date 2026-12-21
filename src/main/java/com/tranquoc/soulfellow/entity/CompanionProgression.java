@@ -361,6 +361,24 @@ public final class CompanionProgression {
                 && companion.getWorkFurnace() == null && fuelCapacity(companion) < 1;
     }
 
+    // ---------- Beta 2: đồ gỗ thừa làm nhiên liệu ----------
+
+    public static final Predicate<ItemStack> WOOD_TOOL = s -> s.is(Items.WOODEN_PICKAXE) || s.is(Items.WOODEN_AXE)
+            || s.is(Items.WOODEN_SHOVEL) || s.is(Items.WOODEN_HOE) || s.is(Items.WOODEN_SWORD);
+
+    // Đồ gỗ thừa: đã có món cùng loại bằng vật liệu tốt hơn (đá trở lên) trong túi hoặc trên tay.
+    public static boolean spareWoodTool(SoulfellowEntity companion, ItemStack stack) {
+        if (!WOOD_TOOL.test(stack)) {
+            return false;
+        }
+        net.minecraft.tags.TagKey<Item> kind = stack.is(ItemTags.PICKAXES) ? ItemTags.PICKAXES
+                : stack.is(ItemTags.AXES) ? ItemTags.AXES : stack.is(ItemTags.SHOVELS) ? ItemTags.SHOVELS
+                : stack.is(ItemTags.HOES) ? ItemTags.HOES : ItemTags.SWORDS;
+        return count(companion, s -> s.is(kind) && !WOOD_TOOL.test(s)) > 0
+                || (companion.getMainHandItem().is(kind) && !WOOD_TOOL.test(companion.getMainHandItem()))
+                || (companion.getOffhandItem().is(kind) && !WOOD_TOOL.test(companion.getOffhandItem()));
+    }
+
     // Món còn thiếu để xin chủ (khóa lời nhắn + số lượng), khi việc đang làm không tìm thấy gì quanh đây.
     public record Need(String key, int amount) {}
 
@@ -422,11 +440,22 @@ public final class CompanionProgression {
         return pos != null ? pos : com.tranquoc.soulfellow.ai.HomeStations.nearest(companion, level, Blocks.FURNACE, free);
     }
 
+    // Beta 2: còn cần Da làm Túi (đủ 4 Túi thì thôi).
+    public static boolean wantsLeather(SoulfellowEntity companion) {
+        return bundleCount(companion) + count(companion, s -> s.is(Items.LEATHER)) < BUNDLE_MAX;
+    }
+
+    private static Predicate<ItemStack> cookable(SoulfellowEntity companion) {
+        boolean leather = wantsLeather(companion);
+        return s -> com.tranquoc.soulfellow.ai.Cookery.shouldCook(companion.level(), s, leather);
+    }
+
     public static boolean canSmeltNow(SoulfellowEntity companion) {
         boolean homeFurnace = companion.level() instanceof ServerLevel level && freeHomeFurnace(companion, level) != null;
         return (hasFurnaceItem(companion) || homeFurnace) && companion.getWorkFurnace() == null
                 && (count(companion, RAW_ORE) > 0 || stoneToSmelt(companion) != null
-                || count(companion, s -> isAddonFurnaceInput(companion, s)) > 0)
+                || count(companion, s -> isAddonFurnaceInput(companion, s)) > 0
+                || count(companion, cookable(companion)) > 0)
                 && fuelCapacity(companion) >= 1;
     }
 
@@ -845,7 +874,12 @@ public final class CompanionProgression {
     // Nguyên liệu cho đồ chuẩn bị ở nhà và đồ đi đường: giữ lại, không cất vào rương.
     public static boolean wantsForKit(SoulfellowEntity companion, ItemStack stack) {
         if (stack.is(Items.STRING)) {
-            return !hasRangedWeapon(companion) || count(companion, s -> s.is(Items.FISHING_ROD)) == 0;
+            return !hasRangedWeapon(companion) || count(companion, s -> s.is(Items.FISHING_ROD)) == 0
+                    || bundleCount(companion) < BUNDLE_MAX; // Túi: 1 Sợi chỉ + 1 Da
+        }
+        if (stack.is(Items.ROTTEN_FLESH)) {
+            return wantsLeather(companion) && com.tranquoc.soulfellow.ai.Cookery.fleshToLeather(companion.level())
+                    && count(companion, s -> s.is(Items.ROTTEN_FLESH)) < 16;
         }
         if (stack.is(Items.FLINT)) {
             return (hasRangedWeapon(companion) && arrowCount(companion) < ARROW_STOCK)
@@ -858,7 +892,7 @@ public final class CompanionProgression {
             return true; // Túi đựng đồ: mang theo, tới nhà thì dỡ đồ ra cất
         }
         if (stack.is(Items.LEATHER)) {
-            return bundleCount(companion) < 2;
+            return wantsLeather(companion);
         }
         return stack.is(Items.NETHERITE_UPGRADE_SMITHING_TEMPLATE) || stack.is(Items.NETHERITE_SCRAP)
                 || stack.is(Items.NETHERITE_INGOT) || stack.is(Items.ENDER_PEARL) || stack.is(Items.BLAZE_ROD)
@@ -1400,7 +1434,7 @@ public final class CompanionProgression {
     public static int fuelCapacity(SoulfellowEntity companion) {
         int spare = Math.max(0, woodAvailable(companion) - planksForTools(companion));
         int saplings = count(companion, SAPLING) >= SAPLINGS_FOR_FUEL ? count(companion, SAPLING) / 2 : 0;
-        return count(companion, COAL) * 8 + saplings + spare * 3 / 2;
+        return count(companion, COAL) * 8 + saplings + spare * 3 / 2 + count(companion, s -> spareWoodTool(companion, s));
     }
 
     public static AbstractFurnaceBlockEntity placedFurnace(SoulfellowEntity companion) {
@@ -1537,6 +1571,10 @@ public final class CompanionProgression {
         } else if (count(companion, s -> s.is(Items.RAW_GOLD)) > 0) {
             chosen = Items.RAW_GOLD; // Vàng không dùng làm đồ: nung sau cùng, Thỏi vàng để dành cho chủ
             room = SMELT_BATCH;
+        } else if (!blast && count(companion, cookable(companion)) > 0) {
+            // Beta 2: nướng chín đồ ăn sống; Thịt thối ra Da (khi có công thức) để làm Túi.
+            chosen = CompanionCrafting.findStack(companion.getBag(), cookable(companion)).getItem();
+            room = SMELT_BATCH;
         } else if (!blast && count(companion, s -> isAddonFurnaceInput(companion, s)) > 0) {
             // Đồ mod cài thêm muốn nung (vd. đun Chai nước bẩn thành Chai nước của Soulfellow Extras).
             chosen = CompanionCrafting.findStack(companion.getBag(), s -> isAddonFurnaceInput(companion, s)).getItem();
@@ -1594,7 +1632,7 @@ public final class CompanionProgression {
         if (stack.isEmpty()) {
             return 0;
         }
-        int per = COAL.test(stack) ? 16 : SAPLING.test(stack) ? 1 : 3;
+        int per = COAL.test(stack) ? 16 : SAPLING.test(stack) ? 1 : WOOD_TOOL.test(stack) ? 2 : 3;
         return stack.getCount() * per;
     }
 
@@ -1603,6 +1641,15 @@ public final class CompanionProgression {
     public static int addFuel(SoulfellowEntity companion, ServerLevel level, AbstractFurnaceBlockEntity furnace, int halves) {
         ItemStack slot = furnace.getItem(1);
         int added = 0;
+        // Beta 2: đồ gỗ thừa (đã có đồ đá trở lên cùng loại) đốt trước, mỗi lần một món (1 món nung).
+        if (slot.isEmpty() && halves > 0) {
+            ItemStack tool = CompanionCrafting.findStack(companion.getBag(), s -> spareWoodTool(companion, s));
+            if (tool != null) {
+                furnace.setItem(1, tool.copyWithCount(1));
+                tool.shrink(1);
+                return 2;
+            }
+        }
         for (FuelKind kind : FuelKind.values()) {
             if (added >= halves) {
                 break;
