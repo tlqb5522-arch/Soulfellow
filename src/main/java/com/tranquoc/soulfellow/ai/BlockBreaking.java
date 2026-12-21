@@ -168,6 +168,10 @@ public final class BlockBreaking {
         ItemStack toolCopy = tool.copy();
         if (level.destroyBlock(pos, false, companion)) {
             if (correct) {
+                if (!state.is(net.minecraft.world.level.block.Blocks.STONE)
+                        && state.getBlock().asItem().getDefaultInstance().is(com.tranquoc.soulfellow.entity.CompanionPickup.PICKY_STONES)) {
+                    companion.keepPickyStones(); // đá kén chọn buộc phải đào: nhặt về dùng lót / lấp hố
+                }
                 Block.dropResources(state, level, pos, blockEntity, companion, toolCopy);
             }
             if (!tool.isEmpty()) {

@@ -13,6 +13,9 @@
     "minecraft:deepslate",
     "minecraft:blackstone",
     "minecraft:end_stone",
+    "minecraft:calcite",
+    "minecraft:dripstone_block",
+    "minecraft:smooth_basalt",
     "#minecraft:planks"
   ]
 }

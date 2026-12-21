@@ -32,6 +32,24 @@ public final class CompanionPickup {
     public static final net.minecraft.tags.TagKey<net.minecraft.world.item.Item> PICKY_STONES = net.minecraft.tags.TagKey.create(
             net.minecraft.core.registries.Registries.ITEM, com.tranquoc.soulfellow.Soulfellow.id("picky_stones"));
 
+    // Thứ tự ô túi khi lấy khối lót: đá kén chọn trước (dùng hết cho xong), rồi các khối lót khác.
+    public static int[] fillerOrder(net.minecraft.world.SimpleContainer bag) {
+        int n = bag.getContainerSize();
+        int[] order = new int[n];
+        int k = 0;
+        for (int i = 0; i < n; i++) {
+            if (bag.getItem(i).is(PICKY_STONES)) {
+                order[k++] = i;
+            }
+        }
+        for (int i = 0; i < n; i++) {
+            if (!bag.getItem(i).is(PICKY_STONES)) {
+                order[k++] = i;
+            }
+        }
+        return order;
+    }
+
     public static boolean wantsToPickUp(ItemStack stack) {
         if (stack.is(PICKY_STONES)) {
             return false;
@@ -41,7 +59,13 @@ public final class CompanionPickup {
 
     // Đá kén chọn: chỉ cầm khi việc xây đang dùng loại khối đó.
     public static boolean wantsPickyStone(SoulfellowEntity companion, ItemStack stack) {
-        if (!stack.is(PICKY_STONES) || companion.getBuildId() == null) {
+        if (!stack.is(PICKY_STONES)) {
+            return false;
+        }
+        if (companion.keepingPickyStones()) {
+            return true; // chính mình vừa đào ra: nhặt về, không bỏ lại
+        }
+        if (companion.getBuildId() == null) {
             return false;
         }
         com.tranquoc.soulfellow.blueprint.Blueprint bp = com.tranquoc.soulfellow.blueprint.Blueprints.get(companion.getBuildId());

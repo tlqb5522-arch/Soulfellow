@@ -631,6 +631,7 @@ public class SoulfellowEntity extends McPathfinderMob implements TraitView {
         this.goalSelector.addGoal(2, new com.tranquoc.soulfellow.ai.CompanionPassStringGoal(this)); // Beta 1: đưa Chỉ cho Thợ nuôi ong
         this.goalSelector.addGoal(2, new com.tranquoc.soulfellow.ai.CompanionForageGoal(this)); // Beta 1: Nông dân hái cây hoang (Farmer's Delight)
         this.goalSelector.addGoal(2, new com.tranquoc.soulfellow.ai.CompanionStoreGoal(this));
+        this.goalSelector.addGoal(2, new com.tranquoc.soulfellow.ai.CompanionBackfillGoal(this)); // Beta 2: lấp hố bằng đá kén chọn
         this.goalSelector.addGoal(2, workGoal);
         this.goalSelector.addGoal(2, new com.tranquoc.soulfellow.ai.CompanionSitGoal(this)); // Beta 1: ngồi Đệm lúc rảnh
         this.goalSelector.addGoal(2, new com.tranquoc.soulfellow.ai.CompanionFishGoal(this)); // Beta 2: câu cá lúc rảnh
@@ -2930,6 +2931,17 @@ public class SoulfellowEntity extends McPathfinderMob implements TraitView {
     private BlockPos buildAnchor;
     private int buildRotation;
     private int buildProgress;
+
+    // Beta 2: vừa buộc phải đào Đá hoa cương, Điorit, Andesit, Tuff, Đá phiến sâu thì nhặt về (lót chân, lấp hố), không bỏ lại.
+    private long pickyKeepUntil;
+
+    public void keepPickyStones() {
+        this.pickyKeepUntil = this.level().getGameTime() + 400L;
+    }
+
+    public boolean keepingPickyStones() {
+        return this.level().getGameTime() < this.pickyKeepUntil;
+    }
 
     public String getBuildId() {
         return buildId;
