@@ -967,5 +967,10 @@
   "soulfellow.tools.dir.northwest": "northwest",
   "soulfellow.handbook.travel.tools.title": "Travel tools",
   "soulfellow.handbook.travel.tools.1": "§lTRAVEL TOOLS§r\n\nIt makes its own Flint and Steel, Eyes of Ender and Fishing Rod.\n\nStand by a finished Nether Portal frame and it lights it. When hunting animals it sets them alight for cooked meat.",
-  "soulfellow.handbook.travel.tools.2": "§lTRAVEL TOOLS§r\n\nWhen idle by water it goes fishing. Ask for the Stronghold and it throws an Eye of Ender.\n\n<name> find the stronghold\n<name> light the portal"
+  "soulfellow.handbook.travel.tools.2": "§lTRAVEL TOOLS§r\n\nWhen idle by water it goes fishing. Ask for the Stronghold and it throws an Eye of Ender. Face a wall to get a Ladder. Small items go into Bundles.\n\n<name> find the stronghold\n<name> light the portal\n<name> place a ladder",
+  "soulfellow.ladder.start": "I'll put a Ladder up this wall.",
+  "soulfellow.ladder.no_wall": "Stand right against the wall and look at it, then ask me for a ladder.",
+  "soulfellow.ladder.done": "Done, %1$s rungs of Ladder. Climb carefully!",
+  "soulfellow.ladder.no_sticks": "I'm out of wood for Ladders (placed %1$s so far). Could you spare some wood?",
+  "soulfellow.ladder.cant_reach": "I can't get to where the ladder goes."
 }

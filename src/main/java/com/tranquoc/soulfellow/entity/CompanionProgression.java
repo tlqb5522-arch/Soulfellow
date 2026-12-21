@@ -853,12 +853,37 @@ public final class CompanionProgression {
         if (stack.is(Items.FEATHER)) {
             return hasRangedWeapon(companion) && arrowCount(companion) < ARROW_STOCK;
         }
+        if (stack.has(DataComponents.BUNDLE_CONTENTS)) {
+            return true; // Túi đựng đồ: mang theo, tới nhà thì dỡ đồ ra cất
+        }
+        if (stack.is(Items.LEATHER)) {
+            return bundleCount(companion) < 2;
+        }
         return stack.is(Items.NETHERITE_UPGRADE_SMITHING_TEMPLATE) || stack.is(Items.NETHERITE_SCRAP)
                 || stack.is(Items.NETHERITE_INGOT) || stack.is(Items.ENDER_PEARL) || stack.is(Items.BLAZE_ROD)
                 || stack.is(Items.BLAZE_POWDER) || stack.is(Items.ENDER_EYE);
     }
 
     public static final int EYE_STOCK = 12;
+    public static final int BUNDLE_MAX = 4;
+
+    public static int bundleCount(SoulfellowEntity companion) {
+        return count(companion, s -> s.has(DataComponents.BUNDLE_CONTENTS));
+    }
+
+    // Beta 2: Túi (1 Sợi chỉ trên 1 Da). Sợi chỉ chừa cho Cung (3) và Cần câu (2) trước.
+    public static ItemStack craftBundle(SoulfellowEntity companion, ServerLevel level) {
+        int keep = (hasRangedWeapon(companion) ? 0 : 3) + (count(companion, s -> s.is(Items.FISHING_ROD)) == 0 ? 2 : 0);
+        if (bundleCount(companion) >= BUNDLE_MAX || count(companion, STRING) < 1 + keep) {
+            return ItemStack.EMPTY;
+        }
+        return craft(companion, level, "IM", 1, 2, s -> s.is(Items.LEATHER), STRING, s -> s.is(Items.BUNDLE));
+    }
+
+    // Beta 2: Thang (7 Que → 3).
+    public static ItemStack craftLadders(SoulfellowEntity companion, ServerLevel level) {
+        return craft(companion, level, "S SSSSS S", 3, 3, STICK, null, s -> s.is(Items.LADDER));
+    }
 
     // Bật lửa (Thỏi sắt + Đá lửa), Bột Blaze (Que Blaze), Mắt Ender (Ngọc Ender + Bột Blaze, giữ tới 12),
     // Cần câu (3 Que + 2 Sợi chỉ; chưa có Cung thì chừa 3 Sợi chỉ cho Cung trước).
