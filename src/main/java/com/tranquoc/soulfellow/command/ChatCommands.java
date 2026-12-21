@@ -243,9 +243,13 @@ public final class ChatCommands {
     private static final Pattern MUSIC_PLAY = Pattern.compile(
             "(?:^| )(?:choi|danh|go|bat|hat)(?: mot)? (?:bai|nhac)(?: bai)?(?: (.*))?$|(?:^| )play(?: a| the)?(?: song| music| tune)?(?: (.*))?$");
 
+    private static final Pattern MUSIC_BUILD = Pattern.compile(
+            "(?:^| )(?:xay|lam|dung|dat) (?:cai |mot )?(?:may nhac|may hat|may phat nhac|may choi nhac)(?: bai)?(?: (.*))?$"
+            + "|(?:^| )build (?:a |the )?(?:music|note block|song) (?:machine|player)(?: for| of)?(?: (.*))?$");
+
     public static boolean isMusicCommand(String normalized) {
         String p = " " + normalized + " ";
-        return containsAny(p, MUSIC_STOP) || containsAny(p, MUSIC_LIST) || containsAny(p, MUSIC_DISC)
+        return MUSIC_BUILD.matcher(normalized).find() || containsAny(p, MUSIC_STOP) || containsAny(p, MUSIC_LIST) || containsAny(p, MUSIC_DISC)
                 || MUSIC_PLAY.matcher(normalized).find();
     }
 
@@ -262,6 +266,25 @@ public final class ChatCommands {
         }
         if (containsAny(p, MUSIC_LIST)) {
             companion.tellOwner(Component.translatable("soulfellow.music.list", com.tranquoc.soulfellow.music.Songs.titles()));
+            return;
+        }
+        Matcher b = MUSIC_BUILD.matcher(rest);
+        if (b.find()) {
+            String want = b.group(1) != null ? b.group(1) : b.group(2) != null ? b.group(2) : "";
+            want = (" " + want + " ").replaceAll(" (?:di|nhe|nha|nao|voi|please) ", " ").trim();
+            com.tranquoc.soulfellow.music.Song song = com.tranquoc.soulfellow.music.Songs.find(want, companion.getRandom());
+            net.minecraft.world.entity.player.Player owner = companion.getOwnerPlayer();
+            if (song == null || owner == null) {
+                companion.tellOwner(Component.translatable("soulfellow.music.unknown", want,
+                        com.tranquoc.soulfellow.music.Songs.titles()));
+                return;
+            }
+            var bp = com.tranquoc.soulfellow.music.MusicMachine.build(song);
+            net.minecraft.core.Direction facing = owner.getDirection();
+            BlockPos anchor = owner.blockPosition().below().relative(facing, 2);
+            companion.setCommand(Command.FOLLOW);
+            companion.assignBuild(bp.id(), anchor, com.tranquoc.soulfellow.item.BlueprintItem.rotationFor(facing));
+            companion.tellOwner(Component.translatable("soulfellow.music.build", song.title(), bp.blockCount()));
             return;
         }
         if (containsAny(p, MUSIC_DISC)) {

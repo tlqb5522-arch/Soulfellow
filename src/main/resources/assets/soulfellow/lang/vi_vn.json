@@ -987,6 +987,8 @@
   "soulfellow.build.gather_wood": "Thiếu gỗ để xây, %11$s đi chặt cây đã.",
   "soulfellow.build.gather_stone": "Thiếu đá để xây, %11$s đi đào đá đã.",
   "soulfellow.music.start": "%12$s chơi bài %1$s nhé.",
+  "soulfellow.music.build": "Để %11$s xây máy nhạc bài %1$s nhé (%2$s khối). Xong thì bấm Nút ở đầu máy là nghe.",
+  "soulfellow.blueprint.name.music_machine": "Máy nhạc (%1$s)",
   "soulfellow.music.tune": "Để %11$s chỉnh nốt Khối nhạc đã.",
   "soulfellow.music.no_blocks": "Quanh đây không có Khối nhạc nào. %14$s đặt vài khối giúp %11$s nhé.",
   "soulfellow.music.few_blocks": "Khối nhạc hơi ít (%1$s khối, bài cần %2$s nốt), %11$s chơi tạm nhé.",

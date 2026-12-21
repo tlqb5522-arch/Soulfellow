@@ -90,13 +90,28 @@ public final class Blueprints {
             return null;
         }
         Blueprint bp = ALL.get(id);
-        return bp != null ? bp : DYNAMIC.get(id);
+        if (bp == null) {
+            bp = DYNAMIC.get(id);
+        }
+        if (bp == null && id.startsWith("auto:music_machine:")) {
+            // máy nhạc đang xây dở lúc vào lại thế giới: dựng lại bản vẽ từ bài hát
+            com.tranquoc.soulfellow.music.Song song = com.tranquoc.soulfellow.music.Songs.byId(id.substring(19));
+            if (song != null) {
+                bp = com.tranquoc.soulfellow.music.MusicMachine.build(song);
+            }
+        }
+        return bp;
     }
 
     // Tên hiện cho người chơi: mẫu có sẵn dùng khóa dịch, file thì dùng tên file.
     public static net.minecraft.network.chat.Component displayName(String id) {
         if (id == null) {
             return net.minecraft.network.chat.Component.translatable("soulfellow.blueprint.none");
+        }
+        if (id.startsWith("auto:music_machine:")) {
+            com.tranquoc.soulfellow.music.Song song = com.tranquoc.soulfellow.music.Songs.byId(id.substring(19));
+            return net.minecraft.network.chat.Component.translatable("soulfellow.blueprint.name.music_machine",
+                    song != null ? song.title() : id.substring(19));
         }
         if (id.startsWith("auto:winter_roof")) {
             return net.minecraft.network.chat.Component.translatable("soulfellow.blueprint.name.winter_roof");

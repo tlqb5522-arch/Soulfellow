@@ -990,7 +990,8 @@ public class CompanionBuildGoal extends Goal {
         }
         // Đồ phải nung (Thủy tinh, Tấm kính từ Cát; Đá, Gạch đá từ Đá cuội...): có nguyên liệu và lò thì đem nung.
         if (companion.getWorkMode() == SoulfellowEntity.WorkMode.WORK) {
-            Item input = smeltInputFor(level, item);
+            // Bộ lặp cần Đá (nung từ Đá cuội).
+            Item input = smeltInputFor(level, item == Items.REPEATER && countMatching(Items.STONE) < 3 ? Items.STONE : item);
             if (input != null) {
                 companion.setBuildSmelt(Set.of(input));
                 gatherUntil = now + GATHER_WAIT;

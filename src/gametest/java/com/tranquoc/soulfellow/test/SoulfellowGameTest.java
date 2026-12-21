@@ -2938,6 +2938,14 @@ public class SoulfellowGameTest {
         helper.assertTrue(com.tranquoc.soulfellow.command.ChatCommands.isMusicCommand("bat dia"), "bat dia");
         helper.assertTrue(com.tranquoc.soulfellow.command.ChatCommands.isMusicCommand("tat nhac"), "tat nhac");
         helper.assertFalse(com.tranquoc.soulfellow.command.ChatCommands.isMusicCommand("di theo minh"), "follow is not music");
+        helper.assertTrue(com.tranquoc.soulfellow.command.ChatCommands.isMusicCommand("xay may nhac bai ngoi sao nho"), "build machine");
+        var machine = com.tranquoc.soulfellow.music.MusicMachine.build(twinkle);
+        long notes = machine.blocks().stream().filter(e -> e.state().is(Blocks.NOTE_BLOCK)).count();
+        long repeaters = machine.blocks().stream().filter(e -> e.state().is(Blocks.REPEATER)).count();
+        helper.assertTrue(notes > 30, "Machine has note blocks: " + notes);
+        helper.assertTrue(repeaters > 10, "Machine has repeaters: " + repeaters);
+        helper.assertTrue(machine.blocks().stream().anyMatch(e -> e.state().is(Blocks.STONE_BUTTON)), "Machine has a button");
+        helper.assertTrue(com.tranquoc.soulfellow.blueprint.Blueprints.get(machine.id()) != null, "Machine blueprint is registered");
         helper.succeed();
     }
 

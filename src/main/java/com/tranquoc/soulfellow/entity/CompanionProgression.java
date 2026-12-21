@@ -1128,7 +1128,68 @@ public final class CompanionProgression {
 
     // Chế món `wanted` từ đồ trong túi cho tới khi đủ `amount` (hay hết làm được). Thử từng khuôn với từng loại đồ
     // trong túi làm nguyên liệu chính; thiếu Ván thì xẻ Khúc gỗ. Trả true nếu đã chế được ít nhất một lần.
+    // Công thức nhiều nguyên liệu (Khối nhạc, Bộ lặp...): mỗi ký tự trong khuôn một loại; ' ' là ô trống.
+    private static ItemStack craftKeyed(SoulfellowEntity companion, ServerLevel level, String pattern, int w, int h,
+                                        Map<Character, Predicate<ItemStack>> keys, Predicate<ItemStack> expect) {
+        SimpleContainer bag = companion.getBag();
+        if ((w > 2 || h > 2) && !CompanionCrafting.ensureTable(companion, level)) {
+            return ItemStack.EMPTY;
+        }
+        List<ItemStack> grid = new ArrayList<>(w * h);
+        List<ItemStack> used = new ArrayList<>();
+        for (char c : pattern.toCharArray()) {
+            Predicate<ItemStack> match = keys.get(c);
+            ItemStack cell = match == null ? ItemStack.EMPTY : pickOne(bag, match, used);
+            if (match != null && cell.isEmpty()) {
+                return ItemStack.EMPTY;
+            }
+            grid.add(cell);
+        }
+        ItemStack result = CompanionCrafting.result(level, w, h, grid);
+        if (result.isEmpty() || !expect.test(result) || !roomFor(companion, result, used)) {
+            return ItemStack.EMPTY;
+        }
+        for (ItemStack u : used) {
+            CompanionCrafting.take(bag, s -> ItemStack.isSameItemSameComponents(s, u), 1);
+        }
+        CompanionCrafting.give(companion, result);
+        companion.swing(InteractionHand.MAIN_HAND, SwingAnimation.DEFAULT, false);
+        return result.copy();
+    }
+
+    // Máy nhạc: Khối nhạc (8 Ván + 1 Bụi đỏ), Đuốc đỏ (Bụi đỏ + Que), Bộ lặp (2 Đuốc đỏ + 1 Bụi đỏ + 3 Đá).
+    private static ItemStack craftRedstonePart(SoulfellowEntity companion, ServerLevel level, Predicate<ItemStack> expect) {
+        Predicate<ItemStack> dust = s -> s.is(Items.REDSTONE);
+        Predicate<ItemStack> torch = s -> s.is(Items.REDSTONE_TORCH);
+        if (expect.test(new ItemStack(Items.NOTE_BLOCK))) {
+            if (count(companion, PLANK) < 8) {
+                makePlanks(companion, level, 8);
+            }
+            return craftKeyed(companion, level, "PPPPRPPPP", 3, 3, Map.of('P', PLANK, 'R', dust), expect);
+        }
+        if (expect.test(new ItemStack(Items.REPEATER))) {
+            while (count(companion, torch) < 2 && count(companion, dust) >= 3) {
+                if (craft(companion, level, "MS", 1, 2, dust, null, torch).isEmpty()) {
+                    break;
+                }
+            }
+            return craftKeyed(companion, level, "TRTSSS", 3, 2,
+                    Map.of('T', torch, 'R', dust, 'S', s -> s.is(Items.STONE)), expect);
+        }
+        return ItemStack.EMPTY;
+    }
+
     public static boolean craftForBuild(SoulfellowEntity companion, ServerLevel level, Predicate<ItemStack> expect, int amount) {
+        if (expect.test(new ItemStack(Items.NOTE_BLOCK)) || expect.test(new ItemStack(Items.REPEATER))) {
+            boolean any = false;
+            for (int round = 0; round < 32 && count(companion, expect) < amount; round++) {
+                if (craftRedstonePart(companion, level, expect).isEmpty()) {
+                    break;
+                }
+                any = true;
+            }
+            return any;
+        }
         boolean any = false;
         for (int round = 0; round < 16 && count(companion, expect) < amount; round++) {
             ItemStack made = craftOnceForBuild(companion, level, expect);

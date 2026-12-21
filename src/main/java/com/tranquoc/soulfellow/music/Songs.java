@@ -91,6 +91,13 @@ public final class Songs {
         return null;
     }
 
+    public static synchronized Song byId(String id) {
+        if (!loaded) {
+            reload();
+        }
+        return ALL.get(id);
+    }
+
     public static String titles() {
         StringBuilder b = new StringBuilder();
         for (Song s : all()) {
