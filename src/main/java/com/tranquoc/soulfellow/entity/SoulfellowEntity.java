@@ -630,7 +630,7 @@ public class SoulfellowEntity extends McPathfinderMob implements TraitView {
         this.goalSelector.addGoal(2, new com.tranquoc.soulfellow.ai.CompanionJobGoal(this)); // Beta 1: nghề ở nhà
         this.goalSelector.addGoal(2, new com.tranquoc.soulfellow.ai.CompanionPassStringGoal(this)); // Beta 1: đưa Chỉ cho Thợ nuôi ong
         this.goalSelector.addGoal(2, new com.tranquoc.soulfellow.ai.CompanionForageGoal(this)); // Beta 1: Nông dân hái cây hoang (Farmer's Delight)
-        this.goalSelector.addGoal(2, new com.tranquoc.soulfellow.ai.CompanionStoreGoal(this));
+        this.goalSelector.addGoal(1, new com.tranquoc.soulfellow.ai.CompanionStoreGoal(this)); // Beta 2: trước việc làm, để về nhà là cất được
         this.goalSelector.addGoal(2, new com.tranquoc.soulfellow.ai.CompanionBuildGoal(this)); // Beta 2: xây theo Bản vẽ
         this.goalSelector.addGoal(2, new com.tranquoc.soulfellow.ai.CompanionBackfillGoal(this));
         this.goalSelector.addGoal(2, new com.tranquoc.soulfellow.ai.CompanionCobwebGoal(this)); // Beta 2: chém Mạng nhện lấy Sợi chỉ // Beta 2: lấp hố bằng đá kén chọn

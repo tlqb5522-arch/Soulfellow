@@ -225,6 +225,9 @@ public class CompanionStoreGoal extends Goal {
             return false;
         }
         chest = nextChest(level);
+        if (awayTrip && chest == null) {
+            tidy(companion.getBag()); // về tới nhà, không có gì phải cất: vẫn xếp lại túi
+        }
         awayTrip = false;
         if (chest == null) {
             lastTrip = level.getGameTime(); // không có chỗ cất: thôi một lúc
@@ -249,6 +252,7 @@ public class CompanionStoreGoal extends Goal {
     @Override
     public void stop() {
         companion.getNavigation().stop();
+        tidy(companion.getBag()); // cất xong thì xếp lại túi cho gọn
         if (companion.level() instanceof ServerLevel level) {
             lastTrip = level.getGameTime();
         }
@@ -280,6 +284,39 @@ public class CompanionStoreGoal extends Goal {
         if (ticks % 20 == 1) {
             companion.getNavigation().moveTo(chest.getX() + 0.5, chest.getY(), chest.getZ() + 0.5, 1.0);
         }
+    }
+
+    // Xếp túi như người chơi dọn đồ: gộp các chồng cùng món, rồi xếp theo nhóm (đồ để dành, đồ ăn, vũ khí, công cụ,
+    // nguyên liệu...) và tên món; ô trống dồn về cuối.
+    public static void tidy(SimpleContainer bag) {
+        List<ItemStack> items = new ArrayList<>();
+        for (int i = 0; i < bag.getContainerSize(); i++) {
+            ItemStack stack = bag.getItem(i);
+            if (stack.isEmpty()) {
+                continue;
+            }
+            ItemStack rest = stack.copy();
+            for (ItemStack have : items) {
+                if (ItemStack.isSameItemSameComponents(have, rest) && have.getCount() < have.getMaxStackSize()) {
+                    int move = Math.min(rest.getCount(), have.getMaxStackSize() - have.getCount());
+                    have.grow(move);
+                    rest.shrink(move);
+                    if (rest.isEmpty()) {
+                        break;
+                    }
+                }
+            }
+            if (!rest.isEmpty()) {
+                items.add(rest);
+            }
+        }
+        items.sort(java.util.Comparator.<ItemStack>comparingInt(s -> ItemKnowledge.role(s).ordinal())
+                .thenComparing(s -> BuiltInRegistries.ITEM.getKey(s.getItem()).toString())
+                .thenComparingInt(s -> -s.getCount()));
+        for (int i = 0; i < bag.getContainerSize(); i++) {
+            bag.setItem(i, i < items.size() ? items.get(i) : ItemStack.EMPTY);
+        }
+        bag.setChanged();
     }
 
     // ---------- Dùng chung cho nghề (CompanionJobGoal) ----------

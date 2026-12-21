@@ -491,7 +491,7 @@ public final class CompanionProgression {
         return left <= 0 ? 0 : (left * 2 + 2) / 3;
     }
 
-    private static int woodAvailable(SoulfellowEntity companion) {
+    public static int woodAvailable(SoulfellowEntity companion) {
         return count(companion, PLANK) + 4 * count(companion, s -> s.is(ItemTags.LOGS));
     }
 
@@ -1117,8 +1117,7 @@ public final class CompanionProgression {
 
     // Chế món `wanted` từ đồ trong túi cho tới khi đủ `amount` (hay hết làm được). Thử từng khuôn với từng loại đồ
     // trong túi làm nguyên liệu chính; thiếu Ván thì xẻ Khúc gỗ. Trả true nếu đã chế được ít nhất một lần.
-    public static boolean craftForBuild(SoulfellowEntity companion, ServerLevel level, Item wanted, int amount) {
-        Predicate<ItemStack> expect = s -> s.is(wanted);
+    public static boolean craftForBuild(SoulfellowEntity companion, ServerLevel level, Predicate<ItemStack> expect, int amount) {
         boolean any = false;
         for (int round = 0; round < 16 && count(companion, expect) < amount; round++) {
             ItemStack made = craftOnceForBuild(companion, level, expect);

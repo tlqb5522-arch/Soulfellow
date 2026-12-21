@@ -75,6 +75,7 @@ public class CompanionBuildGoal extends Goal {
     private long lastCraftTry = -100000L;
     private long gatherUntil;
     private boolean announced;
+    private boolean gathering;     // vừa nhờ đi chặt cây / đào đá: dừng ngay, không lặp lại câu báo
 
     public CompanionBuildGoal(SoulfellowEntity companion) {
         this.companion = companion;
@@ -96,6 +97,7 @@ public class CompanionBuildGoal extends Goal {
             return false; // đang đi kiếm gỗ / đá cho việc xây (CompanionWorkGoal lo)
         }
         companion.setBuildGatherNeed(0, 0);
+        gathering = false;
         if (!load(level)) {
             return false;
         }
@@ -114,7 +116,7 @@ public class CompanionBuildGoal extends Goal {
 
     @Override
     public boolean canContinueToUse() {
-        return basicOk() && (current >= 0 || fetchChest != null);
+        return !gathering && basicOk() && (current >= 0 || fetchChest != null);
     }
 
     @Override
@@ -188,6 +190,10 @@ public class CompanionBuildGoal extends Goal {
         if (here.is(t.state().getBlock())) {
             return true;
         }
+        Item wantItem = t.state().getBlock().asItem();
+        if (woodGroup(wantItem) != null && matches(wantItem, new ItemStack(here.getBlock().asItem()))) {
+            return true; // đã xây bằng gỗ loại khác
+        }
         if (t.state().hasProperty(BlockStateProperties.DOUBLE_BLOCK_HALF)
                 && t.state().getValue(BlockStateProperties.DOUBLE_BLOCK_HALF) == DoubleBlockHalf.UPPER) {
             return true; // nửa trên (Cửa, Hoa cao...) đặt cùng nửa dưới
@@ -248,7 +254,7 @@ public class CompanionBuildGoal extends Goal {
 
     @Override
     public void tick() {
-        if (!(companion.level() instanceof ServerLevel level)) {
+        if (!(companion.level() instanceof ServerLevel level) || gathering) {
             return;
         }
         if (fetchChest != null) {
@@ -342,6 +348,11 @@ public class CompanionBuildGoal extends Goal {
 
     private void place(ServerLevel level, Task t, int slot) {
         BlockState state = t.state();
+        Item have = companion.getBag().getItem(slot).getItem();
+        if (have != state.getBlock().asItem()
+                && have instanceof net.minecraft.world.item.BlockItem blockItem) {
+            state = blockItem.getBlock().withPropertiesOf(state); // gỗ loại khác, giữ hướng, nửa, kiểu...
+        }
         BlockPos pos = t.pos();
         boolean full = state.isCollisionShapeFullBlock(level, pos);
         if (!BlockBreaking.mayPlace(companion, level, pos, state, full)) {
@@ -421,11 +432,47 @@ public class CompanionBuildGoal extends Goal {
 
     // ---------- Vật liệu ----------
 
+    // Đồ gỗ thay được cho nhau (gỗ Sồi, Vân sam, Bạch dương...): bản vẽ ghi Hàng rào gỗ Sồi mà túi có Hàng rào
+    // gỗ Vân sam thì dùng luôn, như người chơi xây bằng gỗ có sẵn.
+    private static final List<net.minecraft.tags.TagKey<Item>> WOOD_GROUPS = List.of(ItemTags.PLANKS, ItemTags.LOGS,
+            ItemTags.WOODEN_STAIRS, ItemTags.WOODEN_SLABS, ItemTags.WOODEN_FENCES, ItemTags.FENCE_GATES,
+            ItemTags.WOODEN_DOORS, ItemTags.WOODEN_TRAPDOORS, ItemTags.WOODEN_BUTTONS, ItemTags.WOODEN_PRESSURE_PLATES);
+
+    private static net.minecraft.tags.@Nullable TagKey<Item> woodGroup(Item item) {
+        ItemStack probe = new ItemStack(item);
+        for (net.minecraft.tags.TagKey<Item> tag : WOOD_GROUPS) {
+            if (probe.is(tag)) {
+                return tag;
+            }
+        }
+        return null;
+    }
+
+    public static boolean matches(Item wanted, ItemStack stack) {
+        if (stack.isEmpty()) {
+            return false;
+        }
+        if (stack.is(wanted)) {
+            return true;
+        }
+        net.minecraft.tags.TagKey<Item> group = woodGroup(wanted);
+        return group != null && stack.is(group);
+    }
+
+    private int countMatching(Item wanted) {
+        return CompanionCrafting.count(companion.getBag(), s -> matches(wanted, s));
+    }
+
     private int findSlot(Item item) {
         SimpleContainer bag = companion.getBag();
         for (int i = 0; i < bag.getContainerSize(); i++) {
             if (bag.getItem(i).is(item)) {
-                return i;
+                return i; // đúng món trước
+            }
+        }
+        for (int i = 0; i < bag.getContainerSize(); i++) {
+            if (matches(item, bag.getItem(i))) {
+                return i; // gỗ loại khác
             }
         }
         return -1;
@@ -451,7 +498,15 @@ public class CompanionBuildGoal extends Goal {
             return false;
         }
         Blueprint bp = Blueprints.get(companion.getBuildId());
-        return bp != null && itemsOf(bp).contains(stack.getItem());
+        if (bp == null) {
+            return false;
+        }
+        for (Item item : itemsOf(bp)) {
+            if (matches(item, stack)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static @Nullable Blueprint cachedBp;
@@ -478,7 +533,7 @@ public class CompanionBuildGoal extends Goal {
         int want = need.getOrDefault(item, 1);
         if (now - lastCraftTry >= CRAFT_INTERVAL) {
             lastCraftTry = now;
-            if (CompanionProgression.craftForBuild(companion, level, item, want)) {
+            if (CompanionProgression.craftForBuild(companion, level, s -> matches(item, s), want)) {
                 return true;
             }
         }
@@ -492,7 +547,7 @@ public class CompanionBuildGoal extends Goal {
             int planks = 0;
             int stone = 0;
             for (Map.Entry<Item, Integer> e : need.entrySet()) {
-                int have = CompanionCrafting.count(companion.getBag(), s -> s.is(e.getKey()));
+                int have = countMatching(e.getKey());
                 int missing = Math.max(0, e.getValue() - have);
                 if (missing == 0) {
                     continue;
@@ -506,12 +561,17 @@ public class CompanionBuildGoal extends Goal {
                 }
             }
             ItemStack probe = new ItemStack(item);
-            if ((woodItem(probe) && planks > 0) || (stoneItem(probe) && stone > 0)) {
+            boolean woodShort = woodItem(probe) && planks > 0
+                    && CompanionProgression.woodAvailable(companion) < planks; // có đủ gỗ mà chế không ra thì đi chặt cũng vô ích
+            boolean stoneShort = stoneItem(probe) && stone > 0
+                    && CompanionCrafting.count(companion.getBag(), CompanionProgression.STONE) < stone;
+            if (woodShort || stoneShort) {
                 companion.setBuildGatherNeed(planks, stone);
                 gatherUntil = now + GATHER_WAIT;
                 companion.tellOwner(Component.translatable(woodItem(probe) ? "soulfellow.build.gather_wood"
                         : "soulfellow.build.gather_stone"));
                 current = -1;
+                gathering = true;
                 return true; // canContinueToUse sẽ dừng; việc làm (chặt cây, đào đá) chạy
             }
         }
@@ -542,7 +602,7 @@ public class CompanionBuildGoal extends Goal {
         MutableComponent out = Component.empty();
         int shown = 0;
         for (Map.Entry<Item, Integer> e : need.entrySet()) {
-            int have = CompanionCrafting.count(companion.getBag(), s -> s.is(e.getKey()));
+            int have = countMatching(e.getKey());
             int missing = e.getValue() - have;
             if (missing <= 0) {
                 continue;
@@ -574,9 +634,13 @@ public class CompanionBuildGoal extends Goal {
             }
             for (int i = 0; i < c.getContainerSize(); i++) {
                 ItemStack s = c.getItem(i);
-                if (!s.isEmpty() && need.containsKey(s.getItem())
-                        && CompanionCrafting.count(companion.getBag(), x -> x.is(s.getItem())) < need.get(s.getItem())) {
-                    return pos;
+                if (s.isEmpty()) {
+                    continue;
+                }
+                for (Map.Entry<Item, Integer> e : need.entrySet()) {
+                    if (matches(e.getKey(), s) && countMatching(e.getKey()) < e.getValue()) {
+                        return pos;
+                    }
                 }
             }
         }
@@ -608,11 +672,17 @@ public class CompanionBuildGoal extends Goal {
             Map<Item, Integer> need = remaining(level);
             for (int i = 0; i < c.getContainerSize(); i++) {
                 ItemStack s = c.getItem(i);
-                if (s.isEmpty() || !need.containsKey(s.getItem())) {
+                Item want = null;
+                for (Item key : need.keySet()) {
+                    if (matches(key, s)) {
+                        want = key;
+                        break;
+                    }
+                }
+                if (s.isEmpty() || want == null) {
                     continue;
                 }
-                int have = CompanionCrafting.count(companion.getBag(), x -> x.is(s.getItem()));
-                int take = Math.min(s.getCount(), need.get(s.getItem()) - have);
+                int take = Math.min(s.getCount(), need.get(want) - countMatching(want));
                 if (take <= 0) {
                     continue;
                 }
