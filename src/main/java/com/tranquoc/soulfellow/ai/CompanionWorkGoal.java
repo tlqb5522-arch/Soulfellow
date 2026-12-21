@@ -117,7 +117,8 @@ public class CompanionWorkGoal extends Goal {
             skipItems.clear();
         }
         // Beta 2: đang xây thì không làm việc khác, trừ khi việc xây nhờ đi chặt cây / đào đá.
-        if (companion.getBuildId() != null && companion.getBuildPlanksNeed() == 0 && companion.getBuildStoneNeed() == 0) {
+        if (companion.getBuildId() != null && companion.getBuildPlanksNeed() == 0 && companion.getBuildStoneNeed() == 0
+                && companion.getBuildSmelt().isEmpty()) {
             debugReason = "build";
             return false;
         }

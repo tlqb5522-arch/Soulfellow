@@ -986,6 +986,7 @@
   "soulfellow.build.need": "The %1$s still needs: %2$s. Give them to me or put them in a chest at home.",
   "soulfellow.build.gather_wood": "Not enough wood to build, I'll go chop some trees.",
   "soulfellow.build.gather_stone": "Not enough stone to build, I'll go mine some.",
+  "soulfellow.build.smelt": "I need to smelt some %1$s for the build first.",
   "soulfellow.build.unreachable": "The %1$s has %2$s blocks too high for me to reach. Could you place them?",
   "soulfellow.build.cancel": "Okay, I'll stop building the %1$s.",
   "soulfellow.build.none": "I'm not building anything.",

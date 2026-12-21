@@ -447,7 +447,15 @@ public final class CompanionProgression {
 
     private static Predicate<ItemStack> cookable(SoulfellowEntity companion) {
         boolean leather = wantsLeather(companion);
-        return s -> com.tranquoc.soulfellow.ai.Cookery.shouldCook(companion.level(), s, leather);
+        java.util.Set<Item> forBuild = companion.getBuildSmelt();
+        return s -> forBuild.contains(s.getItem()) // Beta 2: nung cho công trình (Cát ra Thủy tinh...)
+                || com.tranquoc.soulfellow.ai.Cookery.shouldCook(companion.level(), s, leather);
+    }
+
+    // Có lò (mang theo, hoặc lò rảnh ở nhà) và có nhiên liệu.
+    public static boolean canSmeltSomewhere(SoulfellowEntity companion) {
+        boolean homeFurnace = companion.level() instanceof ServerLevel level && freeHomeFurnace(companion, level) != null;
+        return (hasFurnaceItem(companion) || homeFurnace) && fuelCapacity(companion) >= 1;
     }
 
     public static boolean canSmeltNow(SoulfellowEntity companion) {
@@ -1105,8 +1113,10 @@ public final class CompanionProgression {
 
     // Đi kiếm gỗ / đá cho việc xây đã đủ chưa.
     public static boolean buildGatherDone(SoulfellowEntity companion) {
+        java.util.Set<Item> smelt = companion.getBuildSmelt();
         return woodAvailable(companion) >= companion.getBuildPlanksNeed()
-                && count(companion, STONE) >= companion.getBuildStoneNeed();
+                && count(companion, STONE) >= companion.getBuildStoneNeed()
+                && (smelt.isEmpty() || count(companion, s -> smelt.contains(s.getItem())) == 0); // nung hết rồi
     }
 
     // Các khuôn hay gặp khi xây: 1×1 (Ván từ Khúc gỗ), 2×2 (Gạch đá...), 3×3, Cầu thang, Phiến, Cửa (2×3),
@@ -1131,6 +1141,21 @@ public final class CompanionProgression {
             any = true;
         }
         return any;
+    }
+
+    // Từ món `mat` có chế ra được món mong muốn bằng một khuôn hay gặp không (chỉ thử, không chế).
+    public static boolean canCraftFrom(ServerLevel level, ItemStack mat, Predicate<ItemStack> expect) {
+        for (Object[] shape : BUILD_SHAPES) {
+            String pattern = (String) shape[0];
+            List<ItemStack> probe = new ArrayList<>();
+            for (char ch : pattern.toCharArray()) {
+                probe.add(ch == 'M' ? mat.copyWithCount(1) : ch == 'S' ? new ItemStack(Items.STICK) : ItemStack.EMPTY);
+            }
+            if (expect.test(CompanionCrafting.result(level, (Integer) shape[1], (Integer) shape[2], probe))) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static ItemStack craftOnceForBuild(SoulfellowEntity companion, ServerLevel level, Predicate<ItemStack> expect) {

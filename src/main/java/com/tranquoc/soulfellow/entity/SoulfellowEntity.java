@@ -3012,6 +3012,13 @@ public class SoulfellowEntity extends McPathfinderMob implements TraitView {
     private int buildPlanksNeed;
     private int buildStoneNeed;
 
+    // Món đem nung cho công trình (Cát → Thủy tinh...), CompanionWorkGoal nung giúp.
+    private java.util.Set<net.minecraft.world.item.Item> buildSmelt = java.util.Set.of();
+
+    public java.util.Set<net.minecraft.world.item.Item> getBuildSmelt() { return buildId == null ? java.util.Set.of() : buildSmelt; }
+
+    public void setBuildSmelt(java.util.Set<net.minecraft.world.item.Item> items) { buildSmelt = items; }
+
     public int getBuildPlanksNeed() { return buildId == null ? 0 : buildPlanksNeed; }
 
     public int getBuildStoneNeed() { return buildId == null ? 0 : buildStoneNeed; }
@@ -3049,6 +3056,7 @@ public class SoulfellowEntity extends McPathfinderMob implements TraitView {
     }
 
     public void clearBuild() {
+        buildSmelt = java.util.Set.of();
         buildPlanksNeed = 0;
         buildStoneNeed = 0;
         buildId = null;

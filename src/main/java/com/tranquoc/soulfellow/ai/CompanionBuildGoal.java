@@ -103,6 +103,7 @@ public class CompanionBuildGoal extends Goal {
             return false; // đang đi kiếm gỗ / đá cho việc xây (CompanionWorkGoal lo)
         }
         companion.setBuildGatherNeed(0, 0);
+        companion.setBuildSmelt(Set.of());
         gathering = false;
         if (!load(level)) {
             return false;
@@ -649,13 +650,58 @@ public class CompanionBuildGoal extends Goal {
                 return true; // canContinueToUse sẽ dừng; việc làm (chặt cây, đào đá) chạy
             }
         }
+        // Đồ phải nung (Thủy tinh, Tấm kính từ Cát; Đá, Gạch đá từ Đá cuội...): có nguyên liệu và lò thì đem nung.
+        if (companion.getWorkMode() == SoulfellowEntity.WorkMode.WORK) {
+            Item input = smeltInputFor(level, item);
+            if (input != null) {
+                companion.setBuildSmelt(Set.of(input));
+                gatherUntil = now + GATHER_WAIT;
+                companion.tellOwner(Component.translatable("soulfellow.build.smelt", new ItemStack(input).getHoverName()));
+                current = -1;
+                gathering = true;
+                return true;
+            }
+        }
         debug = "need " + net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(item).getPath();
         if (now - lastNeedAsk >= ASK_INTERVAL) {
             lastNeedAsk = now;
+            // Trước khi xin: chế thử mọi món còn thiếu, để không xin những thứ tự làm được (Ván, Phiến...).
+            for (Map.Entry<Item, Integer> e : need.entrySet()) {
+                if (countMatching(e.getKey()) < e.getValue()
+                        && now - craftFailed.getOrDefault(e.getKey(), -100000L) >= CRAFT_INTERVAL) {
+                    Item key = e.getKey();
+                    if (!CompanionProgression.craftForBuild(companion, level, s -> matches(key, s), e.getValue())) {
+                        craftFailed.put(key, now);
+                    }
+                }
+            }
+            need = remaining(level);
             companion.tellOwner(Component.translatable("soulfellow.build.need", Blueprints.displayName(companion.getBuildId()),
                     needList(need)));
         }
         return false;
+    }
+
+    // Món trong túi đem nung ra được món cần (hoặc ra thứ chế tiếp thành món cần: Cát → Thủy tinh → Tấm kính).
+    private @Nullable Item smeltInputFor(ServerLevel level, Item wanted) {
+        if (!CompanionProgression.canSmeltSomewhere(companion)) {
+            return null;
+        }
+        SimpleContainer bag = companion.getBag();
+        for (int i = 0; i < bag.getContainerSize(); i++) {
+            ItemStack s = bag.getItem(i);
+            if (s.isEmpty() || s.has(net.minecraft.core.component.DataComponents.FOOD)) {
+                continue;
+            }
+            ItemStack out = Cookery.smeltResult(level, s);
+            if (out.isEmpty()) {
+                continue;
+            }
+            if (matches(wanted, out) || CompanionProgression.canCraftFrom(level, out, x -> matches(wanted, x))) {
+                return s.getItem();
+            }
+        }
+        return null;
     }
 
     // Đồ gỗ (Ván, Khúc gỗ, Cầu thang / Phiến / Cửa / Hàng rào gỗ...): tính quy ra Ván.

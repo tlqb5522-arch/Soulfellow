@@ -19,7 +19,7 @@ public final class Cookery {
 
     private Cookery() {}
 
-    private static ItemStack smeltResult(Level level, ItemStack stack) {
+    public static ItemStack smeltResult(Level level, ItemStack stack) {
         if (!(level instanceof ServerLevel server) || stack.isEmpty()) {
             return ItemStack.EMPTY;
         }
