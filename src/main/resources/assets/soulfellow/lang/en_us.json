@@ -1003,7 +1003,7 @@
   "soulfellow.build.winter_roof": "Winter is coming, I'll put a glass roof over the fields (%1$s Glass).",
   "soulfellow.build.gather_sand": "I need sand for the glass, I'll go dig some.",
   "soulfellow.build.smelt": "I need to smelt some %1$s for the build first.",
-  "soulfellow.build.unreachable": "The %1$s has %2$s blocks too high for me to reach. Could you place them?",
+  "soulfellow.build.unreachable": "The %1$s has %2$s blocks I can't get to (like at %3$s %4$s %5$s). Could you place them or clear a way? I'll try again in a bit.",
   "soulfellow.build.cancel": "Okay, I'll stop building the %1$s.",
   "soulfellow.build.none": "I'm not building anything.",
   "soulfellow.blueprint.name.small_house": "Small House",

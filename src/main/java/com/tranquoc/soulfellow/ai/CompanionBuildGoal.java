@@ -73,6 +73,7 @@ public class CompanionBuildGoal extends Goal {
     private boolean outOfWork;      // hết việc làm được lúc này (xong, hoặc toàn việc để dành)
     private int unreachableRounds;
     private long sandFailedUntil;
+    private long pausedUntil;
     // Giàn giáo: cột khối lót dựng dưới chân để với chỗ cao (như người chơi nhảy đặt khối), xây xong thì dỡ.
     private final List<BlockPos> scaffold = new ArrayList<>();
     private @Nullable BlockPos scaffoldSpot;      // chỗ dựng cột (ô chân lúc đứng dưới đất)
@@ -111,6 +112,9 @@ public class CompanionBuildGoal extends Goal {
         }
         if (level.getGameTime() < gatherUntil && !CompanionProgression.buildGatherDone(companion)) {
             return false; // đang đi kiếm gỗ / đá cho việc xây (CompanionWorkGoal lo)
+        }
+        if (level.getGameTime() < pausedUntil) {
+            return false; // đang chờ chủ giúp chỗ không tới được
         }
         companion.setBuildGatherNeed(0, 0);
         companion.setBuildSmelt(Set.of());
@@ -210,6 +214,7 @@ public class CompanionBuildGoal extends Goal {
         blockedAsked.clear();
         unreachableRounds = 0;
         badChests.clear();
+        pausedUntil = 0;
         announced = companion.getBuildProgress() > 0;
         return !tasks.isEmpty();
     }
@@ -303,10 +308,14 @@ public class CompanionBuildGoal extends Goal {
                 finishOrTeardown(level);
                 return -1;
             }
+            // Không bỏ việc: báo chủ (kèm một chỗ làm ví dụ), 2 phút sau thử lại.
+            BlockPos ex = lastUnreachable != null ? lastUnreachable : tasks.get(unreachable.iterator().next()).pos();
             companion.tellOwner(Component.translatable("soulfellow.build.unreachable",
-                    Blueprints.displayName(companion.getBuildId()), left));
-            companion.clearBuild();
-            loadedId = null;
+                    Blueprints.displayName(companion.getBuildId()), left, ex.getX(), ex.getY(), ex.getZ()));
+            deferred.clear();
+            unreachable.clear();
+            unreachableRounds = 0;
+            pausedUntil = level.getGameTime() + ASK_INTERVAL;
             return -1;
         }
         deferred.retainAll(unreachable);
@@ -459,7 +468,16 @@ public class CompanionBuildGoal extends Goal {
         debug = "walk " + pos.getX() + " " + pos.getY() + " " + pos.getZ();
         if (taskTicks % 20 == 1 || companion.getNavigation().isDone()) {
             Path path = companion.getNavigation().createPath(pos, 2);
+            if (path == null || !path.canReach()) {
+                // Không có đường tới sát ô: tìm chỗ đứng nào trong tầm với mà đi tới được (ô bị Khối nhạc,
+                // Bộ lặp vây quanh, ô ở mép hố...).
+                Path alt = pathToStandSpot(level, pos);
+                if (alt != null) {
+                    path = alt;
+                }
+            }
             if (path == null || (!path.canReach() && taskTicks > 20 && companion.getNavigation().isDone())) {
+                lastUnreachable = pos.immutable();
                 defer(true); // không có đường tới: làm ô khác trước, khỏi đứng chờ
                 return false;
             }
@@ -775,6 +793,39 @@ public class CompanionBuildGoal extends Goal {
         } else {
             teardownForFinish = true;
         }
+    }
+
+    private @Nullable BlockPos lastUnreachable;
+
+    // Chỗ đứng (nền cứng, chân và đầu trống) trong 3 khối quanh ô, mắt cách ô không quá tầm với, đi tới được.
+    private @Nullable Path pathToStandSpot(ServerLevel level, BlockPos target) {
+        List<BlockPos> spots = new ArrayList<>();
+        for (BlockPos p : BlockPos.betweenClosed(target.offset(-3, -3, -3), target.offset(3, 1, 3))) {
+            if (p.equals(target) || solidTaskPositions.contains(p) || solidTaskPositions.contains(p.above())) {
+                continue;
+            }
+            BlockState below = level.getBlockState(p.below());
+            if (!below.isFaceSturdy(level, p.below(), Direction.UP) || !level.getBlockState(p).isAir()
+                    || !level.getBlockState(p.above()).isAir()) {
+                continue;
+            }
+            Vec3 eye = new Vec3(p.getX() + 0.5, p.getY() + 1.62, p.getZ() + 0.5);
+            if (eye.distanceToSqr(Vec3.atCenterOf(target)) <= 4.3 * 4.3) {
+                spots.add(p.immutable());
+            }
+        }
+        spots.sort(Comparator.comparingDouble(p -> p.distSqr(companion.blockPosition())));
+        int tries = 0;
+        for (BlockPos spot : spots) {
+            if (tries++ > 8) {
+                break;
+            }
+            Path path = companion.getNavigation().createPath(spot, 0);
+            if (path != null && path.canReach()) {
+                return path;
+            }
+        }
+        return null;
     }
 
     private void defer(boolean cantReach) {

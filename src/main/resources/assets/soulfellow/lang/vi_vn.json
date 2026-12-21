@@ -1003,7 +1003,7 @@
   "soulfellow.build.winter_roof": "Sắp sang Đông rồi, %11$s lợp mái kính che ruộng nhé (%1$s khối Kính).",
   "soulfellow.build.gather_sand": "Thiếu Cát làm kính, %11$s đi đào Cát đã.",
   "soulfellow.build.smelt": "Thiếu đồ nung để xây, %11$s đem %1$s đi nung đã.",
-  "soulfellow.build.unreachable": "%1$s còn %2$s khối cao quá %11$s với không tới. %14$s đặt giúp nhé.",
+  "soulfellow.build.unreachable": "%1$s còn %2$s khối %11$s không tới được (như ở %3$s %4$s %5$s). %14$s đặt giúp hoặc dọn lối nhé, lát nữa %11$s thử lại.",
   "soulfellow.build.cancel": "Thôi, không xây %1$s nữa.",
   "soulfellow.build.none": "%12$s đâu có đang xây gì.",
   "soulfellow.blueprint.name.small_house": "Nhà nhỏ",
