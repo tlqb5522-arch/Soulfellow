@@ -2916,6 +2916,17 @@ public class SoulfellowGameTest {
     }
 
     @GameTest
+    public void goHomeChatCommand(GameTestHelper helper) {
+        var parse = (java.util.function.Function<String, com.tranquoc.soulfellow.command.ChatCommands.Intent>)
+                com.tranquoc.soulfellow.command.ChatCommands::parse;
+        helper.assertTrue(parse.apply("ve nha nao") == com.tranquoc.soulfellow.command.ChatCommands.Intent.GO_HOME, "ve nha nao");
+        helper.assertTrue(parse.apply("di ve nha thoi") == com.tranquoc.soulfellow.command.ChatCommands.Intent.GO_HOME, "di ve nha thoi");
+        helper.assertTrue(parse.apply("go home") == com.tranquoc.soulfellow.command.ChatCommands.Intent.GO_HOME, "go home");
+        helper.assertTrue(parse.apply("day la nha") == com.tranquoc.soulfellow.command.ChatCommands.Intent.HOME_SET, "day la nha stays HOME_SET");
+        helper.succeed();
+    }
+
+    @GameTest
     public void builtInBlueprintsLoad(GameTestHelper helper) {
         com.tranquoc.soulfellow.blueprint.Blueprints.reload();
         var house = com.tranquoc.soulfellow.blueprint.Blueprints.get("soulfellow:small_house");

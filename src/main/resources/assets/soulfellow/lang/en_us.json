@@ -803,7 +803,7 @@
   "soulfellow.handbook.travel.camp.title": "Camping",
   "soulfellow.handbook.travel.camp.1": "§lCAMPING§r\n\nAt night it makes camp, lights a fire, places a Straw Bed or builds a shelter. It points out loot chests for you and keeps your items when you die.\n\n<name> camp\n<name> campfire\n<name> shelter",
   "soulfellow.handbook.travel.areas.title": "Areas",
-  "soulfellow.handbook.travel.areas.1": "§lAREAS§r\n\nName a place: it puts up a Sign and remembers the way.\n\n<name> this area is <name>\n<name> list areas\n<name> lead me to <name>\n<name> forget area <name>",
+  "soulfellow.handbook.travel.areas.1": "§lAREAS§r\n\nName a place: it puts up a Sign and remembers the way.\n\n<name> this area is <name>\n<name> list areas\n<name> lead me to <name>\n<name> forget area <name>\n<name> go home",
   "soulfellow.work.smelting_blast": "I'll set up a Blast Furnace here to smelt ore while I keep working.",
   "soulfellow.work.need_fuel": "I still have %1$s raw ore but nothing to fuel the furnace. Could you give me some coal or wood?",
   "soulfellow.work.need_wood": "I need about %1$s more logs but there are no trees around. Could you give me some wood?",
@@ -982,5 +982,6 @@
   "soulfellow.build.accepted": "I'll build the %1$s (%2$s blocks).",
   "soulfellow.blueprint.name.small_house": "Small House",
   "soulfellow.blueprint.name.animal_pen": "Animal Pen",
-  "soulfellow.blueprint.name.greenhouse_roof": "Greenhouse Roof"
+  "soulfellow.blueprint.name.greenhouse_roof": "Greenhouse Roof",
+  "soulfellow.home.go": "Let's head home! Follow me."
 }

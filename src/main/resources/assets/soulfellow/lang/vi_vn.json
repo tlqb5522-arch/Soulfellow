@@ -803,7 +803,7 @@
   "soulfellow.handbook.travel.camp.title": "Cắm trại",
   "soulfellow.handbook.travel.camp.1": "§lCẮM TRẠI§r\n\nTối đến bạn đồng hành cắm trại, nhóm lửa, đặt Giường rơm hoặc dựng chòi trú, báo rương loot cho bạn tự mở và giữ hộ đồ khi bạn chết.\n\n<tên> cắm trại\n<tên> nhóm lửa\n<tên> trú đêm\n<tên> dựng chòi",
   "soulfellow.handbook.travel.areas.title": "Khu vực",
-  "soulfellow.handbook.travel.areas.1": "§lKHU VỰC§r\n\nĐặt tên một nơi, bạn đồng hành cắm Biển ở đó và nhớ đường về.\n\n<tên> khu vực này là <tên>\n<tên> những khu nào\n<tên> dẫn tới <tên>\n<tên> quên khu <tên>",
+  "soulfellow.handbook.travel.areas.1": "§lKHU VỰC§r\n\nĐặt tên một nơi, bạn đồng hành cắm Biển ở đó và nhớ đường về.\n\n<tên> khu vực này là <tên>\n<tên> những khu nào\n<tên> dẫn tới <tên>\n<tên> quên khu <tên>\n<tên> về nhà nào",
   "soulfellow.work.smelting_blast": "%12$s đặt Lò luyện kim ở đây để nung quặng trong lúc %11$s làm tiếp.",
   "soulfellow.work.need_fuel": "%12$s còn %1$s quặng thô mà hết nhiên liệu để nung rồi. Cho %11$s ít Than hoặc gỗ nhé!",
   "soulfellow.work.need_wood": "%12$s cần thêm chừng %1$s Khúc gỗ mà quanh đây không có cây. Cho %11$s ít gỗ nhé!",
@@ -982,5 +982,6 @@
   "soulfellow.build.accepted": "Để %12$s xây %1$s nhé (%2$s khối).",
   "soulfellow.blueprint.name.small_house": "Nhà nhỏ",
   "soulfellow.blueprint.name.animal_pen": "Chuồng thú",
-  "soulfellow.blueprint.name.greenhouse_roof": "Mái kính che ruộng"
+  "soulfellow.blueprint.name.greenhouse_roof": "Mái kính che ruộng",
+  "soulfellow.home.go": "Về nhà thôi! Đi theo %11$s nhé."
 }

@@ -32,7 +32,7 @@ public final class ChatCommands {
 
     public enum Intent { FOLLOW, STAY, AGGRESSIVE, DEFENSIVE, HUNGER, CAMP, SHELTER, WORK, WORK_STOP,
         ROLE_MINER, ROLE_BUILDER, ROLE_GUARD, ROLE_AUTO, HOME_SET, HOME_CANCEL,
-        JOB_COOK, JOB_FARMER, JOB_ARMORER, JOB_FLETCHER, JOB_BEEKEEPER, JOB_NONE, MONUMENT, FIND_STRONGHOLD, LIGHT_PORTAL, LADDER, TILL, TILL_RICH, TILL_ALL_SEEDS, HANDBOOK, ADDON_TOPIC, WEATHER_QUERY, WORK_QUERY, STATUS_QUERY,
+        JOB_COOK, JOB_FARMER, JOB_ARMORER, JOB_FLETCHER, JOB_BEEKEEPER, JOB_NONE, MONUMENT, FIND_STRONGHOLD, LIGHT_PORTAL, LADDER, GO_HOME, TILL, TILL_RICH, TILL_ALL_SEEDS, HANDBOOK, ADDON_TOPIC, WEATHER_QUERY, WORK_QUERY, STATUS_QUERY,
         GREET, THANKS, PRAISE, SCOLD, GOODNIGHT, COMFORT, JOKE, STORY, LIKE, UNKNOWN }
 
     // Tên gọi chung cho mọi com của chủ.
@@ -55,6 +55,9 @@ public final class ChatCommands {
     private static final String[] ROLE_AUTO = {"tu chia", "chia viec", "chia vai tro", "auto role"};
     // Beta 1: căn cứ. "com không phải nhà" bắt trước "đây là nhà".
     private static final String[] HOME_CANCEL = {"khong phai nha", "bo nha", "khong phai can cu", "not home", "not our home"};
+    // Beta 2: "về nhà" — thôi hết việc, dẫn chủ về nhà.
+    private static final String[] GO_HOME = {"ve nha", "quay ve nha", "di ve nha", "ve can cu", "ve lai nha", "go home",
+            "lets go home", "head home", "back home", "return home"};
     private static final String[] HOME_SET = {"day la nha", "nha minh day", "nha cua minh", "lam nha o day", "can cu o day",
             "this is home", "set home", "home here"};
     // Beta 1: nghề ở nhà. "thợ làm tên" bắt trước vai trò "thợ...".
@@ -359,6 +362,7 @@ public final class ChatCommands {
         String padded = padded(normalizedRest);
         if (containsAny(padded, HOME_CANCEL)) return Intent.HOME_CANCEL;
         if (containsAny(padded, HOME_SET)) return Intent.HOME_SET;
+        if (containsAny(padded, GO_HOME)) return Intent.GO_HOME;
         if (containsAny(padded, JOB_NONE)) return Intent.JOB_NONE;
         if (containsAny(padded, HANDBOOK)) return Intent.HANDBOOK;
         if (containsAny(padded, TILL_ALL_SEEDS)) return Intent.TILL_ALL_SEEDS;
@@ -438,6 +442,30 @@ public final class ChatCommands {
         }
     }
 
+    // Beta 2: "về nhà nào" — thôi hết việc đang làm (làm ruộng, đánh dấu khu, việc ở nhà...) rồi đi trước dẫn chủ
+    // về giường nhà; chủ tụt lại quá 12 khối thì đứng chờ (như "dẫn đường tới khu").
+    private static void goHome(SoulfellowEntity companion) {
+        GlobalPos home = companion.getHome();
+        boolean vietnamese = companion.getOwnerPlayer() instanceof net.minecraft.server.level.ServerPlayer sp
+                && sp.clientInformation().language().startsWith("vi");
+        String shown = vietnamese ? "nhà" : "home";
+        if (home == null) {
+            companion.tellOwner(Component.translatable("soulfellow.home.none"));
+            return;
+        }
+        if (home.dimension() != companion.level().dimension()) {
+            companion.tellOwner(Component.translatable("soulfellow.area.lead.other_dim", shown));
+            return;
+        }
+        companion.setTillJob(null);
+        companion.setTarget(null);
+        companion.getNavigation().stop();
+        companion.setCommand(Command.FOLLOW);
+        companion.pauseWork(2400); // thôi việc 2 phút, đủ để về tới nhà
+        companion.setAreaJob(new CompanionAreaGoal.Job(CompanionAreaGoal.Mode.LEAD, shown, home));
+        companion.tellOwner(Component.translatable("soulfellow.home.go"));
+    }
+
     // Tầng 2: AI chọn lệnh. muted: com đã nói bằng lời của AI nên không nói thêm câu xác nhận.
     public static void applyAction(SoulfellowEntity companion, Intent intent, boolean muted) {
         if (muted) {
@@ -500,6 +528,7 @@ public final class ChatCommands {
                             net.minecraft.core.GlobalPos.of(owner.level().dimension(), owner.blockPosition()));
                 }
             }
+            case GO_HOME -> goHome(companion);
             case HOME_CANCEL -> {
                 if (companion.getHome() != null) {
                     com.tranquoc.soulfellow.ai.CompanionHome.rejectHome(companion);
