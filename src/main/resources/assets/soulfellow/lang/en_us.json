@@ -1020,5 +1020,8 @@
   "soulfellow.combat_class.reply.set.mage": "I'm a Mage now: I'll cast spells from a distance with a staff and wear spell power gear. Hand me a staff, wand or spell book.",
   "soulfellow.combat_class.reply.set.priest": "I'm a Priest now: I'll cast healing spells on anyone hurt and wear spell power gear. Hand me a weapon with a healing spell.",
   "soulfellow.combat_class.reply.set.archer": "I'm an Archer now: I'll keep shooting even when enemies get within 3 blocks, and wear ranged damage gear.",
-  "soulfellow.combat_class.reply.set.warrior": "I'm a Warrior now: I'll always fight up close and wear the toughest armor."
+  "soulfellow.combat_class.reply.set.warrior": "I'm a Warrior now: I'll always fight up close and wear the toughest armor.",
+  "soulfellow.rune.need_altar": "There's no Rune Crafting Altar at home. Give me 2 Gold Ingots and 5 Stone (or Smooth Stone) and I'll make one; runes cost 4 times less with it.",
+  "soulfellow.rune.altar_placed": "I put a Rune Crafting Altar by the workbench; I'll craft runes there from now on.",
+  "soulfellow.rune.give": "You're running low on runes, here are %1$s %2$s."
 }

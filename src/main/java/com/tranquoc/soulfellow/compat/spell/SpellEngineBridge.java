@@ -165,8 +165,8 @@ public final class SpellEngineBridge {
 
     public static boolean has(SoulfellowEntity companion, ItemStack weapon, boolean harmful) {
         for (Holder<Spell> h : actives(companion, weapon)) {
-            if (usable(h, harmful)) {
-                return true;
+            if (usable(h, harmful) && costReady(companion, h.value())) {
+                return true; // có phép dùng được và đủ Rune
             }
         }
         return false;
@@ -210,6 +210,9 @@ public final class SpellEngineBridge {
             Identifier id = h.unwrapKey().map(k -> k.identifier()).orElse(null);
             if (id != null && cd.getOrDefault(id, 0L) > now) {
                 continue;
+            }
+            if (!costReady(companion, h.value())) {
+                continue; // hết Rune cho phép này
             }
             ready.add(h);
         }
@@ -271,9 +274,106 @@ public final class SpellEngineBridge {
             }
         });
         companion.swing(InteractionHand.MAIN_HAND, net.minecraft.world.item.component.SwingAnimation.DEFAULT, false);
+        payCost(companion, spell);
         float seconds = Math.max(1.0F, SpellParameters.getCooldownDuration(companion, c.entry));
         c.entry.unwrapKey().ifPresent(k -> cooldowns(companion).put(k.identifier(),
                 world.getGameTime() + Math.round(seconds * 20.0F)));
+    }
+
+    // ---------- Rune (giá phép) ----------
+
+    private static boolean costsItems() {
+        return net.spell_engine.SpellEngineMod.config == null || net.spell_engine.SpellEngineMod.config.spell_cost_item_allowed;
+    }
+
+    private static int bagCount(SoulfellowEntity companion, net.spell_engine.internals.cost.Ammo.Searched searched) {
+        int n = 0;
+        SimpleContainer bag = companion.getBag();
+        for (int i = 0; i < bag.getContainerSize(); i++) {
+            if (searched.matches(bag.getItem(i))) {
+                n += bag.getItem(i).getCount();
+            }
+        }
+        return n;
+    }
+
+    // Phép tốn đồ (Rune) như người chơi: com phải có đủ trong túi.
+    private static boolean costReady(SoulfellowEntity companion, Spell spell) {
+        var item = spell.cost == null ? null : spell.cost.item;
+        if (item == null || item.id == null || item.id.isEmpty() || !costsItems()) {
+            return true;
+        }
+        return bagCount(companion, net.spell_engine.internals.cost.Ammo.Searched.from(item.id)) >= item.amount;
+    }
+
+    private static void payCost(SoulfellowEntity companion, Spell spell) {
+        var item = spell.cost == null ? null : spell.cost.item;
+        if (item == null || item.id == null || item.id.isEmpty() || !item.consume || !costsItems()) {
+            return;
+        }
+        var searched = net.spell_engine.internals.cost.Ammo.Searched.from(item.id);
+        int left = item.amount;
+        SimpleContainer bag = companion.getBag();
+        for (int i = 0; i < bag.getContainerSize() && left > 0; i++) {
+            ItemStack s = bag.getItem(i);
+            if (searched.matches(s)) {
+                int take = Math.min(left, s.getCount());
+                s.shrink(take);
+                left -= take;
+            }
+        }
+        bag.setChanged();
+    }
+
+    private static void addCostItem(java.util.Set<net.minecraft.world.item.Item> out, Holder<Spell> h) {
+        Spell spell = h.value();
+        var item = spell.cost == null ? null : spell.cost.item;
+        if (item == null || item.id == null || item.id.isEmpty() || item.id.startsWith("#")) {
+            return;
+        }
+        Identifier id = Identifier.tryParse(item.id);
+        if (id != null) {
+            net.minecraft.core.registries.BuiltInRegistries.ITEM.getOptional(id).ifPresent(out::add);
+        }
+    }
+
+    // Rune com cần (cho phép của mọi vũ khí phép com đang có).
+    public static java.util.Set<net.minecraft.world.item.Item> companionRunes(SoulfellowEntity companion) {
+        java.util.Set<net.minecraft.world.item.Item> out = new java.util.HashSet<>();
+        List<ItemStack> weapons = new ArrayList<>();
+        weapons.add(companion.getMainHandItem());
+        SimpleContainer bag = companion.getBag();
+        for (int i = 0; i < bag.getContainerSize(); i++) {
+            weapons.add(bag.getItem(i));
+        }
+        for (ItemStack w : weapons) {
+            if (w.isEmpty()) {
+                continue;
+            }
+            for (Holder<Spell> h : actives(companion, w)) {
+                addCostItem(out, h);
+            }
+        }
+        return out;
+    }
+
+    // Rune chủ cần (phép chủ đang dùng được với đồ đang cầm / đeo).
+    public static java.util.Set<net.minecraft.world.item.Item> ownerRunes(Player owner) {
+        java.util.Set<net.minecraft.world.item.Item> out = new java.util.HashSet<>();
+        for (Holder<Spell> h : SpellContainerSource.activeSpellsOf(owner)) {
+            addCostItem(out, h);
+        }
+        return out;
+    }
+
+    // Số Rune chủ có (cả trong Túi rune).
+    public static int ownerCount(Player owner, net.minecraft.world.item.Item item) {
+        var searched = new net.spell_engine.internals.cost.Ammo.Searched(null, item);
+        int n = 0;
+        for (var source : net.spell_engine.internals.cost.Ammo.findSources(owner, searched, 4096)) {
+            n += source.found();
+        }
+        return n;
     }
 
     // Quay người và đầu thẳng về mục tiêu (Spell Engine nhắm theo hướng nhìn).

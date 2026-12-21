@@ -29,6 +29,15 @@ public class Spell {
         public enum Type { DIRECT, PROJECTILE, METEOR, CLOUD, SHOOT_ARROW, AFFECT_ARROW, MELEE, STASH_EFFECT, CUSTOM }
     }
     public List<Impact> impacts = List.of();
+    public Cost cost = new Cost();
+    public static class Cost {
+        public Item item;
+        public static class Item {
+            public String id;
+            public int amount = 1;
+            public boolean consume = true;
+        }
+    }
     public static class Impact {
     }
 }

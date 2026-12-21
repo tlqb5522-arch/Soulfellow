@@ -448,7 +448,9 @@ public final class CompanionProgression {
     private static Predicate<ItemStack> cookable(SoulfellowEntity companion) {
         boolean leather = wantsLeather(companion);
         java.util.Set<Item> forBuild = companion.getBuildSmelt();
+        boolean charcoal = com.tranquoc.soulfellow.compat.RuneWork.wantsCharcoal(companion);
         return s -> forBuild.contains(s.getItem()) // Beta 2: nung cho công trình (Cát ra Thủy tinh...)
+                || charcoal && s.is(ItemTags.LOGS) // Beta 2: Than củi làm Rune Lửa
                 || com.tranquoc.soulfellow.ai.Cookery.shouldCook(companion.level(), s, leather);
     }
 

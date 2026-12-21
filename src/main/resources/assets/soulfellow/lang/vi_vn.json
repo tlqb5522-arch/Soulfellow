@@ -1020,5 +1020,8 @@
   "soulfellow.combat_class.reply.set.mage": "Từ giờ %11$s làm Pháp sư: cầm gậy phép đứng xa niệm phép, mặc giáp tăng sức mạnh phép. Đưa %11$s gậy, đũa hay sách phép nhé.",
   "soulfellow.combat_class.reply.set.priest": "Từ giờ %11$s làm Thầy tu: ai bị thương thì %11$s niệm phép hồi máu, mặc giáp tăng sức mạnh phép. Đưa %11$s vũ khí có phép hồi máu nhé.",
   "soulfellow.combat_class.reply.set.archer": "Từ giờ %11$s làm Cung thủ: địch tới gần 3 khối vẫn bắn, mặc giáp tăng sát thương tầm xa.",
-  "soulfellow.combat_class.reply.set.warrior": "Từ giờ %11$s làm Chiến binh: luôn xông lên đánh gần, mặc giáp dày nhất."
+  "soulfellow.combat_class.reply.set.warrior": "Từ giờ %11$s làm Chiến binh: luôn xông lên đánh gần, mặc giáp dày nhất.",
+  "soulfellow.rune.need_altar": "Ở nhà chưa có Bàn chế rune. Cho %11$s 2 Thỏi vàng và 5 Đá (hay Đá nhẵn) để %11$s làm nhé, chế rune bằng bàn đỡ tốn gấp 4 lần.",
+  "soulfellow.rune.altar_placed": "%11$s đặt Bàn chế rune cạnh chỗ làm đồ rồi nhé, từ giờ %11$s chế rune ở đó.",
+  "soulfellow.rune.give": "Bạn sắp hết rune rồi, %11$s đưa bạn %1$s %2$s nhé."
 }

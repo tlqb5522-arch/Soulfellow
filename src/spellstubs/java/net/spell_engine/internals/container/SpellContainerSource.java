@@ -8,6 +8,7 @@ import net.spell_engine.api.spell.Spell;
 import net.spell_engine.api.spell.container.SpellContainer;
 
 public class SpellContainerSource {
+    public static List<Holder<Spell>> activeSpellsOf(net.minecraft.world.entity.player.Player player) { throw new AssertionError(); }
     public record SourcedContainer(String name, ItemStack itemStack, SpellContainer container) {}
     public static List<Holder<Spell>> mergedContainerSources(List<SourcedContainer> sources, SpellContainer.ContentType contentType,
                                                              String accessParams, Spell.Type type, Level world) {

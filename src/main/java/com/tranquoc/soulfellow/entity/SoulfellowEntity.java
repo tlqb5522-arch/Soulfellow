@@ -643,6 +643,7 @@ public class SoulfellowEntity extends McPathfinderMob implements TraitView {
                 null)); // Beta 2: xây thiếu kính thì đi đào Cát
         this.goalSelector.addGoal(2, new com.tranquoc.soulfellow.ai.CompanionBackfillGoal(this));
         this.goalSelector.addGoal(2, new com.tranquoc.soulfellow.ai.CompanionCobwebGoal(this)); // Beta 2: chém Mạng nhện lấy Sợi chỉ // Beta 2: lấp hố bằng đá kén chọn
+        this.goalSelector.addGoal(2, new com.tranquoc.soulfellow.ai.CompanionRuneGoal(this)); // Beta 2: Rune (RPG Series)
         this.goalSelector.addGoal(2, workGoal);
         this.goalSelector.addGoal(2, new com.tranquoc.soulfellow.ai.CompanionSitGoal(this)); // Beta 1: ngồi Đệm lúc rảnh
         this.goalSelector.addGoal(2, new com.tranquoc.soulfellow.ai.CompanionFishGoal(this)); // Beta 2: câu cá lúc rảnh
@@ -1604,6 +1605,11 @@ public class SoulfellowEntity extends McPathfinderMob implements TraitView {
         if (com.tranquoc.soulfellow.ai.CompanionBuildGoal.wantsForBuild(this, stack)) {
             return true; // Beta 2: đồ đang cần cho công trình (không cất vào rương, nhặt khi rơi)
         }
+        if (com.tranquoc.soulfellow.compat.RuneWork.wantsReagent(this, stack)
+                || com.tranquoc.soulfellow.compat.RuneWork.runeOf(stack) != null
+                && com.tranquoc.soulfellow.compat.RuneWork.wanted(this).contains(stack.getItem())) {
+            return true; // Beta 2 (RPG Series): Rune và nguyên liệu làm Rune
+        }
         if (stack.is(CompanionPickup.PICKY_STONES)) {
             return CompanionPickup.wantsPickyStone(this, stack); // Beta 2: đá khác Đá cuội chỉ giữ khi đang xây cần
         }
@@ -1654,6 +1660,10 @@ public class SoulfellowEntity extends McPathfinderMob implements TraitView {
             if (addon.wantsItem(this, stack)) {
                 return -1;
             }
+        }
+        int runeKeep = com.tranquoc.soulfellow.compat.RuneWork.storeKeep(this, stack);
+        if (runeKeep != -2) {
+            return runeKeep; // Beta 2 (RPG Series): giữ 32 Rune mình dùng, dư cất cho chủ; giữ nguyên liệu làm Rune
         }
         if (profession == CompanionProfession.BEEKEEPER && wantsForWork(stack) && !isWorkMaterial(stack)) {
             return -1;

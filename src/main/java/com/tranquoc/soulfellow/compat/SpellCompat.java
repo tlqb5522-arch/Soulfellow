@@ -79,6 +79,38 @@ public final class SpellCompat {
         return n;
     }
 
+    // ---------- Rune ----------
+
+    public static java.util.Set<net.minecraft.world.item.Item> companionRunes(SoulfellowEntity companion) {
+        if (!available()) {
+            return java.util.Set.of();
+        }
+        try {
+            return SpellEngineBridge.companionRunes(companion);
+        } catch (LinkageError | RuntimeException e) {
+            return java.util.Set.of();
+        }
+    }
+
+    public static java.util.Set<net.minecraft.world.item.Item> ownerRunes(net.minecraft.world.entity.player.Player owner) {
+        if (!available() || owner == null) {
+            return java.util.Set.of();
+        }
+        try {
+            return SpellEngineBridge.ownerRunes(owner);
+        } catch (LinkageError | RuntimeException e) {
+            return java.util.Set.of();
+        }
+    }
+
+    public static int ownerCount(net.minecraft.world.entity.player.Player owner, net.minecraft.world.item.Item item) {
+        try {
+            return SpellEngineBridge.ownerCount(owner, item);
+        } catch (LinkageError | RuntimeException e) {
+            return 0;
+        }
+    }
+
     public static Caster caster(SoulfellowEntity companion) {
         return new Caster(companion);
     }
