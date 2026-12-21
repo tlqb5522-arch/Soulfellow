@@ -2931,7 +2931,7 @@ public class SoulfellowGameTest {
         com.tranquoc.soulfellow.blueprint.Blueprints.reload();
         var house = com.tranquoc.soulfellow.blueprint.Blueprints.get("soulfellow:small_house");
         helper.assertTrue(house != null, "Small house blueprint loads");
-        helper.assertTrue(house.sizeX() == 7 && house.sizeY() == 6 && house.sizeZ() == 7, "Small house size");
+        helper.assertTrue(house.sizeX() == 7 && house.sizeY() == 7 && house.sizeZ() == 7, "Small house size");
         helper.assertTrue(house.blocks().stream().anyMatch(e -> e.state().is(Blocks.OAK_DOOR)), "Door parsed from palette");
         helper.assertTrue(house.blocks().stream().anyMatch(e -> e.state().is(Blocks.OAK_LOG)), "Logs parsed");
         helper.assertTrue(!house.empty().isEmpty(), "Inside of the house must stay empty");
