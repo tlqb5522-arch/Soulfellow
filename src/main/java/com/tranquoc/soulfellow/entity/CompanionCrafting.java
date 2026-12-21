@@ -32,10 +32,14 @@ public final class CompanionCrafting {
     // Có Bàn chế tạo dùng được không; không có thì thử làm một cái (1 Khúc gỗ → 4 Ván → bàn, đều là công thức 2x2).
     public static boolean ensureTable(SoulfellowEntity companion, ServerLevel level) {
         SimpleContainer bag = companion.getBag();
-        if (count(bag, s -> s.is(Items.CRAFTING_TABLE)) > 0) {
+        if (tableNearby(companion, level)) {
             return true;
         }
-        if (tableNearby(companion, level)) {
+        if (count(bag, s -> s.is(Items.CRAFTING_TABLE)) > 0) {
+            // Beta 2: nhà chưa có Bàn chế tạo thì đặt cái trong túi ở nhà và để luôn đó.
+            if (companion.isAtHome()) {
+                placeAtHome(companion, level, Items.CRAFTING_TABLE, Blocks.CRAFTING_TABLE);
+            }
             return true;
         }
         // Ván: dùng loại có sẵn >= 4, không thì xẻ 1 Khúc gỗ.
@@ -61,8 +65,40 @@ public final class CompanionCrafting {
         return false;
     }
 
-    // Có Bàn chế tạo đặt trong 5 block quanh mình.
+    // ensureTable xong mà ở nhà: bàn vừa làm (trong túi) thì đặt luôn ở nhà.
+    private static boolean placeNewTable(SoulfellowEntity companion, ServerLevel level) {
+        if (companion.isAtHome()) {
+            placeAtHome(companion, level, Items.CRAFTING_TABLE, Blocks.CRAFTING_TABLE);
+        }
+        return true;
+    }
+
+    // Beta 2: đặt một khối làm việc (Bàn chế tạo, Bàn rèn) trong túi xuống cạnh mình ở nhà, để luôn đó.
+    public static boolean placeAtHome(SoulfellowEntity companion, ServerLevel level, net.minecraft.world.item.Item item,
+                                      net.minecraft.world.level.block.Block block) {
+        if (!companion.isAtHome() || count(companion.getBag(), s -> s.is(item)) == 0) {
+            return false;
+        }
+        BlockPos spot = CompanionProgression.findPlaceSpot(companion, level);
+        if (spot == null || !take(companion.getBag(), s -> s.is(item), 1)) {
+            return false;
+        }
+        net.minecraft.world.level.block.state.BlockState state = block.defaultBlockState();
+        level.setBlock(spot, state, 3);
+        level.gameEvent(net.minecraft.world.level.gameevent.GameEvent.BLOCK_PLACE, spot,
+                net.minecraft.world.level.gameevent.GameEvent.Context.of(companion, state));
+        com.tranquoc.soulfellow.mc.McSounds.playPlace(level, spot, state);
+        companion.swing(net.minecraft.world.InteractionHand.MAIN_HAND,
+                net.minecraft.world.item.component.SwingAnimation.DEFAULT, false);
+        com.tranquoc.soulfellow.ai.HomeStations.remember(companion, block, spot);
+        return true;
+    }
+
+    // Có Bàn chế tạo đặt trong 5 block quanh mình (ở nhà: bàn đặt ở bất cứ đâu trong nhà).
     public static boolean tableNearby(SoulfellowEntity companion, ServerLevel level) {
+        if (companion.isAtHome() && com.tranquoc.soulfellow.ai.HomeStations.has(companion, level, Blocks.CRAFTING_TABLE)) {
+            return true;
+        }
         BlockPos center = companion.blockPosition();
         for (BlockPos pos : BlockPos.betweenClosed(center.offset(-5, -2, -5), center.offset(5, 2, 5))) {
             if (level.getBlockState(pos).is(Blocks.CRAFTING_TABLE)) {
@@ -78,7 +114,7 @@ public final class CompanionCrafting {
             return false;
         }
         give(companion, table);
-        return true;
+        return placeNewTable(companion, level);
     }
 
     // Làm một cái Đệm: dùng 3 Phiến len cùng màu có sẵn, không thì 3 Len cùng màu → 6 Phiến len → Đệm.
