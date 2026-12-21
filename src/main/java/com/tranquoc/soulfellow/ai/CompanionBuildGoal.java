@@ -52,7 +52,8 @@ public class CompanionBuildGoal extends Goal {
     private static final double OWNER_RANGE = 64.0;
     private static final int CHECK_INTERVAL = 20;
     private static final int PLACE_DELAY = 4;          // đặt khối nhanh như người chơi (5 khối / giây)
-    private static final int TASK_TIMEOUT = 240;       // không tới được ô này thì để dành
+    private static final int TASK_TIMEOUT = 120;       // không tới được ô này thì để dành
+    private static final int UNREACHABLE_ROUNDS = 3;   // ô với không tới: thử lại chừng này vòng rồi mới báo chủ
     private static final int ASK_INTERVAL = 2400;      // xin đồ / báo vướng: 2 phút một lần
     private static final int CRAFT_INTERVAL = 100;
     private static final int GATHER_WAIT = 6000;       // đi chặt cây / đào đá tối đa 5 phút rồi xét lại
@@ -68,7 +69,8 @@ public class CompanionBuildGoal extends Goal {
     private final Set<Integer> unreachable = new HashSet<>();
     private final Map<BlockPos, Long> blockedAsked = new HashMap<>();
     private int current = -1;
-    private boolean outOfWork;      // hết việc làm được lúc này (xong, hoặc toàn việc để dành)
+    private boolean outOfWork;
+    private int unreachableRounds;      // hết việc làm được lúc này (xong, hoặc toàn việc để dành)
     private int placeCooldown;
     private final Map<Item, Long> craftFailed = new HashMap<>();
     private int taskTicks;
@@ -183,6 +185,7 @@ public class CompanionBuildGoal extends Goal {
         deferred.clear();
         unreachable.clear();
         blockedAsked.clear();
+        unreachableRounds = 0;
         announced = companion.getBuildProgress() > 0;
         return !tasks.isEmpty();
     }
@@ -256,6 +259,11 @@ public class CompanionBuildGoal extends Goal {
             return -1;
         }
         // Còn lại toàn việc để dành: vướng khối chủ đặt, thiếu đồ, hoặc với không tới.
+        if (!unreachable.isEmpty() && deferred.size() == unreachable.size() && ++unreachableRounds < UNREACHABLE_ROUNDS) {
+            deferred.clear(); // xây thêm được chỗ khác rồi, có khi giờ đã tới được: thử lại
+            unreachable.clear();
+            return -1;
+        }
         if (!unreachable.isEmpty() && deferred.size() == unreachable.size()) {
             int left = 0;
             for (int i : unreachable) {
@@ -335,6 +343,7 @@ public class CompanionBuildGoal extends Goal {
             if (!approach(level, t.pos(), true)) {
                 return;
             }
+            debug = "break " + net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(here.getBlock()).getPath();
             breakProgress = BlockBreaking.hit(companion, level, t.pos(), here, breakProgress, taskTicks);
             if (breakProgress >= 1.0F) {
                 BlockBreaking.breakBlock(companion, level, t.pos(), here);
@@ -363,6 +372,7 @@ public class CompanionBuildGoal extends Goal {
         place(level, t, slot);
         if (current < 0) {
             placeCooldown = PLACE_DELAY;
+            debug = "place, " + (tasks.size() - companion.getBuildProgress()) + " left";
         }
     }
 
@@ -378,11 +388,14 @@ public class CompanionBuildGoal extends Goal {
             defer(true);
             return false;
         }
+        debug = "walk " + pos.getX() + " " + pos.getY() + " " + pos.getZ();
         if (taskTicks % 20 == 1 || companion.getNavigation().isDone()) {
             Path path = companion.getNavigation().createPath(pos, 2);
-            if (path != null) {
-                companion.getNavigation().moveTo(path, 1.0);
+            if (path == null || (!path.canReach() && taskTicks > 20 && companion.getNavigation().isDone())) {
+                defer(true); // không có đường tới: làm ô khác trước, khỏi đứng chờ
+                return false;
             }
+            companion.getNavigation().moveTo(path, 1.0);
         }
         return false;
     }
@@ -419,8 +432,9 @@ public class CompanionBuildGoal extends Goal {
                 companion.getNavigation().moveTo(away.getX() + 0.5, away.getY(), away.getZ() + 0.5, 1.0);
                 return;
             }
-            if (taskTicks > 40) {
-                defer(false); // chưa có chỗ bám (vd. Đuốc chưa có tường): làm sau
+            debug = "can't place here";
+            if (taskTicks > 20) {
+                defer(false); // có người / vật đứng chắn, chưa có chỗ bám (vd. Đuốc chưa có tường): làm sau
             }
             return;
         }
