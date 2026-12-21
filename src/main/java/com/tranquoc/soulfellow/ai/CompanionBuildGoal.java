@@ -71,6 +71,7 @@ public class CompanionBuildGoal extends Goal {
     private int current = -1;
     private boolean outOfWork;      // hết việc làm được lúc này (xong, hoặc toàn việc để dành)
     private int unreachableRounds;
+    private long sandFailedUntil;
     private final Set<BlockPos> badChests = new HashSet<>(); // rương không có đường tới
     private int placeCooldown;
     private final Map<Item, Long> craftFailed = new HashMap<>();
@@ -104,6 +105,7 @@ public class CompanionBuildGoal extends Goal {
         }
         companion.setBuildGatherNeed(0, 0);
         companion.setBuildSmelt(Set.of());
+        companion.setBuildSandNeed(0);
         gathering = false;
         if (!load(level)) {
             return false;
@@ -657,6 +659,22 @@ public class CompanionBuildGoal extends Goal {
                 companion.setBuildSmelt(Set.of(input));
                 gatherUntil = now + GATHER_WAIT;
                 companion.tellOwner(Component.translatable("soulfellow.build.smelt", new ItemStack(input).getHoverName()));
+                current = -1;
+                gathering = true;
+                return true;
+            }
+        }
+        // Đồ làm từ Cát (Thủy tinh, Tấm kính) mà không có Cát: đi đào Cát gần đó (rồi nung, chế như trên).
+        if (companion.getWorkMode() == SoulfellowEntity.WorkMode.WORK && CompanionProgression.canSmeltSomewhere(companion)) {
+            ItemStack glass = Cookery.smeltResult(level, new ItemStack(Items.SAND));
+            boolean fromSand = matches(item, glass) || CompanionProgression.canCraftFrom(level, glass, x -> matches(item, x));
+            if (fromSand && sandFailedUntil <= now) {
+                int missing = Math.max(1, need.getOrDefault(item, 1) - countMatching(item));
+                int sand = matches(item, glass) ? missing : (missing * 3 + 7) / 8; // 6 Thủy tinh ra 16 Tấm kính
+                companion.setBuildSandNeed(sand);
+                gatherUntil = now + GATHER_WAIT;
+                sandFailedUntil = now + GATHER_WAIT * 2; // đào không ra (quanh đây không có Cát) thì thôi, xin chủ
+                companion.tellOwner(Component.translatable("soulfellow.build.gather_sand"));
                 current = -1;
                 gathering = true;
                 return true;

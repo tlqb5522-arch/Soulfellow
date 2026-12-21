@@ -986,6 +986,7 @@
   "soulfellow.build.need": "Xây %1$s còn thiếu: %2$s. %14$s đưa %11$s hoặc cất vào rương ở nhà nhé.",
   "soulfellow.build.gather_wood": "Thiếu gỗ để xây, %11$s đi chặt cây đã.",
   "soulfellow.build.gather_stone": "Thiếu đá để xây, %11$s đi đào đá đã.",
+  "soulfellow.build.gather_sand": "Thiếu Cát làm kính, %11$s đi đào Cát đã.",
   "soulfellow.build.smelt": "Thiếu đồ nung để xây, %11$s đem %1$s đi nung đã.",
   "soulfellow.build.unreachable": "%1$s còn %2$s khối cao quá %11$s với không tới. %14$s đặt giúp nhé.",
   "soulfellow.build.cancel": "Thôi, không xây %1$s nữa.",

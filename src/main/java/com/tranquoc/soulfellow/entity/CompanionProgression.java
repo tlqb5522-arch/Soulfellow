@@ -1116,7 +1116,8 @@ public final class CompanionProgression {
         java.util.Set<Item> smelt = companion.getBuildSmelt();
         return woodAvailable(companion) >= companion.getBuildPlanksNeed()
                 && count(companion, STONE) >= companion.getBuildStoneNeed()
-                && (smelt.isEmpty() || count(companion, s -> smelt.contains(s.getItem())) == 0); // nung hết rồi
+                && (smelt.isEmpty() || count(companion, s -> smelt.contains(s.getItem())) == 0) // nung hết rồi
+                && count(companion, s -> s.is(Items.SAND) || s.is(Items.RED_SAND)) >= companion.getBuildSandNeed();
     }
 
     // Các khuôn hay gặp khi xây: 1×1 (Ván từ Khúc gỗ), 2×2 (Gạch đá...), 3×3, Cầu thang, Phiến, Cửa (2×3),

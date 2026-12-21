@@ -634,6 +634,10 @@ public class SoulfellowEntity extends McPathfinderMob implements TraitView {
         this.goalSelector.addGoal(1, new com.tranquoc.soulfellow.ai.CompanionStoreGoal(this)); // Beta 2: trước việc làm, để về nhà là cất được
         buildGoal = new com.tranquoc.soulfellow.ai.CompanionBuildGoal(this);
         this.goalSelector.addGoal(2, buildGoal); // Beta 2: xây theo Bản vẽ
+        this.goalSelector.addGoal(2, new com.tranquoc.soulfellow.ai.CompanionGatherSandGoal(this,
+                c -> c.getBuildSandNeed() - CompanionCrafting.count(c.getBag(),
+                        s -> s.is(net.minecraft.world.item.Items.SAND) || s.is(net.minecraft.world.item.Items.RED_SAND)),
+                null)); // Beta 2: xây thiếu kính thì đi đào Cát
         this.goalSelector.addGoal(2, new com.tranquoc.soulfellow.ai.CompanionBackfillGoal(this));
         this.goalSelector.addGoal(2, new com.tranquoc.soulfellow.ai.CompanionCobwebGoal(this)); // Beta 2: chém Mạng nhện lấy Sợi chỉ // Beta 2: lấp hố bằng đá kén chọn
         this.goalSelector.addGoal(2, workGoal);
@@ -3012,6 +3016,13 @@ public class SoulfellowEntity extends McPathfinderMob implements TraitView {
     private int buildPlanksNeed;
     private int buildStoneNeed;
 
+    // Cát việc xây còn thiếu (đi đào, CompanionGatherSandGoal).
+    private int buildSandNeed;
+
+    public int getBuildSandNeed() { return buildId == null ? 0 : buildSandNeed; }
+
+    public void setBuildSandNeed(int n) { buildSandNeed = n; }
+
     // Món đem nung cho công trình (Cát → Thủy tinh...), CompanionWorkGoal nung giúp.
     private java.util.Set<net.minecraft.world.item.Item> buildSmelt = java.util.Set.of();
 
@@ -3056,6 +3067,7 @@ public class SoulfellowEntity extends McPathfinderMob implements TraitView {
     }
 
     public void clearBuild() {
+        buildSandNeed = 0;
         buildSmelt = java.util.Set.of();
         buildPlanksNeed = 0;
         buildStoneNeed = 0;

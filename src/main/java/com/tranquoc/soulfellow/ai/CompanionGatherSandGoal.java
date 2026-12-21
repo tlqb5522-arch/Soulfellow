@@ -1,8 +1,8 @@
 package com.tranquoc.soulfellow.ai;
 
 import com.tranquoc.soulfellow.entity.SoulfellowEntity;
-import com.tranquoc.soulfellow.extras.BottleSupply;
 import java.util.EnumSet;
+import java.util.function.ToIntFunction;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
@@ -13,13 +13,17 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 
-// Đầu game: thiếu Chai đựng nước (BottleSupply) thì tự đào Cát / Cát đỏ lộ thiên gần đó (12 khối), đủ số còn thiếu thì thôi.
+// Tự đào Cát / Cát đỏ lộ thiên gần đó (12 khối) khi còn thiếu Cát, đủ số còn thiếu thì thôi. Dùng chung:
+// - Soulfellow Extras: đầu game thiếu Chai đựng nước (BottleSupply) thì đào Cát nung Thủy tinh làm chai.
+// - Beta 2: việc xây thiếu Thủy tinh / Tấm kính mà không có Cát thì đi đào (SoulfellowEntity.getBuildSandNeed).
 // Chỉ lúc rảnh: không đánh nhau, không đang dở một việc của chế độ làm việc, chủ ở gần (24 khối). Mỗi lượt tối đa 40 giây.
 public class CompanionGatherSandGoal extends Goal {
     private static final int RADIUS = 12;
     private static final int MAX_TICKS = 800;
 
     private final SoulfellowEntity companion;
+    private final ToIntFunction<SoulfellowEntity> missing; // còn thiếu bao nhiêu Cát
+    private final String startKey;                         // câu báo khi bắt đầu đào (null: không báo)
     private BlockPos sand;
     private float progress;
     private int digTicks;
@@ -27,8 +31,10 @@ public class CompanionGatherSandGoal extends Goal {
     private int cooldown;
     private boolean announced;
 
-    public CompanionGatherSandGoal(SoulfellowEntity companion) {
+    public CompanionGatherSandGoal(SoulfellowEntity companion, ToIntFunction<SoulfellowEntity> missing, String startKey) {
         this.companion = companion;
+        this.missing = missing;
+        this.startKey = startKey;
         this.setFlags(EnumSet.of(Flag.MOVE, Flag.LOOK));
     }
 
@@ -39,7 +45,7 @@ public class CompanionGatherSandGoal extends Goal {
             return false;
         }
         cooldown = 100;
-        if (!idle() || BottleSupply.missing(companion) <= 0 || !(companion.level() instanceof ServerLevel level)) {
+        if (!idle() || missing.applyAsInt(companion) <= 0 || !(companion.level() instanceof ServerLevel level)) {
             return false;
         }
         sand = findSand(level);
@@ -82,16 +88,16 @@ public class CompanionGatherSandGoal extends Goal {
         ticks = 0;
         progress = 0.0F;
         digTicks = 0;
-        if (!announced) {
+        if (!announced && startKey != null) {
             announced = true;
-            companion.tellOwner(Component.translatable("soulfellow.bottles.start"));
+            companion.tellOwner(Component.translatable(startKey));
         }
         companion.getNavigation().moveTo(sand.getX() + 0.5, sand.getY() + 1, sand.getZ() + 0.5, 1.0);
     }
 
     @Override
     public boolean canContinueToUse() {
-        return ticks < MAX_TICKS && sand != null && idle() && BottleSupply.missing(companion) > 0;
+        return ticks < MAX_TICKS && sand != null && idle() && missing.applyAsInt(companion) > 0;
     }
 
     @Override
