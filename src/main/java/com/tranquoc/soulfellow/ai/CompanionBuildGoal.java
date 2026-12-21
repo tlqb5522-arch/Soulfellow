@@ -429,6 +429,9 @@ public class CompanionBuildGoal extends Goal {
             state = blockItem.getBlock().withPropertiesOf(state); // gỗ loại khác, giữ hướng, nửa, kiểu...
         }
         BlockPos pos = t.pos();
+        // Nối với khối xung quanh như người chơi đặt (Tấm kính, Hàng rào, Tường, Cầu thang góc...): bản vẽ lưu
+        // kiểu nối lúc chụp, xây theo thứ tự khác thì phải tính lại, không thì Tấm kính đứng trơ một cột.
+        state = net.minecraft.world.level.block.Block.updateFromNeighbourShapes(state, level, pos);
         boolean full = state.isCollisionShapeFullBlock(level, pos);
         if (!BlockBreaking.mayPlace(companion, level, pos, state, full)) {
             if (companion.getBoundingBox().intersects(new net.minecraft.world.phys.AABB(pos))) {
