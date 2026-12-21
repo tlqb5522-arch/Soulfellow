@@ -27,17 +27,21 @@ import net.minecraft.world.phys.Vec3;
 // Beta 1: bắc cầu và dựng cột nhảy lên (movement.bridge), như người chơi, bằng khối lót trong túi (soulfellow:filler_blocks).
 // - Bắc cầu: chủ ngang tầm (chênh dưới 2 khối) ở bên kia vực, đường bộ không tới: ra mép, nhìn chéo xuống, đặt khối
 //   ra trước mép rồi bước lên, liên tục như bắc cầu kiểu Bedrock (không ngồi). Qua nước thì bơi như cũ; chỉ com
-//   Sợ nước mới bắc cầu qua nước. Cầu để lại.
+//   Sợ nước mới bắc cầu qua nước. Chỉ bắc qua vực thật (sâu từ 2 khối), chủ trong 14 khối, cầu đưa lại gần chủ.
+//   Cầu ngắn (≤ 4 khối) sang tới bờ thì đập lấy lại khối; cầu dài để lại làm đường về.
 // - Dựng cột: chủ ở cao hơn từ 2 khối, không có thang (CompanionClimbGoal lo thang): tới chân vách ngay dưới mép chỗ chủ,
 //   nhảy lên và đặt khối dưới chân tới ngang chủ, rồi bước sang mép. Cột để lại (đường quay xuống; đập từ trên thì
 //   khối rơi nằm trên phần cột còn lại, ngoài tầm nhặt, như người chơi).
 // Không giới hạn chiều cao cột, miễn đủ khối. Cầu dài tối đa 48 khối.
 public class CompanionBridgeGoal extends Goal {
     private enum Mode { BRIDGE, PILLAR }
-    private enum Phase { GOTO, BRIDGE, PILLAR, STEP_OVER }
+    private enum Phase { GOTO, BRIDGE, PILLAR, STEP_OVER, TAKE_BACK }
 
     private static final int CHECK_INTERVAL = 20;
     private static final int OWNER_RANGE = 24;
+    // Chủ xa hơn tầm tìm đường thì đường "không tới" chỉ vì xa, chưa chắc có vực: đi theo lại gần trước đã.
+    private static final int BRIDGE_OWNER_RANGE = 14;
+    private static final int TAKE_BACK_MAX = 4;   // cầu ngắn (≤ 4 khối, với tới hết từ bờ bên kia) thì đập lấy lại
     private static final int SEARCH_RADIUS = 8;
     private static final int MAX_BRIDGE = 48;
     private static final int PATH_CHECKS = 4;
@@ -58,6 +62,7 @@ public class CompanionBridgeGoal extends Goal {
     private boolean finished;
     private BlockPos stepTarget;
     private boolean lastStep;           // bước này lên tới bờ bên kia
+    private final List<BlockPos> laid = new ArrayList<>(); // khối cầu đã đặt (để đập lấy lại)
     private String reason = "";
 
     public CompanionBridgeGoal(SoulfellowEntity companion) {
@@ -89,7 +94,7 @@ public class CompanionBridgeGoal extends Goal {
         }
         double dx = found.getX() - companion.getX();
         double dz = found.getZ() - companion.getZ();
-        if (dx * dx + dz * dz > OWNER_RANGE * OWNER_RANGE) {
+        if (dx * dx + dz * dz > BRIDGE_OWNER_RANGE * BRIDGE_OWNER_RANGE) {
             return false;
         }
         double gap = found.getY() - companion.getY();
@@ -134,6 +139,7 @@ public class CompanionBridgeGoal extends Goal {
         finished = false;
         stepTarget = null;
         lastStep = false;
+        laid.clear();
         setPhase(Phase.GOTO);
     }
 
@@ -172,6 +178,7 @@ public class CompanionBridgeGoal extends Goal {
             case BRIDGE -> tickBridge(level);
             case PILLAR -> tickPillar(level);
             case STEP_OVER -> tickStepOver();
+            case TAKE_BACK -> tickTakeBack(level);
         }
     }
 
@@ -219,6 +226,7 @@ public class CompanionBridgeGoal extends Goal {
             return;
         } else {
             placed++;
+            laid.add(floor.immutable());
         }
         stepTarget = ahead;
     }
@@ -268,14 +276,51 @@ public class CompanionBridgeGoal extends Goal {
         }
     }
 
+    // Cầu ngắn: sang tới bờ rồi thì quay lại đập từng khối đã đặt, nhặt vào túi (như người chơi đứng ở mép đập lại).
+    private void tickTakeBack(ServerLevel level) {
+        if (laid.isEmpty() || phaseTicks > 200) {
+            finished = true;
+            return;
+        }
+        BlockPos pos = laid.get(0);
+        BlockState state = level.getBlockState(pos);
+        if (state.isAir() || !CompanionPickup.isFillerBlock(new ItemStack(state.getBlock().asItem()))) {
+            laid.remove(0);
+            return;
+        }
+        companion.getNavigation().stop();
+        companion.getLookControl().setLookAt(Vec3.atCenterOf(pos));
+        if (!BlockBreaking.canHit(companion, level, pos)) {
+            laid.remove(0); // ngoài tầm với: để lại
+            return;
+        }
+        if (phaseTicks % 8 != 0) {
+            return; // nhịp đập như người chơi
+        }
+        ItemStack item = new ItemStack(state.getBlock().asItem());
+        if (level.destroyBlock(pos, false, companion)) {
+            companion.swing(net.minecraft.world.InteractionHand.MAIN_HAND, net.minecraft.world.item.component.SwingAnimation.DEFAULT, false);
+            ItemStack left = companion.getBag().addItem(item);
+            if (!left.isEmpty()) {
+                companion.spawnAtLocation(level, left);
+            }
+        }
+        laid.remove(0);
+    }
+
     private void walkStep() {
         companion.getMoveControl().setWantedPosition(stepTarget.getX() + 0.5, stepTarget.getY(), stepTarget.getZ() + 0.5, 0.6);
         if (companion.blockPosition().equals(stepTarget) && companion.onGround()) {
             stepTarget = null;
             phaseTicks = 0;
             if (lastStep) {
-                finished = true;
                 companion.gainTeamwork(1.0F); // bắc cầu sang tới chỗ chủ
+                if (!laid.isEmpty() && laid.size() <= TAKE_BACK_MAX) {
+                    java.util.Collections.reverse(laid); // gần mình trước
+                    setPhase(Phase.TAKE_BACK);
+                } else {
+                    finished = true; // cầu dài thì để lại làm đường về
+                }
             }
         } else if (phaseTicks++ > STEP_TIMEOUT) {
             finished = true;
@@ -298,7 +343,9 @@ public class CompanionBridgeGoal extends Goal {
                     }
                     for (Direction dir : Direction.Plane.HORIZONTAL) {
                         int length = gapLength(level, stand, dir, overWater);
-                        if (length > 0 && length <= blocks && length <= MAX_BRIDGE) {
+                        if (length > 0 && length <= blocks && length <= MAX_BRIDGE
+                                && stand.relative(dir, length + 1).distToCenterSqr(owner.position())
+                                        < stand.distToCenterSqr(owner.position()) - 4.0) { // cầu phải đưa mình lại gần chủ
                             candidates.add(new Plan(Mode.BRIDGE, stand.immutable(), dir, length, null));
                         }
                     }
@@ -320,6 +367,9 @@ public class CompanionBridgeGoal extends Goal {
             }
             if (landSolid(level, floor)) {
                 return length;
+            }
+            if (landSolid(level, floor.below()) && level.getFluidState(floor).isEmpty()) {
+                return 0; // chỉ trũng 1 khối: bước xuống rồi nhảy lên được, không phải vực
             }
             boolean water = level.getFluidState(floor).is(FluidTags.WATER);
             if ((water && !overWater) || level.getFluidState(floor).is(FluidTags.LAVA)) {
