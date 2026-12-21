@@ -31,8 +31,8 @@ import org.jspecify.annotations.Nullable;
 
 // Beta 2: chơi nhạc như người chơi.
 // - Khối nhạc: tìm dãy Khối nhạc quanh đây (12 khối), đứng giữa, chỉnh nốt từng khối (bấm chuột phải, mỗi lần lên
-//   một nửa cung) cho khớp bài, rồi gõ theo bài. Nhạc cụ do khối bên dưới quyết định nên không đổi được: bài cần nhạc
-//   cụ không có thì chơi bằng nhạc cụ có sẵn (trống thì bỏ). Ít khối hơn số nốt thì gom nốt gần nhau chơi tạm.
+//   một nửa cung) cho khớp bài, rồi gõ theo bài. Nhạc cụ do khối bên dưới quyết định (khối Đồng theo mức gỉ ra Kèn
+//   đồng bốn tiếng): bài cần nhạc cụ không có thì chơi bằng nhạc cụ cùng nhóm tiếng (trống thì bỏ). Ít khối hơn số nốt thì gom nốt gần nhau chơi tạm.
 // - Máy hát đĩa: lấy Đĩa nhạc trong túi (không có thì lấy ở rương nhà), đi tới Máy hát đĩa gần nhất, có đĩa cũ thì lấy
 //   ra, bỏ đĩa vào.
 // Chủ phải ở gần (24 khối); đánh nhau, gục thì thôi. "tắt nhạc" thì dừng.
@@ -190,7 +190,8 @@ public class CompanionMusicGoal extends Goal {
         Map<NoteBlockInstrument, Map<Integer, Integer>> want = new HashMap<>();
         List<NoteBlockInstrument> used = new ArrayList<>();
         for (Song.Note n : song.notes()) {
-            NoteBlockInstrument inst = byInst.containsKey(n.instrument()) ? n.instrument() : n.instrument().isTunable() ? fallback : null;
+            NoteBlockInstrument inst = byInst.containsKey(n.instrument()) ? n.instrument()
+                    : substitute(n.instrument(), byInst.keySet(), fallback);
             used.add(inst);
             if (inst != null) {
                 want.computeIfAbsent(inst, k -> new LinkedHashMap<>()).merge(n.pitch(), 1, Integer::sum);
@@ -245,6 +246,43 @@ public class CompanionMusicGoal extends Goal {
     }
 
     private final Map<BlockPos, Integer> tunedTo = new HashMap<>();
+
+    // Nhạc cụ thay thế khi không có khối đúng nhạc cụ: cùng nhóm tiếng trước (Kèn đồng các mức gỉ thay nhau;
+    // đàn dây; chuông; tiếng trầm; trống), không có thì Đàn hạc / nhạc cụ có nhiều khối nhất. Trống mà không có
+    // khối trống thì bỏ.
+    private static final List<List<NoteBlockInstrument>> GROUPS = List.of(
+            List.of(NoteBlockInstrument.TRUMPET, NoteBlockInstrument.TRUMPET_EXPOSED, NoteBlockInstrument.TRUMPET_WEATHERED,
+                    NoteBlockInstrument.TRUMPET_OXIDIZED, NoteBlockInstrument.FLUTE, NoteBlockInstrument.DIDGERIDOO),
+            List.of(NoteBlockInstrument.HARP, NoteBlockInstrument.PLING, NoteBlockInstrument.GUITAR, NoteBlockInstrument.BANJO),
+            List.of(NoteBlockInstrument.BELL, NoteBlockInstrument.CHIME, NoteBlockInstrument.IRON_XYLOPHONE,
+                    NoteBlockInstrument.XYLOPHONE, NoteBlockInstrument.COW_BELL),
+            List.of(NoteBlockInstrument.BASS, NoteBlockInstrument.DIDGERIDOO, NoteBlockInstrument.GUITAR),
+            List.of(NoteBlockInstrument.FLUTE, NoteBlockInstrument.TRUMPET, NoteBlockInstrument.TRUMPET_EXPOSED),
+            List.of(NoteBlockInstrument.BIT, NoteBlockInstrument.PLING, NoteBlockInstrument.HARP));
+    private static final java.util.Set<NoteBlockInstrument> DRUMS = java.util.Set.of(
+            NoteBlockInstrument.BASEDRUM, NoteBlockInstrument.SNARE, NoteBlockInstrument.HAT);
+
+    private static @Nullable NoteBlockInstrument substitute(NoteBlockInstrument want, java.util.Set<NoteBlockInstrument> have,
+                                                            @Nullable NoteBlockInstrument fallback) {
+        if (DRUMS.contains(want)) {
+            for (NoteBlockInstrument d : DRUMS) {
+                if (have.contains(d)) {
+                    return d;
+                }
+            }
+            return null;
+        }
+        for (List<NoteBlockInstrument> group : GROUPS) {
+            if (group.get(0) == want || group.contains(want)) {
+                for (NoteBlockInstrument alt : group) {
+                    if (have.contains(alt)) {
+                        return alt;
+                    }
+                }
+            }
+        }
+        return want.isTunable() ? fallback : null;
+    }
 
     private static int key(NoteBlockInstrument inst, int pitch) {
         return inst.ordinal() * 25 + pitch;
