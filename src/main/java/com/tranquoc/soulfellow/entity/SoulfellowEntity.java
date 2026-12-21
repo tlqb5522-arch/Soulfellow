@@ -305,6 +305,7 @@ public class SoulfellowEntity extends McPathfinderMob implements TraitView {
     private CompanionClimbGoal climbGoal; // A8d: để /companion debug đọc lý do không leo
     private com.tranquoc.soulfellow.ai.CompanionDescendGoal descendGoal; // Beta 1: xuống vực theo chủ
     private com.tranquoc.soulfellow.ai.CompanionBridgeGoal bridgeGoal;   // Beta 1: bắc cầu, dựng cột
+    private com.tranquoc.soulfellow.ai.CompanionBuildGoal buildGoal;   // Beta 2: xây theo Bản vẽ
     private com.tranquoc.soulfellow.ai.CompanionCoverGoal coverGoal;     // Beta 1: che khiên cho chủ
     private CompanionCampGoal campGoal;   // để /companion debug đọc bước cắm trại
     private CompanionWorkGoal workGoal;   // để /companion debug đọc việc đang làm
@@ -631,7 +632,8 @@ public class SoulfellowEntity extends McPathfinderMob implements TraitView {
         this.goalSelector.addGoal(2, new com.tranquoc.soulfellow.ai.CompanionPassStringGoal(this)); // Beta 1: đưa Chỉ cho Thợ nuôi ong
         this.goalSelector.addGoal(2, new com.tranquoc.soulfellow.ai.CompanionForageGoal(this)); // Beta 1: Nông dân hái cây hoang (Farmer's Delight)
         this.goalSelector.addGoal(1, new com.tranquoc.soulfellow.ai.CompanionStoreGoal(this)); // Beta 2: trước việc làm, để về nhà là cất được
-        this.goalSelector.addGoal(2, new com.tranquoc.soulfellow.ai.CompanionBuildGoal(this)); // Beta 2: xây theo Bản vẽ
+        buildGoal = new com.tranquoc.soulfellow.ai.CompanionBuildGoal(this);
+        this.goalSelector.addGoal(2, buildGoal); // Beta 2: xây theo Bản vẽ
         this.goalSelector.addGoal(2, new com.tranquoc.soulfellow.ai.CompanionBackfillGoal(this));
         this.goalSelector.addGoal(2, new com.tranquoc.soulfellow.ai.CompanionCobwebGoal(this)); // Beta 2: chém Mạng nhện lấy Sợi chỉ // Beta 2: lấp hố bằng đá kén chọn
         this.goalSelector.addGoal(2, workGoal);
@@ -866,6 +868,9 @@ public class SoulfellowEntity extends McPathfinderMob implements TraitView {
         }
         if (descendGoal != null && !descendGoal.debugReason().isEmpty()) {
             line.append(" | down:").append(descendGoal.debugReason());
+        }
+        if (buildGoal != null && !buildGoal.debugReason().isEmpty()) {
+            line.append(" | build:").append(buildGoal.debugReason());
         }
         if (bridgeGoal != null && !bridgeGoal.debugReason().isEmpty()) {
             line.append(" | bridge:").append(bridgeGoal.debugReason());

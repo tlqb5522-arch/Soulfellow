@@ -216,10 +216,40 @@ public class CompanionBuildGoal extends Goal {
             progress++;
         }
         companion.setBuildProgress(progress);
+        // Việc kế: trong cùng lớp và cùng loại (dọn / khối đặc / khối bám) với việc đầu tiên còn lại, chọn ô gần
+        // mình nhất, để đi vòng lần lượt chứ không chạy qua chạy lại hai bên công trình.
+        int first = -1;
         for (int i = progress; i < tasks.size(); i++) {
             if (!deferred.contains(i) && !done(level, tasks.get(i))) {
-                return i;
+                first = i;
+                break;
             }
+        }
+        if (first >= 0) {
+            Task f = tasks.get(first);
+            int y = f.pos().getY();
+            int kind = kind(f);
+            int best = first;
+            double bestDist = companion.distanceToSqr(net.minecraft.world.phys.Vec3.atCenterOf(f.pos()));
+            for (int i = first + 1; i < tasks.size(); i++) {
+                Task t = tasks.get(i);
+                if (t.pos().getY() != y || kind(t) != kind) {
+                    if (t.pos().getY() != y) {
+                        break;
+                    }
+                    continue;
+                }
+                if (deferred.contains(i) || done(level, t)) {
+                    continue;
+                }
+                double d = companion.distanceToSqr(net.minecraft.world.phys.Vec3.atCenterOf(t.pos()));
+                if (d < bestDist) {
+                    bestDist = d;
+                    best = i;
+                }
+            }
+            debug = "y" + y + " " + (tasks.size() - progress) + " left";
+            return best;
         }
         if (progress >= tasks.size()) {
             finish(level);
@@ -245,6 +275,19 @@ public class CompanionBuildGoal extends Goal {
         }
         deferred.retainAll(unreachable);
         return -1; // lần xét sau làm lại các việc để dành
+    }
+
+    private static int kind(Task t) {
+        if (t.clear()) {
+            return 0;
+        }
+        return t.state().isCollisionShapeFullBlock(net.minecraft.world.level.EmptyBlockGetter.INSTANCE, BlockPos.ZERO) ? 1 : 2;
+    }
+
+    private String debug = "";
+
+    public String debugReason() {
+        return companion.getBuildId() == null ? "" : debug;
     }
 
     private void finish(ServerLevel level) {
@@ -345,6 +388,7 @@ public class CompanionBuildGoal extends Goal {
     }
 
     private void defer(boolean cantReach) {
+        debug = cantReach ? "unreachable" : "deferred";
         if (current >= 0) {
             if (companion.level() instanceof ServerLevel level) {
                 BlockBreaking.clearCrack(companion, level, tasks.get(current).pos());
@@ -589,6 +633,7 @@ public class CompanionBuildGoal extends Goal {
                 return true; // canContinueToUse sẽ dừng; việc làm (chặt cây, đào đá) chạy
             }
         }
+        debug = "need " + net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(item).getPath();
         if (now - lastNeedAsk >= ASK_INTERVAL) {
             lastNeedAsk = now;
             companion.tellOwner(Component.translatable("soulfellow.build.need", Blueprints.displayName(companion.getBuildId()),
