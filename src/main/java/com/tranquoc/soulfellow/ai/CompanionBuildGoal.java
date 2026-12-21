@@ -50,7 +50,8 @@ import org.jspecify.annotations.Nullable;
 // - Chủ phải ở trong 64 khối (vùng đất còn được tải); lệnh "ở yên", đánh nhau, gục thì tạm dừng; "thôi xây" thì bỏ.
 public class CompanionBuildGoal extends Goal {
     private static final double OWNER_RANGE = 64.0;
-    private static final int CHECK_INTERVAL = 40;
+    private static final int CHECK_INTERVAL = 20;
+    private static final int PLACE_DELAY = 4;          // đặt khối nhanh như người chơi (5 khối / giây)
     private static final int TASK_TIMEOUT = 240;       // không tới được ô này thì để dành
     private static final int ASK_INTERVAL = 2400;      // xin đồ / báo vướng: 2 phút một lần
     private static final int CRAFT_INTERVAL = 100;
@@ -67,12 +68,14 @@ public class CompanionBuildGoal extends Goal {
     private final Set<Integer> unreachable = new HashSet<>();
     private final Map<BlockPos, Long> blockedAsked = new HashMap<>();
     private int current = -1;
+    private boolean outOfWork;      // hết việc làm được lúc này (xong, hoặc toàn việc để dành)
+    private int placeCooldown;
+    private final Map<Item, Long> craftFailed = new HashMap<>();
     private int taskTicks;
     private float breakProgress;
     private @Nullable BlockPos fetchChest;
     private int fetchTicks;
     private long lastNeedAsk = -100000L;
-    private long lastCraftTry = -100000L;
     private long gatherUntil;
     private boolean announced;
     private boolean gathering;     // vừa nhờ đi chặt cây / đào đá: dừng ngay, không lặp lại câu báo
@@ -116,7 +119,8 @@ public class CompanionBuildGoal extends Goal {
 
     @Override
     public boolean canContinueToUse() {
-        return !gathering && basicOk() && (current >= 0 || fetchChest != null);
+        // Giữa hai khối không dừng việc (trước đây dừng rồi chờ xét lại 2 giây mỗi khối nên xây rất chậm).
+        return !gathering && !outOfWork && basicOk();
     }
 
     @Override
@@ -126,6 +130,7 @@ public class CompanionBuildGoal extends Goal {
 
     @Override
     public void start() {
+        outOfWork = false;
         taskTicks = 0;
         breakProgress = 0.0F;
         if (!announced) {
@@ -269,6 +274,7 @@ public class CompanionBuildGoal extends Goal {
             taskTicks = 0;
             breakProgress = 0.0F;
             if (current < 0) {
+                outOfWork = true;
                 return;
             }
         }
@@ -307,7 +313,14 @@ public class CompanionBuildGoal extends Goal {
         if (!approach(level, t.pos(), false)) {
             return;
         }
+        if (placeCooldown > 0) {
+            placeCooldown--;
+            return;
+        }
         place(level, t, slot);
+        if (current < 0) {
+            placeCooldown = PLACE_DELAY;
+        }
     }
 
     // Đi tới chỗ với được ô (đập thì phải nhìn thấy). Không tới được sau một lúc thì để dành.
@@ -531,11 +544,12 @@ public class CompanionBuildGoal extends Goal {
         long now = level.getGameTime();
         Map<Item, Integer> need = remaining(level);
         int want = need.getOrDefault(item, 1);
-        if (now - lastCraftTry >= CRAFT_INTERVAL) {
-            lastCraftTry = now;
+        // Tự chế: chế được thì làm ngay; món nào vừa chế không ra thì 5 giây sau mới thử lại.
+        if (now - craftFailed.getOrDefault(item, -100000L) >= CRAFT_INTERVAL) {
             if (CompanionProgression.craftForBuild(companion, level, s -> matches(item, s), want)) {
                 return true;
             }
+            craftFailed.put(item, now);
         }
         BlockPos chest = chestWith(level, need);
         if (chest != null) {
