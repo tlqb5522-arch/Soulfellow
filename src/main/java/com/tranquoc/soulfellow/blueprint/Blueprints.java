@@ -18,6 +18,12 @@ import net.fabricmc.loader.api.FabricLoader;
 // Đọc một lần khi máy chủ bật; /companion admin blueprints reload để đọc lại.
 public final class Blueprints {
     private static final Map<String, Blueprint> ALL = new TreeMap<>();
+    // Bản vẽ tạo lúc chơi (vd. mái kính che ruộng mùa Đông): không có trong vòng chọn mẫu của Bản vẽ.
+    private static final Map<String, Blueprint> DYNAMIC = new java.util.HashMap<>();
+
+    public static synchronized void putDynamic(Blueprint bp) {
+        DYNAMIC.put(bp.id(), bp);
+    }
     private static boolean loaded;
 
     private Blueprints() {
@@ -80,13 +86,20 @@ public final class Blueprints {
         if (!loaded) {
             reload();
         }
-        return id == null ? null : ALL.get(id);
+        if (id == null) {
+            return null;
+        }
+        Blueprint bp = ALL.get(id);
+        return bp != null ? bp : DYNAMIC.get(id);
     }
 
     // Tên hiện cho người chơi: mẫu có sẵn dùng khóa dịch, file thì dùng tên file.
     public static net.minecraft.network.chat.Component displayName(String id) {
         if (id == null) {
             return net.minecraft.network.chat.Component.translatable("soulfellow.blueprint.none");
+        }
+        if (id.startsWith("auto:winter_roof")) {
+            return net.minecraft.network.chat.Component.translatable("soulfellow.blueprint.name.winter_roof");
         }
         if (id.startsWith("soulfellow:")) {
             return net.minecraft.network.chat.Component.translatable("soulfellow.blueprint.name." + id.substring(11));

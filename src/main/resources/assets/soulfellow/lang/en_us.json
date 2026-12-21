@@ -986,6 +986,8 @@
   "soulfellow.build.need": "The %1$s still needs: %2$s. Give them to me or put them in a chest at home.",
   "soulfellow.build.gather_wood": "Not enough wood to build, I'll go chop some trees.",
   "soulfellow.build.gather_stone": "Not enough stone to build, I'll go mine some.",
+  "soulfellow.blueprint.name.winter_roof": "Glass roof over the fields",
+  "soulfellow.build.winter_roof": "Winter is coming, I'll put a glass roof over the fields (%1$s Glass).",
   "soulfellow.build.gather_sand": "I need sand for the glass, I'll go dig some.",
   "soulfellow.build.smelt": "I need to smelt some %1$s for the build first.",
   "soulfellow.build.unreachable": "The %1$s has %2$s blocks too high for me to reach. Could you place them?",

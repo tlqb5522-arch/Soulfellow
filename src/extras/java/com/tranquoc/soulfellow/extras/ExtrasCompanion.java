@@ -52,6 +52,9 @@ public final class ExtrasCompanion implements CompanionAddon {
         if (companion.tickCount % 20 == 0) {
             BottleSupply.tick(companion, level);
         }
+        if ((companion.tickCount + companion.getId()) % 200 == 0) {
+            com.tranquoc.soulfellow.season.WinterRoof.tick(companion, level); // Beta 2: mái kính che ruộng mùa Đông
+        }
     }
 
     @Override

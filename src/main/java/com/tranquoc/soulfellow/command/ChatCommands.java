@@ -599,6 +599,9 @@ public final class ChatCommands {
                 } else {
                     companion.tellOwner(net.minecraft.network.chat.Component.translatable("soulfellow.build.cancel",
                             com.tranquoc.soulfellow.blueprint.Blueprints.displayName(companion.getBuildId())));
+                    if (companion.getBuildId().startsWith("auto:")) {
+                        companion.declineAutoBuild();
+                    }
                     companion.clearBuild();
                 }
             }

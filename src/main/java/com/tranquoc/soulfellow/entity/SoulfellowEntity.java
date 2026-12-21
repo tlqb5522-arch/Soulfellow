@@ -3059,6 +3059,13 @@ public class SoulfellowEntity extends McPathfinderMob implements TraitView {
         buildProgress = progress;
     }
 
+    // Lần cuối chủ bảo "thôi xây" một việc xây tự nhận (mái kính mùa Đông...): một thời gian không tự nhận lại.
+    private long autoBuildDeclinedAt = Long.MIN_VALUE / 2;
+
+    public long getAutoBuildDeclinedAt() { return autoBuildDeclinedAt; }
+
+    public void declineAutoBuild() { autoBuildDeclinedAt = this.level().getGameTime(); }
+
     public void assignBuild(String id, BlockPos anchor, int rotation) {
         buildId = id;
         buildAnchor = anchor.immutable();

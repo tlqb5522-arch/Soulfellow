@@ -150,6 +150,9 @@ public class CompanionBuildGoal extends Goal {
         breakProgress = 0.0F;
         if (!announced) {
             announced = true;
+            if (companion.getBuildId().startsWith("auto:")) {
+                return; // việc tự nhận (mái kính mùa Đông): đã báo lúc nhận
+            }
             companion.tellOwner(Component.translatable("soulfellow.build.start", Blueprints.displayName(companion.getBuildId())));
         }
     }

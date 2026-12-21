@@ -2927,6 +2927,18 @@ public class SoulfellowGameTest {
     }
 
     @GameTest
+    public void glassRoofCountsAsGreenhouse(GameTestHelper helper) {
+        BlockPos farm = new BlockPos(1, 1, 1);
+        helper.setBlock(farm, Blocks.FARMLAND);
+        BlockPos crop = helper.absolutePos(farm.above());
+        // (Khu kiểm tra có thể nằm dưới khu khác nên không kiểm "ngoài trời"; chỉ kiểm mái Kính được tính là mái.)
+        helper.setBlock(farm.above(3), Blocks.GLASS);
+        helper.assertTrue(com.tranquoc.soulfellow.season.CropSeasonRegistry.roofed(helper.getLevel(), crop),
+                "Glass roof 3 blocks above the farmland counts as a greenhouse");
+        helper.succeed();
+    }
+
+    @GameTest
     public void builtInBlueprintsLoad(GameTestHelper helper) {
         com.tranquoc.soulfellow.blueprint.Blueprints.reload();
         var house = com.tranquoc.soulfellow.blueprint.Blueprints.get("soulfellow:small_house");
