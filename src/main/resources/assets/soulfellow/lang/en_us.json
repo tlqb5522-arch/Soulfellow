@@ -982,7 +982,7 @@
   "soulfellow.build.accepted": "I'll build the %1$s (%2$s blocks).",
   "soulfellow.build.start": "Starting on the %1$s.",
   "soulfellow.build.done": "The %1$s is finished!",
-  "soulfellow.build.blocked": "There's %2$s in the way of the %1$s at %3$s %4$s %5$s. I won't break placed blocks, could you clear it?",
+  "soulfellow.build.blocked": "The %1$s site has %6$s spots blocked by placed blocks (like %2$s at %3$s %4$s %5$s). I won't break placed blocks, could you clear them?",
   "soulfellow.build.need": "The %1$s still needs: %2$s. Give them to me or put them in a chest at home.",
   "soulfellow.build.gather_wood": "Not enough wood to build, I'll go chop some trees.",
   "soulfellow.build.gather_stone": "Not enough stone to build, I'll go mine some.",

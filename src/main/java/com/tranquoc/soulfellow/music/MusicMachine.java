@@ -36,7 +36,7 @@ public final class MusicMachine {
     public static Block baseFor(NoteBlockInstrument inst) {
         return switch (inst) {
             case BASS -> Blocks.OAK_PLANKS;
-            case BASEDRUM -> Blocks.STONE;
+            case BASEDRUM -> Blocks.COBBLESTONE;
             case SNARE -> Blocks.SAND;
             case HAT -> Blocks.GLASS;
             case FLUTE -> Blocks.CLAY;
@@ -86,7 +86,7 @@ public final class MusicMachine {
         }
         Map<BlockPos, BlockState> blocks = new HashMap<>();
         List<Integer> times = new ArrayList<>(steps.keySet());
-        Block floor = Blocks.STONE;
+        Block floor = Blocks.STRUCTURE_VOID; // chỗ đỡ: đất / đá sẵn có là được, trống thì đặt khối lót
 
         BlockPos pos = new BlockPos(0, 1, 0);
         Direction dir = Direction.EAST;
@@ -118,7 +118,7 @@ public final class MusicMachine {
                     next++;
                     rem = next < times.size() ? times.get(next) - times.get(next - 1) : 0;
                 } else {
-                    blocks.put(pos, floor.defaultBlockState());
+                    blocks.put(pos, Blocks.COBBLESTONE.defaultBlockState()); // khối rẽ / đầu máy: phải dẫn tín hiệu
                 }
                 prevRepeater = false;
                 if (corner) {
@@ -169,14 +169,16 @@ public final class MusicMachine {
                 beside = n;
             }
         }
-        Block stationBlock = top != null ? baseFor(top.instrument()) : Blocks.STONE;
+        Block stationBlock = top != null ? baseFor(top.instrument()) : Blocks.COBBLESTONE;
         blocks.put(pos, stationBlock.defaultBlockState());
         if (top != null) {
             blocks.put(pos.above(), noteBlock(top));
         }
         if (beside != null) {
             BlockPos at = pos.relative(side);
-            blocks.put(at.below(), baseFor(beside.instrument()).defaultBlockState());
+            // Đàn hạc: khối thường nào cũng ra Đàn hạc, chỉ cần chỗ đỡ.
+            blocks.put(at.below(), beside.instrument() == NoteBlockInstrument.HARP
+                    ? Blocks.STRUCTURE_VOID.defaultBlockState() : baseFor(beside.instrument()).defaultBlockState());
             blocks.put(at, noteBlock(beside));
         }
     }

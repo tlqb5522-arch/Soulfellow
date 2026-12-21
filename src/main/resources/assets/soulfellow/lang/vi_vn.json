@@ -982,7 +982,7 @@
   "soulfellow.build.accepted": "Để %11$s xây %1$s nhé (%2$s khối).",
   "soulfellow.build.start": "Bắt đầu xây %1$s nhé.",
   "soulfellow.build.done": "Xây xong %1$s rồi!",
-  "soulfellow.build.blocked": "Chỗ xây %1$s có %2$s ở %3$s %4$s %5$s. %12$s không phá đồ đã đặt đâu, %13$s dỡ giúp nhé.",
+  "soulfellow.build.blocked": "Chỗ xây %1$s có %6$s chỗ bị khối đã đặt chắn (như %2$s ở %3$s %4$s %5$s). %12$s không phá đồ đã đặt đâu, %13$s dỡ giúp nhé.",
   "soulfellow.build.need": "Xây %1$s còn thiếu: %2$s. %14$s đưa %11$s hoặc cất vào rương ở nhà nhé.",
   "soulfellow.build.gather_wood": "Thiếu gỗ để xây, %11$s đi chặt cây đã.",
   "soulfellow.build.gather_stone": "Thiếu đá để xây, %11$s đi đào đá đã.",

@@ -219,6 +219,10 @@ public class CompanionBuildGoal extends Goal {
         if (t.clear()) {
             return here.isAir() || !level.getFluidState(t.pos()).isEmpty() || (here.canBeReplaced() && !BlockBreaking.isPlant(level, t.pos(), here));
         }
+        if (t.state().is(Blocks.STRUCTURE_VOID)) {
+            // Chỗ đỡ: khối đặc nào cũng được (đất, cỏ, đá sẵn có); trống thì đặt khối lót.
+            return here.isFaceSturdy(level, t.pos(), Direction.UP);
+        }
         if (here.is(t.state().getBlock())) {
             return true;
         }
@@ -396,6 +400,21 @@ public class CompanionBuildGoal extends Goal {
         if (t.clear()) {
             return; // dọn xong: lần tick sau sang việc kế
         }
+        if (t.state().is(Blocks.STRUCTURE_VOID)) {
+            ItemStack fill = fillerStack();
+            if (fill == null) {
+                if (!obtain(level, Items.COBBLESTONE)) {
+                    defer(false);
+                }
+                return;
+            }
+            if (!approach(level, t.pos(), false)) {
+                return;
+            }
+            Task support = new Task(t.pos(), ((net.minecraft.world.item.BlockItem) fill.getItem()).getBlock().defaultBlockState(), false);
+            place(level, support, slotOf(fill));
+            return;
+        }
         Item item = t.state().getBlock().asItem();
         int slot = findSlot(item);
         if (slot < 0) {
@@ -470,6 +489,31 @@ public class CompanionBuildGoal extends Goal {
 
     private ScaffMode scaffMode = ScaffMode.PILLAR;
     private @Nullable Direction ladderWall;       // Thang gắn vào tường phía này của cột
+
+    // Khối lót cho chỗ đỡ (Đá cuội, Đất...; không dùng khối rơi, không dùng đồ của công trình).
+    private @Nullable ItemStack fillerStack() {
+        SimpleContainer bag = companion.getBag();
+        for (int i : com.tranquoc.soulfellow.entity.CompanionPickup.fillerOrder(bag)) {
+            ItemStack s = bag.getItem(i);
+            if (!s.isEmpty() && com.tranquoc.soulfellow.entity.CompanionPickup.isFillerBlock(s)
+                    && s.getItem() instanceof net.minecraft.world.item.BlockItem bi
+                    && !(bi.getBlock() instanceof net.minecraft.world.level.block.FallingBlock)
+                    && bi.getBlock().defaultBlockState().isCollisionShapeFullBlock(net.minecraft.world.level.EmptyBlockGetter.INSTANCE, BlockPos.ZERO)) {
+                return s;
+            }
+        }
+        return null;
+    }
+
+    private int slotOf(ItemStack stack) {
+        SimpleContainer bag = companion.getBag();
+        for (int i = 0; i < bag.getContainerSize(); i++) {
+            if (bag.getItem(i) == stack) {
+                return i;
+            }
+        }
+        return -1;
+    }
 
     private int countItem(Item item) {
         return CompanionCrafting.count(companion.getBag(), x -> x.is(item));
@@ -813,7 +857,10 @@ public class CompanionBuildGoal extends Goal {
 
     // Khối tự nhiên: dọn được. Còn lại coi là khối chủ (hay ai đó) đặt: không phá.
     private static boolean natural(ServerLevel level, BlockPos pos, BlockState s) {
-        if (BlockBreaking.isPlant(level, pos, s) || s.is(BlockTags.DIRT) || s.is(BlockTags.SAND) || s.is(BlockTags.LEAVES)
+        if (BlockBreaking.isPlant(level, pos, s) || s.is(BlockTags.DIRT) || s.is(Blocks.GRASS_BLOCK) || s.is(Blocks.PODZOL)
+                || s.is(Blocks.MYCELIUM) || s.is(Blocks.DIRT_PATH) || s.is(Blocks.COARSE_DIRT) || s.is(Blocks.ROOTED_DIRT)
+                || s.is(Blocks.MOSS_BLOCK) || s.is(Blocks.FARMLAND)
+                || s.is(BlockTags.SAND) || s.is(BlockTags.LEAVES)
                 || s.is(BlockTags.SAPLINGS) || s.is(Blocks.SNOW) || s.is(Blocks.GRAVEL)
                 || s.is(Blocks.CLAY) || s.is(Blocks.ICE) || s.is(Blocks.MUD) || s.is(Blocks.SNOW_BLOCK)
                 || s.is(BlockTags.BASE_STONE_OVERWORLD) || s.is(BlockTags.BASE_STONE_NETHER) || s.is(Blocks.END_STONE)
@@ -832,15 +879,20 @@ public class CompanionBuildGoal extends Goal {
         return false;
     }
 
+    // Báo khối chắn: gộp lại, 2 phút một câu (kèm số chỗ bị chắn và một chỗ làm ví dụ).
     private void askBlocked(ServerLevel level, BlockPos pos, BlockState state) {
         long now = level.getGameTime();
-        if (now - blockedAsked.getOrDefault(pos, -100000L) < ASK_INTERVAL) {
+        blockedAsked.put(pos.immutable(), now);
+        if (now - lastBlockedAsk < ASK_INTERVAL) {
             return;
         }
-        blockedAsked.put(pos.immutable(), now);
+        lastBlockedAsk = now;
+        int count = (int) blockedAsked.values().stream().filter(t -> now - t < ASK_INTERVAL).count();
         companion.tellOwner(Component.translatable("soulfellow.build.blocked", Blueprints.displayName(companion.getBuildId()),
-                state.getBlock().getName(), pos.getX(), pos.getY(), pos.getZ()));
+                state.getBlock().getName(), pos.getX(), pos.getY(), pos.getZ(), count));
     }
+
+    private long lastBlockedAsk = -100000L;
 
     // ---------- Vật liệu ----------
 
@@ -898,7 +950,7 @@ public class CompanionBuildGoal extends Goal {
                 continue;
             }
             Item item = t.state().getBlock().asItem();
-            if (item != Items.AIR) {
+            if (item != Items.AIR && item != Items.STRUCTURE_VOID) {
                 need.merge(item, 1, Integer::sum);
             }
         }
@@ -932,6 +984,7 @@ public class CompanionBuildGoal extends Goal {
                 items.add(e.state().getBlock().asItem());
             }
             items.remove(Items.AIR);
+            items.remove(Items.STRUCTURE_VOID);
             cachedItems = items;
             cachedBp = bp;
         }
