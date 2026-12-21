@@ -26,8 +26,9 @@ import net.minecraft.world.phys.Vec3;
 
 // Beta 2: đồ đi đường.
 // - Bật lửa: chủ đứng cạnh khung Cổng Nether đủ khối mà chưa thắp thì bạn đồng hành thắp (hoặc chủ nhờ "thắp cổng").
-//   Đánh Bò, Lợn, Cừu, Gà, Thỏ để lấy thịt thì châm lửa dưới chân con vật cho rơi thịt chín, chỉ khi quanh đó không
-//   có khối dễ cháy; con vật chết hoặc sau 5 giây thì dập lửa.
+//   Đang đánh Bò, Lợn, Cừu, Gà, Thỏ (đã nhận làm mục tiêu, trong 4 khối) thì châm lửa dưới chân con vật rồi vẫn đánh
+//   tiếp tới khi nó chết, để rơi thịt chín; không bao giờ châm lửa con vật mình không đánh. Chỉ châm khi quanh đó
+//   không có khối dễ cháy; con vật chết hoặc sau 5 giây thì dập lửa.
 // - Mắt Ender: chủ hỏi "tìm hầm ngục" thì ném một Mắt Ender bay về phía Hầm ngục gần nhất, kèm hướng và khoảng cách.
 public final class TravelTools {
     private static final int PORTAL_SEARCH = 5;
