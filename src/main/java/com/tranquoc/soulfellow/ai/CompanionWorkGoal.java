@@ -188,6 +188,11 @@ public class CompanionWorkGoal extends Goal {
                 || companion.distanceToSqr(owner) > range * range) {
             return false;
         }
+        // Beta 2: chủ đã về nhà mà mình còn ở ngoài thì thôi việc, đi theo về (trừ khi việc làm ở chính nhà).
+        if (companion.getHome() != null && !companion.isAtHome() && companion.level() instanceof ServerLevel homeLevel
+                && CompanionHome.isInHome(companion, homeLevel, owner.position())) {
+            return false;
+        }
         if (companion.isShelterDigging()) {
             return true;
         }
@@ -806,7 +811,14 @@ public class CompanionWorkGoal extends Goal {
     }
 
     private static final TagKey<Block> COAL_ORES = BlockItemTags.COAL_ORES.block();
-    private static final java.util.function.Predicate<BlockState> NATURAL_STONE = s -> s.is(BlockTags.BASE_STONE_OVERWORLD);
+    // Đào lấy đá: chỉ khối ra Đá cuội (Đá, Đá cuội); Đá hoa cương, Điorit, Andesit, Tuff, Đá phiến sâu thì để yên.
+    private static final java.util.function.Predicate<BlockState> NATURAL_STONE = s -> s.is(Blocks.STONE) || s.is(Blocks.COBBLESTONE);
+
+    // Đá kén chọn (không đào khi đào hầm; nếu buộc phải đào thì nhặt về làm khối lót, không bỏ lại).
+    private static boolean pickyStone(BlockState s) {
+        return s.getBlock().asItem().getDefaultInstance().is(com.tranquoc.soulfellow.entity.CompanionPickup.PICKY_STONES)
+                && !s.is(Blocks.STONE);
+    }
     // Quặng quý: không cần cho đồ của bạn đồng hành, nhưng thấy là đào mang về cho chủ (cần đúng cuốc, vd. Kim cương
     // phải cuốc sắt).
     private static final java.util.function.Predicate<BlockState> VALUABLE_ORE = s -> s.is(BlockItemTags.GOLD_ORES.block())
@@ -906,6 +918,12 @@ public class CompanionWorkGoal extends Goal {
     // khối không tự nhiên, hay đi quá tầm làm việc quanh chủ.
     private BlockPos nextTunnelTarget(ServerLevel level, Player owner) {
         BlockPos feet = companion.blockPosition();
+        // Chỉ đào hầm khi chủ cũng đang ở dưới lòng đất gần cùng độ sâu (như cùng đào nhánh mỏ); chủ lên mặt đất,
+        // về nhà, hay đi tầng khác thì thôi.
+        if (level.canSeeSky(owner.blockPosition().above()) || Math.abs(owner.getY() - companion.getY()) > 6.0) {
+            tunnelDir = null;
+            return null;
+        }
         if (!cfg().tunnelForOre || CompanionProgression.pickaxeLevel(companion) < 1 || companion.isAtHome()
                 || level.canSeeSky(feet.above()) || feet.getY() >= level.getSeaLevel() || feet.getY() <= level.getMinY() + 5) {
             tunnelDir = null;
@@ -972,6 +990,9 @@ public class CompanionWorkGoal extends Goal {
             BlockState state = level.getBlockState(pos);
             if (!isStairDiggable(state) || !BlockBreaking.mayBreak(companion, level, pos, state)) {
                 return "structure";
+            }
+            if (pickyStone(state)) {
+                return "stone"; // gặp Đá hoa cương, Điorit, Andesit, Tuff, Đá phiến sâu: đổi hướng hầm, không đào phá
             }
             if (state.requiresCorrectToolForDrops() && !hasCorrectTool(state)) {
                 return "tool";
@@ -1055,6 +1076,9 @@ public class CompanionWorkGoal extends Goal {
             }
             if (!isStairDiggable(state) || !BlockBreaking.mayBreak(companion, level, pos, state)) {
                 return "structure";
+            }
+            if (pickyStone(state)) {
+                return "stone"; // gặp Đá hoa cương, Điorit, Andesit, Tuff, Đá phiến sâu: đổi hướng hầm, không đào phá
             }
             if (state.requiresCorrectToolForDrops() && !hasCorrectTool(state)) {
                 return "tool";

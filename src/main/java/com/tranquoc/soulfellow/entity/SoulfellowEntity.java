@@ -1584,6 +1584,9 @@ public class SoulfellowEntity extends McPathfinderMob implements TraitView {
                 return true; // đồ mod cài thêm cần (vd. nước uống của Soulfellow Extras)
             }
         }
+        if (stack.is(CompanionPickup.PICKY_STONES)) {
+            return CompanionPickup.wantsPickyStone(this, stack); // Beta 2: đá khác Đá cuội chỉ giữ khi đang xây cần
+        }
         if (CompanionProgression.wantsForKit(this, stack)) {
             return true; // Beta 2: Sợi chỉ làm Cung, Đá lửa + Lông vũ làm Mũi tên, đồ nâng Netherite
         }

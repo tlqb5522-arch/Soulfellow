@@ -28,8 +28,33 @@ public final class CompanionPickup {
         return ItemKnowledge.role(stack) == ItemKnowledge.Role.FILLER_BLOCK;
     }
 
+    // Beta 2: đá khác Đá cuội (Đá hoa cương, Điorit, Andesit, Tuff, Đá phiến sâu...): chỉ nhặt khi đang xây cần đến.
+    public static final net.minecraft.tags.TagKey<net.minecraft.world.item.Item> PICKY_STONES = net.minecraft.tags.TagKey.create(
+            net.minecraft.core.registries.Registries.ITEM, com.tranquoc.soulfellow.Soulfellow.id("picky_stones"));
+
     public static boolean wantsToPickUp(ItemStack stack) {
+        if (stack.is(PICKY_STONES)) {
+            return false;
+        }
         return ItemKnowledge.isUseful(stack) || stack.is(MOB_LOOT);
+    }
+
+    // Đá kén chọn: chỉ cầm khi việc xây đang dùng loại khối đó.
+    public static boolean wantsPickyStone(SoulfellowEntity companion, ItemStack stack) {
+        if (!stack.is(PICKY_STONES) || companion.getBuildId() == null) {
+            return false;
+        }
+        com.tranquoc.soulfellow.blueprint.Blueprint bp = com.tranquoc.soulfellow.blueprint.Blueprints.get(companion.getBuildId());
+        if (bp == null) {
+            return false;
+        }
+        net.minecraft.world.item.Item item = stack.getItem();
+        for (com.tranquoc.soulfellow.blueprint.Blueprint.Entry e : bp.blocks()) {
+            if (e.state().getBlock().asItem() == item) {
+                return true;
+            }
+        }
+        return false;
     }
 
     // Hạt giống và nông sản thu hoạch (kể cả hạt cây của mod khác: khối cây / thân / "budding_").
