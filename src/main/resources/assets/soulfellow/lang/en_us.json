@@ -987,7 +987,7 @@
   "soulfellow.build.gather_wood": "Not enough wood to build, I'll go chop some trees.",
   "soulfellow.build.gather_stone": "Not enough stone to build, I'll go mine some.",
   "soulfellow.music.start": "I'll play %1$s.",
-  "soulfellow.music.build": "I'll build a music machine for %1$s (%2$s blocks). Press the button at its start to listen.",
+  "soulfellow.music.build": "I'll build a music machine for %1$s (%2$s blocks). Press the button at its start (next to the torch) to listen.",
   "soulfellow.blueprint.name.music_machine": "Music machine (%1$s)",
   "soulfellow.music.tune": "Let me tune the note blocks first.",
   "soulfellow.music.no_blocks": "There are no note blocks around here. Could you place a few for me?",

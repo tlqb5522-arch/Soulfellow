@@ -24,7 +24,7 @@ import net.minecraft.world.level.block.state.properties.NoteBlockInstrument;
 //   và trên nóc khối đó. Khối bên dưới Khối nhạc quyết định nhạc cụ: Khối nhạc bên cạnh đứng trên khối nhạc cụ,
 //   Khối nhạc trên nóc thì chính khối trạm là khối nhạc cụ (chỉ dùng khối dẫn tín hiệu được).
 // - Giữa hai trạm là các Bộ lặp chỉnh độ trễ (1–4 nhịp redstone = 0,1–0,4 giây) cho đúng thời gian giữa hai nốt.
-// - Đầu máy là một Nút bấm: bấm là phát cả bài. Khối nhạc đặt sẵn đúng nốt.
+// - Đầu máy là một Nút bấm (có Đuốc cắm cạnh để dễ thấy): bấm là phát cả bài. Khối nhạc đặt sẵn đúng nốt.
 // Mỗi trạm chơi tối đa 2 nốt cùng lúc (bài nhiều bè hơn thì bỏ bớt). Thời gian làm tròn theo nhịp redstone.
 public final class MusicMachine {
     private static final int ROW = 16;
@@ -99,6 +99,9 @@ public final class MusicMachine {
         blocks.put(new BlockPos(-1, 1, 0), Blocks.STONE_BUTTON.defaultBlockState()
                 .setValue(ButtonBlock.FACE, AttachFace.WALL).setValue(ButtonBlock.FACING, Direction.WEST));
         blocks.put(new BlockPos(-1, 0, 0), floor.defaultBlockState());
+        // Đánh dấu đầu máy: Đuốc đứng cạnh Nút (Đuốc không làm khối nào bên cạnh có tín hiệu).
+        blocks.put(new BlockPos(-1, 1, 1), Blocks.TORCH.defaultBlockState());
+        blocks.put(new BlockPos(-1, 0, 1), floor.defaultBlockState());
         boolean first = true;
         int guard = 0;
         while (next < times.size() && guard++ < 4000) {
