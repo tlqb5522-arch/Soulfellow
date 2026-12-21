@@ -37,7 +37,8 @@ import net.minecraft.world.phys.Vec3;
 
 // Beta 1: chuyến cất đồ vào rương ở nhà, như người chơi về nhà dọn túi.
 // - Khi nào: com và chủ đều ở nhà, không đánh nhau; túi còn ít ô trống (Gọn gàng: còn 9 ô; thường: 4; Bừa bộn: đầy hẳn)
-//   hoặc lâu rồi chưa cất (5 phút, trừ com Bừa bộn) mà có đồ cần cất.
+//   hoặc lâu rồi chưa cất (5 phút), hoặc vừa đi xa về (trừ com Bừa bộn) mà có đồ cần cất.
+//   Nguyên liệu (gỗ, đá, than, quặng, thỏi...) chỉ giữ một ít (SoulfellowEntity.storeKeep), dư thì cất.
 // - Cất gì: đồ không dùng: chiến lợi phẩm, đồ linh tinh, quặng / thỏi đã đủ dùng, gỗ dư, khối lót quá 64.
 //   Giữ: vũ khí, giáp, công cụ, xô, đồ ăn, đồ quý (Vật tổ...), Đuốc, giường, thuốc, đồ đang cần để chế (wantsForWork / Camp).
 // - Cất đâu (rương, thùng trong vùng nhà; không dùng Rương bẫy): rương có Biển gắn kèm ghi nhãn đúng nhóm
@@ -48,6 +49,7 @@ public class CompanionStoreGoal extends Goal {
     public enum Category { ORE, FOOD, WOOD, STONE, FARM, MOB_LOOT, MISC }
 
     private static final int CHECK_INTERVAL = 40;
+    private boolean awayTrip;
     private static final int TRIP_INTERVAL = 6000;
     private static final int FILLER_KEEP = 64;
     private static final int GIVE_UP_TICKS = 600;
@@ -151,7 +153,28 @@ public class CompanionStoreGoal extends Goal {
                 && com.tranquoc.soulfellow.entity.CompanionPickup.isFarmItem(stack)) {
             return !stack.is(Items.BONE_MEAL);
         }
+        if (companion.storeKeep(stack) >= 0) {
+            return true; // nguyên liệu: cất phần dư (xem allowance)
+        }
         return !companion.wantsForWork(stack) && !companion.wantsForCamp(stack);
+    }
+
+    // Mỗi món nguyên liệu được cất bao nhiêu: tổng trong túi trừ phần giữ lại. Món không có giới hạn thì không có trong bảng.
+    private java.util.Map<net.minecraft.world.item.Item, Integer> allowance() {
+        java.util.Map<net.minecraft.world.item.Item, Integer> total = new java.util.HashMap<>();
+        java.util.Map<net.minecraft.world.item.Item, Integer> keep = new java.util.HashMap<>();
+        SimpleContainer bag = companion.getBag();
+        for (int i = 0; i < bag.getContainerSize(); i++) {
+            ItemStack stack = bag.getItem(i);
+            int k = stack.isEmpty() ? -1 : companion.storeKeep(stack);
+            if (k >= 0) {
+                total.merge(stack.getItem(), stack.getCount(), Integer::sum);
+                keep.put(stack.getItem(), k);
+            }
+        }
+        java.util.Map<net.minecraft.world.item.Item, Integer> out = new java.util.HashMap<>();
+        total.forEach((item, n) -> out.put(item, Math.max(0, n - keep.get(item))));
+        return out;
     }
 
     // ---------- Xét ----------
@@ -180,9 +203,13 @@ public class CompanionStoreGoal extends Goal {
             return false;
         }
         checkTimer = CHECK_INTERVAL;
+        if (!companion.isAtHome()) {
+            awayTrip = true; // đi xa về thì dọn túi ngay
+            return false;
+        }
         if (!(companion.level() instanceof ServerLevel level) || companion.isDowned() || companion.isQuarantined()
                 || companion.isPassenger() || companion.getTarget() != null || companion.isEating()
-                || companion.getCommand() != Command.FOLLOW || !companion.isAtHome()) {
+                || companion.getCommand() != Command.FOLLOW) {
             return false;
         }
         Player owner = companion.getOwnerPlayer();
@@ -190,13 +217,15 @@ public class CompanionStoreGoal extends Goal {
             return false;
         }
         int free = BagKeeper.freeSlots(companion.getBag());
-        boolean due = companion.strength(Trait.MESSY) <= 0.0F && level.getGameTime() - lastTrip >= TRIP_INTERVAL;
+        boolean due = companion.strength(Trait.MESSY) <= 0.0F
+                && (awayTrip || level.getGameTime() - lastTrip >= TRIP_INTERVAL);
         boolean hasHarvest = hasFarmItems();
         // Nông sản vừa thu hoạch được cất theo chuyến riêng, không phải chờ túi gần đầy/đến hạn.
         if (free > freeSlotsTrigger() && !due && !hasHarvest) {
             return false;
         }
         chest = nextChest(level);
+        awayTrip = false;
         if (chest == null) {
             lastTrip = level.getGameTime(); // không có chỗ cất: thôi một lúc
             return false;
@@ -302,9 +331,11 @@ public class CompanionStoreGoal extends Goal {
         List<Target> targets = null;
         SimpleContainer bag = companion.getBag();
         int filler = fillerCount();
+        java.util.Map<net.minecraft.world.item.Item, Integer> allow = allowance();
         for (int i = 0; i < bag.getContainerSize(); i++) {
             ItemStack stack = bag.getItem(i);
-            if (!storable(companion, stack) || (CompanionPickup.isFillerBlock(stack) && filler - stack.getCount() < FILLER_KEEP)) {
+            if (!storable(companion, stack) || (CompanionPickup.isFillerBlock(stack) && filler - stack.getCount() < FILLER_KEEP)
+                    || allow.getOrDefault(stack.getItem(), 1) <= 0) {
                 continue;
             }
             if (targets == null) {
@@ -438,10 +469,15 @@ public class CompanionStoreGoal extends Goal {
         List<Target> targets = chests(level);
         SimpleContainer bag = companion.getBag();
         int filler = fillerCount();
+        java.util.Map<net.minecraft.world.item.Item, Integer> allow = allowance();
         for (int i = 0; i < bag.getContainerSize(); i++) {
             ItemStack stack = bag.getItem(i);
             if (!storable(companion, stack)) {
                 continue;
+            }
+            Integer limit = allow.get(stack.getItem());
+            if (limit != null && limit <= 0) {
+                continue; // giữ lại phần cần dùng
             }
             boolean isFiller = CompanionPickup.isFillerBlock(stack);
             if (isFiller && filler - stack.getCount() < FILLER_KEEP) {
@@ -451,10 +487,14 @@ public class CompanionStoreGoal extends Goal {
             if (t == null || !t.pos().equals(pos)) {
                 continue;
             }
-            int before = stack.getCount();
-            ItemStack left = insert(container, stack.copy());
-            bag.setItem(i, left);
-            int moved = before - left.getCount();
+            net.minecraft.world.item.Item item = stack.getItem();
+            int offer = limit == null ? stack.getCount() : Math.min(stack.getCount(), limit);
+            ItemStack left = insert(container, stack.copyWithCount(offer));
+            int moved = offer - left.getCount();
+            stack.shrink(moved);
+            if (limit != null) {
+                allow.put(item, limit - moved);
+            }
             if (isFiller) {
                 filler -= moved;
             }

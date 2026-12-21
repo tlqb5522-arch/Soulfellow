@@ -1603,7 +1603,12 @@ public class SoulfellowEntity extends McPathfinderMob implements TraitView {
                 || stack.is(Items.CAMPFIRE) || stack.getItem() instanceof net.minecraft.world.item.DyeItem)) {
             return true; // Thợ nuôi ong giữ đồ làm nghề (Chỉ, Sáp ong, Chai thủy tinh, Kéo, Lửa trại, Thuốc nhuộm)
         }
-        return workMode == WorkMode.WORK && (stack.is(ItemTags.LOGS) || stack.is(ItemTags.PLANKS)
+        return workMode == WorkMode.WORK && isWorkMaterial(stack);
+    }
+
+    // Nguyên liệu làm việc chung (gỗ, đá, than, quặng, thỏi...): nhặt hết, nhưng về nhà chỉ giữ một ít, dư thì cất.
+    private static boolean isWorkMaterial(ItemStack stack) {
+        return (stack.is(ItemTags.LOGS) || stack.is(ItemTags.PLANKS)
                 || stack.is(Items.STICK) || stack.is(ItemTags.STONE_TOOL_MATERIALS)
                 || stack.is(ItemTags.STONE_CRAFTING_MATERIALS) || stack.is(Items.CRAFTING_TABLE)
                 || stack.is(Items.FURNACE) || stack.is(Items.BLAST_FURNACE) || stack.is(Items.SMOOTH_STONE)
@@ -1619,6 +1624,53 @@ public class SoulfellowEntity extends McPathfinderMob implements TraitView {
                 // quặng quý gặp lúc đào bậc thang: giữ cho chủ (lấy trong túi)
                 || stack.is(Items.RAW_GOLD) || stack.is(Items.DIAMOND) || stack.is(Items.EMERALD)
                 || stack.is(Items.LAPIS_LAZULI) || stack.is(Items.REDSTONE));
+    }
+
+    // Về nhà cất đồ: món này giữ lại bao nhiêu (phần dư cất vào rương). -1: giữ hết (đồ đang cần thật: đồ mod khác cần,
+    // đồ cho công trình, đồ làm Cung / Mũi tên / Netherite, đồ của nghề) hoặc không phải nguyên liệu.
+    public int storeKeep(ItemStack stack) {
+        if (com.tranquoc.soulfellow.ai.DeepFreeze.isIceBall(stack)
+                || com.tranquoc.soulfellow.ai.CompanionBuildGoal.wantsForBuild(this, stack)
+                || CompanionProgression.wantsForKit(this, stack)
+                || ((profession == CompanionProfession.FARMER || farmSafeMode) && CompanionPickup.isFarmItem(stack))) {
+            return -1;
+        }
+        for (com.tranquoc.soulfellow.api.CompanionAddon addon : com.tranquoc.soulfellow.api.SoulfellowAddons.all()) {
+            if (addon.wantsItem(this, stack)) {
+                return -1;
+            }
+        }
+        if (profession == CompanionProfession.BEEKEEPER && wantsForWork(stack) && !isWorkMaterial(stack)) {
+            return -1;
+        }
+        if (stack.is(Items.WHEAT_SEEDS) || stack.is(Items.WHEAT)) {
+            return 16; // để dành trồng lúa, làm Bánh mì
+        }
+        if (stack.is(Items.HAY_BLOCK)) {
+            return 2;
+        }
+        if (!isWorkMaterial(stack)) {
+            return -1;
+        }
+        if (stack.is(Items.CRAFTING_TABLE) || stack.is(Items.FURNACE) || stack.is(Items.BLAST_FURNACE)
+                || stack.is(Items.CAMPFIRE)) {
+            return 1;
+        }
+        if (stack.is(Items.TORCH)) {
+            return 64;
+        }
+        if (stack.is(ItemTags.LOGS) || stack.is(Items.STICK) || stack.is(ItemTags.SAPLINGS) || stack.is(Items.SMOOTH_STONE)
+                || stack.is(Items.STONE) || stack.is(Items.RAW_COPPER) || stack.is(Items.RAW_IRON)
+                || stack.is(Items.COPPER_INGOT) || stack.is(Items.IRON_INGOT)) {
+            return 16; // đủ làm, sửa đồ dọc đường
+        }
+        if (stack.is(ItemTags.PLANKS) || stack.is(ItemTags.COALS)) {
+            return 32;
+        }
+        if (stack.is(ItemTags.STONE_TOOL_MATERIALS) || stack.is(ItemTags.STONE_CRAFTING_MATERIALS)) {
+            return 64; // Đá cuội: làm đồ, lót chân
+        }
+        return 0; // khối quặng, thỏi vàng, kim cương, ngọc lục bảo...: đem về cất cho chủ
     }
 
     private int toolCount() {
