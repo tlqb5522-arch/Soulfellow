@@ -281,7 +281,17 @@ public final class ChatCommands {
             }
             var bp = com.tranquoc.soulfellow.music.MusicMachine.build(song);
             net.minecraft.core.Direction facing = owner.getDirection();
-            BlockPos anchor = owner.blockPosition().below().relative(facing, 2);
+            // Nền máy là mặt đất ở chỗ trước mặt chủ, không phải chỗ chân chủ (chủ đang bay / đứng trên khối khác thì máy
+            // khỏi bị dựng lơ lửng trên khối lót).
+            BlockPos anchor = owner.blockPosition().relative(facing, 2);
+            for (int i = 0; i < 24 && !companion.level().getBlockState(anchor.below())
+                    .isFaceSturdy(companion.level(), anchor.below(), net.minecraft.core.Direction.UP); i++) {
+                anchor = anchor.below();
+            }
+            while (!companion.level().getBlockState(anchor).canBeReplaced() && anchor.getY() < owner.getBlockY() + 3) {
+                anchor = anchor.above(); // chỗ đó vướng khối: lên trên mặt khối
+            }
+            anchor = anchor.below();
             companion.setCommand(Command.FOLLOW);
             companion.assignBuild(bp.id(), anchor, com.tranquoc.soulfellow.item.BlueprintItem.rotationFor(facing));
             companion.tellOwner(Component.translatable("soulfellow.music.build", song.title(), bp.blockCount()));
