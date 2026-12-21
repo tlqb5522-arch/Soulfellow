@@ -34,7 +34,7 @@ public final class Handbook {
         WORK(new Section("work", 1), new Section("roles", 1), new Section("home", 1), new Section("jobs", 2), new Section("party", 2),
                 new Section("mods", 1)),
         FARM(new Section("field", 2)),
-        TRAVEL(new Section("camp", 1), new Section("areas", 1));
+        TRAVEL(new Section("camp", 1), new Section("areas", 1), new Section("tools", 2));
 
         private final List<Section> sections;
 
