@@ -31,6 +31,7 @@ public class SoulfellowClient implements ClientModInitializer {
 		McClientRegistry.menuScreen(ModMenus.SOULFELLOW, SoulfellowScreen::new);
 		McClientRegistry.menuScreen(ModMenus.FLETCHING, FletchingScreen::new);
 		CompanionHud.register();
+		BlueprintPreview.register(); // Beta 2: khung xem trước Bản vẽ
 		SoulBlocksClient.register();
 
 		// Server bảo mở màn hình Gọi Companion khi người chơi dùng vòng tay chưa gắn.

@@ -32,7 +32,8 @@ public final class ChatCommands {
 
     public enum Intent { FOLLOW, STAY, AGGRESSIVE, DEFENSIVE, HUNGER, CAMP, SHELTER, WORK, WORK_STOP,
         ROLE_MINER, ROLE_BUILDER, ROLE_GUARD, ROLE_AUTO, HOME_SET, HOME_CANCEL,
-        JOB_COOK, JOB_FARMER, JOB_ARMORER, JOB_FLETCHER, JOB_BEEKEEPER, JOB_NONE, MONUMENT, FIND_STRONGHOLD, LIGHT_PORTAL, LADDER, TILL, TILL_RICH, TILL_ALL_SEEDS, HANDBOOK, ADDON_TOPIC, WEATHER_QUERY, WORK_QUERY, STATUS_QUERY,
+        ROLEPLAY,
+        JOB_COOK, JOB_FARMER, JOB_ARMORER, JOB_FLETCHER, JOB_BEEKEEPER, JOB_NONE, MONUMENT, FIND_STRONGHOLD, LIGHT_PORTAL, LADDER, GO_HOME, BUILD_CANCEL, TILL, TILL_RICH, TILL_ALL_SEEDS, HANDBOOK, ADDON_TOPIC, WEATHER_QUERY, WORK_QUERY, STATUS_QUERY,
         GREET, THANKS, PRAISE, SCOLD, GOODNIGHT, COMFORT, JOKE, STORY, LIKE, UNKNOWN }
 
     // Tên gọi chung cho mọi com của chủ.
@@ -47,6 +48,8 @@ public final class ChatCommands {
             "chi di theo", "stop work", "stop working", "rest"};
     private static final String[] WORK = {"lam viec", "di lam", "lam di", "chat cay", "dao da", "kiem go", "tu lam",
             "tu lo", "work", "gather"};
+    // Beta 2: "ta chơi trò nhập vai đi": com chọn Huy hiệu nhân vật trong rương theo tính cách.
+    private static final String[] ROLEPLAY = {"nhap vai", "role play", "roleplay", "choi tro nhap vai"};
     // Vai trò (có tác dụng khi có từ 2 com): "<tên> làm thợ mỏ", "com tự chia việc".
     private static final String[] ROLE_MINER = {"tho mo", "miner"};
     private static final String[] ROLE_BUILDER = {"tho xay", "builder"};
@@ -55,6 +58,9 @@ public final class ChatCommands {
     private static final String[] ROLE_AUTO = {"tu chia", "chia viec", "chia vai tro", "auto role"};
     // Beta 1: căn cứ. "com không phải nhà" bắt trước "đây là nhà".
     private static final String[] HOME_CANCEL = {"khong phai nha", "bo nha", "khong phai can cu", "not home", "not our home"};
+    // Beta 2: "về nhà" — thôi hết việc, dẫn chủ về nhà.
+    private static final String[] GO_HOME = {"ve nha", "quay ve nha", "di ve nha", "ve can cu", "ve lai nha", "go home",
+            "lets go home", "head home", "back home", "return home"};
     private static final String[] HOME_SET = {"day la nha", "nha minh day", "nha cua minh", "lam nha o day", "can cu o day",
             "this is home", "set home", "home here"};
     // Beta 1: nghề ở nhà. "thợ làm tên" bắt trước vai trò "thợ...".
@@ -76,6 +82,9 @@ public final class ChatCommands {
             "find the stronghold", "find stronghold", "where is the stronghold"};
     private static final String[] LIGHT_PORTAL = {"thap cong", "thap sang cong", "thap cong nether", "dot cong", "bat cong",
             "light the portal", "light portal"};
+    // Beta 2: bỏ việc xây đang làm.
+    private static final String[] BUILD_CANCEL = {"thoi xay", "dung xay", "huy xay", "khong xay nua", "bo xay",
+            "stop building", "cancel build", "cancel the build"};
     private static final String[] LADDER = {"bac thang", "dat thang", "gan thang", "lam thang", "place a ladder", "place ladder",
             "build a ladder"};
     private static final String[] MONUMENT = {"den dai duong", "den duoi bien", "ocean monument", "monument", "danh guardian"};
@@ -142,6 +151,19 @@ public final class ChatCommands {
             if (companion != null && companion.level() == sender.level() && !companion.isQuarantined()
                     && addressedPart(said, companion.getDisplayName().getString()) != null) {
                 addressed.add(companion);
+            }
+        }
+        if (!addressed.isEmpty() && !isAreaCommand(text, said)) {
+            SoulfellowEntity nearest = addressed.stream().min(Comparator.comparingDouble(c -> c.distanceToSqr(sender))).get();
+            String rest = addressedPart(said, nearest.getDisplayName().getString());
+            if (rest != null && isMusicCommand(rest)) {
+                server.schedule(server.wrapRunnable(() -> {
+                    if (!nearest.isRemoved()) {
+                        applyMusic(nearest, rest);
+                        ModAdvancements.award(sender, ModAdvancements.TALK);
+                    }
+                }));
+                return;
             }
         }
         if (!addressed.isEmpty() && isAreaCommand(text, said)) {
@@ -211,6 +233,93 @@ public final class ChatCommands {
                 }
             }));
         }
+    }
+
+    // ---------- Beta 2: chơi nhạc ----------
+
+    private static final String[] MUSIC_STOP = {"tat nhac", "dung nhac", "ngung nhac", "thoi choi nhac", "thoi nhac",
+            "stop music", "stop playing", "stop the music"};
+    private static final String[] MUSIC_LIST = {"biet bai gi", "biet bai nao", "co bai gi", "nhung bai nao", "danh sach bai",
+            "bai hat nao", "list songs", "what songs", "which songs"};
+    private static final String[] MUSIC_DISC = {"bat dia", "mo dia", "bat may hat", "mo may hat", "cho dia", "bat nhac dia",
+            "play a disc", "play a record", "put on a record", "play the jukebox"};
+    private static final Pattern MUSIC_PLAY = Pattern.compile(
+            "(?:^| )(?:choi|danh|go|bat|hat)(?: mot)? (?:bai|nhac)(?: bai)?(?: (.*))?$|(?:^| )play(?: a| the)?(?: song| music| tune)?(?: (.*))?$");
+
+    private static final Pattern MUSIC_BUILD = Pattern.compile(
+            "(?:^| )(?:xay|lam|dung|dat) (?:cai |mot )?(?:may nhac|may hat|may phat nhac|may choi nhac)(?: bai)?(?: (.*))?$"
+            + "|(?:^| )build (?:a |the )?(?:music|note block|song) (?:machine|player)(?: for| of)?(?: (.*))?$");
+
+    public static boolean isMusicCommand(String normalized) {
+        String p = " " + normalized + " ";
+        return MUSIC_BUILD.matcher(normalized).find() || containsAny(p, MUSIC_STOP) || containsAny(p, MUSIC_LIST) || containsAny(p, MUSIC_DISC)
+                || MUSIC_PLAY.matcher(normalized).find();
+    }
+
+    private static void applyMusic(SoulfellowEntity companion, String rest) {
+        if (companion.isDowned()) {
+            companion.tellOwner(Component.translatable("soulfellow.chat.reply.downed"));
+            return;
+        }
+        String p = " " + rest + " ";
+        if (containsAny(p, MUSIC_STOP)) {
+            companion.stopMusic();
+            companion.tellOwner(Component.translatable("soulfellow.music.stop"));
+            return;
+        }
+        if (containsAny(p, MUSIC_LIST)) {
+            companion.tellOwner(Component.translatable("soulfellow.music.list", com.tranquoc.soulfellow.music.Songs.titles()));
+            return;
+        }
+        Matcher b = MUSIC_BUILD.matcher(rest);
+        if (b.find()) {
+            String want = b.group(1) != null ? b.group(1) : b.group(2) != null ? b.group(2) : "";
+            want = (" " + want + " ").replaceAll(" (?:di|nhe|nha|nao|voi|please) ", " ").trim();
+            com.tranquoc.soulfellow.music.Song song = com.tranquoc.soulfellow.music.Songs.find(want, companion.getRandom());
+            net.minecraft.world.entity.player.Player owner = companion.getOwnerPlayer();
+            if (song == null || owner == null) {
+                companion.tellOwner(Component.translatable("soulfellow.music.unknown", want,
+                        com.tranquoc.soulfellow.music.Songs.titles()));
+                return;
+            }
+            var bp = com.tranquoc.soulfellow.music.MusicMachine.build(song);
+            net.minecraft.core.Direction facing = owner.getDirection();
+            // Nền máy là mặt đất ở chỗ trước mặt chủ, không phải chỗ chân chủ (chủ đang bay / đứng trên khối khác thì máy
+            // khỏi bị dựng lơ lửng trên khối lót).
+            BlockPos anchor = owner.blockPosition().relative(facing, 2);
+            for (int i = 0; i < 24 && !companion.level().getBlockState(anchor.below())
+                    .isFaceSturdy(companion.level(), anchor.below(), net.minecraft.core.Direction.UP); i++) {
+                anchor = anchor.below();
+            }
+            while (!companion.level().getBlockState(anchor).canBeReplaced() && anchor.getY() < owner.getBlockY() + 3) {
+                anchor = anchor.above(); // chỗ đó vướng khối: lên trên mặt khối
+            }
+            anchor = anchor.below();
+            companion.setCommand(Command.FOLLOW);
+            companion.assignBuild(bp.id(), anchor, com.tranquoc.soulfellow.item.BlueprintItem.rotationFor(facing));
+            companion.tellOwner(Component.translatable("soulfellow.music.build", song.title(), bp.blockCount()));
+            return;
+        }
+        if (containsAny(p, MUSIC_DISC)) {
+            companion.setMusicRequest(new com.tranquoc.soulfellow.ai.CompanionMusicGoal.Request(
+                    com.tranquoc.soulfellow.ai.CompanionMusicGoal.Kind.JUKEBOX, null));
+            return;
+        }
+        Matcher m = MUSIC_PLAY.matcher(rest);
+        String name = "";
+        if (m.find()) {
+            name = m.group(1) != null ? m.group(1) : m.group(2) != null ? m.group(2) : "";
+        }
+        // bỏ chữ đệm đầu / cuối câu ("chơi nhạc đi", "chơi bài ngôi sao nhỏ cho mình nghe nhé")
+        name = (" " + name + " ").replaceAll(" (?:di|nhe|nha|nao|voi|cho minh nghe|cho tao nghe|cho to nghe|cho em nghe"
+                + "|cho anh nghe|cho chi nghe|for me|please|now) ", " ").replaceAll(" (?:di|nhe|nha|nao|voi|please) ", " ").trim();
+        com.tranquoc.soulfellow.music.Song song = com.tranquoc.soulfellow.music.Songs.find(name, companion.getRandom());
+        if (song == null) {
+            companion.tellOwner(Component.translatable("soulfellow.music.unknown", name, com.tranquoc.soulfellow.music.Songs.titles()));
+            return;
+        }
+        companion.setMusicRequest(new com.tranquoc.soulfellow.ai.CompanionMusicGoal.Request(
+                com.tranquoc.soulfellow.ai.CompanionMusicGoal.Kind.NOTE_BLOCKS, song));
     }
 
     // ---------- Khu vực ghi nhớ ----------
@@ -359,6 +468,8 @@ public final class ChatCommands {
         String padded = padded(normalizedRest);
         if (containsAny(padded, HOME_CANCEL)) return Intent.HOME_CANCEL;
         if (containsAny(padded, HOME_SET)) return Intent.HOME_SET;
+        if (containsAny(padded, ROLEPLAY)) return Intent.ROLEPLAY;
+        if (containsAny(padded, GO_HOME)) return Intent.GO_HOME;
         if (containsAny(padded, JOB_NONE)) return Intent.JOB_NONE;
         if (containsAny(padded, HANDBOOK)) return Intent.HANDBOOK;
         if (containsAny(padded, TILL_ALL_SEEDS)) return Intent.TILL_ALL_SEEDS;
@@ -372,6 +483,7 @@ public final class ChatCommands {
         if (containsAny(padded, MONUMENT)) return Intent.MONUMENT;
         if (containsAny(padded, FIND_STRONGHOLD)) return Intent.FIND_STRONGHOLD;
         if (containsAny(padded, LIGHT_PORTAL)) return Intent.LIGHT_PORTAL;
+        if (containsAny(padded, BUILD_CANCEL)) return Intent.BUILD_CANCEL;
         if (containsAny(padded, LADDER)) return Intent.LADDER;
         if (addonTopic(normalizedRest) != null) return Intent.ADDON_TOPIC;
         if (containsAny(padded, WEATHER_QUERY)) return Intent.WEATHER_QUERY;
@@ -438,6 +550,30 @@ public final class ChatCommands {
         }
     }
 
+    // Beta 2: "về nhà nào" — thôi hết việc đang làm (làm ruộng, đánh dấu khu, việc ở nhà...) rồi đi trước dẫn chủ
+    // về giường nhà; chủ tụt lại quá 12 khối thì đứng chờ (như "dẫn đường tới khu").
+    private static void goHome(SoulfellowEntity companion) {
+        GlobalPos home = companion.getHome();
+        boolean vietnamese = companion.getOwnerPlayer() instanceof net.minecraft.server.level.ServerPlayer sp
+                && sp.clientInformation().language().startsWith("vi");
+        String shown = vietnamese ? "nhà" : "home";
+        if (home == null) {
+            companion.tellOwner(Component.translatable("soulfellow.home.none"));
+            return;
+        }
+        if (home.dimension() != companion.level().dimension()) {
+            companion.tellOwner(Component.translatable("soulfellow.area.lead.other_dim", shown));
+            return;
+        }
+        companion.setTillJob(null);
+        companion.setTarget(null);
+        companion.getNavigation().stop();
+        companion.setCommand(Command.FOLLOW);
+        companion.pauseWork(2400); // thôi việc 2 phút, đủ để về tới nhà
+        companion.setAreaJob(new CompanionAreaGoal.Job(CompanionAreaGoal.Mode.LEAD, shown, home));
+        companion.tellOwner(Component.translatable("soulfellow.home.go"));
+    }
+
     // Tầng 2: AI chọn lệnh. muted: com đã nói bằng lời của AI nên không nói thêm câu xác nhận.
     public static void applyAction(SoulfellowEntity companion, Intent intent, boolean muted) {
         if (muted) {
@@ -489,6 +625,10 @@ public final class ChatCommands {
                 companion.setWorkMode(SoulfellowEntity.WorkMode.OFF);
                 companion.tellOwner(Component.translatable("soulfellow.chat.reply.work_stop"));
             }
+            case ROLEPLAY -> {
+                companion.startRolePlay();
+                companion.tellOwner(Component.translatable("soulfellow.badge.start"));
+            }
             case ROLE_MINER -> assignRole(companion, CompanionRole.MINER, true);
             case ROLE_BUILDER -> assignRole(companion, CompanionRole.BUILDER, true);
             case ROLE_GUARD -> assignRole(companion, CompanionRole.GUARD, true);
@@ -500,6 +640,7 @@ public final class ChatCommands {
                             net.minecraft.core.GlobalPos.of(owner.level().dimension(), owner.blockPosition()));
                 }
             }
+            case GO_HOME -> goHome(companion);
             case HOME_CANCEL -> {
                 if (companion.getHome() != null) {
                     com.tranquoc.soulfellow.ai.CompanionHome.rejectHome(companion);
@@ -558,6 +699,18 @@ public final class ChatCommands {
             case FIND_STRONGHOLD -> {
                 if (companion.level() instanceof net.minecraft.server.level.ServerLevel level) {
                     com.tranquoc.soulfellow.ai.TravelTools.findStronghold(companion, level);
+                }
+            }
+            case BUILD_CANCEL -> {
+                if (companion.getBuildId() == null) {
+                    companion.tellOwner(net.minecraft.network.chat.Component.translatable("soulfellow.build.none"));
+                } else {
+                    companion.tellOwner(net.minecraft.network.chat.Component.translatable("soulfellow.build.cancel",
+                            com.tranquoc.soulfellow.blueprint.Blueprints.displayName(companion.getBuildId())));
+                    if (companion.getBuildId().startsWith("auto:")) {
+                        companion.declineAutoBuild();
+                    }
+                    companion.clearBuild();
                 }
             }
             case LADDER -> {

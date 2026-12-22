@@ -1642,6 +1642,23 @@ public class SoulfellowGameTest {
         helper.assertTrue(p.apply("bỏ vai trò") == com.tranquoc.soulfellow.command.ChatCommands.Intent.ROLE_GUARD, "bỏ vai trò = Hộ vệ");
         helper.assertTrue(p.apply("làm việc đi") == com.tranquoc.soulfellow.command.ChatCommands.Intent.WORK, "làm việc vẫn là WORK");
         helper.assertTrue(p.apply("dựng chòi đi") == com.tranquoc.soulfellow.command.ChatCommands.Intent.SHELTER, "dựng chòi vẫn là SHELTER");
+        // Beta 2: trò nhập vai (Huy hiệu nhân vật)
+        helper.assertTrue(p.apply("ta chơi trò nhập vai đi") == com.tranquoc.soulfellow.command.ChatCommands.Intent.ROLEPLAY, "nhập vai");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void rolePlayFollowsTraits(GameTestHelper helper) {
+        var cls = com.tranquoc.soulfellow.entity.CombatClass.class;
+        var brave = com.tranquoc.soulfellow.personality.TraitView.of(com.tranquoc.soulfellow.personality.Trait.BRAVE,
+                com.tranquoc.soulfellow.personality.Trait.HARDY);
+        var healer = com.tranquoc.soulfellow.personality.TraitView.of(com.tranquoc.soulfellow.personality.Trait.FORGIVING,
+                com.tranquoc.soulfellow.personality.Trait.GENEROUS);
+        helper.assertTrue(com.tranquoc.soulfellow.ai.RolePlay.traitScore(brave, com.tranquoc.soulfellow.entity.CombatClass.WARRIOR)
+                > com.tranquoc.soulfellow.ai.RolePlay.traitScore(brave, com.tranquoc.soulfellow.entity.CombatClass.MAGE), "dũng cảm thích Chiến binh");
+        helper.assertTrue(com.tranquoc.soulfellow.ai.RolePlay.traitScore(healer, com.tranquoc.soulfellow.entity.CombatClass.PRIEST)
+                > com.tranquoc.soulfellow.ai.RolePlay.traitScore(healer, com.tranquoc.soulfellow.entity.CombatClass.WARRIOR), "bao dung thích Thầy tu");
+        helper.assertTrue(com.tranquoc.soulfellow.registry.ModItems.BADGES.size() == cls.getEnumConstants().length - 1, "đủ Huy hiệu");
         helper.succeed();
     }
 
@@ -2912,6 +2929,72 @@ public class SoulfellowGameTest {
         helper.assertTrue(summer.contains(Blocks.WHEAT), "Wheat every season");
         helper.assertFalse(summer.contains(Blocks.CARROTS), "No carrots in summer");
         helper.assertTrue(CropSeasonRegistry.knownCrops().contains(Blocks.SUGAR_CANE), "Calendar knows sugar cane");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void goHomeChatCommand(GameTestHelper helper) {
+        var parse = (java.util.function.Function<String, com.tranquoc.soulfellow.command.ChatCommands.Intent>)
+                com.tranquoc.soulfellow.command.ChatCommands::parse;
+        helper.assertTrue(parse.apply("ve nha nao") == com.tranquoc.soulfellow.command.ChatCommands.Intent.GO_HOME, "ve nha nao");
+        helper.assertTrue(parse.apply("di ve nha thoi") == com.tranquoc.soulfellow.command.ChatCommands.Intent.GO_HOME, "di ve nha thoi");
+        helper.assertTrue(parse.apply("go home") == com.tranquoc.soulfellow.command.ChatCommands.Intent.GO_HOME, "go home");
+        helper.assertTrue(parse.apply("day la nha") == com.tranquoc.soulfellow.command.ChatCommands.Intent.HOME_SET, "day la nha stays HOME_SET");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void builtInSongsLoad(GameTestHelper helper) {
+        com.tranquoc.soulfellow.music.Songs.reload();
+        var songs = com.tranquoc.soulfellow.music.Songs.all();
+        helper.assertTrue(songs.size() >= 5, "Built-in songs load: " + songs.size());
+        var twinkle = com.tranquoc.soulfellow.music.Songs.find("ngoi sao nho", net.minecraft.util.RandomSource.create(1L));
+        helper.assertTrue(twinkle != null && twinkle.notes().size() > 40, "Twinkle has its notes");
+        helper.assertTrue(twinkle.notes().stream().allMatch(n -> n.pitch() >= 0 && n.pitch() <= 24), "Pitches fit a note block");
+        helper.assertTrue(com.tranquoc.soulfellow.command.ChatCommands.isMusicCommand("choi nhac di"), "choi nhac di");
+        helper.assertTrue(com.tranquoc.soulfellow.command.ChatCommands.isMusicCommand("bat dia"), "bat dia");
+        helper.assertTrue(com.tranquoc.soulfellow.command.ChatCommands.isMusicCommand("tat nhac"), "tat nhac");
+        helper.assertFalse(com.tranquoc.soulfellow.command.ChatCommands.isMusicCommand("di theo minh"), "follow is not music");
+        helper.assertTrue(com.tranquoc.soulfellow.command.ChatCommands.isMusicCommand("xay may nhac bai ngoi sao nho"), "build machine");
+        var machine = com.tranquoc.soulfellow.music.MusicMachine.build(twinkle);
+        long notes = machine.blocks().stream().filter(e -> e.state().is(Blocks.NOTE_BLOCK)).count();
+        long repeaters = machine.blocks().stream().filter(e -> e.state().is(Blocks.REPEATER)).count();
+        helper.assertTrue(notes > 30, "Machine has note blocks: " + notes);
+        helper.assertTrue(repeaters > 10, "Machine has repeaters: " + repeaters);
+        helper.assertTrue(machine.blocks().stream().anyMatch(e -> e.state().is(Blocks.STONE_BUTTON)), "Machine has a button");
+        helper.assertTrue(com.tranquoc.soulfellow.blueprint.Blueprints.get(machine.id()) != null, "Machine blueprint is registered");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void glassRoofCountsAsGreenhouse(GameTestHelper helper) {
+        BlockPos farm = new BlockPos(1, 1, 1);
+        helper.setBlock(farm, Blocks.FARMLAND);
+        BlockPos crop = helper.absolutePos(farm.above());
+        // (Khu kiểm tra có thể nằm dưới khu khác nên không kiểm "ngoài trời"; chỉ kiểm mái Kính được tính là mái.)
+        helper.setBlock(farm.above(3), Blocks.GLASS);
+        helper.assertTrue(com.tranquoc.soulfellow.season.CropSeasonRegistry.roofed(helper.getLevel(), crop),
+                "Glass roof 3 blocks above the farmland counts as a greenhouse");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void builtInBlueprintsLoad(GameTestHelper helper) {
+        com.tranquoc.soulfellow.blueprint.Blueprints.reload();
+        var house = com.tranquoc.soulfellow.blueprint.Blueprints.get("soulfellow:small_house");
+        helper.assertTrue(house != null, "Small house blueprint loads");
+        helper.assertTrue(house.sizeX() == 7 && house.sizeY() == 7 && house.sizeZ() == 7, "Small house size");
+        helper.assertTrue(house.blocks().stream().anyMatch(e -> e.state().is(Blocks.OAK_DOOR)), "Door parsed from palette");
+        helper.assertTrue(house.blocks().stream().anyMatch(e -> e.state().is(Blocks.OAK_LOG)), "Logs parsed");
+        helper.assertTrue(!house.empty().isEmpty(), "Inside of the house must stay empty");
+        helper.assertTrue(house.blocks().get(0).pos().getY() == 0, "Blocks are sorted bottom-up");
+        helper.assertTrue(com.tranquoc.soulfellow.blueprint.Blueprints.get("soulfellow:animal_pen") != null, "Animal pen loads");
+        helper.assertTrue(com.tranquoc.soulfellow.blueprint.Blueprints.get("soulfellow:greenhouse_roof") != null, "Greenhouse roof loads");
+        // Hướng: nhìn về Tây thì phía trước bản vẽ (+Z) quay về Tây (-X).
+        var rot = net.minecraft.world.level.block.Rotation.values()[
+                com.tranquoc.soulfellow.item.BlueprintItem.rotationFor(net.minecraft.core.Direction.WEST)];
+        BlockPos front = house.worldPos(BlockPos.ZERO, rot, new BlockPos(0, 0, 1));
+        helper.assertTrue(front.equals(new BlockPos(-1, 0, 0)), "Blueprint front follows the facing");
         helper.succeed();
     }
 

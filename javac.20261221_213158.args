@@ -1,0 +1,4 @@
+-proc:none
+-d
+/tmp/jc
+src/main/java/com/tranquoc/soulfellow/music/MusicMachine.java

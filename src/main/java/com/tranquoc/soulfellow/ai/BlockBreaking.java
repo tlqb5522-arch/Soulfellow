@@ -1,5 +1,6 @@
 package com.tranquoc.soulfellow.ai;
 
+import com.tranquoc.soulfellow.entity.CompanionProgression;
 import com.tranquoc.soulfellow.mc.McSounds;
 import com.tranquoc.soulfellow.entity.SoulfellowEntity;
 import net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents;
@@ -168,6 +169,10 @@ public final class BlockBreaking {
         ItemStack toolCopy = tool.copy();
         if (level.destroyBlock(pos, false, companion)) {
             if (correct) {
+                if (!state.is(net.minecraft.world.level.block.Blocks.STONE)
+                        && state.getBlock().asItem().getDefaultInstance().is(com.tranquoc.soulfellow.entity.CompanionPickup.PICKY_STONES)) {
+                    companion.keepPickyStones(); // đá kén chọn buộc phải đào: nhặt về dùng lót / lấp hố
+                }
                 Block.dropResources(state, level, pos, blockEntity, companion, toolCopy);
             }
             if (!tool.isEmpty()) {
@@ -241,11 +246,23 @@ public final class BlockBreaking {
         SimpleContainer bag = companion.getBag();
         ItemStack held = companion.getMainHandItem();
         float bestSpeed = usableSpeed(held, state);
+        // Beta 2: dùng đồ cũ cho tới khi vỡ: trong các món đào được khối này, chọn món yếu nhất mà không phải đồ gỗ
+        // (đồ gỗ thừa để đốt); chỉ có đồ gỗ thì dùng đồ gỗ.
+        boolean anyNonWood = false;
+        for (int i = -1; i < bag.getContainerSize(); i++) {
+            ItemStack s = i < 0 ? held : bag.getItem(i);
+            if (usableSpeed(s, state) > 0.0F && !s.isEmpty() && !CompanionProgression.WOOD_TOOL.test(s)) {
+                anyNonWood = true;
+                break;
+            }
+        }
+        float heldRank = toolRank(held, state, anyNonWood);
+        float bestRank = heldRank;
         int bestSlot = -1;
         for (int i = 0; i < bag.getContainerSize(); i++) {
-            float speed = usableSpeed(bag.getItem(i), state);
-            if (speed > bestSpeed) {
-                bestSpeed = speed;
+            float rank = toolRank(bag.getItem(i), state, anyNonWood);
+            if (rank > bestRank) {
+                bestRank = rank;
                 bestSlot = i;
             }
         }
@@ -303,6 +320,22 @@ public final class BlockBreaking {
         }
     }
 
+    // Điểm chọn công cụ (cao hơn là chọn): không đào được 0, tay không 1; đồ gỗ khi đã có đồ tốt hơn 1,5;
+    // còn lại món càng chậm (càng yếu) điểm càng cao, để dùng hết đồ đá, đồ đồng trước rồi mới tới đồ tốt.
+    private static float toolRank(ItemStack stack, BlockState state, boolean anyNonWood) {
+        float speed = usableSpeed(stack, state);
+        if (stack.isEmpty()) {
+            return 1.0F;
+        }
+        if (speed <= 0.0F) {
+            return 0.0F;
+        }
+        if (anyNonWood && CompanionProgression.WOOD_TOOL.test(stack)) {
+            return 1.5F;
+        }
+        return 2.0F + 100.0F / speed;
+    }
+
     private static float usableSpeed(ItemStack stack, BlockState state) {
         if (stack.isEmpty()) {
             return 1.0F;
@@ -323,6 +356,20 @@ public final class BlockBreaking {
     // Xong việc: cầm lại vũ khí đánh mạnh nhất theo thời gian (kiếm đồng trở lên, không thì Rìu đá).
     public static void equipBestWeapon(SoulfellowEntity companion) {
         SimpleContainer bag = companion.getBag();
+        // Beta 2: Pháp sư / Thầy tu cầm lại vũ khí phép (RPG Series).
+        if (companion.getCombatClass().caster() && com.tranquoc.soulfellow.compat.SpellCompat.available()) {
+            if (com.tranquoc.soulfellow.compat.SpellCompat.isSpellWeapon(companion.getMainHandItem())) {
+                return;
+            }
+            for (int i = 0; i < bag.getContainerSize(); i++) {
+                ItemStack s = bag.getItem(i);
+                if (com.tranquoc.soulfellow.compat.SpellCompat.hasHarmful(companion, s)
+                        || com.tranquoc.soulfellow.compat.SpellCompat.hasHelpful(companion, s)) {
+                    swap(companion, i);
+                    return;
+                }
+            }
+        }
         double best = WeaponSwitcher.dpsScore(companion.getMainHandItem());
         int bestSlot = -1;
         for (int i = 0; i < bag.getContainerSize(); i++) {

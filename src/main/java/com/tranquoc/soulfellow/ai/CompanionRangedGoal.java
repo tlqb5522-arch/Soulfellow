@@ -51,7 +51,8 @@ public class CompanionRangedGoal extends Goal {
             return false;
         }
         boolean creeper = target instanceof Creeper c && !CreeperTactics.canOneShot(companion, c);
-        if (!creeper && companion.distanceToSqr(target) < 9.0) {
+        double close = companion.getCombatClass() == com.tranquoc.soulfellow.entity.CombatClass.ARCHER ? 4.0 : 9.0;
+        if (!creeper && companion.distanceToSqr(target) < close) {
             return false; // sát quá thì để cận chiến lo
         }
         return !staying() || companion.getSensing().hasLineOfSight(target);

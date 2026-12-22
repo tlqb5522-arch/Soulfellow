@@ -66,7 +66,14 @@ public final class CropSeasonRegistry {
             return Growth.NORMAL;
         }
         Season season = SeasonManager.currentSeason(level);
-        return growth(state, season, isInSeason(state, season) || level.canSeeSky(pos.above()));
+        return growth(state, season, isInSeason(state, season) || !roofed(level, pos));
+    }
+
+    // Có mái che phía trên cây (Kính, Phiến, mái nhà, tán lá...): tính như nhà kính. Không dùng "thấy trời" vì
+    // ánh sáng trời xuyên qua Kính, mái kính vẫn bị coi là ngoài trời.
+    public static boolean roofed(Level level, BlockPos pos) {
+        return level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, pos.getX(), pos.getZ())
+                > pos.getY() + 1;
     }
 
     // Lần tick ngẫu nhiên này cây có được lớn không.

@@ -25,6 +25,17 @@ loom {
 // src/extras (chung) và src/extrasClient (chỉ máy chơi) dựng trên Soulfellow (main, client). Build ra hai jar:
 // soulfellow-<bản>.jar (đăng tải) và soulfellow-extras-<bản>.jar (task extrasJar, chạy cùng build).
 // runClient / runGameTest nạp cả hai mod.
+// ---- Khung rỗng Spell Engine / Spell Power (src/spellstubs): chỉ để biên dịch phần tương thích RPG Series ----
+// Không đóng gói, không có lúc chạy: chơi thì dùng mod thật (phần tương thích chỉ chạy khi có mod spell_engine).
+sourceSets {
+	spellstubs {
+		compileClasspath += configurations.compileClasspath
+	}
+	main {
+		compileClasspath += sourceSets.spellstubs.output
+	}
+}
+
 sourceSets {
 	extras {
 		compileClasspath += sourceSets.main.compileClasspath + sourceSets.main.output

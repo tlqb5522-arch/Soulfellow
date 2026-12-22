@@ -42,7 +42,8 @@ public final class ExtrasCompanion implements CompanionAddon {
         // Khát mà túi không có gì uống: ra sông hồ gần đó uống tay không.
         goals.addGoal(2, new CompanionDrinkWaterGoal(companion));
         // Đầu game: đào Cát làm Chai đựng nước (BottleSupply).
-        goals.addGoal(2, new com.tranquoc.soulfellow.ai.CompanionGatherSandGoal(companion));
+        goals.addGoal(2, new com.tranquoc.soulfellow.ai.CompanionGatherSandGoal(companion, BottleSupply::missing,
+                "soulfellow.bottles.start"));
     }
 
     @Override
@@ -50,6 +51,9 @@ public final class ExtrasCompanion implements CompanionAddon {
         CompanionSurvival.tick(companion, level);
         if (companion.tickCount % 20 == 0) {
             BottleSupply.tick(companion, level);
+        }
+        if ((companion.tickCount + companion.getId()) % 200 == 0) {
+            com.tranquoc.soulfellow.season.WinterRoof.tick(companion, level); // Beta 2: mái kính che ruộng mùa Đông
         }
     }
 

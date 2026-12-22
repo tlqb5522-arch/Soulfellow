@@ -67,6 +67,9 @@ public class WeaponSwitcher {
         if (companion.getTarget() instanceof Creeper creeper && chooseAgainstCreeper(creeper, main)) {
             return;
         }
+        if (chooseByClass(distanceToTarget, main)) {
+            return;
+        }
         if (distanceToTarget >= SWITCH_TO_BOW_DIST) {
             if (RangedCombat.canFire(companion, main)) {
                 return;
@@ -94,6 +97,68 @@ public class WeaponSwitcher {
                 }
             }
         }
+    }
+
+    // Beta 2: nghề chiến đấu chủ giao. Trả true nếu đã quyết xong (giữ hoặc đã đổi).
+    private boolean chooseByClass(double dist, ItemStack main) {
+        com.tranquoc.soulfellow.entity.CombatClass cls = companion.getCombatClass();
+        switch (cls) {
+            case MAGE, PRIEST -> {
+                if (!com.tranquoc.soulfellow.compat.SpellCompat.available()
+                        || dist < (cls == com.tranquoc.soulfellow.entity.CombatClass.MAGE ? 1.5 : 2.5)) {
+                    return false;
+                }
+                if (casterWeapon(main, cls)) {
+                    return true;
+                }
+                SimpleContainer bag = companion.getBag();
+                for (int i = 0; i < bag.getContainerSize(); i++) {
+                    if (casterWeapon(bag.getItem(i), cls)) {
+                        swapWithBag(i);
+                        return true;
+                    }
+                }
+                return false;
+            }
+            case ARCHER -> {
+                if (dist < SWITCH_TO_MELEE_DIST) {
+                    return false;
+                }
+                if (RangedCombat.canFire(companion, main)) {
+                    return true;
+                }
+                int slot = findRangedReady();
+                if (slot >= 0) {
+                    swapWithBag(slot);
+                    return true;
+                }
+                return false;
+            }
+            case WARRIOR, ROGUE, PALADIN -> {
+                if (!RangedCombat.isRangedWeapon(main)) {
+                    return true; // không đổi sang cung
+                }
+                LivingEntity target = companion.getTarget();
+                int meleeSlot = target == null ? -1 : findBestMelee(0.0, target, SWITCH_TO_MELEE_DIST);
+                if (meleeSlot >= 0) {
+                    swapWithBag(meleeSlot);
+                }
+                return true;
+            }
+            default -> {
+                // Tự chọn: chủ đưa gậy phép thì vẫn giữ để niệm khi địch chưa áp sát.
+                return dist >= 2.5 && com.tranquoc.soulfellow.compat.SpellCompat.hasHarmful(companion, main);
+            }
+        }
+    }
+
+    private boolean casterWeapon(ItemStack stack, com.tranquoc.soulfellow.entity.CombatClass cls) {
+        if (stack.isEmpty()) {
+            return false;
+        }
+        boolean harmful = com.tranquoc.soulfellow.compat.SpellCompat.hasHarmful(companion, stack);
+        return cls == com.tranquoc.soulfellow.entity.CombatClass.MAGE ? harmful
+                : harmful || com.tranquoc.soulfellow.compat.SpellCompat.hasHelpful(companion, stack);
     }
 
     // A3d: trả về true nếu đã quyết xong (giữ nguyên hoặc đã đổi); false thì dùng luật khoảng cách bình thường.

@@ -192,6 +192,9 @@ public class SoulfellowEntity extends McPathfinderMob implements TraitView {
     // Vai trò ghi cạnh tên (chỉ khi có từ 2 com đi theo cùng chủ): CompanionRole.ordinal(), NONE thì không ghi.
     private static final EntityDataAccessor<Byte> DATA_ROLE =
             SynchedEntityData.defineId(SoulfellowEntity.class, EntityDataSerializers.BYTE);
+    // Beta 2: nghề theo Huy hiệu nhân vật ghi cạnh tên (CombatClass.ordinal(), AUTO thì không ghi).
+    private static final EntityDataAccessor<Byte> DATA_CLASS =
+            SynchedEntityData.defineId(SoulfellowEntity.class, EntityDataSerializers.BYTE);
     public static final int RISE_TICKS = 20;
     // Gọi ra bằng vòng tay: quỳ 3 giây cho linh hồn tụ lại, rồi đứng dậy chậm trong 2 giây.
     private static final int SUMMON_KNEEL_TICKS = 60;
@@ -305,6 +308,7 @@ public class SoulfellowEntity extends McPathfinderMob implements TraitView {
     private CompanionClimbGoal climbGoal; // A8d: để /companion debug đọc lý do không leo
     private com.tranquoc.soulfellow.ai.CompanionDescendGoal descendGoal; // Beta 1: xuống vực theo chủ
     private com.tranquoc.soulfellow.ai.CompanionBridgeGoal bridgeGoal;   // Beta 1: bắc cầu, dựng cột
+    private com.tranquoc.soulfellow.ai.CompanionBuildGoal buildGoal;   // Beta 2: xây theo Bản vẽ
     private com.tranquoc.soulfellow.ai.CompanionCoverGoal coverGoal;     // Beta 1: che khiên cho chủ
     private CompanionCampGoal campGoal;   // để /companion debug đọc bước cắm trại
     private CompanionWorkGoal workGoal;   // để /companion debug đọc việc đang làm
@@ -337,6 +341,10 @@ public class SoulfellowEntity extends McPathfinderMob implements TraitView {
     private long griefWarnDay = Long.MIN_VALUE;
     // Vai trò khi có từ 2 com cùng chủ (ai/CompanionRoles). teamSize, buildDuty, mineDuty tính lại mỗi giây, không lưu.
     private CompanionRole role = CompanionRole.NONE;
+    private CombatClass combatClass = CombatClass.AUTO; // Beta 2: nghề chiến đấu theo Huy hiệu trong túi (tính lại mỗi giây)
+    private int combatClassAt = -100;
+    private boolean rolePlaying;     // Beta 2: chủ đã rủ chơi trò nhập vai
+    private long rolePlayPickAt;     // lúc tới lượt chọn Huy hiệu (0: không chờ chọn)
     private boolean roleManual;          // chủ giao (không tự chia lại)
     private int teamSize = 1;
     private boolean buildDuty = true;
@@ -550,6 +558,7 @@ public class SoulfellowEntity extends McPathfinderMob implements TraitView {
         entityData.define(DATA_DOWNED_SECONDS, 0);
         entityData.define(DATA_RISE, 0);
         entityData.define(DATA_ROLE, (byte) 0);
+        entityData.define(DATA_CLASS, (byte) 0);
         entityData.define(DATA_PROFESSION, (byte) 0);
     }
 
@@ -589,6 +598,7 @@ public class SoulfellowEntity extends McPathfinderMob implements TraitView {
         this.goalSelector.addGoal(0, new CompanionFortGoal(this, recoverGoal));
         // Đánh rồng Ender: phá pha lê, bắn đầu khi rồng bay, chém đầu / nổ giường khi rồng đậu, né hơi thở.
         this.goalSelector.addGoal(0, new com.tranquoc.soulfellow.ai.CompanionDragonGoal(this));
+        this.goalSelector.addGoal(1, new com.tranquoc.soulfellow.ai.CompanionSpellGoal(this)); // Beta 2: RPG Series
         this.goalSelector.addGoal(1, new CompanionMeleeGoal(this, 1.2));
         this.goalSelector.addGoal(1, new CompanionRangedGoal(this, 1.0));
         this.goalSelector.addGoal(2, new StayGoal(this));
@@ -630,7 +640,18 @@ public class SoulfellowEntity extends McPathfinderMob implements TraitView {
         this.goalSelector.addGoal(2, new com.tranquoc.soulfellow.ai.CompanionJobGoal(this)); // Beta 1: nghề ở nhà
         this.goalSelector.addGoal(2, new com.tranquoc.soulfellow.ai.CompanionPassStringGoal(this)); // Beta 1: đưa Chỉ cho Thợ nuôi ong
         this.goalSelector.addGoal(2, new com.tranquoc.soulfellow.ai.CompanionForageGoal(this)); // Beta 1: Nông dân hái cây hoang (Farmer's Delight)
-        this.goalSelector.addGoal(2, new com.tranquoc.soulfellow.ai.CompanionStoreGoal(this));
+        this.goalSelector.addGoal(1, new com.tranquoc.soulfellow.ai.CompanionMusicGoal(this)); // Beta 2: chơi nhạc
+        this.goalSelector.addGoal(1, new com.tranquoc.soulfellow.ai.CompanionStoreGoal(this)); // Beta 2: trước việc làm, để về nhà là cất được
+        buildGoal = new com.tranquoc.soulfellow.ai.CompanionBuildGoal(this);
+        this.goalSelector.addGoal(2, buildGoal); // Beta 2: xây theo Bản vẽ
+        this.goalSelector.addGoal(2, new com.tranquoc.soulfellow.ai.CompanionGatherSandGoal(this,
+                c -> c.getBuildSandNeed() - CompanionCrafting.count(c.getBag(),
+                        s -> s.is(net.minecraft.world.item.Items.SAND) || s.is(net.minecraft.world.item.Items.RED_SAND)),
+                null)); // Beta 2: xây thiếu kính thì đi đào Cát
+        this.goalSelector.addGoal(2, new com.tranquoc.soulfellow.ai.CompanionBackfillGoal(this));
+        this.goalSelector.addGoal(2, new com.tranquoc.soulfellow.ai.CompanionCobwebGoal(this)); // Beta 2: chém Mạng nhện lấy Sợi chỉ // Beta 2: lấp hố bằng đá kén chọn
+        this.goalSelector.addGoal(2, new com.tranquoc.soulfellow.ai.CompanionBadgeGoal(this)); // Beta 2: trò nhập vai
+        this.goalSelector.addGoal(2, new com.tranquoc.soulfellow.ai.CompanionRuneGoal(this)); // Beta 2: Rune (RPG Series)
         this.goalSelector.addGoal(2, workGoal);
         this.goalSelector.addGoal(2, new com.tranquoc.soulfellow.ai.CompanionSitGoal(this)); // Beta 1: ngồi Đệm lúc rảnh
         this.goalSelector.addGoal(2, new com.tranquoc.soulfellow.ai.CompanionFishGoal(this)); // Beta 2: câu cá lúc rảnh
@@ -765,6 +786,7 @@ public class SoulfellowEntity extends McPathfinderMob implements TraitView {
                 }
             }
             if (this.tickCount % 20 == 0) {
+                getCombatClass(); // Beta 2: cập nhật nghề theo Huy hiệu (ghi cạnh tên)
                 checkLowDurability();
                 if (ownerUuid != null) {
                     bond.tickSecond(this, getOwnerPlayer()); // hảo cảm: ở cạnh chủ, cùng tới chiều mới
@@ -863,6 +885,9 @@ public class SoulfellowEntity extends McPathfinderMob implements TraitView {
         }
         if (descendGoal != null && !descendGoal.debugReason().isEmpty()) {
             line.append(" | down:").append(descendGoal.debugReason());
+        }
+        if (buildGoal != null && !buildGoal.debugReason().isEmpty()) {
+            line.append(" | build:").append(buildGoal.debugReason());
         }
         if (bridgeGoal != null && !bridgeGoal.debugReason().isEmpty()) {
             line.append(" | bridge:").append(bridgeGoal.debugReason());
@@ -1408,6 +1433,36 @@ public class SoulfellowEntity extends McPathfinderMob implements TraitView {
     // ---------- Vai trò (nhiều com cùng chủ) ----------
 
     public CompanionRole getRole() { return role; }
+    public CombatClass getCombatClass() {
+        if (this.tickCount - combatClassAt >= 20 || this.tickCount < combatClassAt) {
+            refreshCombatClass();
+        }
+        return combatClass;
+    }
+
+    public void refreshCombatClass() {
+        combatClassAt = this.tickCount;
+        combatClass = com.tranquoc.soulfellow.ai.RolePlay.badgeClass(this);
+        if (!this.level().isClientSide()) {
+            this.entityData.set(DATA_CLASS, (byte) combatClass.ordinal());
+        }
+    }
+
+    public boolean isRolePlaying() { return rolePlaying; }
+    public long rolePlayPickAt() { return rolePlayPickAt; }
+    public void clearRolePlayPick() { rolePlayPickAt = 0L; }
+    public void requestRolePlayPick(long at) { rolePlayPickAt = at; }
+
+    // Chủ rủ chơi trò nhập vai: com thích nghề nào nhất (điểm cao) thì tới lượt chọn trước.
+    public void startRolePlay() {
+        rolePlaying = true;
+        float best = 0.0F;
+        for (CombatClass c : CombatClass.values()) {
+            best = Math.max(best, com.tranquoc.soulfellow.ai.RolePlay.score(this, c));
+        }
+        int delay = 20 + Math.max(0, Math.round((6.0F - best) * 30.0F)) + this.random.nextInt(20);
+        rolePlayPickAt = this.level().getGameTime() + delay;
+    }
     public boolean isRoleManual() { return roleManual; }
     public int getTeamSize() { return teamSize; }
     public boolean hasBuildDuty() { return buildDuty; }
@@ -1584,6 +1639,20 @@ public class SoulfellowEntity extends McPathfinderMob implements TraitView {
                 return true; // đồ mod cài thêm cần (vd. nước uống của Soulfellow Extras)
             }
         }
+        if (com.tranquoc.soulfellow.ai.CompanionBuildGoal.wantsForBuild(this, stack)) {
+            return true; // Beta 2: đồ đang cần cho công trình (không cất vào rương, nhặt khi rơi)
+        }
+        if (com.tranquoc.soulfellow.ai.RolePlay.isBadge(stack) && com.tranquoc.soulfellow.ai.RolePlay.badgeSlot(this) < 0) {
+            return true; // Beta 2: Huy hiệu nhân vật rơi ra thì nhặt lại (chỉ giữ một cái)
+        }
+        if (com.tranquoc.soulfellow.compat.RuneWork.wantsReagent(this, stack)
+                || com.tranquoc.soulfellow.compat.RuneWork.runeOf(stack) != null
+                && com.tranquoc.soulfellow.compat.RuneWork.wanted(this).contains(stack.getItem())) {
+            return true; // Beta 2 (RPG Series): Rune và nguyên liệu làm Rune
+        }
+        if (stack.is(CompanionPickup.PICKY_STONES)) {
+            return CompanionPickup.wantsPickyStone(this, stack); // Beta 2: đá khác Đá cuội chỉ giữ khi đang xây cần
+        }
         if (CompanionProgression.wantsForKit(this, stack)) {
             return true; // Beta 2: Sợi chỉ làm Cung, Đá lửa + Lông vũ làm Mũi tên, đồ nâng Netherite
         }
@@ -1595,7 +1664,12 @@ public class SoulfellowEntity extends McPathfinderMob implements TraitView {
                 || stack.is(Items.CAMPFIRE) || stack.getItem() instanceof net.minecraft.world.item.DyeItem)) {
             return true; // Thợ nuôi ong giữ đồ làm nghề (Chỉ, Sáp ong, Chai thủy tinh, Kéo, Lửa trại, Thuốc nhuộm)
         }
-        return workMode == WorkMode.WORK && (stack.is(ItemTags.LOGS) || stack.is(ItemTags.PLANKS)
+        return workMode == WorkMode.WORK && isWorkMaterial(stack);
+    }
+
+    // Nguyên liệu làm việc chung (gỗ, đá, than, quặng, thỏi...): nhặt hết, nhưng về nhà chỉ giữ một ít, dư thì cất.
+    private static boolean isWorkMaterial(ItemStack stack) {
+        return (stack.is(ItemTags.LOGS) || stack.is(ItemTags.PLANKS)
                 || stack.is(Items.STICK) || stack.is(ItemTags.STONE_TOOL_MATERIALS)
                 || stack.is(ItemTags.STONE_CRAFTING_MATERIALS) || stack.is(Items.CRAFTING_TABLE)
                 || stack.is(Items.FURNACE) || stack.is(Items.BLAST_FURNACE) || stack.is(Items.SMOOTH_STONE)
@@ -1611,6 +1685,60 @@ public class SoulfellowEntity extends McPathfinderMob implements TraitView {
                 // quặng quý gặp lúc đào bậc thang: giữ cho chủ (lấy trong túi)
                 || stack.is(Items.RAW_GOLD) || stack.is(Items.DIAMOND) || stack.is(Items.EMERALD)
                 || stack.is(Items.LAPIS_LAZULI) || stack.is(Items.REDSTONE));
+    }
+
+    // Về nhà cất đồ: món này giữ lại bao nhiêu (phần dư cất vào rương). -1: giữ hết (đồ đang cần thật: đồ mod khác cần,
+    // đồ cho công trình, đồ làm Cung / Mũi tên / Netherite, đồ của nghề) hoặc không phải nguyên liệu.
+    public int storeKeep(ItemStack stack) {
+        if (com.tranquoc.soulfellow.ai.DeepFreeze.isIceBall(stack)
+                || com.tranquoc.soulfellow.ai.CompanionBuildGoal.wantsForBuild(this, stack)
+                || CompanionProgression.wantsForKit(this, stack)
+                || ((profession == CompanionProfession.FARMER || farmSafeMode) && CompanionPickup.isFarmItem(stack))) {
+            return -1;
+        }
+        for (com.tranquoc.soulfellow.api.CompanionAddon addon : com.tranquoc.soulfellow.api.SoulfellowAddons.all()) {
+            if (addon.wantsItem(this, stack)) {
+                return -1;
+            }
+        }
+        int runeKeep = com.tranquoc.soulfellow.compat.RuneWork.storeKeep(this, stack);
+        if (runeKeep != -2) {
+            return runeKeep; // Beta 2 (RPG Series): giữ 32 Rune mình dùng, dư cất cho chủ; giữ nguyên liệu làm Rune
+        }
+        if (profession == CompanionProfession.BEEKEEPER && wantsForWork(stack) && !isWorkMaterial(stack)) {
+            return -1;
+        }
+        if (stack.is(Items.WHEAT_SEEDS)) {
+            return 0; // Hạt giống lúa mì: cất hết vào rương ở nhà, không mang theo
+        }
+        if (stack.is(Items.WHEAT)) {
+            return 16; // để dành làm Bánh mì
+        }
+        if (stack.is(Items.HAY_BLOCK)) {
+            return 2;
+        }
+        if (!isWorkMaterial(stack)) {
+            return -1;
+        }
+        if (stack.is(Items.CRAFTING_TABLE) || stack.is(Items.FURNACE) || stack.is(Items.BLAST_FURNACE)
+                || stack.is(Items.CAMPFIRE)) {
+            return 1;
+        }
+        if (stack.is(Items.TORCH)) {
+            return 64;
+        }
+        if (stack.is(ItemTags.LOGS) || stack.is(Items.STICK) || stack.is(ItemTags.SAPLINGS) || stack.is(Items.SMOOTH_STONE)
+                || stack.is(Items.STONE) || stack.is(Items.RAW_COPPER) || stack.is(Items.RAW_IRON)
+                || stack.is(Items.COPPER_INGOT) || stack.is(Items.IRON_INGOT)) {
+            return 16; // đủ làm, sửa đồ dọc đường
+        }
+        if (stack.is(ItemTags.PLANKS) || stack.is(ItemTags.COALS)) {
+            return 32;
+        }
+        if (stack.is(ItemTags.STONE_TOOL_MATERIALS) || stack.is(ItemTags.STONE_CRAFTING_MATERIALS)) {
+            return 64; // Đá cuội: làm đồ, lót chân
+        }
+        return 0; // khối quặng, thỏi vàng, kim cương, ngọc lục bảo...: đem về cất cho chủ
     }
 
     private int toolCount() {
@@ -1662,7 +1790,7 @@ public class SoulfellowEntity extends McPathfinderMob implements TraitView {
         return (wantsWool && (stack.is(ItemTags.WOOL) || stack.is(ItemTags.WOOL_SLABS) || stack.is(ItemTags.CUSHIONS)))
                 || stack.is(Items.HAY_BLOCK) || stack.is(Items.WHEAT) // Bánh mì khi hết đồ ăn, Giường rơm
                 || stack.is(Items.STRAW_BED)
-                || stack.is(Items.WHEAT_SEEDS) // cỏ đập ra: để dành trồng lúa mì
+                || (stack.is(Items.WHEAT_SEEDS) && CompanionCrafting.count(bag, s -> s.is(Items.WHEAT_SEEDS)) < 9) // tối đa 9, về nhà cất
                 // Hoa, cây cỏ đập ra: giữ để trang trí / làm thuốc nhuộm sau này, chỉ khi túi còn nhiều chỗ.
                 || (isPlantItem(stack) && BagKeeper.freeSlots(bag) >= PLANT_FREE_SLOTS);
     }
@@ -2259,6 +2387,17 @@ public class SoulfellowEntity extends McPathfinderMob implements TraitView {
     // Beta 1: ủng có Rơi nhẹ được ưu tiên: mỗi cấp tính như 0,5 điểm giáp. Ô khác so như mob thường.
     // Beta 1 (dưới nước): đang lặn thì Mũ rùa, mũ Hô hấp / Thủy chiến, ủng Lướt nước sâu được cộng điểm (UnderwaterGear).
     private boolean betterArmor(ItemStack candidate, ItemStack current, EquipmentSlot slot) {
+        // Beta 2: nghề chiến đấu: Pháp sư / Thầy tu ưu tiên giáp tăng sức mạnh phép, Cung thủ giáp tăng sát thương
+        // tầm xa (mỗi thuộc tính như 3 điểm giáp).
+        double cb = classBonus(candidate);
+        double kb = current.isEmpty() ? 0.0 : classBonus(current);
+        if (Math.abs(cb - kb) > 1.0E-3) {
+            double c = armorValue(candidate, slot) + gearBonus(candidate, slot) + cb;
+            double b = current.isEmpty() ? -1.0 : armorValue(current, slot) + gearBonus(current, slot) + kb;
+            if (Math.abs(c - b) > 1.0E-3) {
+                return c > b;
+            }
+        }
         if (slot == EquipmentSlot.FEET || slot == EquipmentSlot.HEAD) {
             double c = armorValue(candidate, slot) + gearBonus(candidate, slot);
             double b = current.isEmpty() ? -1.0 : armorValue(current, slot) + gearBonus(current, slot);
@@ -2267,6 +2406,16 @@ public class SoulfellowEntity extends McPathfinderMob implements TraitView {
             }
         }
         return this.canReplaceCurrentItem(candidate, current, slot);
+    }
+
+    private double classBonus(ItemStack stack) {
+        return switch (combatClass) {
+            case MAGE, PRIEST -> 3.0 * com.tranquoc.soulfellow.compat.SpellCompat.spellPowerBonuses(stack);
+            case ARCHER -> 3.0 * com.tranquoc.soulfellow.compat.SpellCompat.rangedBonuses(stack);
+            case ROGUE -> 3.0 * com.tranquoc.soulfellow.compat.SpellCompat.critBonuses(stack);
+            case PALADIN -> 1.5 * com.tranquoc.soulfellow.compat.SpellCompat.spellPowerBonuses(stack);
+            default -> 0.0;
+        };
     }
 
     private double gearBonus(ItemStack stack, EquipmentSlot slot) {
@@ -2578,6 +2727,11 @@ public class SoulfellowEntity extends McPathfinderMob implements TraitView {
     public BlockPos getJobSite() { return jobSite; }
     // Nghề ghi cạnh tên khi ở nhà (thay vai trò đi xa); null nếu không có.
     public String getShownTitleKey() {
+        // Beta 2: có Huy hiệu nhân vật thì ghi nghề theo Huy hiệu (Pháp sư, Thầy tu...) thay cho vai trò.
+        int c = this.entityData.get(DATA_CLASS);
+        if (c > 0 && c < CombatClass.values().length) {
+            return CombatClass.values()[c].key();
+        }
         int p = this.entityData.get(DATA_PROFESSION);
         if (p > 0 && p < CompanionProfession.values().length) {
             return "soulfellow.profession." + CompanionProfession.values()[p].key();
@@ -2700,7 +2854,7 @@ public class SoulfellowEntity extends McPathfinderMob implements TraitView {
     // Beta 1: bị Cầu gió hất lên thì như người chơi (ServerPlayer.onExplosionHit): chỉ tính sát thương rơi
     // phần thấp hơn chỗ bị hất, nên ném Cầu gió xuống chân lúc rơi là cách chống rơi.
     @Override
-    public void onExplosionHit(final @org.jspecify.annotations.Nullable Entity explosionCausedBy) {
+    public void onExplosionHit(final Entity explosionCausedBy) {
         super.onExplosionHit(explosionCausedBy);
         this.setIgnoreFallDamageFromCurrentImpulse(explosionCausedBy != null
                 && explosionCausedBy.is(net.minecraft.world.entity.EntityTypes.WIND_CHARGE), this.position());
@@ -2857,7 +3011,8 @@ public class SoulfellowEntity extends McPathfinderMob implements TraitView {
     @Override
     protected InteractionResult mobInteract(Player player, InteractionHand hand) {
         // Cầm gì cũng mở túi / ra lệnh được; riêng vòng tay để vòng tay tự xử lý (kết bạn, liên kết, ẩn/hiện).
-        if (hand != InteractionHand.MAIN_HAND || player.getItemInHand(hand).getItem() instanceof BondBraceletItem) {
+        if (hand != InteractionHand.MAIN_HAND || player.getItemInHand(hand).getItem() instanceof BondBraceletItem
+                || player.getItemInHand(hand).getItem() instanceof com.tranquoc.soulfellow.item.BlueprintItem) {
             return super.mobInteract(player, hand);
         }
         if (this.level().isClientSide()) {
@@ -2921,6 +3076,114 @@ public class SoulfellowEntity extends McPathfinderMob implements TraitView {
 
     // ---------- Lưu / đọc dữ liệu ----------
 
+    // ---------- Beta 2: việc xây theo bản vẽ ----------
+    private String buildId;
+    private BlockPos buildAnchor;
+    private int buildRotation;
+    private int buildProgress;
+
+    // Beta 2: vừa buộc phải đào Đá hoa cương, Điorit, Andesit, Tuff, Đá phiến sâu thì nhặt về (lót chân, lấp hố), không bỏ lại.
+    private long pickyKeepUntil;
+
+    public void keepPickyStones() {
+        this.pickyKeepUntil = this.level().getGameTime() + 400L;
+    }
+
+    public boolean keepingPickyStones() {
+        return this.level().getGameTime() < this.pickyKeepUntil;
+    }
+
+    // Gỗ (quy ra Ván) / Đá cuội việc xây đang chờ đi kiếm (CompanionWorkGoal chặt cây, đào đá thêm cho đủ).
+    private int buildPlanksNeed;
+    private int buildStoneNeed;
+
+    // Beta 2: chủ nhờ chơi nhạc (Khối nhạc / Máy hát đĩa); CompanionMusicGoal nhận rồi xóa.
+    private com.tranquoc.soulfellow.ai.CompanionMusicGoal.Request musicRequest;
+    private boolean musicStop;
+
+    public com.tranquoc.soulfellow.ai.CompanionMusicGoal.Request getMusicRequest() { return musicRequest; }
+
+    public void setMusicRequest(com.tranquoc.soulfellow.ai.CompanionMusicGoal.Request request) {
+        musicRequest = request;
+        musicStop = false;
+    }
+
+    public boolean isMusicStopped() { return musicStop; }
+
+    public void stopMusic() {
+        musicRequest = null;
+        musicStop = true;
+    }
+
+    public void clearMusicStop() { musicStop = false; }
+
+    // Cát việc xây còn thiếu (đi đào, CompanionGatherSandGoal).
+    private int buildSandNeed;
+
+    public int getBuildSandNeed() { return buildId == null ? 0 : buildSandNeed; }
+
+    public void setBuildSandNeed(int n) { buildSandNeed = n; }
+
+    // Món đem nung cho công trình (Cát → Thủy tinh...), CompanionWorkGoal nung giúp.
+    private java.util.Set<net.minecraft.world.item.Item> buildSmelt = java.util.Set.of();
+
+    public java.util.Set<net.minecraft.world.item.Item> getBuildSmelt() { return buildId == null ? java.util.Set.of() : buildSmelt; }
+
+    public void setBuildSmelt(java.util.Set<net.minecraft.world.item.Item> items) { buildSmelt = items; }
+
+    public int getBuildPlanksNeed() { return buildId == null ? 0 : buildPlanksNeed; }
+
+    public int getBuildStoneNeed() { return buildId == null ? 0 : buildStoneNeed; }
+
+    public void setBuildGatherNeed(int planks, int stone) {
+        buildPlanksNeed = planks;
+        buildStoneNeed = stone;
+    }
+
+    public String getBuildId() {
+        return buildId;
+    }
+
+    public BlockPos getBuildAnchor() {
+        return buildAnchor;
+    }
+
+    public net.minecraft.world.level.block.Rotation getBuildRotation() {
+        return net.minecraft.world.level.block.Rotation.values()[Math.floorMod(buildRotation, 4)];
+    }
+
+    public int getBuildProgress() {
+        return buildProgress;
+    }
+
+    public void setBuildProgress(int progress) {
+        buildProgress = progress;
+    }
+
+    // Lần cuối chủ bảo "thôi xây" một việc xây tự nhận (mái kính mùa Đông...): một thời gian không tự nhận lại.
+    private long autoBuildDeclinedAt = Long.MIN_VALUE / 2;
+
+    public long getAutoBuildDeclinedAt() { return autoBuildDeclinedAt; }
+
+    public void declineAutoBuild() { autoBuildDeclinedAt = this.level().getGameTime(); }
+
+    public void assignBuild(String id, BlockPos anchor, int rotation) {
+        buildId = id;
+        buildAnchor = anchor.immutable();
+        buildRotation = rotation;
+        buildProgress = 0;
+    }
+
+    public void clearBuild() {
+        buildSandNeed = 0;
+        buildSmelt = java.util.Set.of();
+        buildPlanksNeed = 0;
+        buildStoneNeed = 0;
+        buildId = null;
+        buildAnchor = null;
+        buildProgress = 0;
+    }
+
     @Override
     protected void addAdditionalSaveData(final ValueOutput output) {
         super.addAdditionalSaveData(output);
@@ -2932,6 +3195,12 @@ public class SoulfellowEntity extends McPathfinderMob implements TraitView {
         }
         output.putInt("Generation", generation);
         output.putString("Command", command.name());
+        if (buildId != null && buildAnchor != null) {
+            output.putString("BuildId", buildId);
+            output.store("BuildAnchor", BlockPos.CODEC, buildAnchor);
+            output.putInt("BuildRotation", buildRotation);
+            output.putInt("BuildProgress", buildProgress);
+        }
         output.putString("CompostField", compostField.stream().map(p -> Long.toString(p.asLong()))
                 .collect(java.util.stream.Collectors.joining(",")));
         output.putString("FarmPlots", farmPlots.stream().map(p -> Long.toString(p.asLong()))
@@ -2943,6 +3212,7 @@ public class SoulfellowEntity extends McPathfinderMob implements TraitView {
         output.putLong("ShelterDay", shelterDay);
         tasks.save(output);
         output.putString("Role", role.name());
+        output.putBoolean("RolePlay", rolePlaying);
         output.putBoolean("RoleManual", roleManual);
         ContainerHelper.saveAllItems(output, bag.getItems());
 
@@ -3023,6 +3293,16 @@ public class SoulfellowEntity extends McPathfinderMob implements TraitView {
         ownerUuid = input.read("Owner", UUIDUtil.CODEC).orElse(null);
         generation = input.getIntOr("Generation", 1);
         command = Command.fromName(input.getStringOr("Command", "STAY"));
+        String savedBuild = input.getStringOr("BuildId", "");
+        if (!savedBuild.isEmpty()) {
+            buildId = savedBuild;
+            buildAnchor = input.read("BuildAnchor", BlockPos.CODEC).orElse(null);
+            buildRotation = input.getIntOr("BuildRotation", 0);
+            buildProgress = input.getIntOr("BuildProgress", 0);
+            if (buildAnchor == null) {
+                buildId = null;
+            }
+        }
         stance = Stance.fromName(input.getStringOr("Stance", "AGGRESSIVE"));
         try {
             workMode = WorkMode.valueOf(input.getStringOr("WorkMode", WorkMode.UNASKED.name()));
@@ -3034,6 +3314,7 @@ public class SoulfellowEntity extends McPathfinderMob implements TraitView {
         tasks.load(input);
         loadLegacyTasks(input);
         role = CompanionRole.byName(input.getStringOr("Role", CompanionRole.NONE.name()));
+        rolePlaying = input.getBooleanOr("RolePlay", false);
         roleManual = input.getBooleanOr("RoleManual", false);
         if (role == CompanionRole.NONE && roleManual) {
             role = CompanionRole.GUARD; // bản cũ chủ giao "không vai trò": nay là Hộ vệ

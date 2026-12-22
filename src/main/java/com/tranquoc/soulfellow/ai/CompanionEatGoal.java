@@ -230,11 +230,26 @@ public class CompanionEatGoal extends Goal {
 
     // Món no nhất trong túi mà Companion chịu ăn. allowWaste = false thì chỉ chọn món không làm tràn thanh đói.
     private static int bestFood(SoulfellowEntity companion, SimpleContainer bag, int foodLevel, boolean allowWaste) {
+        int cooked = bestFood(companion, bag, foodLevel, allowWaste, false);
+        if (cooked >= 0 || foodLevel > RAW_OK_FOOD_LEVEL) {
+            return cooked;
+        }
+        return bestFood(companion, bag, foodLevel, allowWaste, true); // đói lả mà chỉ còn đồ sống: đành ăn
+    }
+
+    // Beta 2: đồ sống (Thịt, Cá, Khoai tây chưa nướng) để dành nướng chín; chỉ ăn sống khi đói tới mức này.
+    private static final int RAW_OK_FOOD_LEVEL = 6;
+
+    private static int bestFood(SoulfellowEntity companion, SimpleContainer bag, int foodLevel, boolean allowWaste,
+                                boolean allowRaw) {
         int best = -1;
         float bestScore = -Float.MAX_VALUE;
         for (int i = 0; i < bag.getContainerSize(); i++) {
             ItemStack stack = bag.getItem(i);
             if (!FoodTaste.willEat(stack, companion, foodLevel)) {
+                continue;
+            }
+            if (!allowRaw && Cookery.isRawFood(companion.level(), stack)) {
                 continue;
             }
             FoodProperties food = stack.get(DataComponents.FOOD);

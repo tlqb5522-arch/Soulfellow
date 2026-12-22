@@ -843,7 +843,7 @@ public class CompanionRecoverGoal extends Goal {
     private int findFiller() {
         SimpleContainer bag = companion.getBag();
         int planks = -1;
-        for (int i = 0; i < bag.getContainerSize(); i++) {
+        for (int i : CompanionPickup.fillerOrder(bag)) { // đá kén chọn dùng trước
             ItemStack stack = bag.getItem(i);
             if (!CompanionPickup.isFillerBlock(stack)) {
                 continue;

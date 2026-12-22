@@ -8,6 +8,7 @@
 		"AloneFriend"
 	],
 	"license": "MIT",
+	"icon": "assets/soulfellow_extras/icon.png",
 	"environment": "*",
 	"entrypoints": {
 		"main": [

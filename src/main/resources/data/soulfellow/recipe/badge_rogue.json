@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    "minecraft:paper",
+    "minecraft:gold_nugget",
+    "minecraft:flint"
+  ],
+  "result": {
+    "id": "soulfellow:badge_rogue",
+    "count": 1
+  }
+}
