@@ -70,7 +70,7 @@ public final class CompanionSurvival {
         State state = state(companion);
         float activity = companion.getHunger().takeThirstExhaustion();
         if (Thirst.enabled()) {
-            thirst.addExhaustion(cfg().thirstPerTick + activity * cfg().thirstFromActivity
+            thirst.addExhaustion(cfg().thirstPerTick * Thirst.weatherFactor(level, companion.blockPosition()) + activity * cfg().thirstFromActivity
                     + com.tranquoc.soulfellow.weather.ExtremeWeather.extraThirst(level, companion.blockPosition()));
             thirst.consumeExhaustion();
             if (thirst.level() <= 0 && level.getDifficulty() != Difficulty.PEACEFUL) {

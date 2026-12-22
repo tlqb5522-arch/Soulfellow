@@ -74,6 +74,12 @@ public final class CropCalendar {
                 "persimmon");
         put(set(T, D), "potato");
         put(set(H, T), "avocado", "lantern_fruit");
+        // Cây ăn quả của Fruits Delight
+        put(set(H, T), "apple", "fig", "pear");
+        put(set(X, H), "peach");
+        put(set(H), "bayberry", "mangosteen", "hamimelon");
+        put(set(T), "hawberry");
+        put(set(T, D), "kiwi");
         put(set(T), "soul_berry", "wither_berry"); // Fright's Delight: quả ma quái chỉ mùa Thu
         put(ALL, "wheat", "coconut", "mushroom", "fungus", "wart", "chorus", "nether", "warped", "crimson");
 
@@ -109,6 +115,19 @@ public final class CropCalendar {
         }
         for (Property<?> property : state.getProperties()) {
             if (property instanceof IntegerProperty && property.getName().equals("age")) {
+                return true;
+            }
+            // Lá cây ăn quả của Fruits Delight: type = leaves → flowers → fruits (không có age).
+            if (block instanceof LeavesBlock && property.getName().equals("type") && hasValue(property, "fruits")) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static <T extends Comparable<T>> boolean hasValue(Property<T> property, String name) {
+        for (T value : property.getPossibleValues()) {
+            if (property.getName(value).equals(name)) {
                 return true;
             }
         }

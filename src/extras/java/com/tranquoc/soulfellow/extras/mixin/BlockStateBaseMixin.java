@@ -19,6 +19,11 @@ public abstract class BlockStateBaseMixin {
     private void soulfellow$seasonalGrowth(ServerLevel level, BlockPos pos,
                                            RandomSource random, CallbackInfo ci) {
         BlockState state = (BlockState) (Object) this;
+        // Lá cây đã rời thân (sắp rụng): để tick chạy cho lá rụng như thường.
+        if (state.getBlock() instanceof net.minecraft.world.level.block.LeavesBlock && state.hasProperty(net.minecraft.world.level.block.LeavesBlock.DISTANCE)
+                && state.getValue(net.minecraft.world.level.block.LeavesBlock.DISTANCE) >= net.minecraft.world.level.block.LeavesBlock.DECAY_DISTANCE && !state.getValue(net.minecraft.world.level.block.LeavesBlock.PERSISTENT)) {
+            return;
+        }
         if (!CropSeasonRegistry.allowsTick(CropSeasonRegistry.growth(level, pos, state), random)) {
             ci.cancel();
             return;

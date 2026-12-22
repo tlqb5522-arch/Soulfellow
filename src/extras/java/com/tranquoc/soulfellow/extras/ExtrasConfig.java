@@ -24,6 +24,8 @@ public final class ExtrasConfig {
     public Storms storms = new Storms();
     public Ambient ambient = new Ambient();
     public Furnace furnace = new Furnace();
+    // Phiên bản cấu hình: đổi mặc định thì nâng số này để file cũ nhận giá trị mới.
+    public int configVersion = 0;
 
 
     public static final class Seasons {
@@ -40,10 +42,12 @@ public final class ExtrasConfig {
     public static final class Survival {
         // Bật thanh nước cho người chơi.
         public boolean thirst = true;
-        // Khát dần theo thời gian (mệt mỗi tick; 4 mệt = mất nửa giọt). 0,0033 ~ đứng yên cả ngày game mất 10 giọt.
-        public float thirstPerTick = 0.0033F;
+        // Khát dần theo thời gian (mệt mỗi tick; 4 mệt = mất nửa giọt). 0,0017 ~ đứng yên hai ngày game mới cạn 10 giọt.
+        public float thirstPerTick = 0.0017F;
         // Việc làm đói (chạy, nhảy, đánh, đào...) làm khát bằng chừng này lần.
-        public float thirstFromActivity = 1.0F;
+        public float thirstFromActivity = 0.6F;
+        // Trời mưa, mưa phùn hay nồm ẩm thì khát chậm lại (nhân với mức khát theo thời gian).
+        public float humidThirstFactor = 0.5F;
         // Chai thủy tinh múc ở sông hồ ra Chai nước bẩn (tắt: ra Chai nước như vanilla).
         public boolean dirtyWater = true;
         // Tay không bấm chuột phải vào mặt nước để uống ngụm nước bẩn.
@@ -194,6 +198,12 @@ public final class ExtrasConfig {
     }
 
     private void sanitize() {
+        if (configVersion < 2 && survival != null) {
+            // 22/12: khát chậm lại (cũ 0,0033 và 1,0 — chỉ đổi nếu người chơi chưa tự chỉnh).
+            if (Math.abs(survival.thirstPerTick - 0.0033F) < 1e-6F) survival.thirstPerTick = 0.0017F;
+            if (Math.abs(survival.thirstFromActivity - 1.0F) < 1e-6F) survival.thirstFromActivity = 0.6F;
+        }
+        configVersion = 2;
         if (seasons == null) {
             seasons = new Seasons();
         }
