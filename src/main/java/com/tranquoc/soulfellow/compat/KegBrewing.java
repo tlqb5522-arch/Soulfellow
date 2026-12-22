@@ -111,7 +111,7 @@ public final class KegBrewing {
     }
 
     private static boolean isDrink(Fluid fluid) {
-        if (fluid == Fluids.EMPTY || fluid.isSame(Fluids.WATER)) {
+        if (fluid == Fluids.EMPTY || fluid.defaultFluidState().is(net.minecraft.tags.FluidTags.WATER)) {
             return false;
         }
         String path = BuiltInRegistries.FLUID.getKey(fluid).getPath();
