@@ -47,9 +47,13 @@ public final class BottleSupply {
         return CompanionCrafting.count(companion.getBag(), BottleSupply::isWater);
     }
 
-    // Còn thiếu bao nhiêu chai, tính cả Thủy tinh và Cát đã có (mỗi thứ một chai).
+    public static ItemStack canteen(SoulfellowEntity companion) {
+        return CompanionCrafting.findStack(companion.getBag(), s -> s.getItem() instanceof com.tranquoc.soulfellow.survival.CanteenItem);
+    }
+
+    // Còn thiếu bao nhiêu chai, tính cả Thủy tinh và Cát đã có (mỗi thứ một chai). Có Bi đông thì không cần chai.
     public static int missing(SoulfellowEntity companion) {
-        if (!com.tranquoc.soulfellow.survival.Thirst.enabled()) {
+        if (!com.tranquoc.soulfellow.survival.Thirst.enabled() || canteen(companion) != null) {
             return 0;
         }
         SimpleContainer bag = companion.getBag();
@@ -59,7 +63,7 @@ public final class BottleSupply {
 
     // Còn cần nung Cát không (Thủy tinh + chai chưa đủ).
     public static boolean needsGlass(SoulfellowEntity companion) {
-        return com.tranquoc.soulfellow.survival.Thirst.enabled()
+        return com.tranquoc.soulfellow.survival.Thirst.enabled() && canteen(companion) == null
                 && bottles(companion) + CompanionCrafting.count(companion.getBag(), s -> s.is(Items.GLASS)) < TARGET;
     }
 
@@ -69,6 +73,32 @@ public final class BottleSupply {
             return;
         }
         SimpleContainer bag = companion.getBag();
+        // Bi đông: có 3 Da + 1 Thỏi đồng thì tự làm (một ô túi thay cả chồng chai); gặp nước thì múc đầy.
+        ItemStack canteen = canteen(companion);
+        if (canteen == null && CompanionCrafting.count(bag, s -> s.is(Items.LEATHER)) >= 3
+                && CompanionCrafting.count(bag, s -> s.is(Items.COPPER_INGOT)) >= 1) {
+            CompanionCrafting.take(bag, s -> s.is(Items.LEATHER), 3);
+            CompanionCrafting.take(bag, s -> s.is(Items.COPPER_INGOT), 1);
+            ItemStack made = new ItemStack(ExtrasItems.CANTEEN);
+            made.setDamageValue(com.tranquoc.soulfellow.survival.CanteenItem.SIPS);
+            CompanionCrafting.give(companion, made);
+            companion.tellOwner(Component.translatable("soulfellow.canteen.crafted"));
+            canteen = canteen(companion);
+        }
+        if (canteen != null && com.tranquoc.soulfellow.survival.CanteenItem.sips(canteen) < com.tranquoc.soulfellow.survival.CanteenItem.SIPS
+                && (companion.getTarget() == null || !companion.getTarget().isAlive())) {
+            BlockPos water = CompanionSurvival.findWater(level, companion.blockPosition(), 2);
+            if (water != null) {
+                com.tranquoc.soulfellow.survival.CanteenItem.fill(canteen, com.tranquoc.soulfellow.survival.Thirst.dirtyWaterEnabled());
+                companion.getLookControl().setLookAt(water.getX() + 0.5, water.getY() + 0.5, water.getZ() + 0.5);
+                level.playSound(null, companion.getX(), companion.getY(), companion.getZ(), SoundEvents.BOTTLE_FILL,
+                        SoundSource.NEUTRAL, 1.0F, 1.0F);
+            }
+            return;
+        }
+        if (canteen != null) {
+            return;
+        }
         int made = 0;
         while (bottles(companion) < TARGET && CompanionCrafting.count(bag, s -> s.is(Items.GLASS)) >= 3) {
             CompanionCrafting.take(bag, s -> s.is(Items.GLASS), 3);

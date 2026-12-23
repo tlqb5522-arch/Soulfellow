@@ -47,7 +47,10 @@ public final class CompanionProgression {
 
     public static final int IRON_STOCK = 64;     // tích Sắt (quặng thô + thỏi) tới chừng này thì thôi đào
     public static final int COAL_STOCK = 16;
-    public static final int TORCH_STOCK = 32;    // có Than / Than củi là làm Đuốc tới chừng này
+    // Đuốc: còn dưới TORCH_REFILL mới làm thêm, mỗi lần 4 cây, tới chừng TORCH_STOCK là thôi (đuốc cắm lúc làm việc
+    // xong việc com nhổ lại, nên chừng này là đủ; trước đây 32 cây làm tốn Than và chật túi).
+    public static final int TORCH_STOCK = 12;
+    public static final int TORCH_REFILL = 6;
     private static final int SMELT_BATCH = 16;   // mỗi lần nung tối đa chừng này quặng (đỡ tốn nhiên liệu Ván)
     // Lò luyện kim (chỉ nung quặng, vanilla nhanh gấp đôi Lò nung): 5 Thỏi sắt + Lò nung + 3 Đá nhẵn. Có Sắt là ưu tiên làm.
     public static final int BLAST_IRON = 5;
@@ -1080,7 +1083,7 @@ public final class CompanionProgression {
     // 1 Than / Than củi trên 1 Que → 4 Đuốc (công thức 1x2, làm trong túi). Que dùng Que sẵn có hoặc Ván dư,
     // không đụng phần gỗ để làm đồ.
     private static ItemStack craftTorches(SoulfellowEntity companion, ServerLevel level) {
-        if (torchCount(companion) >= TORCH_STOCK || count(companion, COAL) == 0) {
+        if (torchCount(companion) >= TORCH_REFILL || count(companion, COAL) == 0) {
             return ItemStack.EMPTY;
         }
         boolean stickSpare = count(companion, STICK) > sticksNeeded(companion);

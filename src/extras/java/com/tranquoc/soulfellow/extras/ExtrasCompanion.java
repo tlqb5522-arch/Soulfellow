@@ -69,7 +69,7 @@ public final class ExtrasCompanion implements CompanionAddon {
 
     @Override
     public boolean wantsItem(SoulfellowEntity companion, ItemStack stack) {
-        return stack.is(ExtrasItems.DIRTY_WATER) || stack.is(Items.GLASS_BOTTLE) || BottleSupply.isWater(stack)
+        return stack.is(ExtrasItems.CANTEEN) || stack.is(ExtrasItems.DIRTY_WATER) || stack.is(Items.GLASS_BOTTLE) || BottleSupply.isWater(stack)
                 || (BottleSupply.isSand(stack) || stack.is(Items.GLASS)) && BottleSupply.missing(companion) > 0;
     }
 

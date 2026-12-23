@@ -63,6 +63,7 @@ public class CompanionAreaGoal extends Goal {
     private boolean hanging;
     private double bestDist;
     private int sinceProgress;
+    private int trailLeft = Integer.MAX_VALUE;
     private int waitTicks;
 
     public CompanionAreaGoal(SoulfellowEntity companion) {
@@ -90,6 +91,7 @@ public class CompanionAreaGoal extends Goal {
         spot = null;
         bestDist = Double.MAX_VALUE;
         sinceProgress = 0;
+        trailLeft = Integer.MAX_VALUE;
         waitTicks = 0;
     }
 
@@ -400,6 +402,31 @@ public class CompanionAreaGoal extends Goal {
             return;
         }
         waitTicks = 0;
+        // Về nhà mà có vết chân: lần ngược đường đã đi (trong hang, qua núi đường thẳng hay bị tắc).
+        boolean toHome = companion.getHome() != null && companion.getHome().equals(job.target());
+        if (toHome && !companion.trail.isEmpty()) {
+            companion.setFollowingTrail(true);
+            int left = companion.trail.size();
+            if (left < trailLeft) {
+                trailLeft = left;
+                sinceProgress = 0;
+            } else if (++sinceProgress > LOST_TICKS) {
+                finish(Component.translatable("soulfellow.area.lead.lost", job.name()));
+                return;
+            }
+            if (--repath > 0 && !companion.getNavigation().isDone()) {
+                return;
+            }
+            repath = 20;
+            BlockPos step = companion.trail.farthestReachable(companion, 8);
+            if (step == null) {
+                step = companion.trail.next(companion);
+            }
+            if (step != null && !companion.getNavigation().moveTo(step.getX() + 0.5, step.getY(), step.getZ() + 0.5, 1.0)) {
+                companion.trail.skip(); // điểm này không tới được (vừa dịch chuyển tới chủ...): bỏ qua
+            }
+            return;
+        }
         if (dist < bestDist - 0.5) {
             bestDist = dist;
             sinceProgress = 0;
@@ -433,6 +460,7 @@ public class CompanionAreaGoal extends Goal {
 
     private void finish(@Nullable Component message) {
         companion.setAreaJob(null);
+        companion.setFollowingTrail(false);
         companion.getNavigation().stop();
         if (message != null) {
             companion.tellOwner(message);

@@ -40,6 +40,12 @@ public final class ExtrasItems {
                     .usingConvertsTo(Items.GLASS_BOTTLE))
     );
 
+    public static final ResourceKey<Item> CANTEEN_KEY = ResourceKey.create(Registries.ITEM, Soulfellow.id("canteen"));
+
+    // Bi đông: 8 ngụm nước trong một ô túi (múc ở sông hồ / vạc nước đang đun).
+    public static final Item CANTEEN = Registry.register(BuiltInRegistries.ITEM, CANTEEN_KEY,
+            new com.tranquoc.soulfellow.survival.CanteenItem(new Item.Properties().setId(CANTEEN_KEY)));
+
     public static final ResourceKey<Block> SEASONAL_ALMANAC_KEY = ResourceKey.create(Registries.BLOCK, Soulfellow.id("seasonal_almanac"));
 
     public static final Block SEASONAL_ALMANAC = new SeasonalAlmanacBlock(McSounds.sound(BlockBehaviour.Properties.of()
@@ -55,7 +61,10 @@ public final class ExtrasItems {
         ModBlocks.register(SEASONAL_ALMANAC_KEY, SEASONAL_ALMANAC);
         ModSounds.init();
         CreativeModeTabEvents.modifyOutputEvent(CreativeModeTabs.FOOD_AND_DRINKS)
-                .register(output -> output.accept(DIRTY_WATER));
+                .register(output -> {
+                    output.accept(DIRTY_WATER);
+                    output.accept(CANTEEN);
+                });
         CreativeModeTabEvents.modifyOutputEvent(CreativeModeTabs.FUNCTIONAL_BLOCKS)
                 .register(output -> output.accept(SEASONAL_ALMANAC));
     }

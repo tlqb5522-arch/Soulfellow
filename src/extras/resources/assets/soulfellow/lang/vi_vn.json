@@ -142,5 +142,13 @@
   "soulfellow.almanac.hud_seasons": "Mùa trồng: %s",
   "soulfellow.almanac.hud_year_round": "Trồng quanh năm",
   "soulfellow.almanac.hud_unlisted": "Chưa có trong lịch mùa — lớn quanh năm",
-  "soulfellow.cmd.crops.header": "%s cây của mod (tag = theo tag, tên = đoán theo tên, ? = chưa có lịch). Danh sách đủ: %s"
+  "soulfellow.cmd.crops.header": "%s cây của mod (tag = theo tag, tên = đoán theo tên, ? = chưa có lịch). Danh sách đủ: %s",
+  "item.soulfellow.canteen": "Bi đông",
+  "soulfellow.canteen.clean": "Nước sạch: %s/%s ngụm",
+  "soulfellow.canteen.dirty": "Nước bẩn: %s/%s ngụm",
+  "soulfellow.canteen.empty": "Rỗng",
+  "soulfellow.canteen.hint": "Múc ở sông hồ (nước bẩn) hoặc ở Vạc nước đang đun (nước sạch)",
+  "soulfellow.canteen.filled_clean": "Bi đông đầy nước sạch",
+  "soulfellow.canteen.filled_dirty": "Bi đông đầy nước bẩn — múc ở vạc nước đang đun mới được nước sạch",
+  "soulfellow.canteen.crafted": "%12$s làm Bi đông rồi, khỏi cần mang cả chồng chai nữa."
 }
