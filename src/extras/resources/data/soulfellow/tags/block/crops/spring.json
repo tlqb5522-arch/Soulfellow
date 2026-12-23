@@ -27,6 +27,7 @@
     { "id": "gardendelight:culantro_crop", "required": false },
     { "id": "gardendelight:green_onion_crop", "required": false },
     { "id": "gardendelight:luffa_crop", "required": false },
+    { "id": "gardendelight:bitter_melon_crop", "required": false },
     { "id": "gardendelight:mint_crop", "required": false },
     { "id": "gardendelight:mustard_greens_crop", "required": false },
     { "id": "gardendelight:perilla_crop", "required": false },
