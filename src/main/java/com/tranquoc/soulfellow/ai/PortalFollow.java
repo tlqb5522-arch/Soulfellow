@@ -29,7 +29,11 @@ public final class PortalFollow {
     public static final double FOLLOW_RANGE = 24.0;
     private static final int PORTAL_SCAN = 2;
 
-    private record Seen(ResourceKey<Level> dimension, Vec3 pos, boolean nearPortal, boolean alive) {}
+    private record Seen(ResourceKey<Level> dimension, Vec3 pos, boolean nearPortal, boolean alive, boolean waystone) {}
+
+    // Waystones (BlayTheNinth) và mod trạm tương tự: chủ đứng cạnh trạm / Đĩa dịch chuyển, hoặc cầm Đá dịch chuyển,
+    // Cuộn giấy dịch chuyển của mod đó, rồi tick sau đã ở xa (hoặc sang chiều khác) = vừa dịch chuyển: com đi theo.
+    private static final double WAYSTONE_JUMP = 16.0;
 
     private static final Map<UUID, Seen> LAST = new HashMap<>();
     // Người chơi đang xem phần kết (đã đưa com về chỗ hồi sinh), tránh làm lại mỗi tick.
@@ -64,11 +68,16 @@ public final class PortalFollow {
             Seen before = LAST.get(player.getUUID());
             if (before != null && before.dimension() != level.dimension() && before.nearPortal() && before.alive()) {
                 bringCompanions(server, player, before);
+            } else if (before != null && before.waystone() && before.alive() && !player.isDeadOrDying()
+                    && (before.dimension() != level.dimension() || before.pos().distanceTo(player.position()) > WAYSTONE_JUMP)) {
+                com.tranquoc.soulfellow.Soulfellow.LOGGER.info("[Portal] Owner used a waystone: owner={}, from={}, to={}",
+                        player.getUUID(), BlockPos.containing(before.pos()).toShortString(), player.blockPosition().toShortString());
+                bringCompanions(server, player, before);
             }
             // "Còn sống" theo máu, không theo isAlive(): qua cổng thoát End lần đầu, game rút người chơi khỏi thế giới
             // để chiếu phần kết (isAlive() = false) rồi mới đưa về Overworld - đó vẫn là đi qua cổng, không phải chết.
             LAST.put(player.getUUID(), new Seen(level.dimension(), player.position(),
-                    nearPortal(level, player.blockPosition()), !player.isDeadOrDying()));
+                    nearPortal(level, player.blockPosition()), !player.isDeadOrDying(), waystone(level, player)));
         }
         if (server.getTickCount() % 1200 == 0) {
             LAST.keySet().removeIf(id -> server.getPlayerList().getPlayer(id) == null);
@@ -82,6 +91,37 @@ public final class PortalFollow {
                 at.offset(PORTAL_SCAN, PORTAL_SCAN, PORTAL_SCAN))) {
             BlockState state = level.getBlockState(pos);
             if (state.is(Blocks.NETHER_PORTAL) || state.is(Blocks.END_PORTAL) || state.is(Blocks.END_GATEWAY)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static final String[] WAYSTONE_WORDS = {"waystone", "sharestone", "warp_plate", "portstone", "warp_portal"};
+
+    private static boolean waystoneId(net.minecraft.resources.Identifier id) {
+        String path = id.getPath();
+        for (String word : WAYSTONE_WORDS) {
+            if (path.contains(word)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    // Đứng cạnh trạm dịch chuyển, hoặc đang cầm đồ dịch chuyển của mod Waystones (Đá dịch chuyển, Cuộn giấy...).
+    static boolean waystone(ServerLevel level, ServerPlayer player) {
+        for (net.minecraft.world.InteractionHand hand : net.minecraft.world.InteractionHand.values()) {
+            net.minecraft.world.item.ItemStack held = player.getItemInHand(hand);
+            if (!held.isEmpty() && net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(held.getItem()).getNamespace().equals("waystones")) {
+                return true;
+            }
+        }
+        BlockPos at = player.blockPosition();
+        for (BlockPos pos : BlockPos.betweenClosed(at.offset(-PORTAL_SCAN, -PORTAL_SCAN, -PORTAL_SCAN),
+                at.offset(PORTAL_SCAN, PORTAL_SCAN, PORTAL_SCAN))) {
+            BlockState state = level.getBlockState(pos);
+            if (!state.isAir() && waystoneId(net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(state.getBlock()))) {
                 return true;
             }
         }
