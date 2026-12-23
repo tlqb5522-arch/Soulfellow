@@ -1047,5 +1047,17 @@
   "soulfellow.almanac.checklist": "Danh mục hạt giống\nĐã gieo %s/%s\n",
   "soulfellow.almanac.checklist.short": "Danh mục hạt giống",
   "soulfellow.almanac.source.tree": "Cây mọc ngoài tự nhiên, phá lá có khi rơi cây non.",
-  "soulfellow.almanac.plant.tree": "Trồng cây non xuống đất, đủ sáng và rộng chỗ. Cây lớn ra hoa rồi kết quả."
+  "soulfellow.almanac.plant.tree": "Trồng cây non xuống đất, đủ sáng và rộng chỗ. Cây lớn ra hoa rồi kết quả.",
+  "soulfellow.almanac.intro.blank": "Một cuốn sổ cũ sờn gáy, trang nào cũng trắng.\n\nLạ thay, mỗi lần cầm một loại hạt giống mới trên tay, chữ lại hiện lên trang giấy như có ai vừa viết.",
+  "soulfellow.almanac.intro.writer": "Nét chữ trong sổ là của %1$s, viết từ một kiếp nào đó. Gặp thêm hạt giống nào, %1$s lại nhớ ra thêm cây ấy.",
+  "soulfellow.almanac.intro.pieces": "Ký ức tiền kiếp: %s/%s mảnh",
+  "soulfellow.almanac.remembered": "Sổ Ký Ức Nhà Nông vừa hiện thêm trang: %s",
+  "soulfellow.almanac.remembered.many": "Sổ Ký Ức Nhà Nông vừa hiện thêm %s trang",
+  "soulfellow.almanac.recognized": "Nét chữ trong cuốn sổ của %13$s... là của %11$s! %12$s không nhớ đã viết lúc nào, nhưng đúng là chữ của %11$s.",
+  "soulfellow.almanac.memory.no_farmer": "Mảnh ký ức tiền kiếp %s/%s đã hiện trong sổ. Một bạn đồng hành làm Nông dân hẳn sẽ nhớ ra điều gì đó...",
+  "soulfellow.almanac.memory.unlocked": "Mở mảnh ký ức tiền kiếp %s/%s: Nông dân làm ruộng giỏi hơn.",
+  "soulfellow.almanac.memory.1": "Cầm nắm hạt này, %11$s chợt thấy một cánh đồng lúa chín vàng, có tiếng ai gọi về ăn cơm... Hình như kiếp trước %11$s từng làm ruộng thật.",
+  "soulfellow.almanac.memory.2": "%12$s nhớ ra rồi: tháng nào gieo gì, trăng nào thì cấy. Tay %11$s quen việc hơn hẳn, cây quanh %11$s sẽ lớn nhanh hơn đấy %13$s.",
+  "soulfellow.almanac.memory.3": "Có một mái nhà tranh, một giàn mướp, một bà cụ dạy %11$s cách hái sao cho cây ra thêm lứa nữa... %12$s nhớ cả giọng bà.",
+  "soulfellow.almanac.memory.4": "%12$s nhớ hết rồi. Kiếp trước %11$s sống cả đời với ruộng vườn, kiếp này lại được làm cùng %13$s. Cảm ơn %13$s đã cùng %11$s tìm lại từng hạt giống."
 }

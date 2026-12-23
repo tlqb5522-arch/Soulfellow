@@ -655,6 +655,10 @@ public class CompanionJobGoal extends Goal {
             }
             plant = state.getBlock();
             BlockBreaking.breakBlock(companion, level, pos, state);
+            // Ký ức tiền kiếp (sổ Ký Ức Nhà Nông): có lúc hái được thêm một lượt nông sản.
+            if (com.tranquoc.soulfellow.item.AlmanacMemory.bonusHarvest(companion)) {
+                Block.dropResources(state, level, pos);
+            }
             CompanionParty.onHarvest(companion);
         }
         if (!level.getBlockState(pos).isAir() || !isFarmland(level.getBlockState(pos.below()))) {

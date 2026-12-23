@@ -86,20 +86,35 @@ public final class CropAlmanac {
 
     // ---------- Đưa sách ----------
 
-    // Bạn đồng hành vừa nhận nghề Nông dân lần đầu (với chủ này): đưa quyển Ký ức nhà nông.
+    // Vào thế giới lần đầu: nhận quyển sổ trắng. Gặp hạt giống nào thì trang của cây đó hiện chữ.
+    public static void giveOnJoin(ServerPlayer player) {
+        if (ModAdvancements.award(player, ADVANCEMENT)) {
+            give(player);
+        }
+    }
+
+    // Bạn đồng hành nhận nghề Nông dân: nhận ra nét chữ trong sổ là của mình (kiếp trước).
     public static boolean unlock(SoulfellowEntity companion) {
-        if (!(companion.getOwnerPlayer() instanceof ServerPlayer owner) || !ModAdvancements.award(owner, ADVANCEMENT)) {
+        if (!(companion.getOwnerPlayer() instanceof ServerPlayer owner)) {
             return false;
         }
-        give(owner, companion);
-        companion.tellOwner(Component.translatable("soulfellow.almanac.given"));
+        boolean first = AlmanacMemory.of(owner).writer().isEmpty();
+        AlmanacMemory.setWriter(owner, companion.getDisplayName().getString());
+        ModAdvancements.award(owner, ADVANCEMENT);
+        if (!hasBook(owner)) {
+            give(owner);
+        }
+        if (first) {
+            companion.tellOwner(Component.translatable("soulfellow.almanac.recognized"));
+        }
+        refresh(owner);
         return true;
     }
 
     // "sổ tay": đưa lại nếu chủ đã từng nhận mà giờ không còn trong túi. Trả về true nếu có đưa.
     public static boolean giveAgain(SoulfellowEntity companion) {
         if (companion.getOwnerPlayer() instanceof ServerPlayer owner && ModAdvancements.isDone(owner, ADVANCEMENT) && !hasBook(owner)) {
-            give(owner, companion);
+            give(owner);
             return true;
         }
         return false;
@@ -116,8 +131,8 @@ public final class CropAlmanac {
         return false;
     }
 
-    private static void give(Player player, SoulfellowEntity companion) {
-        ItemStack stack = create(companion);
+    private static void give(ServerPlayer player) {
+        ItemStack stack = build(player);
         if (!player.getInventory().add(stack) && !stack.isEmpty()) {
             player.level().addFreshEntity(new ItemEntity(player.level(), player.getX(), player.getY(), player.getZ(), stack));
         }
@@ -245,19 +260,22 @@ public final class CropAlmanac {
     private static final int CHECKLIST_LINES = 12;
     private static final String DATA_KEY = "soulfellow_almanac";
 
+    // Sổ cho gametest / không có người chơi: toàn trang trắng.
     public static ItemStack create(SoulfellowEntity companion) {
-        Player owner = companion == null ? null : companion.getOwnerPlayer();
-        String author = companion == null ? "Soulfellow" : companion.getDisplayName().getString();
-        return build(author, intro(companion, author, SoulfellowAddons.cropSeasons()), owner);
+        return build(null);
     }
 
-    private static ItemStack build(String author, Component introPage, Player owner) {
+    public static ItemStack build(ServerPlayer owner) {
         List<Entry> entries = entries();
         CropSeasons seasons = SoulfellowAddons.cropSeasons();
+        AlmanacMemory.Data memory = owner == null ? null : AlmanacMemory.of(owner);
+        java.util.function.Predicate<Entry> known = e -> memory != null && memory.found().contains(e.id().toString());
+        String author = memory != null && memory.writer().isPresent() ? memory.writer().get() : "???";
 
-        // Xếp các cây vào trang theo số dòng ước lượng.
+        // Xếp các cây vào trang theo số dòng khi đã có chữ, để vị trí trang không đổi khi nhớ thêm cây.
+        // Cây chưa nhớ: chừa chỗ trắng đúng bằng ấy dòng.
         List<MutableComponent> cropPages = new ArrayList<>();
-        List<Integer> pageOf = new ArrayList<>(); // chỉ số trang cây của từng mục
+        List<Integer> pageOf = new ArrayList<>();
         MutableComponent current = null;
         int used = 0;
         for (Entry e : entries) {
@@ -271,29 +289,28 @@ public final class CropAlmanac {
                 current.append(Component.literal("\n\n"));
                 used += 1;
             }
-            current.append(block);
+            current.append(known.test(e) ? block : Component.literal("\n".repeat(Math.max(0, lines - 1))));
             used += lines;
             pageOf.add(cropPages.size() - 1);
         }
         int checklistPages = Math.max(1, (entries.size() + CHECKLIST_LINES - 1) / CHECKLIST_LINES);
-        int firstCropPage = 3 + checklistPages; // trang đánh số từ 1: 1 bìa, 2 mở đầu, 3.. danh mục
+        int firstCropPage = 3 + checklistPages; // 1 bìa, 2 mở đầu, 3.. danh mục
         int room = MAX_PAGES - 2 - checklistPages;
         if (cropPages.size() > room) {
             cropPages = cropPages.subList(0, room);
         }
-
-        // Mục lục theo mod trên bìa.
         Map<String, Integer> firstPage = new LinkedHashMap<>();
         for (int i = 0; i < entries.size(); i++) {
-            if (pageOf.get(i) < cropPages.size()) {
+            if (pageOf.get(i) < cropPages.size() && known.test(entries.get(i))) {
                 firstPage.putIfAbsent(entries.get(i).id().getNamespace(), firstCropPage + pageOf.get(i));
             }
         }
+        int foundCount = (int) entries.stream().filter(known).count();
 
         List<Filterable<Component>> all = new ArrayList<>();
         all.add(Filterable.passThrough(cover(author, firstPage)));
-        all.add(Filterable.passThrough(introPage));
-        for (Component page : checklist(entries, pageOf, firstCropPage, cropPages.size(), owner)) {
+        all.add(Filterable.passThrough(intro(memory, seasons)));
+        for (Component page : checklist(entries, known, foundCount, pageOf, firstCropPage, cropPages.size())) {
             all.add(Filterable.passThrough(page));
         }
         for (Component page : cropPages) {
@@ -304,83 +321,82 @@ public final class CropAlmanac {
                 new WrittenBookContent(Filterable.passThrough("Soulfellow"), author, 0, all, true));
         stack.set(DataComponents.CUSTOM_NAME, Component.translatable(NAME_KEY));
         net.minecraft.nbt.CompoundTag data = new net.minecraft.nbt.CompoundTag();
-        data.putInt("planted", countPlanted(entries, owner));
-        data.putInt("entries", entries.size());
+        data.putString("version", version(memory, entries.size()));
         net.minecraft.nbt.CompoundTag root = new net.minecraft.nbt.CompoundTag();
         root.put(DATA_KEY, data);
         stack.set(DataComponents.CUSTOM_DATA, net.minecraft.world.item.component.CustomData.of(root));
         return stack;
     }
 
+    private static String version(AlmanacMemory.Data memory, int entries) {
+        return memory == null ? "0" : memory.found().size() + "/" + entries + "/" + memory.pieces() + "/" + memory.writer().orElse("");
+    }
+
+    // Tên hiển thị của một cây (cây ăn quả: tên khối quả).
+    public static MutableComponent displayName(Entry e) {
+        return blockName(e.fruit() != null ? BuiltInRegistries.BLOCK.getKey(e.fruit()) : e.id());
+    }
+
+    private static Component intro(AlmanacMemory.Data memory, CropSeasons seasons) {
+        MutableComponent page = Component.empty().withStyle(ChatFormatting.BLACK);
+        if (memory == null || memory.writer().isEmpty()) {
+            page.append(Component.translatable("soulfellow.almanac.intro.blank"));
+        } else {
+            page.append(Component.translatable("soulfellow.almanac.intro.writer", memory.writer().get()));
+            page.append(Component.literal("\n\n")).append(Component.translatable(seasons.hasCalendar()
+                    ? "soulfellow.almanac.intro.seasons" : "soulfellow.almanac.intro.no_seasons").withStyle(ChatFormatting.DARK_GREEN));
+        }
+        int pieces = memory == null ? 0 : memory.pieces();
+        page.append(Component.literal("\n\n")).append(Component.translatable("soulfellow.almanac.intro.pieces", pieces, AlmanacMemory.PIECES)
+                .withStyle(ChatFormatting.DARK_PURPLE));
+        return page;
+    }
+
     // ---------- Danh mục hạt giống ----------
 
-    // Đã gieo / trồng ít nhất một lần (thống kê "đã dùng" của vật phẩm trồng).
-    public static boolean planted(Player player, Entry e) {
-        return player instanceof ServerPlayer sp
-                && sp.getStats().getValue(net.minecraft.stats.Stats.ITEM_USED.get(e.seed())) > 0;
-    }
-
-    private static int countPlanted(List<Entry> entries, Player owner) {
-        int n = 0;
-        for (Entry e : entries) {
-            if (planted(owner, e)) {
-                n++;
-            }
-        }
-        return n;
-    }
-
-    private static List<Component> checklist(List<Entry> entries, List<Integer> pageOf, int firstCropPage, int cropPageCount, Player owner) {
+    private static List<Component> checklist(List<Entry> entries, java.util.function.Predicate<Entry> known, int foundCount,
+                                             List<Integer> pageOf, int firstCropPage, int cropPageCount) {
         List<Component> pages = new ArrayList<>();
         MutableComponent page = null;
-        int count = 0;
-        int planted = countPlanted(entries, owner);
         for (int i = 0; i < entries.size(); i++) {
-            if (count % CHECKLIST_LINES == 0) {
+            if (i % CHECKLIST_LINES == 0) {
                 page = Component.empty().withStyle(ChatFormatting.BLACK);
                 if (pages.isEmpty()) {
-                    page.append(Component.translatable("soulfellow.almanac.checklist", planted, entries.size())
+                    page.append(Component.translatable("soulfellow.almanac.checklist", foundCount, entries.size())
                             .withStyle(ChatFormatting.BOLD));
                 }
                 pages.add(page);
             }
             Entry e = entries.get(i);
-            boolean done = planted(owner, e);
+            boolean done = known.test(e);
             int target = pageOf.get(i) < cropPageCount ? firstCropPage + pageOf.get(i) : -1;
-            MutableComponent line = Component.literal(done ? "☑ " : "☐ ").withStyle(done ? ChatFormatting.DARK_GREEN : ChatFormatting.GRAY)
-                    .append(blockName(e.id()).withStyle(style -> {
-                        style = style.withColor(done ? ChatFormatting.DARK_GREEN : ChatFormatting.BLACK).withBold(false);
+            MutableComponent line = done
+                    ? Component.literal("☑ ").withStyle(ChatFormatting.DARK_GREEN).append(displayName(e).withStyle(style -> {
+                        style = style.withColor(ChatFormatting.DARK_GREEN).withBold(false);
                         return target > 0 ? style.withClickEvent(new ClickEvent.ChangePage(target)) : style;
-                    }));
+                    }))
+                    : Component.literal("☐ ???").withStyle(style -> style.withColor(ChatFormatting.GRAY).withBold(false));
             if (!page.getSiblings().isEmpty()) {
                 page.append(Component.literal("\n"));
             }
             page.append(line);
-            count++;
         }
         return pages;
     }
 
-    // Người chơi gieo thêm loại mới thì cập nhật quyển sổ trong túi (giữ lời mở đầu và tên người viết cũ).
+    // Sổ trong túi chưa khớp với ký ức (nhớ thêm cây, thêm mảnh ký ức, com nhận ra nét chữ) thì viết lại.
     public static void refresh(ServerPlayer player) {
+        String want = version(AlmanacMemory.of(player), entries().size());
         for (int i = 0; i < player.getInventory().getContainerSize(); i++) {
             ItemStack stack = player.getInventory().getItem(i);
             if (!isAlmanac(stack)) {
                 continue;
             }
-            WrittenBookContent content = stack.get(DataComponents.WRITTEN_BOOK_CONTENT);
             var custom = stack.get(DataComponents.CUSTOM_DATA);
-            if (content == null || content.pages().size() < 2) {
-                continue;
+            String have = custom == null ? "" : custom.copyTag().getCompoundOrEmpty(DATA_KEY).getStringOr("version", "");
+            if (!want.equals(have)) {
+                player.getInventory().setItem(i, build(player));
             }
-            List<Entry> entries = entries();
-            int planted = countPlanted(entries, player);
-            net.minecraft.nbt.CompoundTag data = custom == null ? null : custom.copyTag().getCompoundOrEmpty(DATA_KEY);
-            if (data != null && data.getIntOr("planted", -1) == planted && data.getIntOr("entries", -1) == entries.size()) {
-                continue;
-            }
-            ItemStack fresh = build(content.author(), content.pages().get(1).raw(), player);
-            player.getInventory().setItem(i, fresh);
         }
     }
 
@@ -417,27 +433,13 @@ public final class CropAlmanac {
         return cover;
     }
 
-    private static Component intro(SoulfellowEntity companion, String author, CropSeasons seasons) {
-        Component text = Component.translatable("soulfellow.almanac.intro", author);
-        if (companion != null) {
-            text = CompanionAddress.personalize(companion, text);
-        }
-        MutableComponent page = Component.empty().append(text).withStyle(ChatFormatting.BLACK);
-        page.append(Component.literal("\n\n")).append(Component.translatable("soulfellow.almanac.intro.generic").withStyle(ChatFormatting.DARK_GRAY));
-        page.append(Component.literal("\n\n"))
-                .append(Component.translatable(seasons.hasCalendar() ? "soulfellow.almanac.intro.seasons" : "soulfellow.almanac.intro.no_seasons")
-                        .withStyle(ChatFormatting.DARK_GREEN));
-        return page;
-    }
-
     // Một cây trong trang (nhiều cây chung một trang): tên, vật phẩm trồng, nơi tìm, cách trồng, mùa.
     // Lời chung (tìm ở rương làng, trồng trên đất canh tác) đã ghi ở lời mở đầu nên bỏ bớt cho gọn.
     public static Component cropBlock(Entry e, CropSeasons seasons) {
         String base = "soulfellow.almanac." + e.id().getNamespace() + "." + e.id().getPath();
         boolean noted = NOTED.contains(e.id().toString());
         MutableComponent page = Component.empty().withStyle(ChatFormatting.BLACK);
-        page.append(blockName(e.fruit() != null ? BuiltInRegistries.BLOCK.getKey(e.fruit()) : e.id())
-                .withStyle(ChatFormatting.BOLD));
+        page.append(displayName(e).withStyle(ChatFormatting.BOLD));
         page.append(Component.literal("\n"));
         page.append(Component.translatable("soulfellow.almanac.seed", new ItemStack(e.seed()).getHoverName())
                 .withStyle(ChatFormatting.DARK_GRAY));
@@ -539,7 +541,10 @@ public final class CropAlmanac {
                 "soulfellow.almanac.plant.stem", "soulfellow.almanac.plant.farmland", "soulfellow.almanac.plant.other",
                 "soulfellow.almanac.season.none", "soulfellow.almanac.season.unknown", "soulfellow.almanac.intro.generic",
                 "soulfellow.almanac.checklist", "soulfellow.almanac.checklist.short", "soulfellow.almanac.source.tree",
-                "soulfellow.almanac.plant.tree"));
+                "soulfellow.almanac.plant.tree", "soulfellow.almanac.intro.blank", "soulfellow.almanac.intro.writer",
+                "soulfellow.almanac.intro.pieces", "soulfellow.almanac.remembered", "soulfellow.almanac.remembered.many", "soulfellow.almanac.recognized",
+                "soulfellow.almanac.memory.no_farmer", "soulfellow.almanac.memory.unlocked", "soulfellow.almanac.memory.1",
+                "soulfellow.almanac.memory.2", "soulfellow.almanac.memory.3", "soulfellow.almanac.memory.4"));
         for (String season : SEASONS) {
             keys.add("soulfellow.almanac.season." + season);
         }
