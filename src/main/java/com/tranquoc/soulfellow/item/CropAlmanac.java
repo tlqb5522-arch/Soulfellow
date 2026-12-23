@@ -56,18 +56,32 @@ public final class CropAlmanac {
     // Cây có lời ghi riêng (soulfellow.almanac.<ns>.<path>.source / .plant); cây khác dùng lời chung.
     public static final Set<String> NOTED = Set.of(
             "minecraft:wheat", "minecraft:carrots", "minecraft:potatoes", "minecraft:beetroots", "minecraft:pumpkin_stem",
-            "minecraft:melon_stem", "minecraft:sweet_berry_bush", "minecraft:cocoa", "minecraft:nether_wart", "minecraft:sugar_cane",
-            "minecraft:torchflower_crop", "minecraft:pitcher_crop",
-            "farmersdelight:cabbages", "farmersdelight:budding_tomatoes", "farmersdelight:onions", "farmersdelight:rice",
-            "vegandelight:soybean_crop",
+            "minecraft:melon_stem", "minecraft:sweet_berry_bush", "minecraft:cocoa", "minecraft:nether_wart",
+            "minecraft:sugar_cane", "minecraft:torchflower_crop", "minecraft:pitcher_crop", "farmersdelight:cabbages",
+            "farmersdelight:budding_tomatoes", "farmersdelight:onions", "farmersdelight:rice", "vegandelight:soybean_crop",
             "gardendelight:cassava_crop", "gardendelight:kale_crop", "gardendelight:strawberry_crop",
-            "gardendelight:water_spinach_crop", "gardendelight:taro_crop", "gardendelight:mung_bean_crop", "gardendelight:banana_stalk",
-            "culturaldelights:cucumbers", "culturaldelights:eggplants", "culturaldelights:corn", "culturaldelights:budding_beans",
-            "culturaldelights:avocado_pit",
-            "rusticdelight:cotton", "rusticdelight:bell_peppers", "rusticdelight:pale_bell_peppers", "rusticdelight:dark_bell_peppers",
-            "rusticdelight:coffee",
-            "ubesdelight:ube_crop", "ubesdelight:garlic_crop", "ubesdelight:ginger_crop", "ubesdelight:lemongrass_stalk_crop",
-            "mynethersdelight:powdery_cannon", "mynethersdelight:bullet_pepper");
+            "gardendelight:water_spinach_crop", "gardendelight:taro_crop", "gardendelight:mung_bean_crop",
+            "gardendelight:banana_stalk", "gardendelight:coriander_crop", "gardendelight:green_onion_crop",
+            "gardendelight:water_celery_crop", "gardendelight:mustard_greens_crop", "gardendelight:perilla_crop",
+            "gardendelight:vietnamese_coriander_crop", "gardendelight:mint_crop", "gardendelight:culantro_crop",
+            "gardendelight:tea_crop", "gardendelight:luffa_crop", "gardendelight:bitter_melon_crop",
+            "gardendelight:bottle_gourd_crop", "gardendelight:yardlong_bean_crop", "gardendelight:dragon_fruit_crop",
+            "gardendelight:purple_sugarcane_crop", "gardendelight:sesame_crop", "gardendelight:lotus",
+            "culturaldelights:cucumbers", "culturaldelights:eggplants", "culturaldelights:corn",
+            "culturaldelights:budding_beans", "culturaldelights:avocado_pit", "rusticdelight:cotton",
+            "rusticdelight:bell_peppers", "rusticdelight:pale_bell_peppers", "rusticdelight:dark_bell_peppers",
+            "rusticdelight:coffee", "ubesdelight:ube_crop", "ubesdelight:garlic_crop", "ubesdelight:ginger_crop",
+            "ubesdelight:lemongrass_stalk_crop", "mynethersdelight:powdery_cannon", "mynethersdelight:bullet_pepper",
+            "fruitsdelight:blueberry_bush", "fruitsdelight:cranberry_bush", "fruitsdelight:pineapple",
+            "fruitsdelight:hamimelon_stem", "muffins_thaidelight:basil", "muffins_thaidelight:budding_pepper_crop",
+            "muffins_thaidelight:pepper_crop", "muffins_thaidelight:lime_plant",
+            "muffins_thaidelight:budding_butterfly_pea", "muffins_thaidelight:butterfly_pea_vine",
+            "muffins_thaidelight:papaya_crop", "fruitsdelight:apple_sapling", "fruitsdelight:fig_sapling",
+            "fruitsdelight:kiwi_sapling", "fruitsdelight:orange_sapling", "fruitsdelight:pear_sapling",
+            "fruitsdelight:peach_sapling", "fruitsdelight:lychee_sapling", "fruitsdelight:mangosteen_sapling",
+            "fruitsdelight:bayberry_sapling", "fruitsdelight:hawberry_sapling", "fruitsdelight:persimmon_sapling",
+            "muffins_thaidelight:mango_sapling", "muffins_thaidelight:durian_sapling", "gardendelight:jackfruit_sapling",
+            "gardendelight:longan_sapling", "gardendelight:pomelo_sapling", "gardendelight:tangerine_sapling");
 
     private CropAlmanac() {
     }
@@ -443,14 +457,17 @@ public final class CropAlmanac {
         page.append(Component.literal("\n"));
         page.append(Component.translatable("soulfellow.almanac.seed", new ItemStack(e.seed()).getHoverName())
                 .withStyle(ChatFormatting.DARK_GRAY));
-        Component source = e.fruit() != null ? Component.translatable("soulfellow.almanac.source.tree") : sourceOrNull(e, base, noted);
+        Component source = noted ? Component.translatable(base + ".source")
+                : e.fruit() != null ? Component.translatable("soulfellow.almanac.source.tree") : sourceOrNull(e, base, false);
         if (source != null) {
             page.append(Component.literal("\n"));
             page.append(Component.translatable("soulfellow.almanac.label.source").withStyle(ChatFormatting.DARK_BLUE));
             page.append(source);
         }
-        String plantKey = e.fruit() != null ? "soulfellow.almanac.plant.tree" : noted ? base + ".plant" : genericPlantKey(e.block());
-        if (!plantKey.equals("soulfellow.almanac.plant.farmland")) {
+        String plantKey = noted && !blank(base + ".plant") ? base + ".plant"
+                : e.fruit() != null ? "soulfellow.almanac.plant.tree"
+                : noted ? null : genericPlantKey(e.block());
+        if (plantKey != null && !plantKey.equals("soulfellow.almanac.plant.farmland")) {
             page.append(Component.literal("\n"));
             page.append(Component.translatable("soulfellow.almanac.label.plant").withStyle(ChatFormatting.DARK_BLUE));
             page.append(Component.translatable(plantKey));
@@ -464,6 +481,11 @@ public final class CropAlmanac {
     // Giữ cho mã cũ / gametest: một cây một trang.
     public static Component cropPage(Entry e, CropSeasons seasons) {
         return cropBlock(e, seasons);
+    }
+
+    // Ghi chú để trống ("") nghĩa là trồng như thường: không in dòng đó.
+    private static boolean blank(String key) {
+        return net.minecraft.locale.Language.getInstance().getOrDefault(key, "x").isBlank();
     }
 
     private static Component sourceOrNull(Entry e, String base, boolean noted) {
