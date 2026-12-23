@@ -2590,6 +2590,21 @@ public class SoulfellowGameTest {
     }
 
     @GameTest
+    public void farmerPicksRipeFruit(GameTestHelper helper) {
+        var bush = net.minecraft.world.level.block.Blocks.SWEET_BERRY_BUSH.defaultBlockState();
+        var age = net.minecraft.world.level.block.SweetBerryBushBlock.AGE;
+        helper.assertTrue(com.tranquoc.soulfellow.ai.FruitPicking.ripe(bush.setValue(age, 3)), "Ripe berry bush is picked");
+        helper.assertFalse(com.tranquoc.soulfellow.ai.FruitPicking.ripe(bush.setValue(age, 2)), "Unripe berry bush is left");
+        helper.assertFalse(com.tranquoc.soulfellow.ai.FruitPicking.ripe(net.minecraft.world.level.block.Blocks.WHEAT.defaultBlockState()
+                .setValue(net.minecraft.world.level.block.CropBlock.AGE, 7)), "Crops are harvested, not picked");
+        helper.assertFalse(com.tranquoc.soulfellow.ai.FruitPicking.ripe(net.minecraft.world.level.block.Blocks.SUGAR_CANE.defaultBlockState()
+                .setValue(net.minecraft.world.level.block.SugarCaneBlock.AGE, 15)), "Sugar cane is not picked");
+        helper.assertTrue(com.tranquoc.soulfellow.ai.FruitPicking.ripe(net.minecraft.world.level.block.Blocks.CAVE_VINES.defaultBlockState()
+                .setValue(net.minecraft.world.level.block.CaveVines.BERRIES, true)), "Glow berries are picked");
+        helper.succeed();
+    }
+
+    @GameTest
     public void vanillaCombatWithoutBetterCombat(GameTestHelper helper) {
         if (net.fabricmc.loader.api.FabricLoader.getInstance().isModLoaded("bettercombat")) {
             helper.succeed();
