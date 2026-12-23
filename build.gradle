@@ -157,7 +157,7 @@ publishing {
 		// retrieving dependencies.
 	}
 // ---- Hai mod Swift (Swift Timber, Swift Vein) tự build và chạy cùng khi runClient ----
-// Thư mục mod Swift = ../<tên><swift_suffix>: master (26.3) dùng ../swifttimber, nhánh port-26.4 dùng ../swifttimber-264.
+// Thư mục mod Swift = ../<tên><swift_suffix> (mods\26.3 và mods\26.4 mỗi nơi có swifttimber, swiftvein riêng: hậu tố để trống).
 	def swiftSuffix = (project.findProperty("swift_suffix") ?: "") as String
 	def swiftNames = ["swifttimber", "swiftvein"]
 	def swiftDirs = swiftNames.collect { file("../${it}${swiftSuffix}") }
