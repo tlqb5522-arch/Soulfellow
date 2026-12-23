@@ -73,12 +73,12 @@ public final class BottleSupply {
             return;
         }
         SimpleContainer bag = companion.getBag();
-        // Bi đông: có 3 Da + 1 Thỏi đồng thì tự làm (một ô túi thay cả chồng chai); gặp nước thì múc đầy.
+        // Bi đông: có 3 Thỏi đồng + 1 Da thì tự làm (một ô túi thay cả chồng chai); gặp nước thì múc đầy.
         ItemStack canteen = canteen(companion);
-        if (canteen == null && CompanionCrafting.count(bag, s -> s.is(Items.LEATHER)) >= 3
-                && CompanionCrafting.count(bag, s -> s.is(Items.COPPER_INGOT)) >= 1) {
-            CompanionCrafting.take(bag, s -> s.is(Items.LEATHER), 3);
-            CompanionCrafting.take(bag, s -> s.is(Items.COPPER_INGOT), 1);
+        if (canteen == null && CompanionCrafting.count(bag, s -> s.is(Items.COPPER_INGOT)) >= 3
+                && CompanionCrafting.count(bag, s -> s.is(Items.LEATHER)) >= 1) {
+            CompanionCrafting.take(bag, s -> s.is(Items.COPPER_INGOT), 3);
+            CompanionCrafting.take(bag, s -> s.is(Items.LEATHER), 1);
             ItemStack made = new ItemStack(ExtrasItems.CANTEEN);
             made.setDamageValue(com.tranquoc.soulfellow.survival.CanteenItem.SIPS);
             CompanionCrafting.give(companion, made);
