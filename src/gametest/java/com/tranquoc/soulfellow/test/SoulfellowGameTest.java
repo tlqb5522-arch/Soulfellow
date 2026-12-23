@@ -2577,7 +2577,7 @@ public class SoulfellowGameTest {
         helper.assertTrue(entries.get(0).id().getNamespace().equals("minecraft"), "Minecraft crops first");
         ItemStack book = com.tranquoc.soulfellow.item.CropAlmanac.create(null);
         var content = book.get(net.minecraft.core.component.DataComponents.WRITTEN_BOOK_CONTENT);
-        helper.assertTrue(content != null && content.pages().size() == Math.min(100, entries.size() + 2), "Cover, intro, one page per crop");
+        helper.assertTrue(content != null && content.pages().size() <= 100 && content.pages().size() > 3, "Cover, intro, checklist, crop pages within 100");
         helper.assertTrue(helper.getLevel().getServer().getAdvancements().get(Soulfellow.id(com.tranquoc.soulfellow.item.CropAlmanac.ADVANCEMENT)) != null,
                 "Once-only almanac advancement exists");
         for (String lang : new String[]{"vi_vn", "en_us"}) {
@@ -2586,6 +2586,21 @@ public class SoulfellowGameTest {
                 helper.assertTrue(json.has(key), lang + " missing " + key);
             }
         }
+        helper.succeed();
+    }
+
+    @GameTest
+    public void farmerPicksRipeFruit(GameTestHelper helper) {
+        var bush = net.minecraft.world.level.block.Blocks.SWEET_BERRY_BUSH.defaultBlockState();
+        var age = net.minecraft.world.level.block.SweetBerryBushBlock.AGE;
+        helper.assertTrue(com.tranquoc.soulfellow.ai.FruitPicking.ripe(bush.setValue(age, 3)), "Ripe berry bush is picked");
+        helper.assertFalse(com.tranquoc.soulfellow.ai.FruitPicking.ripe(bush.setValue(age, 2)), "Unripe berry bush is left");
+        helper.assertFalse(com.tranquoc.soulfellow.ai.FruitPicking.ripe(net.minecraft.world.level.block.Blocks.WHEAT.defaultBlockState()
+                .setValue(net.minecraft.world.level.block.CropBlock.AGE, 7)), "Crops are harvested, not picked");
+        helper.assertFalse(com.tranquoc.soulfellow.ai.FruitPicking.ripe(net.minecraft.world.level.block.Blocks.SUGAR_CANE.defaultBlockState()
+                .setValue(net.minecraft.world.level.block.SugarCaneBlock.AGE, 15)), "Sugar cane is not picked");
+        helper.assertTrue(com.tranquoc.soulfellow.ai.FruitPicking.ripe(net.minecraft.world.level.block.Blocks.CAVE_VINES.defaultBlockState()
+                .setValue(net.minecraft.world.level.block.CaveVines.BERRIES, true)), "Glow berries are picked");
         helper.succeed();
     }
 

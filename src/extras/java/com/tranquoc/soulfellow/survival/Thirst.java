@@ -79,10 +79,20 @@ public final class Thirst {
         }
     }
 
+    // Trời mưa tại chỗ, mưa phùn hay nồm ẩm (Thế giới chính): khát theo thời gian chậm lại.
+    public static float weatherFactor(net.minecraft.world.level.Level level, net.minecraft.core.BlockPos pos) {
+        if (level.dimension() != net.minecraft.world.level.Level.OVERWORLD) {
+            return 1.0F;
+        }
+        boolean wet = level.isRainingAt(pos.above())
+                || com.tranquoc.soulfellow.weather.AmbientWeather.has(com.tranquoc.soulfellow.weather.AmbientWeather.HUMID | com.tranquoc.soulfellow.weather.AmbientWeather.DRIZZLE);
+        return wet ? cfg().humidThirstFactor : 1.0F;
+    }
+
     public static void tick(ServerPlayer player) {
         ThirstData data = of(player);
         if (applies(player) && player.isAlive()) {
-            data.addExhaustion(cfg().thirstPerTick // nắng nóng, bão cát: khát thêm
+            data.addExhaustion(cfg().thirstPerTick * weatherFactor(player.level(), player.blockPosition()) // mưa, nồm: khát chậm; nắng nóng, bão cát: khát thêm
                     + com.tranquoc.soulfellow.weather.ExtremeWeather.extraThirst(player.level(), player.blockPosition()));
             data.consumeExhaustion();
             ServerLevel level = player.level();

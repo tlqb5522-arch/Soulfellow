@@ -55,6 +55,27 @@ public class Soulfellow implements ModInitializer {
 		// Cổng Beta 1: com qua cổng cùng chủ (chunk chiều cũ ngừng tick nên com không tự đi vào cổng được).
 		net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents.END_SERVER_TICK.register(
 				com.tranquoc.soulfellow.ai.PortalFollow::tick);
+		// Sổ Ký Ức Nhà Nông: có hạt mới trong túi thì sổ nhớ ra cây đó (mỗi giây); đủ mốc thì mở mảnh ký ức;
+		// com Nông dân chăm cây quanh mình theo số mảnh ký ức (mỗi 5 giây).
+		net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents.END_SERVER_TICK.register(server -> {
+			int t = server.getTickCount();
+			for (net.minecraft.server.level.ServerPlayer player : server.getPlayerList().getPlayers()) {
+				if (t % 20 == 0) {
+					com.tranquoc.soulfellow.item.AlmanacMemory.tick(player);
+				}
+				if (t % 200 == 0) {
+					com.tranquoc.soulfellow.item.CropAlmanac.refresh(player);
+				}
+				if (t % 100 == 0 && player.level() instanceof net.minecraft.server.level.ServerLevel level) {
+					for (var farmer : com.tranquoc.soulfellow.item.AlmanacMemory.farmersOf(player, 96)) {
+						com.tranquoc.soulfellow.item.AlmanacMemory.tendCrops(farmer, level);
+					}
+				}
+			}
+		});
+		// Vào thế giới lần đầu: nhận quyển sổ trắng.
+		net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents.JOIN.register((handler, sender, server) ->
+				com.tranquoc.soulfellow.item.CropAlmanac.giveOnJoin(handler.player));
 
 		// Hảo cảm: cùng chủ hạ quái / trùm.
 		ServerLivingEntityEvents.AFTER_DEATH.register(CompanionBond::onDeath);

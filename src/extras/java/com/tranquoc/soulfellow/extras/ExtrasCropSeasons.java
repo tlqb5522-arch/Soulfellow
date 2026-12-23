@@ -54,6 +54,12 @@ public final class ExtrasCropSeasons implements CropSeasons {
         if (state.is(CropSeasonRegistry.AUTUMN_CROPS)) keys.add("autumn");
         if (state.is(CropSeasonRegistry.WINTER_CROPS)) keys.add("winter");
         if (state.is(CropSeasonRegistry.YEAR_ROUND_CROPS)) keys.add("year_round");
+        if (keys.isEmpty() && CropSeasonRegistry.isKnown(state)) {
+            // Cây chưa có tag: mùa đoán theo tên khối (lá cây ăn quả, cây của mod khác...).
+            for (var season : CropSeasonRegistry.seasonsFor(state)) {
+                keys.add(season.name().toLowerCase(java.util.Locale.ROOT));
+            }
+        }
         return keys;
     }
 

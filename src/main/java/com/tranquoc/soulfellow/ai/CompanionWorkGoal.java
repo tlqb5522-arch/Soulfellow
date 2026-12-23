@@ -184,6 +184,20 @@ public class CompanionWorkGoal extends Goal {
     }
 
     // Còn được làm việc không: chế độ làm việc, đi theo chủ, chủ trong tầm, không đánh nhau / gục / ngồi / ăn.
+    // Vị trí của chủ 1, 2, 3 giây trước (lấy mẫu mỗi giây).
+    private final Vec3[] ownerTrail = new Vec3[4];
+    private int ownerSampleTick = -100;
+
+    private boolean ownerTravelling(Player owner) {
+        if (companion.tickCount - ownerSampleTick >= 20 || companion.tickCount < ownerSampleTick) {
+            ownerSampleTick = companion.tickCount;
+            System.arraycopy(ownerTrail, 0, ownerTrail, 1, ownerTrail.length - 1);
+            ownerTrail[0] = owner.position();
+        }
+        Vec3 oldest = ownerTrail[ownerTrail.length - 1];
+        return oldest != null && owner.position().distanceToSqr(oldest) > 6.0 * 6.0;
+    }
+
     private boolean ready(double range) {
         Player owner = companion.getOwnerPlayer();
         if (companion.getWorkMode() != SoulfellowEntity.WorkMode.WORK || companion.isWorkPaused() || owner == null
@@ -192,6 +206,10 @@ public class CompanionWorkGoal extends Goal {
                 || companion.getTarget() != null || companion.isInWater() || companion.isEating()
                 || companion.isResting() || companion.isPassenger()
                 || companion.distanceToSqr(owner) > range * range) {
+            return false;
+        }
+        // Chủ đang đi đường (3 giây qua đi được hơn 6 khối): bám theo chủ, không dừng lại đào quặng / chặt cây.
+        if (ownerTravelling(owner) && !companion.isShelterDigging()) {
             return false;
         }
         // Beta 2: chủ đã về nhà mà mình còn ở ngoài thì thôi việc, đi theo về (trừ khi việc làm ở chính nhà).

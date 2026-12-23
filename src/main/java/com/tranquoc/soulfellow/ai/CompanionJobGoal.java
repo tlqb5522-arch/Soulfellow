@@ -64,6 +64,7 @@ public class CompanionJobGoal extends Goal {
     private final SoulfellowEntity companion;
     private int checkTimer;
     private BlockPos target;
+    private final FruitPicking fruits = new FruitPicking();
     private int ticks;
     private boolean finished;
 
@@ -238,6 +239,11 @@ public class CompanionJobGoal extends Goal {
 
     @Override
     public void stop() {
+        // Quả không với tới được (bỏ cuộc giữa chừng): thôi thử chỗ đó một lúc.
+        if (target != null && companion.level() instanceof ServerLevel level
+                && !(level.getBlockState(target).getBlock() instanceof CropBlock) && FruitPicking.ripe(level.getBlockState(target))) {
+            fruits.skip(level, target);
+        }
         if (companion.getProfession() == CompanionProfession.FARMER || companion.isFarmSafeMode()) {
             companion.setFarmSafeMode(false);
         }
@@ -566,8 +572,8 @@ public class CompanionJobGoal extends Goal {
     // nằm trong phạm vi nhà, để Thùng Ủ Phân đặt xa ruộng vẫn chăm được cả ruộng.
     private List<BlockPos> farmArea(ServerLevel level, BlockPos site) {
         java.util.LinkedHashSet<BlockPos> area = new java.util.LinkedHashSet<>();
-        // Cao tới +5: Cà chua leo Dây thừng chín ở các tầng trên.
-        for (BlockPos pos : BlockPos.betweenClosed(site.offset(-FARM_RADIUS, -2, -FARM_RADIUS), site.offset(FARM_RADIUS, 5, FARM_RADIUS))) {
+        // Cao tới +7: Cà chua leo Dây thừng chín ở các tầng trên, quả trên cây ăn quả quanh ruộng.
+        for (BlockPos pos : BlockPos.betweenClosed(site.offset(-FARM_RADIUS, -2, -FARM_RADIUS), site.offset(FARM_RADIUS, 7, FARM_RADIUS))) {
             area.add(pos.immutable());
         }
         for (BlockPos center : FarmPlots.knownPlots(companion, level)) {
@@ -596,7 +602,10 @@ public class CompanionJobGoal extends Goal {
             boolean empty = hasSeed && state.isAir() && isFarmland(level.getBlockState(pos.below()));
             // Có hạt đúng mùa thì nhổ cây trái mùa không lớn được nữa / còn non đầu mùa để trồng lại.
             boolean uproot = hasSeed && !ripe && shouldUproot(level, pos, state);
-            if (!ripe && !empty && !uproot) {
+            // Quả chín trên cây ăn quả / bụi / quả treo: hái tay, cây giữ nguyên (FruitPicking).
+            boolean pick = !ripe && !empty && !uproot && FruitPicking.ripe(state)
+                    && !fruits.skipped(level, pos) && FruitPicking.reachable(level, pos);
+            if (!ripe && !empty && !uproot && !pick) {
                 continue;
             }
             double d = companion.distanceToSqr(Vec3.atCenterOf(pos));
@@ -630,6 +639,14 @@ public class CompanionJobGoal extends Goal {
             }
             return;
         }
+        if (!(state.getBlock() instanceof CropBlock) && FruitPicking.ripe(state)) {
+            if (BlockBreaking.mayBreak(companion, level, pos, state) && pickByHand(level, pos, state)) {
+                CompanionParty.onHarvest(companion);
+            } else {
+                fruits.skip(level, pos);
+            }
+            return;
+        }
         Block plant = Blocks.WHEAT;
         if (shouldUproot(level, pos, state)) {
             if (!BlockBreaking.mayBreak(companion, level, pos, state)) {
@@ -655,6 +672,10 @@ public class CompanionJobGoal extends Goal {
             }
             plant = state.getBlock();
             BlockBreaking.breakBlock(companion, level, pos, state);
+            // Ký ức tiền kiếp (sổ Ký Ức Nhà Nông): có lúc hái được thêm một lượt nông sản.
+            if (com.tranquoc.soulfellow.item.AlmanacMemory.bonusHarvest(companion)) {
+                Block.dropResources(state, level, pos);
+            }
             CompanionParty.onHarvest(companion);
         }
         if (!level.getBlockState(pos).isAir() || !isFarmland(level.getBlockState(pos.below()))) {

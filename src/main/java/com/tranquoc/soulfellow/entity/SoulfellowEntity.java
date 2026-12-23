@@ -670,9 +670,22 @@ public class SoulfellowEntity extends McPathfinderMob implements TraitView {
         this.targetSelector.addGoal(4, new CompanionHuntGoal(this));
     }
 
+    // Vết chân từ lúc rời nhà, để lần đường về (CompanionTrail).
+    public final com.tranquoc.soulfellow.ai.CompanionTrail trail = new com.tranquoc.soulfellow.ai.CompanionTrail();
+    private boolean followingTrail;
+
+    public boolean isFollowingTrail() { return followingTrail; }
+    public void setFollowingTrail(boolean value) { this.followingTrail = value; }
+
     @Override
     public void tick() {
         if (!this.level().isClientSide()) {
+            if (followingTrail && getAreaJob() == null) {
+                followingTrail = false;
+            }
+            if (this.tickCount % 10 == 0 && !followingTrail) {
+                trail.record(this);
+            }
             tickSwimming(); // A8b
             com.tranquoc.soulfellow.ai.FarmGuard.preventTrample(this); // không bao giờ giẫm nát Đất canh tác
         } else {
@@ -3186,6 +3199,7 @@ public class SoulfellowEntity extends McPathfinderMob implements TraitView {
 
     @Override
     protected void addAdditionalSaveData(final ValueOutput output) {
+        trail.save(output);
         super.addAdditionalSaveData(output);
         // Bản bị đóng băng giữ nguyên số phiên bản cũ để không "hạ cấp" dữ liệu.
         output.putInt("DataVersion", Math.max(loadedDataVersion, DATA_VERSION));
@@ -3263,6 +3277,7 @@ public class SoulfellowEntity extends McPathfinderMob implements TraitView {
 
     @Override
     protected void readAdditionalSaveData(final ValueInput input) {
+        trail.load(input);
         super.readAdditionalSaveData(input);
         loadedDataVersion = input.getIntOr("DataVersion", DATA_VERSION);
         compostField.clear();

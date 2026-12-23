@@ -70,7 +70,7 @@ public final class CompanionSurvival {
         State state = state(companion);
         float activity = companion.getHunger().takeThirstExhaustion();
         if (Thirst.enabled()) {
-            thirst.addExhaustion(cfg().thirstPerTick + activity * cfg().thirstFromActivity
+            thirst.addExhaustion(cfg().thirstPerTick * Thirst.weatherFactor(level, companion.blockPosition()) + activity * cfg().thirstFromActivity
                     + com.tranquoc.soulfellow.weather.ExtremeWeather.extraThirst(level, companion.blockPosition()));
             thirst.consumeExhaustion();
             if (thirst.level() <= 0 && level.getDifficulty() != Difficulty.PEACEFUL) {
@@ -189,7 +189,9 @@ public final class CompanionSurvival {
             }
             int score = 0;
             PotionContents potion = stack.get(DataComponents.POTION_CONTENTS);
-            if (stack.is(Items.POTION) && potion != null && potion.is(Potions.WATER)) {
+            if (stack.getItem() instanceof CanteenItem && CanteenItem.sips(stack) > 0) {
+                score = !CanteenItem.dirty(stack) ? 95 : any || level <= DIRTY_AT ? 12 : 0;
+            } else if (stack.is(Items.POTION) && potion != null && potion.is(Potions.WATER)) {
                 score = 100;
             } else if (stack.is(ExtrasItems.DIRTY_WATER)) {
                 score = any || level <= DIRTY_AT ? 10 : 0;

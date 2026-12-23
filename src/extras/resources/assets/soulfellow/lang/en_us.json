@@ -142,5 +142,13 @@
   "soulfellow.almanac.hud_seasons": "Grows in: %s",
   "soulfellow.almanac.hud_year_round": "Grows all year",
   "soulfellow.almanac.hud_unlisted": "Not in the crop calendar — grows all year",
-  "soulfellow.cmd.crops.header": "%s mod crops (tag = from tags, name = guessed from the name, ? = no calendar). Full list: %s"
+  "soulfellow.cmd.crops.header": "%s mod crops (tag = from tags, name = guessed from the name, ? = no calendar). Full list: %s",
+  "item.soulfellow.canteen": "Canteen",
+  "soulfellow.canteen.clean": "Clean water: %s/%s sips",
+  "soulfellow.canteen.dirty": "Dirty water: %s/%s sips",
+  "soulfellow.canteen.empty": "Empty",
+  "soulfellow.canteen.hint": "Fill at a river (dirty) or a boiling water cauldron (clean)",
+  "soulfellow.canteen.filled_clean": "Canteen filled with clean water",
+  "soulfellow.canteen.filled_dirty": "Canteen filled with dirty water — fill at a boiling cauldron for clean water",
+  "soulfellow.canteen.crafted": "I made a canteen, no need to carry a stack of bottles now."
 }

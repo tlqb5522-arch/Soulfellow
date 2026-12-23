@@ -84,7 +84,7 @@ public final class DelightCooking {
     public static boolean isKitchen(ServerLevel level, BlockPos pos) {
         BlockState state = level.getBlockState(pos);
         return isPot(state) || board(level, pos) != null || isFeast(state) || stove(level, pos) != null || skillet(level, pos) != null
-                || KegBrewing.isKeg(state);
+                || KegBrewing.isKeg(state) || FruitCauldrons.isCauldron(state);
     }
 
     // Đồ bếp gần chỗ làm của Đầu bếp đang có việc. Thứ tự: Nồi (lấy món, nấu mới), món đặt thành khối (múc ra Bát),
@@ -94,6 +94,7 @@ public final class DelightCooking {
         BlockPos feast = null;
         BlockPos griddle = null;
         BlockPos keg = null;
+        BlockPos cauldron = null;
         boolean cutChecked = false;
         boolean canCut = false;
         for (BlockPos pos : BlockPos.betweenClosed(site.offset(-SEARCH, -3, -SEARCH), site.offset(SEARCH, 3, SEARCH))) {
@@ -109,6 +110,10 @@ public final class DelightCooking {
             } else if (KegBrewing.isKeg(state)) {
                 if (keg == null && KegBrewing.hasWork(cook, level, pos)) {
                     keg = pos.immutable();
+                }
+            } else if (FruitCauldrons.isCauldron(state)) {
+                if (cauldron == null && FruitCauldrons.hasWork(cook, level, pos)) {
+                    cauldron = pos.immutable();
                 }
             } else if (stove(level, pos) != null || skillet(level, pos) != null) {
                 if (griddle == null && griddleWork(cook, level, pos)) {
@@ -127,7 +132,7 @@ public final class DelightCooking {
                 }
             }
         }
-        return feast != null ? feast : griddle != null ? griddle : keg != null ? keg : board;
+        return feast != null ? feast : griddle != null ? griddle : keg != null ? keg : cauldron != null ? cauldron : board;
     }
 
     public static void service(SoulfellowEntity cook, ServerLevel level, BlockPos pos) {
@@ -138,6 +143,8 @@ public final class DelightCooking {
             serveFeast(cook, level, pos);
         } else if (KegBrewing.isKeg(state)) {
             KegBrewing.service(cook, level, pos);
+        } else if (FruitCauldrons.isCauldron(state)) {
+            FruitCauldrons.service(cook, level, pos);
         } else if (stove(level, pos) != null || skillet(level, pos) != null) {
             serviceGriddle(cook, level, pos);
         } else {
@@ -676,6 +683,10 @@ public final class DelightCooking {
         List<Ingredient> wanted = new ArrayList<>();
         for (Recipe<?> recipe : recipes(level, COOKING)) {
             wanted.addAll(ingredients(recipe));
+        }
+        net.minecraft.world.item.Item slice = FruitCauldrons.wantedSlice(cook, level);
+        if (slice != null) {
+            wanted.add(Ingredient.of(slice)); // Lát chanh vàng để nấu mứt ở vạc (Fruits Delight)
         }
         if (wanted.isEmpty()) {
             return null;

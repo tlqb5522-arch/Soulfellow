@@ -10,7 +10,6 @@
     { "id": "farmersdelight:tomatoes", "required": false },
     { "id": "farmersdelight:rice", "required": false },
     { "id": "farmersdelight:rice_panicles", "required": false },
-    { "id": "gardendelight:pineapple_crop", "required": false },
     { "id": "gardendelight:cassava_crop", "required": false },
     { "id": "gardendelight:taro_crop", "required": false },
     { "id": "gardendelight:mung_bean_crop", "required": false },
@@ -31,6 +30,23 @@
     { "id": "ubesdelight:lemongrass_leaf_crop", "required": false },
     { "id": "gardendelight:banana_stalk", "required": false },
     { "id": "gardendelight:banana_canopy", "required": false },
-    { "id": "gardendelight:water_spinach_crop", "required": false }
+    { "id": "gardendelight:water_spinach_crop", "required": false },
+    { "id": "gardendelight:bottle_gourd_crop", "required": false },
+    { "id": "gardendelight:culantro_crop", "required": false },
+    { "id": "gardendelight:dragon_fruit_crop", "required": false },
+    { "id": "gardendelight:green_onion_crop", "required": false },
+    { "id": "gardendelight:hanging_jackfruit", "required": false },
+    { "id": "gardendelight:jackfruit_leaves", "required": false },
+    { "id": "gardendelight:longan_leaves", "required": false },
+    { "id": "gardendelight:lotus", "required": false },
+    { "id": "gardendelight:luffa_crop", "required": false },
+    { "id": "gardendelight:bitter_melon_crop", "required": false },
+    { "id": "gardendelight:mint_crop", "required": false },
+    { "id": "gardendelight:perilla_crop", "required": false },
+    { "id": "gardendelight:purple_sugarcane_crop", "required": false },
+    { "id": "gardendelight:sesame_crop", "required": false },
+    { "id": "gardendelight:tea_crop", "required": false },
+    { "id": "gardendelight:vietnamese_coriander_crop", "required": false },
+    { "id": "gardendelight:yardlong_bean_crop", "required": false }
   ]
 }

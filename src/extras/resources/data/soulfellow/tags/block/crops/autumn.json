@@ -10,13 +10,21 @@
     "minecraft:cocoa",
     { "id": "farmersdelight:cabbages", "required": false },
     { "id": "farmersdelight:onions", "required": false },
-    { "id": "gardendelight:pineapple_crop", "required": false },
     { "id": "vegandelight:soybean_crop", "required": false },
     { "id": "culturaldelights:corn", "required": false },
     { "id": "rusticdelight:cotton", "required": false },
     { "id": "ubesdelight:garlic_crop", "required": false },
     { "id": "gardendelight:banana_stalk", "required": false },
     { "id": "gardendelight:banana_canopy", "required": false },
-    { "id": "gardendelight:kale_crop", "required": false }
+    { "id": "gardendelight:kale_crop", "required": false },
+    { "id": "gardendelight:coriander_crop", "required": false },
+    { "id": "gardendelight:green_onion_crop", "required": false },
+    { "id": "gardendelight:hanging_pomelo", "required": false },
+    { "id": "gardendelight:pomelo_leaves", "required": false },
+    { "id": "gardendelight:tangerine_leaves", "required": false },
+    { "id": "gardendelight:mint_crop", "required": false },
+    { "id": "gardendelight:mustard_greens_crop", "required": false },
+    { "id": "gardendelight:vietnamese_coriander_crop", "required": false },
+    { "id": "gardendelight:water_celery_crop", "required": false }
   ]
 }
