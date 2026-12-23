@@ -21,6 +21,19 @@
     { "id": "gardendelight:banana_stalk", "required": false },
     { "id": "gardendelight:banana_canopy", "required": false },
     { "id": "gardendelight:kale_crop", "required": false },
-    { "id": "gardendelight:water_spinach_crop", "required": false }
+    { "id": "gardendelight:water_spinach_crop", "required": false },
+    { "id": "gardendelight:bottle_gourd_crop", "required": false },
+    { "id": "gardendelight:coriander_crop", "required": false },
+    { "id": "gardendelight:culantro_crop", "required": false },
+    { "id": "gardendelight:green_onion_crop", "required": false },
+    { "id": "gardendelight:luffa_crop", "required": false },
+    { "id": "gardendelight:mint_crop", "required": false },
+    { "id": "gardendelight:mustard_greens_crop", "required": false },
+    { "id": "gardendelight:perilla_crop", "required": false },
+    { "id": "gardendelight:purple_sugarcane_crop", "required": false },
+    { "id": "gardendelight:tea_crop", "required": false },
+    { "id": "gardendelight:vietnamese_coriander_crop", "required": false },
+    { "id": "gardendelight:water_celery_crop", "required": false },
+    { "id": "gardendelight:yardlong_bean_crop", "required": false }
   ]
 }
