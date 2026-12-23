@@ -1042,5 +1042,10 @@
   "soulfellow.badge.missing.rogue": "Nobody fights up close, so I'll be the Rogue.",
   "soulfellow.badge.missing.paladin": "Nobody can heal, so I'll be a Paladin: shield and heals.",
   "soulfellow.badge.trade.ask": "%1$s, want to trade my %2$s badge for your %3$s?",
-  "soulfellow.badge.trade.yes": "Deal, %1$s! I'm a %2$s now."
+  "soulfellow.badge.trade.yes": "Deal, %1$s! I'm a %2$s now.",
+  "soulfellow.almanac.intro.generic": "No source noted? Try village chests or the Wandering Trader. No planting note? Plant it on Farmland near water.",
+  "soulfellow.almanac.checklist": "Seed Checklist\nPlanted %s/%s\n",
+  "soulfellow.almanac.checklist.short": "Seed Checklist",
+  "soulfellow.almanac.source.tree": "Grows in the wild; breaking its leaves may drop a sapling.",
+  "soulfellow.almanac.plant.tree": "Plant the sapling in the ground with light and space. It flowers, then bears fruit."
 }

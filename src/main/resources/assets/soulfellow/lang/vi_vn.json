@@ -1042,5 +1042,10 @@
   "soulfellow.badge.missing.rogue": "Đội mình chưa ai đánh gần, để %11$s làm Sát thủ.",
   "soulfellow.badge.missing.paladin": "Đội mình chưa ai chữa trị, để %11$s làm Hiệp sĩ vừa che vừa chữa.",
   "soulfellow.badge.trade.ask": "%1$s ơi, đổi Huy hiệu %2$s của %11$s lấy %3$s của bạn không?",
-  "soulfellow.badge.trade.yes": "Được luôn, %1$s! Từ giờ %11$s làm %2$s."
+  "soulfellow.badge.trade.yes": "Được luôn, %1$s! Từ giờ %11$s làm %2$s.",
+  "soulfellow.almanac.intro.generic": "Cây nào không ghi nơi tìm thì thử rương làng hay Lái buôn lang thang; không ghi cách trồng thì cứ trồng lên Đất canh tác gần nước.",
+  "soulfellow.almanac.checklist": "Danh mục hạt giống\nĐã gieo %s/%s\n",
+  "soulfellow.almanac.checklist.short": "Danh mục hạt giống",
+  "soulfellow.almanac.source.tree": "Cây mọc ngoài tự nhiên, phá lá có khi rơi cây non.",
+  "soulfellow.almanac.plant.tree": "Trồng cây non xuống đất, đủ sáng và rộng chỗ. Cây lớn ra hoa rồi kết quả."
 }
