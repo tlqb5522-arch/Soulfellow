@@ -62,6 +62,8 @@ public final class ExtrasConfig {
         public float leatherWarmthPerPiece = 8.0F;
         // Nóng (thân nhiệt từ 50) thì khát thêm mỗi tick (từ 70 gấp đôi).
         public float hotThirstPerTick = 0.01F;
+        // Đập cây dại chỉ rơi thứ để trồng (hạt giống; củ ăn được chỉ 1), không rơi rau quả: phải trồng mới có ăn.
+        public boolean wildCropsSeedOnly = true;
     }
 
 
