@@ -156,10 +156,10 @@ publishing {
 		// The repositories here will be used for publishing your artifact, not for
 		// retrieving dependencies.
 	}
-// ---- Hai mod Swift (Swift Timber, Swift Vein) tự build và chạy cùng khi runClient ----
+// ---- Các mod Swift (Swift Timber, Swift Vein, Swift Reel) tự build và chạy cùng khi runClient ----
 // Thư mục mod Swift = ../<tên><swift_suffix>: master (26.3) dùng ../swifttimber, nhánh port-26.4 dùng ../swifttimber-264.
 	def swiftSuffix = (project.findProperty("swift_suffix") ?: "") as String
-	def swiftNames = ["swifttimber", "swiftvein"]
+	def swiftNames = ["swifttimber", "swiftvein", "swiftreel"]
 	def swiftDirs = swiftNames.collect { file("../${it}${swiftSuffix}") }
 	def isWindows = System.getProperty("os.name").toLowerCase().contains("windows")
 
@@ -174,13 +174,12 @@ publishing {
 	}
 
 	def cleanSwiftMods = tasks.register("cleanSwiftMods", Delete) {
-		onlyIf { swiftDirs.every { it.exists() } }
-		delete fileTree("run/mods") { include "swifttimber*.jar", "swiftvein*.jar" }
+		delete fileTree("run/mods") { swiftDirs.findAll { it.exists() }.each { dir -> include "${dir.name}*.jar" } }
 	}
 
 	def copySwiftMods = tasks.register("copySwiftMods", Copy) {
 		group = "soulfellow"
-		description = "Chép jar hai mod Swift (đúng bản Minecraft của nhánh) vào run/mods"
+		description = "Chép jar các mod Swift (đúng bản Minecraft của nhánh) vào run/mods"
 		dependsOn swiftBuildTasks, cleanSwiftMods
 		swiftDirs.each { dir ->
 			from(new File(dir, "build/libs")) {
