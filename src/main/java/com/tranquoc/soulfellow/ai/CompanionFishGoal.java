@@ -1,5 +1,6 @@
 package com.tranquoc.soulfellow.ai;
 
+import com.tranquoc.soulfellow.compat.SwiftReelCompat;
 import com.tranquoc.soulfellow.control.Command;
 import com.tranquoc.soulfellow.entity.BagKeeper;
 import com.tranquoc.soulfellow.entity.CompanionCrafting;
@@ -25,6 +26,7 @@ import org.jspecify.annotations.Nullable;
 // Beta 2: câu cá. Rảnh rỗi (chủ đứng yên một lúc gần đó), có Cần câu, cạnh có nước lộ thiên, đồ ăn trong túi còn ít
 // thì đứng câu: quăng cần, chờ 5–20 giây, cá cắn thì giật lên (Cá tuyết, Cá hồi, Cá nhiệt đới, đôi khi Cá nóc
 // — chỉ cá, không câu đồ quý). Cần câu mòn 1 mỗi con. Chủ đi, có quái, đủ đồ ăn hoặc túi đầy thì thôi.
+// Có Swift Reel (SwiftReelCompat): cá theo bảng cá của game (có cá của mod khác, Luck of the Sea của cần), chờ ngắn như người chơi.
 public class CompanionFishGoal extends Goal {
     private static final int CHECK_INTERVAL = 40;
     private static final double OWNER_RANGE = 12.0;
@@ -134,7 +136,9 @@ public class CompanionFishGoal extends Goal {
 
     private void cast() {
         ticks = 0;
-        waitTicks = 100 + companion.getRandom().nextInt(300);
+        int reel = companion.level() instanceof ServerLevel level
+                ? SwiftReelCompat.waitTicks(level, companion, companion.getMainHandItem()) : -1;
+        waitTicks = reel > 0 ? reel : 100 + companion.getRandom().nextInt(300);
         companion.swing(InteractionHand.MAIN_HAND, SwingAnimation.DEFAULT, false);
         companion.level().playSound(null, companion.getX(), companion.getY(), companion.getZ(), SoundEvents.FISHING_BOBBER_THROW,
                 SoundSource.NEUTRAL, 0.5F, 0.4F / (companion.getRandom().nextFloat() * 0.4F + 0.8F));
@@ -157,8 +161,13 @@ public class CompanionFishGoal extends Goal {
         level.sendParticles(ParticleTypes.SPLASH, water.getX() + 0.5, water.getY() + 1.0, water.getZ() + 0.5, 12, 0.3, 0.1, 0.3, 0.1);
         level.playSound(null, water, SoundEvents.FISHING_BOBBER_SPLASH, SoundSource.NEUTRAL, 0.25F, 1.0F);
         companion.swing(InteractionHand.MAIN_HAND, SwingAnimation.DEFAULT, false);
-        CompanionCrafting.give(companion, new ItemStack(catchFish()));
         ItemStack rod = companion.getMainHandItem();
+        java.util.List<ItemStack> fish = SwiftReelCompat.catchFish(level, companion, water, rod);
+        if (fish == null) {
+            CompanionCrafting.give(companion, new ItemStack(catchFish()));
+        } else {
+            fish.forEach(stack -> CompanionCrafting.give(companion, stack));
+        }
         if (rod.is(Items.FISHING_ROD)) {
             rod.hurtAndBreak(1, companion, InteractionHand.MAIN_HAND);
         }
