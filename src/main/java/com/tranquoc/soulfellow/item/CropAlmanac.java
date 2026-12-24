@@ -81,7 +81,8 @@ public final class CropAlmanac {
             "fruitsdelight:peach_sapling", "fruitsdelight:lychee_sapling", "fruitsdelight:mangosteen_sapling",
             "fruitsdelight:bayberry_sapling", "fruitsdelight:hawberry_sapling", "fruitsdelight:persimmon_sapling",
             "muffins_thaidelight:mango_sapling", "muffins_thaidelight:durian_sapling", "gardendelight:jackfruit_sapling",
-            "gardendelight:longan_sapling", "gardendelight:pomelo_sapling", "gardendelight:tangerine_sapling");
+            "gardendelight:longan_sapling", "gardendelight:pomelo_sapling", "gardendelight:tangerine_sapling",
+            "culturaldelights:agave", "culturaldelights:mint");
 
     private CropAlmanac() {
     }
@@ -348,7 +349,21 @@ public final class CropAlmanac {
 
     // Tên hiển thị của một cây (cây ăn quả: tên khối quả).
     public static MutableComponent displayName(Entry e) {
-        return blockName(e.fruit() != null ? BuiltInRegistries.BLOCK.getKey(e.fruit()) : e.id());
+        if (e.fruit() != null) {
+            return blockName(BuiltInRegistries.BLOCK.getKey(e.fruit()));
+        }
+        // Khối cây không có tên riêng (Ớt hiểm của Thai's: block.muffins_thaidelight.budding_pepper_crop): dùng tên Lịch
+        // Mùa Vụ của Soulfellow Extras nếu có, không thì tên hạt giống.
+        net.minecraft.locale.Language language = net.minecraft.locale.Language.getInstance();
+        String block = "block." + e.id().getNamespace() + "." + e.id().getPath();
+        if (language.has(block)) {
+            return Component.translatable(block);
+        }
+        String crop = "soulfellow.crop_name." + e.id().getNamespace() + "." + e.id().getPath();
+        if (language.has(crop)) {
+            return Component.translatable(crop);
+        }
+        return Component.translatable(e.seed().getDescriptionId());
     }
 
     private static Component intro(AlmanacMemory.Data memory, CropSeasons seasons) {
