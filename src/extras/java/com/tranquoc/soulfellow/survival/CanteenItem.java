@@ -50,7 +50,9 @@ public class CanteenItem extends Item {
             TagKey.create(Registries.BLOCK, Identifier.fromNamespaceAndPath("farmersdelight", "heat_sources"));
 
     public CanteenItem(Properties properties) {
-        super(properties.durability(SIPS));
+        // Độ bền tối đa = SIPS + 1: Bi đông cạn có độ hỏng SIPS, phải thấp hơn mức tối đa
+        // (26.4 không cho đọc vật phẩm có độ hỏng bằng mức tối đa: công thức, lưu thế giới).
+        super(properties.durability(SIPS + 1));
     }
 
     public static int sips(ItemStack stack) {
