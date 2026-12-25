@@ -34,6 +34,7 @@ import net.minecraft.world.phys.Vec3;
 // Beta 1: xuống chỗ sâu theo chủ (thiết kế "Xuống chỗ sâu theo chủ").
 // Chủ đã xuống vực / hang sâu (thấp hơn từ 4 khối), đường bộ không tới, không có thang (CompanionClimbGoal lo),
 // nhảy thì nguy hiểm: com tự tạo đường như người chơi, theo thứ tự:
+//   0. Mặc đủ bộ trang trí Xoắn ốc / Làn gió (Trimlight): ra mép rồi nhảy xuống luôn.
 //   1. Thuốc rơi chậm: đi ra mép, uống, bước xuống.
 //   2. Xô nước: đổ ra ô trống trước mép thành thác, chờ thác chảy tới đáy rồi bước vào, chìm theo dòng xuống.
 //      Thác để lại (đường bơi ngược lên); com còn xô rỗng, gặp nguồn nước thì múc lại (CompanionClutch).
@@ -43,7 +44,7 @@ import net.minecraft.world.phys.Vec3;
 //   Không cách nào: đứng chờ, báo chủ (mỗi phút một lần).
 // Đang bước xuống mà đường bộ tới chủ mở ra thì thôi, để đi theo bình thường.
 public class CompanionDescendGoal extends Goal {
-    private enum Method { POTION, WATER, BUILD, DIG }
+    private enum Method { LEAP, POTION, WATER, BUILD, DIG }
     private enum Phase { GOTO, DRINK, POUR, WAIT_FALLS, STEP_OFF, FALLING, BUILD, DIG }
 
     private static final int CHECK_INTERVAL = 20;
@@ -123,6 +124,10 @@ public class CompanionDescendGoal extends Goal {
 
     private boolean plan(ServerLevel level) {
         Edge found = findEdge(level);
+        // Đủ bộ trang trí Xoắn ốc / Làn gió (Trimlight): cứ thế nhảy xuống, khỏi tốn thuốc, nước hay khối.
+        if (found != null && !found.landing().stuck() && com.tranquoc.soulfellow.compat.TrimlightCompat.landsSoftly(companion)) {
+            return choose(Method.LEAP, found);
+        }
         if (found != null && potionSlot() >= 0) {
             return choose(Method.POTION, found);
         }
@@ -228,6 +233,7 @@ public class CompanionDescendGoal extends Goal {
             setPhase(switch (method) {
                 case POTION -> Phase.DRINK;
                 case WATER -> Phase.POUR;
+                case LEAP -> Phase.STEP_OFF;
                 default -> Phase.BUILD;
             });
             return;

@@ -145,7 +145,8 @@ public final class BlockBreaking {
         if (ticks % 4 == 1) {
             McSounds.playHit(level, pos, state);
         }
-        float next = progress + destroyDelta(level, pos, state, companion.getMainHandItem(), companion.onGround());
+        float next = progress + destroyDelta(level, pos, state, companion.getMainHandItem(), companion.onGround())
+                * com.tranquoc.soulfellow.compat.TrimlightCompat.miningFactor(companion);
         int stage = Math.min(9, (int) (next * 10.0F));
         if (stage != Math.min(9, (int) (progress * 10.0F)) || progress == 0.0F) {
             level.destroyBlockProgress(companion.getId(), pos, stage);
@@ -174,6 +175,7 @@ public final class BlockBreaking {
                     companion.keepPickyStones(); // đá kén chọn buộc phải đào: nhặt về dùng lót / lấp hố
                 }
                 Block.dropResources(state, level, pos, blockEntity, companion, toolCopy);
+                com.tranquoc.soulfellow.compat.TrimlightCompat.afterHarvest(companion, level, pos, state, blockEntity, toolCopy);
             }
             if (!tool.isEmpty()) {
                 tool.getItem().mineBlock(tool, level, state, pos, companion); // mòn công cụ như người chơi
@@ -188,13 +190,23 @@ public final class BlockBreaking {
         }
     }
 
+    // Tầm với như người chơi; trang trí giáp Thợ nặn (Trimlight) với xa thêm.
+    private static boolean withinReach(SoulfellowEntity companion, BlockPos pos) {
+        double distance = companion.getEyePosition().distanceToSqr(Vec3.atCenterOf(pos));
+        if (distance <= REACH * REACH) {
+            return true;
+        }
+        double reach = REACH + com.tranquoc.soulfellow.compat.TrimlightCompat.extraReach(companion);
+        return distance <= reach * reach;
+    }
+
     // Với tới được và nhìn thấy (không đập xuyên tường).
     public static boolean canHit(SoulfellowEntity companion, Level level, BlockPos pos) {
         if (companion == null || level == null || pos == null) {
             return false;
         }
         Vec3 eye = companion.getEyePosition();
-        if (eye.distanceToSqr(Vec3.atCenterOf(pos)) > REACH * REACH) {
+        if (!withinReach(companion, pos)) {
             return false;
         }
         return visible(companion, level, eye, pos);
@@ -230,7 +242,7 @@ public final class BlockBreaking {
 
     // Với tới để đặt khối ở pos (chỉ tính khoảng cách, như người chơi đặt vào mặt khối bên cạnh).
     public static boolean canReachToPlace(SoulfellowEntity companion, BlockPos pos) {
-        return companion.getEyePosition().distanceToSqr(Vec3.atCenterOf(pos)) <= REACH * REACH;
+        return withinReach(companion, pos);
     }
 
     // ---------- Cầm đồ ----------

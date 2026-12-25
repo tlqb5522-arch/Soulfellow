@@ -3833,6 +3833,178 @@ public class SoulfellowGameTest {
         helper.succeed();
     }
 
+    // ---------- Trimlight (trang trí giáp): chỉ chạy đủ khi có cài mod ----------
+
+    private static ItemStack trimmed(GameTestHelper helper, net.minecraft.world.item.Item item, String pattern) {
+        var registries = helper.getLevel().registryAccess();
+        ItemStack stack = new ItemStack(item);
+        stack.set(net.minecraft.core.component.DataComponents.TRIM, new net.minecraft.world.item.equipment.trim.ArmorTrim(
+                registries.lookupOrThrow(Registries.TRIM_MATERIAL).getOrThrow(net.minecraft.world.item.equipment.trim.TrimMaterials.IRON),
+                registries.lookupOrThrow(Registries.TRIM_PATTERN).getOrThrow(net.minecraft.resources.ResourceKey.create(
+                        Registries.TRIM_PATTERN, net.minecraft.resources.Identifier.withDefaultNamespace(pattern)))));
+        return stack;
+    }
+
+    private static void wearTrim(GameTestHelper helper, SoulfellowEntity c, String pattern) {
+        c.setItemSlot(EquipmentSlot.HEAD, trimmed(helper, Items.IRON_HELMET, pattern));
+        c.setItemSlot(EquipmentSlot.CHEST, trimmed(helper, Items.IRON_CHESTPLATE, pattern));
+        c.setItemSlot(EquipmentSlot.LEGS, trimmed(helper, Items.IRON_LEGGINGS, pattern));
+        c.setItemSlot(EquipmentSlot.FEET, trimmed(helper, Items.IRON_BOOTS, pattern));
+    }
+
+    private static boolean noTrimlight(GameTestHelper helper) {
+        if (com.tranquoc.soulfellow.compat.TrimlightCompat.available()) {
+            return false;
+        }
+        helper.assertFalse(net.fabricmc.loader.api.FabricLoader.getInstance().isModLoaded("trimlight"), "Trimlight is installed but not connected");
+        helper.succeed();
+        return true;
+    }
+
+    // Xoắn ốc: tự nhảy lần hai sát đất. Làn gió: tự lượn. Rơi cao đều không mất máu; không trang trí thì mất.
+    private void fallsWithTrim(GameTestHelper helper, String pattern, boolean soft) {
+        if (noTrimlight(helper)) {
+            return;
+        }
+        helper.setBlock(1, 0, 1, Blocks.STONE);
+        SoulfellowEntity c = helper.spawnWithNoFreeWill(ModEntities.SOULFELLOW, 1, 1, 1);
+        wearTrim(helper, c, pattern);
+        helper.assertTrue(com.tranquoc.soulfellow.compat.TrimlightCompat.landsSoftly(c) == soft, pattern + ": soft landing " + soft);
+        helper.assertTrue((com.tranquoc.soulfellow.ai.FallSafety.damageOnto(c, Blocks.STONE.defaultBlockState(), 14.0) == 0) == soft, pattern + ": predicted fall damage");
+        c.setHealth(c.getMaxHealth());
+        for (int y = 1; y < 18; y++) { // bỏ trần của khung bài thử
+            for (int x = 0; x < 3; x++) {
+                for (int z = 0; z < 3; z++) {
+                    helper.setBlock(x, y, z, Blocks.AIR);
+                }
+            }
+        }
+        BlockPos high = helper.absolutePos(new BlockPos(1, 15, 1));
+        c.snapTo(high.getX() + 0.5, high.getY(), high.getZ() + 0.5, 0.0F, 0.0F);
+        c.setOnGround(false);
+        helper.succeedWhen(() -> {
+            helper.assertTrue(c.onGround() && c.getY() < high.getY() - 10, "Still falling at " + c.getY());
+            helper.assertTrue((c.getHealth() >= c.getMaxHealth()) == soft, pattern + ": health after landing " + c.getHealth());
+        });
+    }
+
+    @GameTest(maxTicks = 200)
+    public void spireTrimDoubleJumpsOnFall(GameTestHelper helper) {
+        fallsWithTrim(helper, "spire", true);
+    }
+
+    @GameTest(maxTicks = 300)
+    public void flowTrimGlidesOnFall(GameTestHelper helper) {
+        fallsWithTrim(helper, "flow", true);
+    }
+
+    @GameTest(maxTicks = 200)
+    public void otherTrimStillTakesFallDamage(GameTestHelper helper) {
+        fallsWithTrim(helper, "rib", false);
+    }
+
+    @GameTest
+    public void prefersMatchingTrims(GameTestHelper helper) {
+        if (noTrimlight(helper)) {
+            return;
+        }
+        helper.setBlock(1, 0, 1, Blocks.STONE);
+        SoulfellowEntity c = helper.spawnWithNoFreeWill(ModEntities.SOULFELLOW, 1, 1, 1);
+        wearTrim(helper, c, "tide");
+        ItemStack plain = new ItemStack(Items.IRON_CHESTPLATE);
+        c.setItemSlot(EquipmentSlot.CHEST, plain);
+        c.getBag().setItem(0, trimmed(helper, Items.IRON_CHESTPLATE, "eye"));
+        c.getBag().setItem(1, trimmed(helper, Items.IRON_CHESTPLATE, "tide"));
+        c.autoEquip(false);
+        var trim = c.getItemBySlot(EquipmentSlot.CHEST).get(net.minecraft.core.component.DataComponents.TRIM);
+        helper.assertTrue(trim != null && trim.pattern().is(net.minecraft.world.item.equipment.trim.TrimPatterns.TIDE), "Completes the Tide set");
+        c.getBag().clearContent();
+        c.getBag().setItem(0, new ItemStack(Items.IRON_CHESTPLATE));
+        c.autoEquip(false);
+        helper.assertTrue(c.getItemBySlot(EquipmentSlot.CHEST).has(net.minecraft.core.component.DataComponents.TRIM), "Keeps the trimmed one");
+        ItemStack enchanted = new ItemStack(Items.IRON_CHESTPLATE);
+        enchanted.enchant(helper.getLevel().registryAccess().lookupOrThrow(Registries.ENCHANTMENT)
+                .getOrThrow(net.minecraft.world.item.enchantment.Enchantments.PROTECTION), 4);
+        c.getBag().clearContent();
+        c.getBag().setItem(0, enchanted);
+        c.autoEquip(false);
+        helper.assertTrue(c.getItemBySlot(EquipmentSlot.CHEST).isEnchanted(), "Enchantments still win over trims");
+        wearTrim(helper, c, "tide");
+        c.getBag().clearContent();
+        c.getBag().setItem(0, new ItemStack(Items.DIAMOND_HELMET));
+        c.getBag().setItem(1, new ItemStack(Items.DIAMOND_CHESTPLATE));
+        c.autoEquip(false);
+        helper.assertTrue(c.getItemBySlot(EquipmentSlot.CHEST).is(Items.DIAMOND_CHESTPLATE) && c.getItemBySlot(EquipmentSlot.HEAD).is(Items.DIAMOND_HELMET),
+                "Better armor still wins over trims");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void shaperTrimReachesAndMinesMore(GameTestHelper helper) {
+        if (noTrimlight(helper)) {
+            return;
+        }
+        SoulfellowEntity c = helper.spawnWithNoFreeWill(ModEntities.SOULFELLOW, 1, 1, 1);
+        BlockPos far = BlockPos.containing(c.getEyePosition().add(0.0, 5.7, 0.0)); // xa hơn tầm với thường 4,5 khối
+        helper.assertFalse(com.tranquoc.soulfellow.ai.BlockBreaking.canReachToPlace(c, far), "Out of normal reach");
+        wearTrim(helper, c, "shaper");
+        helper.assertTrue(com.tranquoc.soulfellow.ai.BlockBreaking.canReachToPlace(c, far), "Shaper reaches 2 blocks further");
+        helper.assertTrue(Math.abs(com.tranquoc.soulfellow.compat.TrimlightCompat.miningFactor(c) - 1.06F) < 1.0E-4F, "Shaper mines 6% faster");
+        wearTrim(helper, c, "wayfinder");
+        helper.assertTrue(Math.abs(com.tranquoc.soulfellow.compat.TrimlightCompat.hungerFactor(c) - 0.7F) < 1.0E-4F, "Wayfinder: 30% less hunger on the move");
+        helper.succeed();
+    }
+
+    // Đụn cát: com được lệnh đứng đợi trên cát thì tự vùi mình. Người chủ: com mặc thì chia đồ ăn cho chủ.
+    // Khả năng hiện trên màn hình (Bờ biển, Con mắt...): com mặc, chủ đứng gần được nhờ; người lạ thì không.
+    @GameTest(maxTicks = 120)
+    public void trimsHelpTheOwner(GameTestHelper helper) {
+        if (noTrimlight(helper)) {
+            return;
+        }
+        var owner = helper.makeMockServerPlayerInLevel();
+        var stranger = helper.makeMockPlayer(net.minecraft.world.level.GameType.SURVIVAL);
+        SoulfellowEntity c = ownedCompanion(helper, owner);
+        owner.snapTo(c.getX() + 1.0, c.getY(), c.getZ(), 0.0F, 0.0F);
+        stranger.snapTo(c.getX() + 1.0, c.getY(), c.getZ(), 0.0F, 0.0F);
+        try {
+            Class<?> kinds = Class.forName("com.tranquoc.trimlight.TrimKind");
+            var shared = Class.forName("com.tranquoc.trimlight.TrimCompanions").getMethod("shared", net.minecraft.world.entity.player.Player.class, kinds);
+            wearTrim(helper, c, "eye");
+            helper.assertValueEqual((int) shared.invoke(null, owner, kinds.getField("EYE").get(null)), 4, "Owner shares the Eye set");
+            helper.assertValueEqual((int) shared.invoke(null, stranger, kinds.getField("EYE").get(null)), 0, "Strangers do not");
+            wearTrim(helper, c, "host");
+            var perks = Class.forName("com.tranquoc.trimlight.TrimPerks");
+            var ally = perks.getMethod("isAlly", net.minecraft.world.entity.LivingEntity.class, net.minecraft.world.entity.LivingEntity.class);
+            helper.assertTrue((boolean) ally.invoke(null, c, owner) && !(boolean) ally.invoke(null, c, stranger), "Host companion helps its owner only");
+            owner.getFoodData().setFoodLevel(10);
+            perks.getMethod("shareMeal", net.minecraft.world.entity.LivingEntity.class, ItemStack.class).invoke(null, c, new ItemStack(Items.COOKED_BEEF));
+            helper.assertValueEqual(owner.getFoodData().getFoodLevel(), 14, "Owner gets half of the meal");
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException(e);
+        }
+        for (int x = 0; x < 4; x++) {
+            for (int z = 0; z < 4; z++) {
+                helper.setBlock(x, 0, z, Blocks.SAND.defaultBlockState());
+            }
+        }
+        wearTrim(helper, c, "dune");
+        c.setCommand(com.tranquoc.soulfellow.control.Command.STAY);
+        helper.succeedWhen(() -> helper.assertTrue(c.getVisibilityPercent(helper.getLevel(), null) == 0.0, "Waits buried in the sand"));
+    }
+
+    // Chạy nhanh theo chủ phải được tính là đang chạy (để tích điện bộ trang trí Bu lông).
+    @GameTest(maxTicks = 100)
+    public void runningOnFootIsNoticed(GameTestHelper helper) {
+        for (int x = 0; x < 8; x++) {
+            helper.setBlock(x, 0, 1, Blocks.STONE);
+        }
+        SoulfellowEntity c = helper.spawnWithNoFreeWill(ModEntities.SOULFELLOW, 0, 1, 1);
+        BlockPos end = helper.absolutePos(new BlockPos(7, 1, 1));
+        helper.onEachTick(() -> c.getMoveControl().setWantedPosition(end.getX() + 0.5, end.getY(), end.getZ() + 0.5, 1.35));
+        helper.succeedWhen(() -> helper.assertTrue(c.isRunningOnFoot(), "Running"));
+    }
+
     // Gộp file ngôn ngữ của mọi mod cùng tên miền soulfellow (Soulfellow và Soulfellow Extras), như game gộp khi nạp.
     private static com.google.gson.JsonObject readLang(String lang) {
         com.google.gson.JsonObject merged = new com.google.gson.JsonObject();

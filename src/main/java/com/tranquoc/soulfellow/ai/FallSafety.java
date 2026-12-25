@@ -26,7 +26,7 @@ import net.minecraft.world.level.material.FluidState;
 //   Block.getFallDistanceReduction() (Giường, Giường rơm...).
 // - Nước: không mất máu. Mạng nhện, Bụi dâu ngọt, Dây leo / Thang (khối CLIMBABLE): quãng rơi về 0 rồi rơi tiếp từ đó.
 // - Tuyết bột: không mất máu nhưng bị lún, chịu lạnh (đánh dấu stuck).
-// - Có hiệu ứng Rơi chậm: không mất máu.
+// - Có hiệu ứng Rơi chậm, hoặc đủ bộ trang trí Xoắn ốc / Làn gió (Trimlight): không mất máu.
 // - Không đáp vào dung nham, lửa, Khối magma, Xương rồng, Lửa trại, Măng đá nhọn, khoảng trống ngoài thế giới.
 // Chỉ xét cột khối ngay dưới tâm thân (như người chơi nhìn xuống chân).
 public final class FallSafety {
@@ -97,7 +97,7 @@ public final class FallSafety {
 
     // Máu mất khi rơi `fall` khối xuống khối `floor` (đúng các hàm fallOn của 26.3).
     public static int damageOnto(LivingEntity entity, BlockState floor, double fall) {
-        if (entity.hasEffect(MobEffects.SLOW_FALLING)) {
+        if (entity.hasEffect(MobEffects.SLOW_FALLING) || com.tranquoc.soulfellow.compat.TrimlightCompat.landsSoftly(entity)) {
             return 0;
         }
         Block block = floor.getBlock();
