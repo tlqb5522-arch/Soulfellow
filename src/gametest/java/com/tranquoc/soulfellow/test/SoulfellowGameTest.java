@@ -4345,6 +4345,12 @@ public class SoulfellowGameTest {
         for (BlockPos p : BlockPos.betweenClosed(o.offset(-2, -1, -2), o.offset(12, 9, 12))) {
             level.setBlock(p, p.getY() < o.getY() ? Blocks.STONE.defaultBlockState() : Blocks.AIR.defaultBlockState(), 2);
         }
+        // Nhà to hơn khung thử: giữ các chunk quanh nhà luôn chạy, không thì bạn đồng hành bước sang là đứng im.
+        for (int x = (o.getX() - 4) >> 4; x <= (o.getX() + 14) >> 4; x++) {
+            for (int z = (o.getZ() - 4) >> 4; z <= (o.getZ() + 14) >> 4; z++) {
+                level.setChunkForced(x, z, true);
+            }
+        }
         String id = "soulfellow:small_house";
         var house = com.tranquoc.soulfellow.blueprint.Blueprints.get(id);
         for (var e : house.blocks()) {
