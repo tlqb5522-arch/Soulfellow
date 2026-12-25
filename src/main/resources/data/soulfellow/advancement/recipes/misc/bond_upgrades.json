@@ -1,0 +1,30 @@
+{
+  "parent": "minecraft:recipes/root",
+  "criteria": {
+    "has_ingredient": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "soulfellow:bond_template"
+          }
+        ]
+      }
+    }
+  },
+  "requirements": [
+    [
+      "has_ingredient"
+    ]
+  ],
+  "rewards": {
+    "recipes": [
+      "soulfellow:bond_upgrade_copper",
+      "soulfellow:bond_upgrade_iron",
+      "soulfellow:bond_upgrade_gold",
+      "soulfellow:bond_upgrade_emerald",
+      "soulfellow:bond_upgrade_diamond",
+      "soulfellow:bond_upgrade_netherite"
+    ]
+  }
+}

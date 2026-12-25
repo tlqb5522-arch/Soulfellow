@@ -4433,6 +4433,32 @@ public class SoulfellowGameTest {
         helper.succeed();
     }
 
+    // Mọi công thức của Soulfellow đều có chỗ mở khoá, cầm đúng nguyên liệu là hiện trong sổ.
+    @GameTest
+    public void everyRecipeCanBeUnlocked(GameTestHelper helper) {
+        var server = helper.getLevel().getServer();
+        var rewarded = new java.util.HashSet<net.minecraft.resources.Identifier>();
+        server.getAdvancements().getAllAdvancements().forEach(a -> a.value().rewards().recipes().forEach(r -> rewarded.add(r.identifier())));
+        var missing = server.getRecipeManager().getRecipes().stream().map(r -> r.id().identifier())
+                .filter(id -> id.getNamespace().equals(Soulfellow.MOD_ID) && !rewarded.contains(id)).toList();
+        helper.assertTrue(missing.isEmpty(), "Recipes nobody can unlock: " + missing);
+        for (var id : rewarded) {
+            if (id.getNamespace().equals(Soulfellow.MOD_ID)) {
+                helper.assertTrue(server.getRecipeManager().byKey(net.minecraft.resources.ResourceKey.create(Registries.RECIPE, id)).isPresent(), "Unlocks a missing recipe: " + id);
+            }
+        }
+        var player = helper.makeMockServerPlayerInLevel();
+        for (var e : java.util.Map.of("minecraft:gold_nugget", "badge_warrior", "soulfellow:bond_template", "bond_upgrade_iron",
+                "minecraft:bone_block", "soul_altar", "minecraft:paper", "seasonal_almanac").entrySet()) {
+            var item = net.minecraft.core.registries.BuiltInRegistries.ITEM.getValue(net.minecraft.resources.Identifier.parse(e.getKey()));
+            player.getInventory().add(new ItemStack(item));
+            net.minecraft.advancements.triggers.CriteriaTriggers.INVENTORY_CHANGED.trigger(player, player.getInventory(), new ItemStack(item));
+            var key = net.minecraft.resources.ResourceKey.create(Registries.RECIPE, Soulfellow.id(e.getValue()));
+            helper.assertTrue(player.getRecipeBook().contains(key), e.getKey() + " unlocks " + e.getValue());
+        }
+        helper.succeed();
+    }
+
     private static void wearIron(SoulfellowEntity c) {
         c.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.IRON_HELMET));
         c.setItemSlot(EquipmentSlot.CHEST, new ItemStack(Items.IRON_CHESTPLATE));

@@ -1,0 +1,30 @@
+{
+  "parent": "minecraft:recipes/root",
+  "criteria": {
+    "has_ingredient": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "minecraft:gold_nugget"
+          }
+        ]
+      }
+    }
+  },
+  "requirements": [
+    [
+      "has_ingredient"
+    ]
+  ],
+  "rewards": {
+    "recipes": [
+      "soulfellow:badge_archer",
+      "soulfellow:badge_mage",
+      "soulfellow:badge_paladin",
+      "soulfellow:badge_priest",
+      "soulfellow:badge_rogue",
+      "soulfellow:badge_warrior"
+    ]
+  }
+}
