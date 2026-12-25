@@ -4419,6 +4419,20 @@ public class SoulfellowGameTest {
         helper.succeed();
     }
 
+    // Cầm Thỏi đồng (hoặc Đồng thô) là công thức Bi đông hiện trong sổ.
+    @GameTest
+    public void copperUnlocksTheCanteen(GameTestHelper helper) {
+        var player = helper.makeMockServerPlayerInLevel();
+        var key = net.minecraft.resources.ResourceKey.create(Registries.RECIPE, Soulfellow.id("canteen"));
+        helper.assertTrue(helper.getLevel().getServer().getRecipeManager().byKey(key).isPresent(), "Canteen recipe loads");
+        helper.assertFalse(player.getRecipeBook().contains(key), "Locked at first");
+        ItemStack copper = new ItemStack(Items.COPPER_INGOT);
+        player.getInventory().add(copper);
+        net.minecraft.advancements.triggers.CriteriaTriggers.INVENTORY_CHANGED.trigger(player, player.getInventory(), new ItemStack(Items.COPPER_INGOT));
+        helper.assertTrue(player.getRecipeBook().contains(key), "Copper unlocks the Canteen");
+        helper.succeed();
+    }
+
     private static void wearIron(SoulfellowEntity c) {
         c.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.IRON_HELMET));
         c.setItemSlot(EquipmentSlot.CHEST, new ItemStack(Items.IRON_CHESTPLATE));
