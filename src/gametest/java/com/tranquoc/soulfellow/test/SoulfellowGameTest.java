@@ -4009,6 +4009,215 @@ public class SoulfellowGameTest {
         });
     }
 
+    // ---------- Vạc thuốc, Thợ thuộc da, Đồ tể ----------
+
+    private static ItemStack potion(net.minecraft.core.Holder<net.minecraft.world.item.alchemy.Potion> potion) {
+        return net.minecraft.world.item.alchemy.PotionContents.createItemStack(Items.POTION, potion);
+    }
+
+    private static void useOn(GameTestHelper helper, Player player, BlockPos pos, ItemStack stack) {
+        player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, stack);
+        var hit = new net.minecraft.world.phys.BlockHitResult(Vec3.atCenterOf(pos), net.minecraft.core.Direction.UP, pos, false);
+        var hand = net.minecraft.world.InteractionHand.MAIN_HAND;
+        if (net.fabricmc.fabric.api.event.player.UseBlockCallback.EVENT.invoker().interact(player, helper.getLevel(), hand, hit)
+                == net.minecraft.world.InteractionResult.PASS) {
+            helper.getLevel().getBlockState(pos).useItemOn(stack, helper.getLevel(), player, hand, hit);
+        }
+    }
+
+    @GameTest
+    public void potionCauldronTipsArrows(GameTestHelper helper) {
+        var level = helper.getLevel();
+        BlockPos pos = helper.absolutePos(new BlockPos(1, 1, 1));
+        level.setBlockAndUpdate(pos, Blocks.CAULDRON.defaultBlockState());
+        Player player = helper.makeMockPlayer(GameType.SURVIVAL);
+        var hand = net.minecraft.world.InteractionHand.MAIN_HAND;
+        var poison = net.minecraft.world.item.alchemy.Potions.POISON;
+        var cauldron = com.tranquoc.soulfellow.registry.ModBlocks.POTION_CAULDRON;
+        useOn(helper, player, pos, potion(net.minecraft.world.item.alchemy.Potions.AWKWARD));
+        helper.assertTrue(level.getBlockState(pos).is(Blocks.CAULDRON), "Awkward Potion has no effect to give");
+        for (int i = 1; i <= 3; i++) {
+            useOn(helper, player, pos, potion(poison));
+            helper.assertTrue(com.tranquoc.soulfellow.block.PotionCauldronBlock.levelOf(level.getBlockState(pos)) == i, "Bottle " + i);
+            helper.assertTrue(player.getItemInHand(hand).is(Items.GLASS_BOTTLE), "Empty bottle back");
+        }
+        useOn(helper, player, pos, potion(poison));
+        helper.assertTrue(player.getItemInHand(hand).is(Items.POTION), "Full: keeps the potion");
+        useOn(helper, player, pos, new ItemStack(Items.GLASS_BOTTLE));
+        helper.assertTrue(player.getItemInHand(hand).get(net.minecraft.core.component.DataComponents.POTION_CONTENTS).is(poison), "Takes the potion back");
+        useOn(helper, player, pos, potion(net.minecraft.world.item.alchemy.Potions.SLOWNESS));
+        helper.assertTrue(player.getItemInHand(hand).is(Items.POTION)
+                && com.tranquoc.soulfellow.block.PotionCauldronBlock.levelOf(level.getBlockState(pos)) == 2, "Different potions do not mix");
+        useOn(helper, player, pos, potion(poison));
+        var saved = level.getBlockEntity(pos).saveWithFullMetadata(level.registryAccess());
+        var loaded = net.minecraft.world.level.block.entity.BlockEntity.loadStatic(pos, level.getBlockState(pos), saved, level.registryAccess());
+        helper.assertTrue(((com.tranquoc.soulfellow.block.PotionCauldronBlockEntity) loaded).getContents().is(poison), "Potion survives a reload");
+        player.getInventory().clearContent();
+        useOn(helper, player, pos, new ItemStack(Items.ARROW, 20)); // 2 nấc
+        ItemStack tipped = player.getItemInHand(hand);
+        helper.assertTrue(tipped.is(Items.TIPPED_ARROW) && tipped.getCount() == 20
+                && tipped.get(net.minecraft.core.component.DataComponents.POTION_CONTENTS).is(poison), "20 poison arrows, got " + tipped);
+        helper.assertTrue(level.getBlockState(pos).is(cauldron)
+                && com.tranquoc.soulfellow.block.PotionCauldronBlock.levelOf(level.getBlockState(pos)) == 1, "20 arrows use 2 levels");
+        player.getInventory().clearContent();
+        useOn(helper, player, pos, new ItemStack(Items.ARROW, 64));
+        helper.assertTrue(player.getItemInHand(hand).is(Items.ARROW) && player.getItemInHand(hand).getCount() == 48
+                && player.getInventory().countItem(Items.TIPPED_ARROW) == 16, "One level tips 16 of 64");
+        helper.assertTrue(level.getBlockState(pos).is(Blocks.CAULDRON), "Empty again");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void smokerAndCauldronJobs(GameTestHelper helper) {
+        var none = com.tranquoc.soulfellow.entity.CompanionProfession.NONE;
+        var cook = com.tranquoc.soulfellow.entity.CompanionProfession.COOK;
+        var butcher = com.tranquoc.soulfellow.entity.CompanionProfession.BUTCHER;
+        var tanner = com.tranquoc.soulfellow.entity.CompanionProfession.TANNER;
+        helper.assertTrue(butcher.isJobBlock(Blocks.SMOKER.defaultBlockState()) && cook.isJobBlock(Blocks.SMOKER.defaultBlockState()), "Smoker is shared");
+        helper.assertTrue(tanner.isJobBlock(Blocks.WATER_CAULDRON.defaultBlockState())
+                && tanner.isJobBlock(com.tranquoc.soulfellow.registry.ModBlocks.POTION_CAULDRON.defaultBlockState()), "Filling the cauldron keeps the job");
+        for (var e : java.util.Map.of("làm đồ tể", com.tranquoc.soulfellow.command.ChatCommands.Intent.JOB_BUTCHER,
+                "làm thợ thuộc da đi", com.tranquoc.soulfellow.command.ChatCommands.Intent.JOB_TANNER,
+                "làm thợ làm tên", com.tranquoc.soulfellow.command.ChatCommands.Intent.JOB_FLETCHER,
+                "làm đầu bếp", com.tranquoc.soulfellow.command.ChatCommands.Intent.JOB_COOK).entrySet()) {
+            helper.assertTrue(com.tranquoc.soulfellow.command.ChatCommands.parse(com.tranquoc.soulfellow.command.ChatCommands.normalize(e.getKey())) == e.getValue(),
+                    "Chat: " + e.getValue());
+        }
+        for (String lang : new String[]{"vi_vn", "en_us"}) {
+            var json = readLang(lang);
+            for (var p : com.tranquoc.soulfellow.entity.CompanionProfession.values()) {
+                if (p != none) {
+                    helper.assertTrue(json.has("soulfellow.profession." + p.key()) && json.has("soulfellow.job.claim." + p.key())
+                            && json.has("soulfellow.job.assign." + p.key()), lang + " " + p);
+                }
+            }
+        }
+        helper.succeed();
+    }
+
+    // Nhà có 2 Lò xông khói: người đầu làm Đầu bếp, người sau làm Đồ tể.
+    @GameTest(maxTicks = 260)
+    public void secondSmokerMakesAButcher(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var owner = helper.makeMockServerPlayerInLevel();
+        SoulfellowEntity a = ownedCompanion(helper, owner);
+        SoulfellowEntity b = ownedCompanion(helper, owner);
+        BlockPos o = a.blockPosition();
+        level.setBlockAndUpdate(o.offset(2, 0, 0), Blocks.SMOKER.defaultBlockState());
+        level.setBlockAndUpdate(o.offset(2, 0, 2), Blocks.SMOKER.defaultBlockState());
+        a.setHome(net.minecraft.core.GlobalPos.of(level.dimension(), o));
+        b.setHome(net.minecraft.core.GlobalPos.of(level.dimension(), o));
+        helper.onEachTick(() -> {
+            owner.setPos(o.getX() + 0.5, o.getY(), o.getZ() + 1.5);
+            com.tranquoc.soulfellow.ai.CompanionJobGoal.tickClaim(a, level);
+            com.tranquoc.soulfellow.ai.CompanionJobGoal.tickClaim(b, level);
+        });
+        helper.succeedWhen(() -> {
+            var jobs = java.util.Set.of(a.getProfession().key() + "1", b.getProfession().key() + "2");
+            helper.assertTrue(a.getProfession() != b.getProfession()
+                    && java.util.Set.of(com.tranquoc.soulfellow.entity.CompanionProfession.COOK, com.tranquoc.soulfellow.entity.CompanionProfession.BUTCHER)
+                    .containsAll(java.util.List.of(a.getProfession(), b.getProfession())), "One Cook, one Butcher: " + jobs);
+        });
+    }
+
+    @GameTest
+    public void tannerTipsArrowsAndSewsLeather(GameTestHelper helper) {
+        var level = helper.getLevel();
+        Player owner = helper.makeMockPlayer(GameType.SURVIVAL);
+        SoulfellowEntity c = ownedCompanion(helper, owner);
+        BlockPos o = c.blockPosition();
+        BlockPos site = o.offset(2, 0, 0);
+        level.setBlockAndUpdate(site, Blocks.CAULDRON.defaultBlockState());
+        level.setBlockAndUpdate(o.offset(0, 0, 2), Blocks.CHEST.defaultBlockState());
+        var chest = (net.minecraft.world.level.block.entity.ChestBlockEntity) level.getBlockEntity(o.offset(0, 0, 2));
+        c.setHome(net.minecraft.core.GlobalPos.of(level.dimension(), o));
+        c.setProfession(com.tranquoc.soulfellow.entity.CompanionProfession.TANNER, true);
+        c.setJobSite(site);
+        c.getBag().clearContent();
+        wearIron(c);
+        chest.setItem(0, potion(net.minecraft.world.item.alchemy.Potions.HEALING)); // thuốc có lợi: của chủ, không đụng
+        chest.setItem(1, new ItemStack(Items.ARROW, 64));
+        helper.assertTrue(com.tranquoc.soulfellow.ai.TannerWork.findWork(c, level, site) == null, "No harmful potion, no work");
+        for (int i = 2; i < 5; i++) {
+            chest.setItem(i, potion(net.minecraft.world.item.alchemy.Potions.POISON));
+        }
+        BlockPos work = com.tranquoc.soulfellow.ai.TannerWork.findWork(c, level, site);
+        helper.assertTrue(site.equals(work), "Has arrows to dip");
+        com.tranquoc.soulfellow.ai.TannerWork.service(c, level, site);
+        helper.assertValueEqual(chest.countItem(Items.TIPPED_ARROW), 32, "tipped arrows in the chest");
+        helper.assertValueEqual(chest.countItem(Items.ARROW) + c.getBag().countItem(Items.ARROW), 32, "plain arrows kept");
+        helper.assertValueEqual(chest.countItem(Items.POTION), 2, "one poison and the healing potion left");
+        helper.assertTrue(level.getBlockState(site).is(Blocks.CAULDRON), "Cauldron used up");
+        helper.assertTrue(com.tranquoc.soulfellow.ai.TannerWork.findWork(c, level, site) == null, "Keeps 32 plain arrows");
+        c.setItemSlot(EquipmentSlot.FEET, ItemStack.EMPTY);
+        chest.setItem(10, new ItemStack(Items.LEATHER, 3));
+        chest.setItem(11, new ItemStack(Items.RABBIT_HIDE, 5));
+        c.getBag().addItem(new ItemStack(Items.CRAFTING_TABLE));
+        com.tranquoc.soulfellow.ai.TannerWork.service(c, level, site);
+        helper.assertTrue(c.getItemBySlot(EquipmentSlot.FEET).is(Items.LEATHER_BOOTS), "Boots from 3 Leather and 4 Rabbit Hide");
+        helper.succeed();
+    }
+
+    private static void wearIron(SoulfellowEntity c) {
+        c.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.IRON_HELMET));
+        c.setItemSlot(EquipmentSlot.CHEST, new ItemStack(Items.IRON_CHESTPLATE));
+        c.setItemSlot(EquipmentSlot.LEGS, new ItemStack(Items.IRON_LEGGINGS));
+        c.setItemSlot(EquipmentSlot.FEET, new ItemStack(Items.IRON_BOOTS));
+    }
+
+    // Đồ tể: 8 thỏ (1 có tên) → mổ còn 6; con có tên sống. Sau đó cho ăn để sinh con.
+    @GameTest(maxTicks = 900)
+    public void butcherKeepsTheHerd(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var owner = helper.makeMockServerPlayerInLevel();
+        SoulfellowEntity c = ownedCompanion(helper, owner);
+        BlockPos o = c.blockPosition();
+        for (int x = -1; x < 6; x++) {
+            for (int z = -1; z < 6; z++) {
+                level.setBlockAndUpdate(o.offset(x, -1, z), Blocks.STONE.defaultBlockState());
+            }
+        }
+        BlockPos site = o.offset(0, 0, 1);
+        level.setBlockAndUpdate(site, Blocks.SMOKER.defaultBlockState());
+        c.setHome(net.minecraft.core.GlobalPos.of(level.dimension(), o));
+        c.setProfession(com.tranquoc.soulfellow.entity.CompanionProfession.BUTCHER, true);
+        c.setJobSite(site);
+        c.getBag().clearContent();
+        c.getBag().setItem(0, new ItemStack(Items.IRON_AXE));
+        java.util.List<net.minecraft.world.entity.animal.Animal> rabbits = new java.util.ArrayList<>();
+        for (int i = 0; i < 8; i++) {
+            var rabbit = helper.spawnWithNoFreeWill(net.minecraft.world.entity.EntityTypes.RABBIT, 2 + i % 3, 1, 2 + i / 3);
+            rabbit.setAge(0);
+            rabbits.add(rabbit);
+        }
+        var pet = rabbits.get(0);
+        pet.setCustomName(net.minecraft.network.chat.Component.literal("Bông"));
+        var goal = new com.tranquoc.soulfellow.ai.CompanionHerdGoal(c);
+        boolean[] running = {false};
+        helper.onEachTick(() -> {
+            owner.setPos(o.getX() + 0.5, o.getY(), o.getZ() + 0.5);
+            if (running[0]) {
+                if (goal.canContinueToUse()) {
+                    goal.tick();
+                } else {
+                    goal.stop();
+                    running[0] = false;
+                }
+            } else if (goal.canUse()) {
+                goal.start();
+                running[0] = true;
+            }
+            if (rabbits.stream().filter(net.minecraft.world.entity.Entity::isAlive).count() == 6 && c.getBag().countItem(Items.CARROT) == 0) {
+                c.getBag().addItem(new ItemStack(Items.CARROT, 2)); // giờ mới có đồ ăn
+            }
+        });
+        helper.succeedWhen(() -> {
+            long alive = rabbits.stream().filter(net.minecraft.world.entity.Entity::isAlive).count();
+            helper.assertTrue(alive == 6 && pet.isAlive(), "Six left, the named one too: " + alive + " " + c.isNightTime() + " " + c.isAtHome());
+            helper.assertTrue(rabbits.stream().filter(r -> r.isAlive() && r.isInLove()).count() >= 2, "Then feeds two of them");
+        });
+    }
+
     // Gộp file ngôn ngữ của mọi mod cùng tên miền soulfellow (Soulfellow và Soulfellow Extras), như game gộp khi nạp.
     private static com.google.gson.JsonObject readLang(String lang) {
         com.google.gson.JsonObject merged = new com.google.gson.JsonObject();

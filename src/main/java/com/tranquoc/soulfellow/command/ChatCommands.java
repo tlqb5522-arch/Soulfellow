@@ -33,7 +33,7 @@ public final class ChatCommands {
     public enum Intent { FOLLOW, STAY, AGGRESSIVE, DEFENSIVE, HUNGER, CAMP, SHELTER, WORK, WORK_STOP,
         ROLE_MINER, ROLE_BUILDER, ROLE_GUARD, ROLE_AUTO, HOME_SET, HOME_CANCEL,
         ROLEPLAY,
-        JOB_COOK, JOB_FARMER, JOB_ARMORER, JOB_FLETCHER, JOB_BEEKEEPER, JOB_NONE, MONUMENT, FIND_STRONGHOLD, LIGHT_PORTAL, LADDER, GO_HOME, BUILD_CANCEL, TILL, TILL_RICH, TILL_ALL_SEEDS, HANDBOOK, ADDON_TOPIC, WEATHER_QUERY, WORK_QUERY, STATUS_QUERY,
+        JOB_COOK, JOB_FARMER, JOB_ARMORER, JOB_FLETCHER, JOB_BEEKEEPER, JOB_BUTCHER, JOB_TANNER, JOB_NONE, MONUMENT, FIND_STRONGHOLD, LIGHT_PORTAL, LADDER, GO_HOME, BUILD_CANCEL, TILL, TILL_RICH, TILL_ALL_SEEDS, HANDBOOK, ADDON_TOPIC, WEATHER_QUERY, WORK_QUERY, STATUS_QUERY,
         GREET, THANKS, PRAISE, SCOLD, GOODNIGHT, COMFORT, JOKE, STORY, LIKE, UNKNOWN }
 
     // Tên gọi chung cho mọi com của chủ.
@@ -76,6 +76,8 @@ public final class ChatCommands {
             "dat canh tac", "till", "farmland"};
     private static final String[] JOB_ARMORER = {"tho ren", "ren giap", "armorer", "smith"};
     private static final String[] JOB_BEEKEEPER = {"nuoi ong", "tho nuoi ong", "lay mat ong", "beekeeper"};
+    private static final String[] JOB_BUTCHER = {"do te", "mo thit", "giet mo", "chan nuoi", "nuoi thu", "butcher"};
+    private static final String[] JOB_TANNER = {"thuoc da", "lam do da", "tam mui ten", "tam ten", "tanner", "leatherworker"};
     private static final String[] JOB_FLETCHER = {"tho lam ten", "lam ten", "lam mui ten", "fletcher"};
     // Beta 1: đi Đền đại dương → com đề nghị bắt Kỳ nhông trước.
     private static final String[] FIND_STRONGHOLD = {"tim ham nguc", "ham nguc o dau", "ham nguc dau", "tim duong toi ham nguc",
@@ -476,6 +478,8 @@ public final class ChatCommands {
         if (containsAny(padded, TILL_RICH)) return Intent.TILL_RICH;
         if (containsAny(padded, TILL)) return Intent.TILL;
         if (containsAny(padded, JOB_BEEKEEPER)) return Intent.JOB_BEEKEEPER;
+        if (containsAny(padded, JOB_BUTCHER)) return Intent.JOB_BUTCHER;
+        if (containsAny(padded, JOB_TANNER)) return Intent.JOB_TANNER;
         if (containsAny(padded, JOB_FLETCHER)) return Intent.JOB_FLETCHER;
         if (containsAny(padded, JOB_ARMORER)) return Intent.JOB_ARMORER;
         if (containsAny(padded, JOB_FARMER)) return Intent.JOB_FARMER;
@@ -539,7 +543,7 @@ public final class ChatCommands {
         }
         com.tranquoc.soulfellow.item.Handbook.unlock(companion, com.tranquoc.soulfellow.item.Handbook.Book.COMPANION);
         com.tranquoc.soulfellow.item.Handbook.Book book = switch (intent) {
-            case WORK, ROLE_MINER, ROLE_BUILDER, ROLE_GUARD, ROLE_AUTO, JOB_COOK, JOB_ARMORER, JOB_FLETCHER, JOB_BEEKEEPER ->
+            case WORK, ROLE_MINER, ROLE_BUILDER, ROLE_GUARD, ROLE_AUTO, JOB_COOK, JOB_ARMORER, JOB_FLETCHER, JOB_BEEKEEPER, JOB_BUTCHER, JOB_TANNER ->
                     com.tranquoc.soulfellow.item.Handbook.Book.WORK;
             case TILL, TILL_RICH, TILL_ALL_SEEDS, JOB_FARMER -> com.tranquoc.soulfellow.item.Handbook.Book.FARM;
             case SHELTER -> com.tranquoc.soulfellow.item.Handbook.Book.TRAVEL;
@@ -651,6 +655,8 @@ public final class ChatCommands {
             case JOB_COOK -> assignJob(companion, com.tranquoc.soulfellow.entity.CompanionProfession.COOK);
             case JOB_FARMER -> assignJob(companion, com.tranquoc.soulfellow.entity.CompanionProfession.FARMER);
             case JOB_ARMORER -> assignJob(companion, com.tranquoc.soulfellow.entity.CompanionProfession.ARMORER);
+            case JOB_BUTCHER -> assignJob(companion, com.tranquoc.soulfellow.entity.CompanionProfession.BUTCHER);
+            case JOB_TANNER -> assignJob(companion, com.tranquoc.soulfellow.entity.CompanionProfession.TANNER);
             case JOB_FLETCHER -> assignJob(companion, com.tranquoc.soulfellow.entity.CompanionProfession.FLETCHER);
             case JOB_BEEKEEPER -> assignJob(companion, com.tranquoc.soulfellow.entity.CompanionProfession.BEEKEEPER);
             case JOB_NONE -> assignJob(companion, com.tranquoc.soulfellow.entity.CompanionProfession.NONE);

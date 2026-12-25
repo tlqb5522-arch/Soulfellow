@@ -33,6 +33,7 @@ public class SoulfellowClient implements ClientModInitializer {
 		CompanionHud.register();
 		BlueprintPreview.register(); // Beta 2: khung xem trước Bản vẽ
 		SoulBlocksClient.register();
+		PotionCauldronTint.register();
 
 		// Server bảo mở màn hình Gọi Companion khi người chơi dùng vòng tay chưa gắn.
 		ClientPlayNetworking.registerGlobalReceiver(OpenSummonScreenPayload.TYPE,

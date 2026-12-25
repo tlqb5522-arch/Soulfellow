@@ -78,6 +78,10 @@ public final class SoulfellowConfig {
 
     // Việc đầu game sau khi gọi ra: chặt cây, đào đá, chế đồ gỗ → đồ đá.
     public static final class Work {
+        // Đồ tể, tính riêng từng loài thú quanh Lò xông khói: giữ chừng này con trưởng thành, dư thì mổ
+        public int herdKeep = 6;
+        // cho sinh sản tới khi cả đàn (kể cả con non) được chừng này con
+        public int herdMax = 10;
         public boolean enabled = true;
         // Báo sự kiện "người chơi phá khối" của Fabric (dưới tên chủ) trước khi com phá khối, để mod bảo vệ vùng chặn được.
         // Tắt mặc định: mod gameplay (vd. Enhanced Falling Trees) sẽ tưởng chủ đang phá và trừ đói / đổ cây của chủ.

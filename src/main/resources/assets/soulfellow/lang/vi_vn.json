@@ -1171,5 +1171,17 @@
   "soulfellow.almanac.gardendelight.epiphyllum.source": "Đá End ở đảo End ngoài.",
   "soulfellow.almanac.gardendelight.epiphyllum.plant": "Đá End, cát, đất; tối mới nở.",
   "soulfellow.almanac.gardendelight.tremella.source": "Cây Chorus, Thành phố End.",
-  "soulfellow.almanac.gardendelight.tremella.plant": "Bám cây Chorus, khối purpur; hái tay."
+  "soulfellow.almanac.gardendelight.tremella.plant": "Bám cây Chorus, khối purpur; hái tay.",
+  "block.soulfellow.potion_cauldron": "Vạc thuốc",
+  "soulfellow.potion_cauldron.full": "Vạc đã đầy thuốc",
+  "soulfellow.potion_cauldron.other": "Vạc đang đựng loại thuốc khác, không trộn được",
+  "soulfellow.profession.butcher": "Đồ Tể",
+  "soulfellow.profession.tanner": "Thợ Thuộc Da",
+  "soulfellow.job.claim.butcher": "%12$s sẽ làm Đồ Tể tại Lò Hun Khói này: nuôi thú, lấy thịt rồi hun chín.",
+  "soulfellow.job.claim.tanner": "%12$s sẽ làm Thợ Thuộc Da tại Vạc này: làm giáp da và tẩm thuốc cho Mũi tên.",
+  "soulfellow.job.assign.butcher": "Được, %11$s sẽ làm Đồ Tể. %12$s sẽ nhận một Lò Hun Khói còn trống.",
+  "soulfellow.job.assign.tanner": "Được, %11$s sẽ làm Thợ Thuộc Da. %12$s sẽ nhận một cái Vạc.",
+  "soulfellow.job.tanner.dipped": "%12$s vừa tẩm xong %s %s, cất trong rương rồi nhé.",
+  "soulfellow.job.tanner.armor_given": "%12$s đã may giáp da cho %s.",
+  "soulfellow.handbook.work.jobs.3": "Đồ tể: Lò hun khói thứ hai (hoặc giao: <tên> đồ tể). Giữ 6 con trưởng thành mỗi loài, dư mới mổ. Thú có tên thì không đụng.\n\nThợ thuộc da: Vạc (<tên> thuộc da). Đổ Thuốc vào Vạc rồi nhúng Mũi tên: 1 chai 16, 2 chai 32, 3 chai 64."
 }
