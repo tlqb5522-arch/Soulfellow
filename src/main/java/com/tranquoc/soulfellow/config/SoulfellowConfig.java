@@ -87,6 +87,11 @@ public final class SoulfellowConfig {
         // Tắt mặc định: mod gameplay (vd. Enhanced Falling Trees) sẽ tưởng chủ đang phá và trừ đói / đổ cây của chủ.
         // Com vẫn kiểm tra quyền xây của chủ và vùng bảo vệ của game (spawn) như cũ.
         public boolean playerBreakEvents = false;
+        // Có mod khoanh đất (Open Parties and Claims, Flan, GOML, FTB Chunks...) thì vẫn báo sự kiện trên, để com không
+        // phá / xây trong đất của người khác. Tắt nếu mod khác trong bộ mod bị nhầm là chủ đang phá.
+        public boolean claimModBreakEvents = true;
+        // Nhớ công trình vừa xây chừng này ngày (trong game) để chủ bảo "hoàn tác"; 0 là tắt.
+        public int undoDays = 7;
         // Chủ trong khoảng này (block) thì com làm việc; xa hơn thì bỏ việc đi theo.
         public int ownerRange = 24;
         // Hỏi xong chờ chủ đưa rìu / cuốc bao nhiêu giây rồi tự làm từ tay không.

@@ -31,7 +31,7 @@ public final class Handbook {
         COMPANION(new Section("intro", 2), new Section("bond", 2), new Section("traits", 1), new Section("chat", 2),
                 new Section("move", 2)),
         COMBAT(new Section("fight", 2), new Section("water", 1), new Section("downed", 2), new Section("dragon", 1)),
-        WORK(new Section("work", 1), new Section("roles", 1), new Section("home", 1), new Section("jobs", 3), new Section("party", 2),
+        WORK(new Section("work", 1), new Section("roles", 1), new Section("build", 1), new Section("home", 1), new Section("jobs", 3), new Section("party", 2),
                 new Section("mods", 1)),
         FARM(new Section("field", 2)),
         TRAVEL(new Section("camp", 1), new Section("areas", 1), new Section("tools", 2));

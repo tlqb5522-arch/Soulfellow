@@ -33,7 +33,7 @@ public final class ChatCommands {
     public enum Intent { FOLLOW, STAY, AGGRESSIVE, DEFENSIVE, HUNGER, CAMP, SHELTER, WORK, WORK_STOP,
         ROLE_MINER, ROLE_BUILDER, ROLE_GUARD, ROLE_AUTO, HOME_SET, HOME_CANCEL,
         ROLEPLAY,
-        JOB_COOK, JOB_FARMER, JOB_ARMORER, JOB_FLETCHER, JOB_BEEKEEPER, JOB_BUTCHER, JOB_TANNER, JOB_NONE, MONUMENT, FIND_STRONGHOLD, LIGHT_PORTAL, LADDER, GO_HOME, BUILD_CANCEL, TILL, TILL_RICH, TILL_ALL_SEEDS, HANDBOOK, ADDON_TOPIC, WEATHER_QUERY, WORK_QUERY, STATUS_QUERY,
+        JOB_COOK, JOB_FARMER, JOB_ARMORER, JOB_FLETCHER, JOB_BEEKEEPER, JOB_BUTCHER, JOB_TANNER, JOB_NONE, MONUMENT, FIND_STRONGHOLD, LIGHT_PORTAL, LADDER, GO_HOME, BUILD_CANCEL, BUILD_UNDO, TILL, TILL_RICH, TILL_ALL_SEEDS, HANDBOOK, ADDON_TOPIC, WEATHER_QUERY, WORK_QUERY, STATUS_QUERY,
         GREET, THANKS, PRAISE, SCOLD, GOODNIGHT, COMFORT, JOKE, STORY, LIKE, UNKNOWN }
 
     // Tên gọi chung cho mọi com của chủ.
@@ -86,7 +86,10 @@ public final class ChatCommands {
             "light the portal", "light portal"};
     // Beta 2: bỏ việc xây đang làm.
     private static final String[] BUILD_CANCEL = {"thoi xay", "dung xay", "huy xay", "khong xay nua", "bo xay",
-            "stop building", "cancel build", "cancel the build"};
+            "stop building", "cancel build", "cancel the build", "thoi do", "thoi hoan tac", "stop undoing"};
+    // Dỡ công trình vừa xây, lấp lại đất đá.
+    private static final String[] BUILD_UNDO = {"hoan tac", "do cong trinh", "pha cong trinh", "thao cong trinh", "do nha vua xay",
+            "do can nha vua xay", "do cai vua xay", "do may nhac", "thao may nhac", "undo", "tear it down", "take it down"};
     private static final String[] LADDER = {"bac thang", "dat thang", "gan thang", "lam thang", "place a ladder", "place ladder",
             "build a ladder"};
     private static final String[] MONUMENT = {"den dai duong", "den duoi bien", "ocean monument", "monument", "danh guardian"};
@@ -324,6 +327,43 @@ public final class ChatCommands {
                 com.tranquoc.soulfellow.ai.CompanionMusicGoal.Kind.NOTE_BLOCKS, song));
     }
 
+    // ---------- Hoàn tác công trình ----------
+
+    private static boolean canUndo(SoulfellowEntity companion) {
+        return companion.getBuildJournal().usable(companion.level().getGameTime(),
+                com.tranquoc.soulfellow.config.SoulfellowConfig.get().work.undoDays);
+    }
+
+    public static void undoBuild(SoulfellowEntity companion) {
+        net.minecraft.world.entity.player.Player owner = companion.getOwnerPlayer();
+        if (owner == null || !(companion.level() instanceof net.minecraft.server.level.ServerLevel level)) {
+            return;
+        }
+        var journal = companion.getBuildJournal();
+        if (!canUndo(companion)) {
+            // Gọi chung "com hoàn tác": người đã xây lo, người khác im.
+            boolean other = !level.getEntitiesOfClass(SoulfellowEntity.class, companion.getBoundingBox().inflate(64.0),
+                    c -> c != companion && c.isOwnedBy(owner) && canUndo(c)).isEmpty();
+            if (!other) {
+                companion.tellOwner(Component.translatable("soulfellow.build.undo.none"));
+            }
+            return;
+        }
+        if (com.tranquoc.soulfellow.blueprint.BuildJournal.isUndo(companion.getBuildId())) {
+            return; // đang dỡ rồi
+        }
+        Component name = com.tranquoc.soulfellow.blueprint.Blueprints.displayName(journal.id());
+        if (!journal.in(level) || journal.anchor().distSqr(owner.blockPosition()) > 48 * 48) {
+            BlockPos at = journal.anchor();
+            companion.tellOwner(Component.translatable("soulfellow.build.undo.far", name, at.getX(), at.getY(), at.getZ()));
+            return;
+        }
+        companion.clearBuild();
+        companion.setCommand(Command.FOLLOW);
+        companion.assignBuild(com.tranquoc.soulfellow.blueprint.BuildJournal.UNDO + journal.id(), journal.anchor(), 0);
+        companion.tellOwner(Component.translatable("soulfellow.build.undo.start", name, journal.changes().size()));
+    }
+
     // ---------- Khu vực ghi nhớ ----------
 
     public static boolean isAreaCommand(String raw, String normalized) {
@@ -488,6 +528,7 @@ public final class ChatCommands {
         if (containsAny(padded, FIND_STRONGHOLD)) return Intent.FIND_STRONGHOLD;
         if (containsAny(padded, LIGHT_PORTAL)) return Intent.LIGHT_PORTAL;
         if (containsAny(padded, BUILD_CANCEL)) return Intent.BUILD_CANCEL;
+        if (containsAny(padded, BUILD_UNDO)) return Intent.BUILD_UNDO;
         if (containsAny(padded, LADDER)) return Intent.LADDER;
         if (addonTopic(normalizedRest) != null) return Intent.ADDON_TOPIC;
         if (containsAny(padded, WEATHER_QUERY)) return Intent.WEATHER_QUERY;
@@ -707,11 +748,14 @@ public final class ChatCommands {
                     com.tranquoc.soulfellow.ai.TravelTools.findStronghold(companion, level);
                 }
             }
+            case BUILD_UNDO -> undoBuild(companion);
             case BUILD_CANCEL -> {
                 if (companion.getBuildId() == null) {
                     companion.tellOwner(net.minecraft.network.chat.Component.translatable("soulfellow.build.none"));
                 } else {
-                    companion.tellOwner(net.minecraft.network.chat.Component.translatable("soulfellow.build.cancel",
+                    companion.tellOwner(net.minecraft.network.chat.Component.translatable(
+                            com.tranquoc.soulfellow.blueprint.BuildJournal.isUndo(companion.getBuildId())
+                                    ? "soulfellow.build.undo.cancel" : "soulfellow.build.cancel",
                             com.tranquoc.soulfellow.blueprint.Blueprints.displayName(companion.getBuildId())));
                     if (companion.getBuildId().startsWith("auto:")) {
                         companion.declineAutoBuild();

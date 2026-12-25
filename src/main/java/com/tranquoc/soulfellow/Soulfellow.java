@@ -45,6 +45,7 @@ public class Soulfellow implements ModInitializer {
 		UseBlockCallback.EVENT.register(com.tranquoc.soulfellow.block.PotionCauldronBlock::onUseEmptyCauldron); // Vạc thuốc
 		UseBlockCallback.EVENT.register(FletchingMenu::onUseBlock); // Beta 1: giao diện Bàn làm tên
 		com.tranquoc.soulfellow.compat.BetterCombatCompat.init(); // Beta 1: Better Combat (không bắt buộc)
+		com.tranquoc.soulfellow.compat.ClaimCompat.init(); // đất người khác khoanh (claim): com theo quyền của chủ
 		com.tranquoc.soulfellow.compat.TrimlightCompat.init(); // khả năng trang trí giáp của Trimlight (không bắt buộc)
 		com.tranquoc.soulfellow.compat.SpellCompat.init(); // Beta 2: RPG Series / Spell Engine (không bắt buộc)
 
