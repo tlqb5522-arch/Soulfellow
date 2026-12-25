@@ -4390,6 +4390,29 @@ public class SoulfellowGameTest {
         helper.succeed();
     }
 
+    // Có Swift Vein: bạn đồng hành phá cả mạch to, đủ than mà chỉ rơi vài chồng.
+    @GameTest
+    public void companionMinesBigVeinWithoutLitter(GameTestHelper helper) {
+        if (!net.fabricmc.loader.api.FabricLoader.getInstance().isModLoaded("swiftvein")) {
+            helper.succeed();
+            return;
+        }
+        var level = helper.getLevel();
+        var owner = helper.makeMockServerPlayerInLevel();
+        SoulfellowEntity c = ownedCompanion(helper, owner);
+        BlockPos base = c.blockPosition().offset(2, 0, 0);
+        for (BlockPos p : BlockPos.betweenClosed(base, base.offset(3, 3, 3))) {
+            level.setBlockAndUpdate(p, Blocks.COAL_ORE.defaultBlockState());
+        }
+        c.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.IRON_PICKAXE));
+        com.tranquoc.soulfellow.ai.BlockBreaking.breakBlock(c, level, base, level.getBlockState(base));
+        helper.assertTrue(level.getBlockState(base.offset(3, 3, 3)).isAir(), "Whole vein broken");
+        var items = level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, c.getBoundingBox().inflate(8.0), e -> e.getItem().is(Items.COAL));
+        helper.assertValueEqual(items.stream().mapToInt(e -> e.getItem().getCount()).sum(), 64, "coal dropped");
+        helper.assertTrue(items.size() <= 3, "Few item entities: " + items.size());
+        helper.succeed();
+    }
+
     private static void wearIron(SoulfellowEntity c) {
         c.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.IRON_HELMET));
         c.setItemSlot(EquipmentSlot.CHEST, new ItemStack(Items.IRON_CHESTPLATE));

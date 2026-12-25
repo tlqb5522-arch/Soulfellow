@@ -27,6 +27,7 @@ public final class SwiftVeinCompat {
     private static Method getConfig;
     private static Field maxBlocks;
     private static Field keepDurability;
+    private static Method batch;   // Swift Vein 0.2+: gộp đồ rơi, bớt hiệu ứng vỡ khối
     private static boolean busy;
 
     private SwiftVeinCompat() {}
@@ -43,6 +44,11 @@ public final class SwiftVeinCompat {
                     getConfig = config.getMethod("get");
                     maxBlocks = config.getField("maxBlocks");
                     keepDurability = config.getField("keepDurability");
+                    try {
+                        batch = Class.forName("com.tranquoc.swiftvein.VeinBatch").getMethod("run", ServerLevel.class, Vec3.class, Runnable.class);
+                    } catch (ReflectiveOperationException e) {
+                        batch = null; // bản cũ: phá từng khối như trước
+                    }
                     Soulfellow.LOGGER.info("Swift Vein found: companions mine whole ore veins");
                 } catch (ReflectiveOperationException | RuntimeException e) {
                     Soulfellow.LOGGER.warn("Swift Vein found but its API changed; companions mine one block at a time", e);
@@ -72,28 +78,37 @@ public final class SwiftVeinCompat {
                 return;
             }
             busy = true;
-            AABB area = new AABB(origin);
+            AABB[] area = {new AABB(origin)};
+            Runnable work = () -> breakVein(companion, level, vein, keep, area);
             try {
-                for (BlockPos pos : vein) {
-                    ItemStack held = companion.getMainHandItem();
-                    if (held.isDamageableItem() && held.getMaxDamage() - held.getDamageValue() <= keep) {
-                        break; // không làm gãy công cụ
-                    }
-                    BlockState current = level.getBlockState(pos);
-                    if (current.isAir() || (current.requiresCorrectToolForDrops() && !held.isCorrectToolForDrops(current))
-                            || !BlockBreaking.mayBreak(companion, level, pos, current)) {
-                        continue;
-                    }
-                    BlockBreaking.breakBlock(companion, level, pos, current);
-                    area = area.minmax(new AABB(pos));
+                if (batch != null) {
+                    batch.invoke(null, level, companion.position(), work);
+                } else {
+                    work.run();
                 }
             } finally {
                 busy = false;
             }
-            gather(level, companion, area.inflate(1.0));
+            gather(level, companion, area[0].inflate(1.0));
         } catch (ReflectiveOperationException | RuntimeException e) {
             Soulfellow.LOGGER.warn("Swift Vein call failed; companions mine one block at a time", e);
             isOre = null;
+        }
+    }
+
+    private static void breakVein(SoulfellowEntity companion, ServerLevel level, List<BlockPos> vein, int keep, AABB[] area) {
+        for (BlockPos pos : vein) {
+            ItemStack held = companion.getMainHandItem();
+            if (held.isDamageableItem() && held.getMaxDamage() - held.getDamageValue() <= keep) {
+                break; // không làm gãy công cụ
+            }
+            BlockState current = level.getBlockState(pos);
+            if (current.isAir() || (current.requiresCorrectToolForDrops() && !held.isCorrectToolForDrops(current))
+                    || !BlockBreaking.mayBreak(companion, level, pos, current)) {
+                continue;
+            }
+            BlockBreaking.breakBlock(companion, level, pos, current);
+            area[0] = area[0].minmax(new AABB(pos));
         }
     }
 
