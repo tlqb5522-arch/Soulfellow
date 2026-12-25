@@ -4158,6 +4158,238 @@ public class SoulfellowGameTest {
         helper.succeed();
     }
 
+    // ---------- Hoàn tác công trình, đất người khác khoanh ----------
+
+    private static final java.util.Set<BlockPos> CLAIMED = java.util.concurrent.ConcurrentHashMap.newKeySet();
+    private static boolean claimListener;
+
+    // Giả làm mod khoanh đất: cấm phá ở các ô CLAIMED qua sự kiện của Fabric.
+    private static void claim(BlockPos pos) {
+        if (!claimListener) {
+            claimListener = true;
+            net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents.BEFORE.register(
+                    (level, player, at, state, blockEntity) -> !CLAIMED.contains(at));
+        }
+        CLAIMED.add(pos.immutable());
+    }
+
+    @GameTest
+    public void claimsStopTheCompanion(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var owner = helper.makeMockServerPlayerInLevel();
+        SoulfellowEntity c = ownedCompanion(helper, owner);
+        BlockPos claimed = c.blockPosition().offset(2, 0, 0);
+        BlockPos free = claimed.south();
+        BlockPos claimedAir = claimed.above();
+        for (BlockPos p : new BlockPos[] {claimed, free}) {
+            level.setBlockAndUpdate(p, Blocks.DIRT.defaultBlockState());
+        }
+        claim(claimed);
+        claim(claimedAir);
+        var work = com.tranquoc.soulfellow.config.SoulfellowConfig.get().work;
+        var stone = Blocks.STONE.defaultBlockState();
+        boolean old = work.playerBreakEvents;
+        work.playerBreakEvents = true;
+        try {
+            helper.assertFalse(com.tranquoc.soulfellow.ai.BlockBreaking.mayBreak(c, level, claimed, level.getBlockState(claimed)), "No breaking in a claim");
+            helper.assertFalse(com.tranquoc.soulfellow.ai.BlockBreaking.mayPlace(c, level, claimedAir, stone), "No building in a claim");
+            helper.assertTrue(com.tranquoc.soulfellow.ai.BlockBreaking.mayBreak(c, level, free, level.getBlockState(free)), "Breaks outside");
+            helper.assertTrue(com.tranquoc.soulfellow.ai.BlockBreaking.mayPlace(c, level, free.above(), stone), "Builds outside");
+        } finally {
+            work.playerBreakEvents = old;
+        }
+        helper.succeed();
+    }
+
+    // Common Protection API (Flan, Get Off My Lawn): chỉ chạy khi có cài.
+    @GameTest
+    public void protectionApiStopsTheCompanion(GameTestHelper helper) throws ReflectiveOperationException {
+        if (!com.tranquoc.soulfellow.compat.ClaimCompat.protectionApi()) {
+            helper.succeed();
+            return;
+        }
+        var level = helper.getLevel();
+        var owner = helper.makeMockServerPlayerInLevel();
+        SoulfellowEntity c = ownedCompanion(helper, owner);
+        BlockPos claimed = c.blockPosition().offset(2, 0, 0);
+        level.setBlockAndUpdate(claimed, Blocks.DIRT.defaultBlockState());
+        Class<?> type = Class.forName("eu.pb4.common.protection.api.ProtectionProvider");
+        Object provider = java.lang.reflect.Proxy.newProxyInstance(type.getClassLoader(), new Class<?>[] {type}, (proxy, method, args) ->
+                switch (method.getName()) {
+                    case "isProtected" -> args[1].equals(claimed) || args[1].equals(claimed.above());
+                    case "canBreakBlock", "canPlaceBlock" -> !(args[1].equals(claimed) || args[1].equals(claimed.above()));
+                    case "hashCode" -> System.identityHashCode(proxy);
+                    case "equals" -> proxy == args[0];
+                    case "toString" -> "test";
+                    default -> method.getReturnType() == boolean.class ? (Object) true : null;
+                });
+        Class.forName("eu.pb4.common.protection.api.CommonProtection")
+                .getMethod("register", net.minecraft.resources.Identifier.class, type)
+                .invoke(null, net.minecraft.resources.Identifier.fromNamespaceAndPath("soulfellow", "test"), provider);
+        var stone = Blocks.STONE.defaultBlockState();
+        helper.assertFalse(com.tranquoc.soulfellow.ai.BlockBreaking.mayBreak(c, level, claimed, level.getBlockState(claimed)), "API: no breaking");
+        helper.assertFalse(com.tranquoc.soulfellow.ai.BlockBreaking.mayPlace(c, level, claimed.above(), stone), "API: no building");
+        helper.assertTrue(com.tranquoc.soulfellow.ai.BlockBreaking.mayPlace(c, level, claimed.above().south(2).below(), stone), "API: free outside");
+        helper.succeed();
+    }
+
+    private static Runnable runGoal(net.minecraft.world.entity.ai.goal.Goal goal) {
+        boolean[] running = {false};
+        return () -> {
+            if (running[0]) {
+                if (goal.canContinueToUse()) {
+                    goal.tick();
+                } else {
+                    goal.stop();
+                    running[0] = false;
+                }
+            } else if (goal.canUse()) {
+                goal.start();
+                running[0] = true;
+            }
+        };
+    }
+
+    // Xây một nhà kho nhỏ (đào 1 ô đất, tường cao 5 khối, Cửa, Kính, Đuốc, Rương) rồi bảo hoàn tác: dỡ hết, đồ về đủ, lấp lại đất.
+    // Rương chủ đã cất đồ thì để nguyên; khối chủ tự đặt thêm cũng vậy.
+    @GameTest(maxTicks = 4000)
+    public void undoTakesTheBuildingDown(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var owner = helper.makeMockServerPlayerInLevel();
+        SoulfellowEntity c = ownedCompanion(helper, owner);
+        BlockPos o = c.blockPosition();
+        for (int x = -1; x < 7; x++) {
+            for (int z = -1; z < 7; z++) {
+                level.setBlockAndUpdate(o.offset(x, -2, z), Blocks.STONE.defaultBlockState());
+                level.setBlockAndUpdate(o.offset(x, -1, z), Blocks.DIRT.defaultBlockState());
+            }
+        }
+        java.util.List<com.tranquoc.soulfellow.blueprint.Blueprint.Entry> blocks = new java.util.ArrayList<>();
+        java.util.function.BiConsumer<BlockPos, net.minecraft.world.level.block.state.BlockState> add =
+                (p, s) -> blocks.add(new com.tranquoc.soulfellow.blueprint.Blueprint.Entry(p, s));
+        add.accept(new BlockPos(1, 0, 1), Blocks.OAK_PLANKS.defaultBlockState()); // thay ô đất
+        for (int y = 1; y <= 5; y++) {
+            add.accept(new BlockPos(0, y, 0), Blocks.OAK_PLANKS.defaultBlockState());
+        }
+        add.accept(new BlockPos(1, 1, 0), Blocks.GLASS.defaultBlockState());
+        add.accept(new BlockPos(2, 1, 0), Blocks.CHEST.defaultBlockState());
+        add.accept(new BlockPos(0, 1, 2), Blocks.CHEST.defaultBlockState());
+        add.accept(new BlockPos(2, 1, 2), Blocks.TORCH.defaultBlockState());
+        var door = Blocks.OAK_DOOR.defaultBlockState();
+        add.accept(new BlockPos(0, 1, 1), door);
+        add.accept(new BlockPos(0, 2, 1), door.setValue(net.minecraft.world.level.block.DoorBlock.HALF,
+                net.minecraft.world.level.block.state.properties.DoubleBlockHalf.UPPER));
+        blocks.sort(java.util.Comparator.comparingInt(e -> e.pos().getY()));
+        BlockPos anchor = o.offset(2, -1, 2);
+        var bp = new com.tranquoc.soulfellow.blueprint.Blueprint("test:undo", 3, 6, 3, blocks, java.util.List.of(new BlockPos(2, 0, 1)));
+        com.tranquoc.soulfellow.blueprint.Blueprints.putDynamic(bp);
+        c.getBag().clearContent();
+        c.setCommand(com.tranquoc.soulfellow.control.Command.FOLLOW);
+        for (ItemStack s : new ItemStack[] {new ItemStack(Items.OAK_PLANKS, 6), new ItemStack(Items.GLASS), new ItemStack(Items.CHEST, 2),
+                new ItemStack(Items.TORCH), new ItemStack(Items.OAK_DOOR), new ItemStack(Items.SCAFFOLDING, 8), new ItemStack(Items.IRON_AXE)}) {
+            c.getBag().addItem(s);
+        }
+        c.assignBuild("test:undo", anchor, 0);
+        BlockPos fullChest = anchor.offset(2, 1, 0);
+        BlockPos ownBlock = anchor.offset(1, 1, 2);
+        var goal = new com.tranquoc.soulfellow.ai.CompanionBuildGoal(c);
+        Runnable tick = runGoal(goal);
+        int[] stage = {0};
+        helper.onEachTick(() -> {
+            owner.setPos(o.getX() - 0.5, o.getY(), o.getZ() - 0.5);
+            tick.run();
+            if (stage[0] == 0 && c.getBuildId() == null) {
+                stage[0] = 1;
+                helper.assertTrue(level.getBlockState(anchor.offset(0, 5, 0)).is(Blocks.OAK_PLANKS)
+                        && level.getBlockState(anchor.offset(0, 2, 1)).is(Blocks.OAK_DOOR), "Built first");
+                helper.assertValueEqual(c.getBag().countItem(Items.OAK_PLANKS), 0, "planks used");
+                ((net.minecraft.world.level.block.entity.ChestBlockEntity) level.getBlockEntity(fullChest)).setItem(0, new ItemStack(Items.DIAMOND));
+                c.getBag().addItem(new ItemStack(Items.DIRT, 2)); // đất đã đào (bài thử không có việc nhặt đồ)
+                level.setBlockAndUpdate(ownBlock, Blocks.BRICKS.defaultBlockState());
+                // lưu rồi đọc lại nhật ký
+                var out = net.minecraft.world.level.storage.TagValueOutput.createWithContext(
+                        net.minecraft.util.ProblemReporter.DISCARDING, level.registryAccess());
+                c.getBuildJournal().save(out);
+                var before = java.util.Map.copyOf(c.getBuildJournal().changes());
+                c.getBuildJournal().load(net.minecraft.world.level.storage.TagValueInput.create(
+                        net.minecraft.util.ProblemReporter.DISCARDING, level.registryAccess(), out.buildResult()));
+                helper.assertTrue(before.equals(c.getBuildJournal().changes()) && before.size() == 12, "Journal survives a reload: " + before.size());
+                com.tranquoc.soulfellow.command.ChatCommands.undoBuild(c);
+                helper.assertTrue(c.getBuildId() != null, "Undo accepted");
+            }
+        });
+        helper.succeedWhen(() -> {
+            helper.assertTrue(stage[0] == 1 && c.getBuildId() == null, "Still working: " + stage[0] + " " + c.getBuildId() + " " + goal.debugReason() + " at " + c.blockPosition().subtract(anchor));
+            for (var e : blocks) {
+                BlockPos p = anchor.offset(e.pos());
+                var want = p.equals(fullChest) ? Blocks.CHEST : e.pos().getY() == 0 ? Blocks.DIRT : Blocks.AIR;
+                helper.assertTrue(level.getBlockState(p).is(want), "At " + e.pos() + ": " + level.getBlockState(p));
+            }
+            helper.assertTrue(level.getBlockState(anchor.offset(2, 0, 1)).is(Blocks.DIRT), "Dug hole filled again");
+            helper.assertTrue(level.getBlockState(ownBlock).is(Blocks.BRICKS), "Owner's own block stays");
+            helper.assertTrue(c.getBag().countItem(Items.OAK_PLANKS) == 6 && c.getBag().countItem(Items.GLASS) == 1
+                    && c.getBag().countItem(Items.CHEST) == 1 && c.getBag().countItem(Items.TORCH) == 1
+                    && c.getBag().countItem(Items.OAK_DOOR) == 1 && c.getBag().countItem(Items.SCAFFOLDING) == 8, "Everything back: " + c.getBag());
+            helper.assertTrue(c.getBuildJournal().changes().keySet().equals(java.util.Set.of(fullChest)), "Only the full chest is remembered");
+        });
+    }
+
+    // Mẫu Nhà nhỏ thật (mái dốc cao 7 khối, Giường, Cửa): dỡ được hết, không sót khối nào trên mái.
+    @GameTest(maxTicks = 12000)
+    public void undoTakesTheSmallHouseDown(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var owner = helper.makeMockServerPlayerInLevel();
+        SoulfellowEntity c = ownedCompanion(helper, owner);
+        BlockPos o = c.blockPosition();
+        BlockPos anchor = o.offset(2, 0, 2);
+        for (BlockPos p : BlockPos.betweenClosed(o.offset(-2, -1, -2), o.offset(12, 9, 12))) {
+            level.setBlock(p, p.getY() < o.getY() ? Blocks.STONE.defaultBlockState() : Blocks.AIR.defaultBlockState(), 2);
+        }
+        String id = "soulfellow:small_house";
+        var house = com.tranquoc.soulfellow.blueprint.Blueprints.get(id);
+        for (var e : house.blocks()) {
+            // Cửa mở sẵn: bạn đồng hành trong bài thử không có hành vi mở cửa
+            var placed = e.state().hasProperty(net.minecraft.world.level.block.DoorBlock.OPEN)
+                    ? e.state().setValue(net.minecraft.world.level.block.DoorBlock.OPEN, true) : e.state();
+            level.setBlock(anchor.offset(e.pos()), placed, 18);
+            boolean second = e.state().getValueOrElse(net.minecraft.world.level.block.state.properties.BlockStateProperties.DOUBLE_BLOCK_HALF,
+                    net.minecraft.world.level.block.state.properties.DoubleBlockHalf.LOWER) == net.minecraft.world.level.block.state.properties.DoubleBlockHalf.UPPER
+                    || e.state().getValueOrElse(net.minecraft.world.level.block.BedBlock.PART, net.minecraft.world.level.block.state.properties.BedPart.FOOT)
+                    == net.minecraft.world.level.block.state.properties.BedPart.HEAD;
+            if (!second && !e.state().is(Blocks.STRUCTURE_VOID)) {
+                c.getBuildJournal().placed(level, id, anchor, anchor.offset(e.pos()), e.state());
+            }
+        }
+        c.getBag().clearContent();
+        c.getBag().addItem(new ItemStack(Items.IRON_AXE));
+        c.getBag().addItem(new ItemStack(Items.IRON_PICKAXE));
+        c.getBag().addItem(new ItemStack(Items.COBBLESTONE, 16));
+        com.tranquoc.soulfellow.command.ChatCommands.undoBuild(c);
+        Runnable tick = runGoal(new com.tranquoc.soulfellow.ai.CompanionBuildGoal(c));
+        helper.onEachTick(() -> {
+            owner.setPos(o.getX() - 0.5, o.getY(), o.getZ() - 0.5);
+            tick.run();
+        });
+        helper.succeedWhen(() -> {
+            long left = house.blocks().stream().filter(e -> !level.getBlockState(anchor.offset(e.pos())).isAir()).count();
+            helper.assertTrue(c.getBuildId() == null, "Still working, left " + left);
+            helper.assertTrue(left == 0, "Blocks left behind: " + left + " " + c.getBuildJournal().changes());
+        });
+    }
+
+    @GameTest
+    public void undoIsUnderstoodInChat(GameTestHelper helper) {
+        var undo = com.tranquoc.soulfellow.command.ChatCommands.Intent.BUILD_UNDO;
+        var cancel = com.tranquoc.soulfellow.command.ChatCommands.Intent.BUILD_CANCEL;
+        var stay = com.tranquoc.soulfellow.command.ChatCommands.Intent.STAY;
+        for (var e : java.util.Map.of("hoàn tác đi", undo, "dỡ nhà vừa xây nhé", undo, "undo", undo, "thôi hoàn tác", cancel,
+                "thôi xây", cancel, "thôi dỡ", cancel, "đứng đó", stay).entrySet()) {
+            helper.assertTrue(com.tranquoc.soulfellow.command.ChatCommands.parse(com.tranquoc.soulfellow.command.ChatCommands.normalize(e.getKey())) == e.getValue(),
+                    "Chat: " + e.getKey());
+        }
+        helper.succeed();
+    }
+
     private static void wearIron(SoulfellowEntity c) {
         c.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.IRON_HELMET));
         c.setItemSlot(EquipmentSlot.CHEST, new ItemStack(Items.IRON_CHESTPLATE));

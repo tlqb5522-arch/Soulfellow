@@ -2,6 +2,7 @@ package com.tranquoc.soulfellow.ai;
 
 import com.tranquoc.soulfellow.blueprint.Blueprint;
 import com.tranquoc.soulfellow.blueprint.Blueprints;
+import com.tranquoc.soulfellow.blueprint.BuildJournal;
 import com.tranquoc.soulfellow.control.Command;
 import com.tranquoc.soulfellow.entity.CompanionCrafting;
 import com.tranquoc.soulfellow.entity.CompanionProgression;
@@ -49,6 +50,8 @@ import org.jspecify.annotations.Nullable;
 // - Ô quá cao: dựng giàn giáo (cột khối lót, nhảy đặt dưới chân như người chơi) ngay cạnh để với, xong thì dỡ, nhặt
 //   lại khối. Không có khối lót hay chỗ dựng thì để dành, xong hết thì báo chủ làm giúp.
 // - Chủ phải ở trong 64 khối (vùng đất còn được tải); lệnh "ở yên", đánh nhau, gục thì tạm dừng; "thôi xây" thì bỏ.
+// - "Hoàn tác" (việc "undo:<bản vẽ>"): theo nhật ký BuildJournal, gỡ khối mình đã đặt từ trên xuống (đồ vào túi), rồi lấp
+//   lại đất đá đã đào từ dưới lên. Khối chủ đã thay, Rương / Lò còn đồ, chỗ không được phá thì để lại và báo.
 public class CompanionBuildGoal extends Goal {
     private static final double OWNER_RANGE = 64.0;
     private static final int CHECK_INTERVAL = 20;
@@ -93,6 +96,13 @@ public class CompanionBuildGoal extends Goal {
     private long lastNeedAsk = -100000L;
     private long gatherUntil;
     private boolean announced;
+    private boolean undoing;                                  // đang hoàn tác, không phải xây
+    private final Set<BlockPos> undoKept = new HashSet<>();    // ô để lại (còn đồ bên trong, không được phá, không tới được)
+    private final Set<BlockPos> undoUnfilled = new HashSet<>(); // hố không có đất đá để lấp
+    private final Map<BlockPos, Integer> undoTries = new HashMap<>();
+    private final Set<BlockPos> undoStuck = new HashSet<>();   // trong undoKept: chỉ vì không tới được, dỡ bớt rồi thử lại
+    private boolean undoProgress;                             // từ lần thử lại trước có dỡ thêm được khối nào không
+    private static final int UNDO_TRIES = 3;
     private boolean gathering;     // vừa nhờ đi chặt cây / đào đá: dừng ngay, không lặp lại câu báo
 
     public CompanionBuildGoal(SoulfellowEntity companion) {
@@ -155,7 +165,7 @@ public class CompanionBuildGoal extends Goal {
         breakProgress = 0.0F;
         if (!announced) {
             announced = true;
-            if (companion.getBuildId().startsWith("auto:")) {
+            if (undoing || companion.getBuildId().startsWith("auto:")) {
                 return; // việc tự nhận (mái kính mùa Đông): đã báo lúc nhận
             }
             companion.tellOwner(Component.translatable("soulfellow.build.start", Blueprints.displayName(companion.getBuildId())));
@@ -180,6 +190,19 @@ public class CompanionBuildGoal extends Goal {
         if (id.equals(loadedId) && anchor.equals(loadedAnchor)) {
             return !tasks.isEmpty();
         }
+        undoing = BuildJournal.isUndo(id);
+        if (undoing) {
+            setTasks(undoTasks(), id, anchor);
+            solidTaskPositions = Set.of();
+            targetAt = Map.of();
+            undoKept.clear();
+            undoTries.clear();
+            undoStuck.clear();
+            undoProgress = false;
+            undoUnfilled.clear();
+            companion.setBuildProgress(0); // danh sách lập lại từ nhật ký, chỉ còn phần chưa làm
+            return true;
+        }
         Blueprint bp = Blueprints.get(id);
         if (bp == null) {
             companion.clearBuild();
@@ -200,7 +223,7 @@ public class CompanionBuildGoal extends Goal {
         for (List<Task> layer : layers.values()) {
             list.addAll(layer);
         }
-        tasks = list;
+        setTasks(list, id, anchor);
         Set<BlockPos> solid = new HashSet<>();
         Map<BlockPos, BlockState> at = new HashMap<>();
         for (Task t : list) {
@@ -211,6 +234,11 @@ public class CompanionBuildGoal extends Goal {
         }
         solidTaskPositions = solid;
         targetAt = at;
+        return !tasks.isEmpty();
+    }
+
+    private void setTasks(List<Task> list, String id, BlockPos anchor) {
+        tasks = list;
         loadedId = id;
         loadedAnchor = anchor;
         deferred.clear();
@@ -220,11 +248,116 @@ public class CompanionBuildGoal extends Goal {
         badChests.clear();
         pausedUntil = 0;
         announced = companion.getBuildProgress() > 0;
-        return !tasks.isEmpty();
+    }
+
+    // Gỡ từ trên xuống (cùng lớp thì Đuốc, Cửa, Thang... trước khối đặc), xong mới lấp đất đá từ dưới lên.
+    private List<Task> undoTasks() {
+        List<Task> remove = new ArrayList<>();
+        List<Task> fill = new ArrayList<>();
+        companion.getBuildJournal().changes().forEach((pos, c) -> {
+            if (!c.after().isAir()) {
+                remove.add(new Task(pos, c.after(), true));
+            }
+            if (!c.before().isAir()) {
+                fill.add(new Task(pos, c.before(), false));
+            }
+        });
+        remove.sort(Comparator.<Task>comparingInt(t -> -t.pos().getY()).thenComparing(t -> BuildJournal.solid(t.state())));
+        fill.sort(Comparator.comparingInt(t -> t.pos().getY()));
+        remove.addAll(fill);
+        return remove;
+    }
+
+    private void keepUndo(BlockPos pos) {
+        undoKept.add(pos.immutable());
+    }
+
+    // Gỡ một khối mình đã đặt: đập bằng công cụ như thường, khối vào túi nguyên vẹn (cả Kính), như lúc dỡ giàn giáo.
+    private void tickUndoBreak(ServerLevel level, Task t) {
+        BlockPos pos = t.pos();
+        BlockState here = level.getBlockState(pos);
+        if (level.getBlockEntity(pos) instanceof Container c && !c.isEmpty()
+                || !BlockBreaking.mayBreak(companion, level, pos, here)) {
+            keepUndo(pos);
+            return;
+        }
+        if (!approach(level, pos, false)) { // gỡ từ trên xuống nên mặt trên luôn lộ: chỉ cần với tới, như lúc đặt
+            return;
+        }
+        debug = "undo " + net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(here.getBlock()).getPath();
+        breakProgress = BlockBreaking.hit(companion, level, pos, here, breakProgress, taskTicks);
+        if (breakProgress < 1.0F) {
+            return;
+        }
+        breakProgress = 0.0F;
+        BlockBreaking.clearCrack(companion, level, pos);
+        if (!level.destroyBlock(pos, false, companion)) {
+            keepUndo(pos);
+            return;
+        }
+        ItemStack tool = companion.getMainHandItem();
+        if (!tool.isEmpty()) {
+            tool.getItem().mineBlock(tool, level, here, pos, companion);
+        }
+        ItemStack left = companion.getBag().addItem(new ItemStack(t.state().getBlock().asItem()));
+        if (!left.isEmpty()) {
+            companion.spawnAtLocation(level, left);
+        }
+        companion.getBuildJournal().removed(pos);
+        undoProgress = true;
+    }
+
+    private int earthSlot() {
+        SimpleContainer bag = companion.getBag();
+        for (int i = 0; i < bag.getContainerSize(); i++) {
+            if (bag.getItem(i).getItem() instanceof net.minecraft.world.item.BlockItem bi
+                    && BuildJournal.earth(bi.getBlock().defaultBlockState())
+                    && !(bi.getBlock() instanceof net.minecraft.world.level.block.FallingBlock)) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    // Lấp hố: đúng loại đất đá đã đào (trong túi, trong rương ở nhà), không có thì đất đá loại khác.
+    private void tickUndoFill(ServerLevel level, Task t) {
+        int slot = findSlot(t.state().getBlock().asItem());
+        if (slot < 0) {
+            BlockPos chest = chestWith(level, remaining(level));
+            if (chest != null && undoTries.merge(chest, 1, Integer::sum) <= UNDO_TRIES) {
+                fetchChest = chest;
+                fetchTicks = 0;
+                return;
+            }
+            slot = earthSlot(); // đất đá loại khác; không lấp bằng Ván vừa dỡ ra
+            if (slot < 0) {
+                undoUnfilled.add(t.pos());
+                keepUndo(t.pos());
+                return;
+            }
+        }
+        if (!approach(level, t.pos(), false)) {
+            return;
+        }
+        if (placeCooldown > 0) {
+            placeCooldown--;
+            return;
+        }
+        Item item = companion.getBag().getItem(slot).getItem();
+        BlockState state = item == t.state().getBlock().asItem() ? t.state()
+                : ((net.minecraft.world.item.BlockItem) item).getBlock().defaultBlockState();
+        place(level, new Task(t.pos(), state, false), slot);
+        if (current < 0) {
+            placeCooldown = PLACE_DELAY;
+        }
     }
 
     private boolean done(ServerLevel level, Task t) {
         BlockState here = level.getBlockState(t.pos());
+        if (undoing) {
+            return undoKept.contains(t.pos())
+                    || (t.clear() ? !BuildJournal.stillThere(t.state(), here) : !here.canBeReplaced());
+        }
         if (t.clear()) {
             return here.isAir() || !level.getFluidState(t.pos()).isEmpty() || (here.canBeReplaced() && !BlockBreaking.isPlant(level, t.pos(), here));
         }
@@ -296,6 +429,11 @@ public class CompanionBuildGoal extends Goal {
             return -1;
         }
         // Còn lại toàn việc để dành: vướng khối chủ đặt, thiếu đồ, hoặc với không tới.
+        if (undoing) {
+            deferred.clear(); // mỗi ô thử có hạn (UNDO_TRIES), hết lượt thì để lại
+            unreachable.clear();
+            return -1;
+        }
         if (!unreachable.isEmpty() && deferred.size() == unreachable.size() && ++unreachableRounds < UNREACHABLE_ROUNDS) {
             deferred.clear(); // xây thêm được chỗ khác rồi, có khi giờ đã tới được: thử lại
             unreachable.clear();
@@ -326,7 +464,10 @@ public class CompanionBuildGoal extends Goal {
         return -1; // lần xét sau làm lại các việc để dành
     }
 
-    private static int kind(Task t) {
+    private int kind(Task t) {
+        if (undoing) {
+            return t.clear() ? (BuildJournal.solid(t.state()) ? 11 : 10) : 12;
+        }
         if (t.clear()) {
             return 0;
         }
@@ -340,8 +481,32 @@ public class CompanionBuildGoal extends Goal {
     }
 
     private void finish(ServerLevel level) {
-        companion.tellOwner(Component.translatable("soulfellow.build.done", Blueprints.displayName(companion.getBuildId())));
-        companion.gainTeamwork(2.0F);
+        Component name = Blueprints.displayName(companion.getBuildId());
+        if (undoing && undoProgress && !undoStuck.isEmpty()) {
+            // Dỡ thêm được chỗ khác rồi, giờ có khi tới được: thử lại mấy ô để dành. Không dỡ thêm được gì nữa thì thôi.
+            undoKept.removeAll(undoStuck);
+            undoStuck.clear();
+            undoTries.clear();
+            undoProgress = false;
+            companion.setBuildProgress(0);
+            return;
+        }
+        if (undoing) {
+            companion.tellOwner(Component.translatable("soulfellow.build.undo.done", name));
+            List<BlockPos> kept = undoKept.stream().filter(p -> !undoUnfilled.contains(p)).toList();
+            if (!kept.isEmpty()) {
+                BlockPos ex = kept.get(0);
+                companion.tellOwner(Component.translatable("soulfellow.build.undo.kept", kept.size(), ex.getX(), ex.getY(), ex.getZ()));
+            }
+            if (!undoUnfilled.isEmpty()) {
+                companion.tellOwner(Component.translatable("soulfellow.build.undo.unfilled", undoUnfilled.size()));
+            }
+            // Chỗ để lại vẫn nhớ, chủ dọn xong bảo "hoàn tác" lần nữa là dỡ nốt.
+            companion.getBuildJournal().changes().keySet().retainAll(undoKept);
+        } else {
+            companion.tellOwner(Component.translatable("soulfellow.build.done", name));
+            companion.gainTeamwork(2.0F);
+        }
         companion.clearBuild();
         loadedId = null;
         tasks = List.of();
@@ -390,6 +555,14 @@ public class CompanionBuildGoal extends Goal {
             defer(false); // ô đang là giàn giáo của mình: dỡ giàn xong mới làm
             return;
         }
+        if (undoing) {
+            if (t.clear()) {
+                tickUndoBreak(level, t);
+            } else {
+                tickUndoFill(level, t);
+            }
+            return;
+        }
         BlockState here = level.getBlockState(t.pos());
         boolean needsClear = !here.isAir() && level.getFluidState(t.pos()).isEmpty()
                 && !(here.canBeReplaced() && !BlockBreaking.isPlant(level, t.pos(), here));
@@ -406,6 +579,9 @@ public class CompanionBuildGoal extends Goal {
             breakProgress = BlockBreaking.hit(companion, level, t.pos(), here, breakProgress, taskTicks);
             if (breakProgress >= 1.0F) {
                 BlockBreaking.breakBlock(companion, level, t.pos(), here);
+                if (journaled() && level.getBlockState(t.pos()).isAir()) {
+                    companion.getBuildJournal().dug(level, companion.getBuildId(), companion.getBuildAnchor(), t.pos(), here);
+                }
                 breakProgress = 0.0F;
             }
             return;
@@ -586,6 +762,13 @@ public class CompanionBuildGoal extends Goal {
             }
         }
         cols.sort(Comparator.comparingDouble(p -> p.distSqr(companion.blockPosition())));
+        // Ô cao vừa đủ thì đứng sát bên dưới là với tới, khỏi dựng gì.
+        for (BlockPos col : cols) {
+            if (tryColumn(level, target, col, ScaffMode.PILLAR, true)) {
+                scaffMode = ScaffMode.PILLAR;
+                return true;
+            }
+        }
         boolean scaffolding = countItem(Items.SCAFFOLDING) > 0;
         if (countItem(Items.LADDER) < 4) {
             CompanionProgression.craftLadders(companion, level); // Thang làm từ Que, như lúc bắc thang
@@ -598,7 +781,7 @@ public class CompanionBuildGoal extends Goal {
                 continue;
             }
             for (BlockPos col : cols) {
-                if (tryColumn(level, target, col, mode)) {
+                if (tryColumn(level, target, col, mode, false)) {
                     scaffMode = mode;
                     return true;
                 }
@@ -607,7 +790,7 @@ public class CompanionBuildGoal extends Goal {
         return false;
     }
 
-    private boolean tryColumn(ServerLevel level, BlockPos target, BlockPos col, ScaffMode mode) {
+    private boolean tryColumn(ServerLevel level, BlockPos target, BlockPos col, ScaffMode mode, boolean fromGround) {
         int standY = Integer.MIN_VALUE;
         for (int y = target.getY() - 1; y >= target.getY() - 10; y--) {
             BlockPos feet = new BlockPos(col.getX(), y, col.getZ());
@@ -623,9 +806,10 @@ public class CompanionBuildGoal extends Goal {
         double dh = Math.sqrt(Math.pow(col.getX() - target.getX(), 2) + Math.pow(col.getZ() - target.getZ(), 2));
         double needFeet = target.getY() + 0.5 - 1.62 - Math.sqrt(Math.max(0.0, SCAFFOLD_REACH * SCAFFOLD_REACH - dh * dh));
         int height = (int) Math.ceil(needFeet - standY);
-        if (height < 1 || height > SCAFFOLD_MAX) {
+        if (fromGround ? height > 0 : height < 1 || height > SCAFFOLD_MAX) {
             return false;
         }
+        height = Math.max(0, height);
         int cells = mode == ScaffMode.LADDER ? height + 1 : height; // leo thang thì chân vẫn ở trong ô thang
         for (int y = standY; y <= standY + height + 1; y++) {
             BlockPos p = new BlockPos(col.getX(), y, col.getZ());
@@ -680,7 +864,8 @@ public class CompanionBuildGoal extends Goal {
         if (scaffold.isEmpty() && (feet.getX() != spot.getX() || feet.getZ() != spot.getZ())) {
             debug = "to scaffold";
             if (taskTicks % 20 == 1 || companion.getNavigation().isDone()) {
-                companion.getNavigation().moveTo(spot.getX() + 0.5, spot.getY(), spot.getZ() + 0.5, 1.0);
+                // đúng ô dựng (moveTo theo tọa độ thì dừng cách một ô là coi như tới, đứng chờ mãi)
+                companion.getNavigation().moveTo(companion.getNavigation().createPath(spot, 0), 1.0);
             }
             return false;
         }
@@ -914,6 +1099,10 @@ public class CompanionBuildGoal extends Goal {
                 BlockBreaking.clearCrack(companion, level, tasks.get(current).pos());
             }
             deferred.add(current);
+            if (undoing && undoTries.merge(tasks.get(current).pos(), 1, Integer::sum) >= UNDO_TRIES) {
+                undoStuck.add(tasks.get(current).pos());
+                keepUndo(tasks.get(current).pos()); // thử mãi không được: để lại, báo chủ lúc xong
+            }
             if (cantReach) {
                 unreachable.add(current);
             }
@@ -933,7 +1122,11 @@ public class CompanionBuildGoal extends Goal {
         BlockPos pos = t.pos();
         // Nối với khối xung quanh như người chơi đặt (Tấm kính, Hàng rào, Tường, Cầu thang góc...): bản vẽ lưu
         // kiểu nối lúc chụp, xây theo thứ tự khác thì phải tính lại, không thì Tấm kính đứng trơ một cột.
-        state = net.minecraft.world.level.block.Block.updateFromNeighbourShapes(state, level, pos);
+        // Cửa, Giường chưa có nửa kia (hay Đuốc chưa có tường) thì phép tính ra Không khí: giữ nguyên khối, không thì mất đồ.
+        BlockState joined = net.minecraft.world.level.block.Block.updateFromNeighbourShapes(state, level, pos);
+        if (!joined.isAir()) {
+            state = joined;
+        }
         boolean full = state.isCollisionShapeFullBlock(level, pos);
         if (!BlockBreaking.mayPlace(companion, level, pos, state, full)) {
             if (companion.getBoundingBox().intersects(new net.minecraft.world.phys.AABB(pos))) {
@@ -975,7 +1168,18 @@ public class CompanionBuildGoal extends Goal {
         } else {
             BlockBreaking.place(companion, level, pos, state);
         }
+        if (undoing) {
+            companion.getBuildJournal().changes().remove(pos);
+        } else if (journaled()) {
+            companion.getBuildJournal().placed(level, companion.getBuildId(), companion.getBuildAnchor(), pos, state);
+        }
         current = -1;
+    }
+
+    // Ghi nhật ký để hoàn tác: mọi công trình chủ giao. Mái kính mùa Đông thì không (mọi com cùng làm, tự lợp lại hằng năm).
+    private boolean journaled() {
+        return !companion.getBuildId().startsWith("auto:winter_roof")
+                && com.tranquoc.soulfellow.config.SoulfellowConfig.get().work.undoDays > 0;
     }
 
     // ---------- Khối được dọn ----------
@@ -1086,7 +1290,8 @@ public class CompanionBuildGoal extends Goal {
         if (companion.getBuildId() == null) {
             return false;
         }
-        Blueprint bp = Blueprints.get(companion.getBuildId());
+        String id = companion.getBuildId();
+        Blueprint bp = Blueprints.get(BuildJournal.isUndo(id) ? id.substring(BuildJournal.UNDO.length()) : id);
         if (bp == null) {
             return false;
         }

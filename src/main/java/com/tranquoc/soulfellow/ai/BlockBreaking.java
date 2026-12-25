@@ -3,7 +3,6 @@ package com.tranquoc.soulfellow.ai;
 import com.tranquoc.soulfellow.entity.CompanionProgression;
 import com.tranquoc.soulfellow.mc.McSounds;
 import com.tranquoc.soulfellow.entity.SoulfellowEntity;
-import net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.tags.BlockTags;
@@ -33,8 +32,8 @@ import net.minecraft.world.phys.shapes.CollisionContext;
 // Phá / đặt khối như người chơi, dùng chung cho việc làm (CompanionWorkGoal) và chòi trú đêm (CompanionShelterGoal).
 // Luật phá khối theo Thiết kế:
 //   - gamerule mobGriefing tắt thì com không phá khối nào;
-//   - phá "như chủ": hỏi sự kiện PlayerBlockBreakEvents.BEFORE của Fabric với chủ là người phá, nên mod khoanh đất
-//     (claim) chặn chủ ở đâu thì cũng chặn com ở đó; vùng bảo vệ quanh điểm hồi sinh, viền thế giới cũng vậy.
+//   - phá, đặt "như chủ": mod khoanh đất (claim) chặn chủ ở đâu thì cũng chặn com ở đó (compat/ClaimCompat);
+//     vùng bảo vệ quanh điểm hồi sinh, viền thế giới cũng vậy.
 // Đặt khối: chủ có quyền đặt ở đó (bảo vệ điểm hồi sinh, chế độ Phiêu lưu) và không vướng ai đang đứng.
 public final class BlockBreaking {
     public static final double REACH = 4.5;   // tầm với khối như người chơi (tính từ mắt)
@@ -55,11 +54,7 @@ public final class BlockBreaking {
         if (!(owner instanceof ServerPlayer player) || !player.mayBuild() || !level.mayInteract(player, pos)) {
             return false;
         }
-        if (!com.tranquoc.soulfellow.config.SoulfellowConfig.get().work.playerBreakEvents) {
-            return true;
-        }
-        BlockEntity blockEntity = state.hasBlockEntity() ? level.getBlockEntity(pos) : null;
-        return PlayerBlockBreakEvents.BEFORE.invoker().beforeBlockBreak(level, player, pos, state, blockEntity);
+        return com.tranquoc.soulfellow.compat.ClaimCompat.mayBreak(level, player, pos, state);
     }
 
     public static boolean mayPlace(SoulfellowEntity companion, ServerLevel level, BlockPos pos, BlockState toPlace) {
@@ -79,7 +74,8 @@ public final class BlockBreaking {
         }
         boolean free = freeToPlace(level, pos) || (allowWater && level.getFluidState(pos).is(net.minecraft.tags.FluidTags.WATER)
                 && here.canBeReplaced());
-        return free && level.isUnobstructed(toPlace, pos, CollisionContext.empty()) && toPlace.canSurvive(level, pos);
+        return free && level.isUnobstructed(toPlace, pos, CollisionContext.empty()) && toPlace.canSurvive(level, pos)
+                && com.tranquoc.soulfellow.compat.ClaimCompat.mayPlace(level, player, pos, here);
     }
 
     // Ô đặt khối được: trống, khối "thay được" của game (tuyết mỏng, dây leo...), hoặc cây cỏ (đập đi trước rồi đặt).

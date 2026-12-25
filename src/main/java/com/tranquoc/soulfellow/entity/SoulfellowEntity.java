@@ -3129,6 +3129,10 @@ public class SoulfellowEntity extends McPathfinderMob implements TraitView {
     private BlockPos buildAnchor;
     private int buildRotation;
     private int buildProgress;
+    // Nhật ký công trình gần nhất, để hoàn tác.
+    private final com.tranquoc.soulfellow.blueprint.BuildJournal buildJournal = new com.tranquoc.soulfellow.blueprint.BuildJournal();
+
+    public com.tranquoc.soulfellow.blueprint.BuildJournal getBuildJournal() { return buildJournal; }
 
     // Beta 2: vừa buộc phải đào Đá hoa cương, Điorit, Andesit, Tuff, Đá phiến sâu thì nhặt về (lót chân, lấp hố), không bỏ lại.
     private long pickyKeepUntil;
@@ -3250,6 +3254,7 @@ public class SoulfellowEntity extends McPathfinderMob implements TraitView {
             output.putInt("BuildRotation", buildRotation);
             output.putInt("BuildProgress", buildProgress);
         }
+        buildJournal.save(output);
         output.putString("CompostField", compostField.stream().map(p -> Long.toString(p.asLong()))
                 .collect(java.util.stream.Collectors.joining(",")));
         output.putString("FarmPlots", farmPlots.stream().map(p -> Long.toString(p.asLong()))
@@ -3343,6 +3348,7 @@ public class SoulfellowEntity extends McPathfinderMob implements TraitView {
         ownerUuid = input.read("Owner", UUIDUtil.CODEC).orElse(null);
         generation = input.getIntOr("Generation", 1);
         command = Command.fromName(input.getStringOr("Command", "STAY"));
+        buildJournal.load(input);
         String savedBuild = input.getStringOr("BuildId", "");
         if (!savedBuild.isEmpty()) {
             buildId = savedBuild;

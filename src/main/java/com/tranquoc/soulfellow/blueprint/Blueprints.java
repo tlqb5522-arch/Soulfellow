@@ -108,6 +108,9 @@ public final class Blueprints {
         if (id == null) {
             return net.minecraft.network.chat.Component.translatable("soulfellow.blueprint.none");
         }
+        if (BuildJournal.isUndo(id)) {
+            return displayName(id.substring(BuildJournal.UNDO.length()));
+        }
         if (id.startsWith("auto:music_machine:")) {
             com.tranquoc.soulfellow.music.Song song = com.tranquoc.soulfellow.music.Songs.byId(id.substring(19));
             return net.minecraft.network.chat.Component.translatable("soulfellow.blueprint.name.music_machine",
