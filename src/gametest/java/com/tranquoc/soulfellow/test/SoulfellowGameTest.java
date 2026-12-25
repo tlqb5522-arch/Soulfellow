@@ -3993,7 +3993,7 @@ public class SoulfellowGameTest {
         helper.succeedWhen(() -> helper.assertTrue(c.getVisibilityPercent(helper.getLevel(), null) == 0.0, "Waits buried in the sand"));
     }
 
-    // Chạy nhanh theo chủ phải được tính là đang chạy (để tích điện bộ trang trí Bu lông).
+    // Chạy nhanh theo chủ phải được tính là đang chạy (tốn đói bằng 25% người chơi, tích điện bộ trang trí Bu lông).
     @GameTest(maxTicks = 100)
     public void runningOnFootIsNoticed(GameTestHelper helper) {
         for (int x = 0; x < 8; x++) {
@@ -4002,7 +4002,11 @@ public class SoulfellowGameTest {
         SoulfellowEntity c = helper.spawnWithNoFreeWill(ModEntities.SOULFELLOW, 0, 1, 1);
         BlockPos end = helper.absolutePos(new BlockPos(7, 1, 1));
         helper.onEachTick(() -> c.getMoveControl().setWantedPosition(end.getX() + 0.5, end.getY(), end.getZ() + 0.5, 1.35));
-        helper.succeedWhen(() -> helper.assertTrue(c.isRunningOnFoot(), "Running"));
+        helper.succeedWhen(() -> {
+            helper.assertTrue(c.getX() > end.getX() - 0.5, "Ran to the end");
+            float used = c.getHunger().getExhaustionLevel(); // 6-7 khối, người chơi tốn khoảng 0,65; tính cách đổi được chút ít
+            helper.assertTrue(used > 0.06F && used < 0.33F, "Running costs about 25% of a player's hunger, got " + used);
+        });
     }
 
     // Gộp file ngôn ngữ của mọi mod cùng tên miền soulfellow (Soulfellow và Soulfellow Extras), như game gộp khi nạp.

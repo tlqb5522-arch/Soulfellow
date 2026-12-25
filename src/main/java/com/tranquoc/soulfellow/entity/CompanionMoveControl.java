@@ -13,8 +13,7 @@ import net.minecraft.world.entity.ai.control.MoveControl;
 // Beta 1: đang nhảy qua hố thì GapJump điều khiển như người chơi bấm phím.
 //      Đang bò thì chậm còn 30% như người chơi bò (mob tăng tốc theo bình phương tốc độ nên nhân căn bậc hai).
 public class CompanionMoveControl extends MoveControl<SoulfellowEntity> {
-    // Hệ số tốc độ trên mức này coi là chạy nhanh (đi thường 1.0, áp sát đánh 1.2, chạy 1.4).
-    public static final double SPRINT_THRESHOLD = 1.25;
+    // Đói quá thì không chạy nhanh được (hệ số: đi thường 1.0, áp sát đánh 1.2, chạy 1.4).
     private static final double HUNGRY_MAX_SPEED = 1.2;
     private static final double SWIM_HORIZONTAL = 0.012;
     private static final double SWIM_VERTICAL = 0.06;
@@ -35,11 +34,6 @@ public class CompanionMoveControl extends MoveControl<SoulfellowEntity> {
             speedModifier = Math.min(speedModifier, HUNGRY_MAX_SPEED);
         }
         super.setWantedPosition(x, y, z, speedModifier);
-    }
-
-    // Đang chạy nhanh (dùng để tính kiệt sức như người chơi chạy nhanh).
-    public boolean isRunningFast() {
-        return this.hasWanted() && this.getSpeedModifier() > SPRINT_THRESHOLD;
     }
 
     @Override
