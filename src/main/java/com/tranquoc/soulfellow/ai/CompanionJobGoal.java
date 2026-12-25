@@ -41,7 +41,7 @@ import net.minecraft.world.phys.Vec3;
 // - Thợ rèn giáp (Lò luyện kim): như Đầu bếp với quặng thô (Sắt, Đồng, Vàng) → thỏi.
 // - Thợ làm tên (Bàn làm tên): 1 Đá lửa + 1 Que + 1 Lông vũ → 8 Mũi tên (bàn làm tên của mod), tối đa 4 lần mỗi lượt.
 // - Nông dân (Thùng ủ phân): trong 12 khối quanh thùng: thu Lúa mì / Cà rốt / Khoai tây / Củ dền đã chín, trồng lại;
-//   đất cày còn trống thì gieo hạt có trong túi.
+//   đất cày còn trống thì gieo hạt có trong túi; Lá lốt chỗ râm, nhân giống Hồ tiêu / Linh chi... (SpecialCrops).
 public class CompanionJobGoal extends Goal {
     // Nhường cho việc nhặt đồ khi quanh đây có từ chừng này đống hạt / nông sản.
     private static final int DROPS_TO_COLLECT = 4;
@@ -65,6 +65,7 @@ public class CompanionJobGoal extends Goal {
     private int checkTimer;
     private BlockPos target;
     private final FruitPicking fruits = new FruitPicking();
+    private SpecialCrops.Spot special; // chỗ sắp trồng cây có cách mọc riêng (null: việc ruộng thường)
     private int ticks;
     private boolean finished;
 
@@ -244,6 +245,10 @@ public class CompanionJobGoal extends Goal {
                 && !(level.getBlockState(target).getBlock() instanceof CropBlock) && FruitPicking.ripe(level.getBlockState(target))) {
             fruits.skip(level, target);
         }
+        if (special != null && companion.level() instanceof ServerLevel level && !finished) {
+            fruits.skip(level, special.pos()); // chỗ trồng không tới được
+        }
+        special = null;
         if (companion.getProfession() == CompanionProfession.FARMER || companion.isFarmSafeMode()) {
             companion.setFarmSafeMode(false);
         }
@@ -589,13 +594,15 @@ public class CompanionJobGoal extends Goal {
     }
 
     private BlockPos nextCrop(ServerLevel level, BlockPos site) {
+        special = null;
         if (site == null) {
             return null;
         }
+        List<BlockPos> area = farmArea(level, site);
         boolean hasSeed = anySeed(level) != null;
         BlockPos best = null;
         double bestDist = Double.MAX_VALUE;
-        for (BlockPos pos : farmArea(level, site)) {
+        for (BlockPos pos : area) {
             BlockState state = level.getBlockState(pos);
             boolean ripe = (state.getBlock() instanceof CropBlock crop && crop.isMaxAge(state))
                     || state.is(Blocks.PUMPKIN) || state.is(Blocks.MELON);
@@ -614,6 +621,11 @@ public class CompanionJobGoal extends Goal {
                 best = pos.immutable();
             }
         }
+        if (best == null) {
+            // Hết việc ruộng thường mới trồng thêm Lá lốt chỗ râm, nhân giống Hồ tiêu, Linh chi...
+            special = SpecialCrops.findSpot(companion, level, area, pos -> fruits.skipped(level, pos));
+            best = special != null ? special.pos() : null;
+        }
         return best;
     }
 
@@ -629,6 +641,12 @@ public class CompanionJobGoal extends Goal {
     }
 
     private void farm(ServerLevel level, BlockPos pos) {
+        if (special != null && special.pos().equals(pos)) {
+            if (!SpecialCrops.plant(companion, level, special)) {
+                fruits.skip(level, pos);
+            }
+            return;
+        }
         BlockState state = level.getBlockState(pos);
         // Bí ngô / dưa hấu là quả mọc cạnh Stem, không phải CropBlock.
         // Thu quả bằng cách phá block quả; giữ nguyên Stem để nó tiếp tục ra quả.
@@ -679,6 +697,11 @@ public class CompanionJobGoal extends Goal {
             CompanionParty.onHarvest(companion);
         }
         if (!level.getBlockState(pos).isAir() || !isFarmland(level.getBlockState(pos.below()))) {
+            return;
+        }
+        // Ruộng có mái: xen hàng Lá lốt.
+        SpecialCrops.Spot shade = plant == Blocks.WHEAT ? SpecialCrops.shadeRow(companion, level, pos) : null;
+        if (shade != null && SpecialCrops.plant(companion, level, shade)) {
             return;
         }
         List<Block> order = new java.util.ArrayList<>(List.of(plant, Blocks.WHEAT, Blocks.CARROTS, Blocks.POTATOES, Blocks.BEETROOTS));
@@ -753,6 +776,7 @@ public class CompanionJobGoal extends Goal {
         net.minecraft.world.SimpleContainer bag = companion.getBag();
         for (int i = 0; i < bag.getContainerSize(); i++) {
             if (bag.getItem(i).getItem() instanceof net.minecraft.world.item.BlockItem blockItem
+                    && !SpecialCrops.isSpecial(blockItem.getBlock())
                     && (blockItem.getBlock() instanceof CropBlock
                     || net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(blockItem.getBlock()).getPath().startsWith("budding_"))
                     && com.tranquoc.soulfellow.api.SoulfellowAddons.cropSeasons().canPlant(level, blockItem.getBlock(), companion.blockPosition())) {

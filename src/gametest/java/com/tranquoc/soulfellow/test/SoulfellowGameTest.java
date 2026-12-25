@@ -2841,6 +2841,96 @@ public class SoulfellowGameTest {
         helper.succeed();
     }
 
+    // Cây có cách mọc riêng của Garden Delight (có cài mod mới chạy được): Lá lốt chỉ gieo chỗ râm, Hồ tiêu chỉ nhân
+    // giống quanh gốc chủ trồng, giống lấy trong túi rồi tới rương nhà. Dựng trên cao để không vướng bài thử bên cạnh.
+    @GameTest(maxTicks = 200)
+    public void farmerPlantsSpecialCrops(GameTestHelper helper) {
+        helper.assertFalse(com.tranquoc.soulfellow.ai.SpecialCrops.isSpecial(Blocks.WHEAT), "Wheat is an ordinary crop");
+        if (!net.fabricmc.loader.api.FabricLoader.getInstance().isModLoaded("gardendelight")) {
+            helper.succeed();
+            return;
+        }
+        net.minecraft.server.level.ServerLevel level = helper.getLevel();
+        var lolot = gardenBlock("lolot_crop");
+        var pepper = gardenBlock("pepper_vine");
+        BlockPos o = helper.absolutePos(new BlockPos(3, 60, 3));
+        for (BlockPos pos : BlockPos.betweenClosed(o.offset(-5, -1, -5), o.offset(5, -1, 5))) {
+            level.setBlockAndUpdate(pos, Blocks.STONE.defaultBlockState());
+        }
+        BlockPos site = o.offset(0, 0, -2);
+        level.setBlockAndUpdate(site, Blocks.COMPOSTER.defaultBlockState());
+        // Hai ô ruộng: một ô có mái, một ô ngoài nắng.
+        BlockPos dark = o.offset(2, 0, 0);
+        BlockPos sunny = o.offset(-2, 0, 0);
+        for (BlockPos pos : new BlockPos[]{dark, sunny}) {
+            level.setBlockAndUpdate(pos.below(), Blocks.FARMLAND.defaultBlockState().setValue(net.minecraft.world.level.block.FarmlandBlock.MOISTURE, 7));
+        }
+        for (BlockPos pos : BlockPos.betweenClosed(dark.offset(-1, 4, -1), dark.offset(1, 4, 1))) {
+            level.setBlockAndUpdate(pos, Blocks.STONE.defaultBlockState());
+        }
+        // Hai cột gỗ: một cột chủ đã trồng một gốc tiêu, cột kia để trống (nhà của chủ).
+        BlockPos post = o.offset(1, 0, 3);
+        BlockPos house = o.offset(-4, 0, -4);
+        for (int y = 0; y < 2; y++) {
+            level.setBlockAndUpdate(post.above(y), Blocks.OAK_LOG.defaultBlockState());
+            level.setBlockAndUpdate(house.above(y), Blocks.OAK_LOG.defaultBlockState());
+        }
+        BlockPos mother = post.west();
+        level.setBlockAndUpdate(mother, pepper.defaultBlockState()
+                .setValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.HORIZONTAL_FACING, net.minecraft.core.Direction.EAST));
+        level.setBlockAndUpdate(o.offset(-1, 0, 3), Blocks.CHEST.defaultBlockState());
+        var chest = (net.minecraft.world.level.block.entity.ChestBlockEntity) level.getBlockEntity(o.offset(-1, 0, 3));
+        chest.setItem(0, new ItemStack(pepper.asItem(), 5));
+
+        var owner = helper.makeMockServerPlayerInLevel(); // Nông dân chỉ làm việc khi chủ có mặt ở nhà
+        SoulfellowEntity c = ownedCompanion(helper, owner);
+        c.setPos(o.getX() + 0.5, o.getY(), o.getZ() + 0.5);
+        owner.setPos(o.getX() + 0.5, o.getY(), o.getZ() + 1.5);
+        c.setHome(net.minecraft.core.GlobalPos.of(level.dimension(), o));
+        c.setHomeBed(o.east());
+        c.setProfession(com.tranquoc.soulfellow.entity.CompanionProfession.FARMER, true);
+        c.setJobSite(site);
+        c.getBag().clearContent();
+        c.getBag().addItem(new ItemStack(lolot.asItem(), 3));
+        helper.assertTrue(com.tranquoc.soulfellow.entity.CompanionPickup.isFarmItem(new ItemStack(pepper.asItem())), "Peppercorns are farm items");
+        helper.assertFalse(com.tranquoc.soulfellow.ai.FarmSeeds.isSeed(level, new ItemStack(lolot.asItem()), o, true), "Lolot is not sown in the open field");
+        // Chờ ánh sáng cập nhật dưới mái che.
+        helper.runAfterDelay(20, () -> {
+            var goal = new com.tranquoc.soulfellow.ai.CompanionJobGoal(c);
+            c.setPos(o.getX() + 0.5, o.getY(), o.getZ() + 0.5);
+            owner.setPos(o.getX() + 0.5, o.getY(), o.getZ() + 1.5);
+            helper.assertTrue(goal.canUse(), "Farmer finds a place for special crops: home=" + c.isAtHome() + " owner=" + (c.getOwnerPlayer() != null)
+                    + " command=" + c.getCommand() + " night=" + c.isNightTime() + " eating=" + c.isEating() + " target=" + c.getTarget());
+            goal.start();
+            for (int i = 0; i < 60 && goal.canContinueToUse(); i++) {
+                goal.tick();
+            }
+            goal.stop();
+            int vines = 0;
+            for (BlockPos pos : BlockPos.betweenClosed(o.offset(-5, 0, -5), o.offset(5, 3, 5))) {
+                if (level.getBlockState(pos).is(pepper)) {
+                    vines++;
+                    helper.assertTrue(pos.distManhattan(post) <= 2, "Vines stay on the owner's pepper post: " + pos.subtract(o));
+                }
+            }
+            helper.assertTrue(level.getBlockState(dark).is(lolot), "Lolot grows under the roof");
+            helper.assertTrue(level.getBlockState(sunny).isAir(), "No lolot in the sun");
+            helper.assertTrue(countBag(c, lolot.asItem()) == 2, "One lolot leaf used");
+            helper.assertTrue(vines > 1 && chest.getItem(0).getCount() == 5 - (vines - 1), "Pepper from the chest: vines=" + vines + " left=" + chest.getItem(0).getCount());
+            com.tranquoc.soulfellow.Soulfellow.LOGGER.info("[SpecialCrops] vines={}, chest={}", vines, chest.getItem(0));
+            for (BlockPos pos : BlockPos.betweenClosed(o.offset(-5, -1, -5), o.offset(5, 6, 5))) {
+                level.setBlock(pos, Blocks.AIR.defaultBlockState(), 2 | 16);
+            }
+            level.getServer().getPlayerList().remove(owner);
+            c.discard();
+            helper.succeed();
+        });
+    }
+
+    private static net.minecraft.world.level.block.Block gardenBlock(String path) {
+        return net.minecraft.core.registries.BuiltInRegistries.BLOCK.getValue(net.minecraft.resources.Identifier.fromNamespaceAndPath("gardendelight", path));
+    }
+
     // ---------- Cổng Beta 1: đổi chiều không gian / unload chunk ----------
 
     // Mô phỏng đúng cách game đưa mob qua cổng (hoặc tải lại chunk): lưu bản cũ, xóa bản cũ với lý do tương ứng,
