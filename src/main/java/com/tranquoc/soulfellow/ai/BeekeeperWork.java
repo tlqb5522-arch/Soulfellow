@@ -237,7 +237,7 @@ public final class BeekeeperWork {
     }
 
     // Lấy từ rương / Tủ ở nhà cho tới khi túi có `amount` món.
-    private static void fetch(SoulfellowEntity keeper, ServerLevel level, java.util.function.Predicate<ItemStack> match, int amount) {
+    static void fetch(SoulfellowEntity keeper, ServerLevel level, java.util.function.Predicate<ItemStack> match, int amount) {
         for (BlockPos pos : CompanionStoreGoal.homeContainers(keeper, level)) {
             if (!(level.getBlockEntity(pos) instanceof Container c)) {
                 continue;
@@ -253,7 +253,7 @@ public final class BeekeeperWork {
         }
     }
 
-    private static int count(SoulfellowEntity keeper, java.util.function.Predicate<ItemStack> match) {
+    static int count(SoulfellowEntity keeper, java.util.function.Predicate<ItemStack> match) {
         return CompanionCrafting.count(keeper.getBag(), match);
     }
 

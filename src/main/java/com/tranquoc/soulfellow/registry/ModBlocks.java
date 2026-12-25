@@ -46,12 +46,21 @@ public final class ModBlocks {
     public static final BlockEntityType<SoulPedestalBlockEntity> SOUL_PEDESTAL_ENTITY =
             FabricBlockEntityTypeBuilder.create(SoulPedestalBlockEntity::new, SOUL_PEDESTAL).build();
 
+    // Vạc thuốc: Vạc của game sau khi đổ Thuốc (không có vật phẩm riêng, phá ra Vạc).
+    public static final ResourceKey<Block> POTION_CAULDRON_KEY = ResourceKey.create(Registries.BLOCK, Soulfellow.id("potion_cauldron"));
+    public static final Block POTION_CAULDRON = new com.tranquoc.soulfellow.block.PotionCauldronBlock(
+            BlockBehaviour.Properties.ofFullCopy(net.minecraft.world.level.block.Blocks.CAULDRON).setId(POTION_CAULDRON_KEY));
+    public static final BlockEntityType<com.tranquoc.soulfellow.block.PotionCauldronBlockEntity> POTION_CAULDRON_ENTITY =
+            FabricBlockEntityTypeBuilder.create(com.tranquoc.soulfellow.block.PotionCauldronBlockEntity::new, POTION_CAULDRON).build();
+
     private ModBlocks() {
     }
 
     public static void init() {
         register(SOUL_ALTAR_KEY, SOUL_ALTAR);
         register(SOUL_PEDESTAL_KEY, SOUL_PEDESTAL);
+        Registry.register(BuiltInRegistries.BLOCK, POTION_CAULDRON_KEY, POTION_CAULDRON);
+        Registry.register(BuiltInRegistries.BLOCK_ENTITY_TYPE, POTION_CAULDRON_KEY.identifier(), POTION_CAULDRON_ENTITY);
         Registry.register(BuiltInRegistries.BLOCK_ENTITY_TYPE, SOUL_ALTAR_KEY.identifier(), SOUL_ALTAR_ENTITY);
         Registry.register(BuiltInRegistries.BLOCK_ENTITY_TYPE, SOUL_PEDESTAL_KEY.identifier(), SOUL_PEDESTAL_ENTITY);
         CreativeModeTabEvents.modifyOutputEvent(CreativeModeTabs.FUNCTIONAL_BLOCKS).register(output -> {

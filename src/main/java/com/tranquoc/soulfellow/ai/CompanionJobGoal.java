@@ -109,16 +109,17 @@ public class CompanionJobGoal extends Goal {
             }
         }
         BlockPos base = companion.blockPosition();
+        boolean stove = job == CompanionProfession.NONE && !taken.contains(CompanionProfession.COOK) && stoveNearby(companion, level, base);
         BlockPos best = null;
         CompanionProfession bestJob = CompanionProfession.NONE;
         double bestDist = Double.MAX_VALUE;
         for (BlockPos pos : BlockPos.betweenClosed(base.offset(-CLAIM_RADIUS, -4, -CLAIM_RADIUS), base.offset(CLAIM_RADIUS, 4, CLAIM_RADIUS))) {
-            CompanionProfession p = CompanionProfession.forBlock(level.getBlockState(pos));
-            if (p == CompanionProfession.NONE || (job != CompanionProfession.NONE && p != job)
-                    || (job == CompanionProfession.NONE && !p.shared() && taken.contains(p))) {
+            CompanionProfession p = jobFor(level.getBlockState(pos), job, taken, stove);
+            if (p == CompanionProfession.NONE) {
                 continue;
             }
-            double d = pos.distSqr(base);
+            // Thợ thuộc da là nghề nhận sau cùng: nhà nào cũng hay có Vạc để làm việc khác.
+            double d = pos.distSqr(base) + (p == CompanionProfession.TANNER ? 1.0E6 : 0.0);
             if (d < bestDist && !claimedByOther(companion, level, pos)) {
                 bestDist = d;
                 best = pos.immutable();
@@ -131,6 +132,46 @@ public class CompanionJobGoal extends Goal {
             boolean kitchen = bestJob == CompanionProfession.COOK && CompanionProfession.isKitchenStove(level.getBlockState(best));
             companion.tellOwner(Component.translatable("soulfellow.job.claim." + bestJob.key() + (kitchen ? "_kitchen" : "")));
         }
+    }
+
+    // Nghề nhận được ở khối này. Đang có nghề (chủ giao, hoặc khối cũ bị đập) thì chỉ tìm đúng khối nghề đó.
+    // Lò xông khói dùng chung: chưa có Đầu bếp thì là Đầu bếp (nhà có Bếp thì chừa lò, Đầu bếp nên nhận Bếp),
+    // có Đầu bếp rồi thì là Đồ tể. Vạc đang có nước không tự nhận (nhà dùng để lấy nước).
+    static CompanionProfession jobFor(net.minecraft.world.level.block.state.BlockState state, CompanionProfession job,
+                                      java.util.Set<CompanionProfession> taken, boolean stove) {
+        if (job != CompanionProfession.NONE) {
+            return job.isJobBlock(state) ? job : CompanionProfession.NONE;
+        }
+        if (state.is(Blocks.SMOKER) && stove || state.is(Blocks.WATER_CAULDRON)) {
+            return CompanionProfession.NONE;
+        }
+        for (CompanionProfession p : CompanionProfession.values()) {
+            if (p.isJobBlock(state) && (p.shared() || !taken.contains(p))) {
+                return p;
+            }
+        }
+        return CompanionProfession.NONE;
+    }
+
+    private static boolean stoveNearby(SoulfellowEntity companion, ServerLevel level, BlockPos base) {
+        for (BlockPos pos : BlockPos.betweenClosed(base.offset(-CLAIM_RADIUS, -4, -CLAIM_RADIUS), base.offset(CLAIM_RADIUS, 4, CLAIM_RADIUS))) {
+            if (CompanionProfession.isKitchenStove(level.getBlockState(pos)) && !claimedByOther(companion, level, pos)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    // Trong nhà có Đầu bếp quản cả gian bếp (nhận nghề ở Bếp) không.
+    public static boolean hasKitchenCook(SoulfellowEntity companion, ServerLevel level) {
+        return !level.getEntitiesOfClass(SoulfellowEntity.class, companion.getBoundingBox().inflate(64.0),
+                o -> o != companion && o.isAlive() && o.getProfession() == CompanionProfession.COOK && o.getJobSite() != null
+                        && companion.getOwnerUuid() != null && companion.getOwnerUuid().equals(o.getOwnerUuid())
+                        && CompanionProfession.isKitchenStove(level.getBlockState(o.getJobSite()))).isEmpty();
+    }
+
+    public static boolean isRawFood(ItemStack stack) {
+        return RAW_FOOD.contains(stack.getItem());
     }
 
     // Nghề mà bạn đồng hành khác cùng chủ, cùng nhà đang giữ. Hai người cùng nghề thì người có mã nhỏ hơn được giữ,
@@ -201,6 +242,10 @@ public class CompanionJobGoal extends Goal {
         }
         if (job == CompanionProfession.BEEKEEPER) {
             target = BeekeeperWork.findWork(companion, level, site);
+            return target != null;
+        }
+        if (job == CompanionProfession.TANNER) {
+            target = TannerWork.findWork(companion, level, site);
             return target != null;
         }
         if (job == CompanionProfession.FARMER && yieldToDrops(level)) {
@@ -306,6 +351,8 @@ public class CompanionJobGoal extends Goal {
                 serviceFurnace(level, target, RAW_METAL, false);
                 makeArmor(level);
             }
+            case BUTCHER -> serviceFurnace(level, target, RAW_FOOD, true);
+            case TANNER -> TannerWork.service(companion, level, target);
             case FLETCHER -> fletch(level);
             case BEEKEEPER -> BeekeeperWork.service(companion, level, target);
             case FARMER -> {
@@ -330,7 +377,7 @@ public class CompanionJobGoal extends Goal {
     private BlockPos nearbySmokerWork(ServerLevel level, BlockPos site) {
         int r = com.tranquoc.soulfellow.compat.DelightCooking.SEARCH;
         for (BlockPos pos : BlockPos.betweenClosed(site.offset(-r, -3, -r), site.offset(r, 3, r))) {
-            if (level.getBlockState(pos).is(Blocks.SMOKER) && furnaceWork(level, pos, RAW_FOOD)) {
+            if (level.getBlockState(pos).is(Blocks.SMOKER) && !claimedByOther(companion, level, pos) && furnaceWork(level, pos, RAW_FOOD)) {
                 return pos.immutable();
             }
         }
@@ -339,7 +386,7 @@ public class CompanionJobGoal extends Goal {
 
     private boolean hasWork(ServerLevel level, CompanionProfession job, BlockPos site) {
         return switch (job) {
-            case COOK -> furnaceWork(level, site, RAW_FOOD);
+            case COOK, BUTCHER -> furnaceWork(level, site, RAW_FOOD);
             case ARMORER -> furnaceWork(level, site, RAW_METAL) || armorWanted(level) != null;
             case FLETCHER -> (count(s -> s.is(Items.FLINT)) > 0 && count(s -> s.is(Items.STICK)) > 0
                     && count(s -> s.is(Items.FEATHER)) > 0)
@@ -356,7 +403,7 @@ public class CompanionJobGoal extends Goal {
         if (!furnace.getItem(2).isEmpty()) {
             return true;
         }
-        return furnace.getItem(0).isEmpty() && (count(s -> raw.contains(s.getItem())) > 0 || chestHas(level, raw));
+        return furnace.getItem(0).isEmpty() && (count(s -> raw.contains(s.getItem())) > 0 || !leaveRawInChests(level) && chestHas(level, raw));
     }
 
     private void serviceFurnace(ServerLevel level, BlockPos site, List<Item> raw, boolean food) {
@@ -370,7 +417,7 @@ public class CompanionJobGoal extends Goal {
             level.playSound(null, site, SoundEvents.ITEM_PICKUP, SoundSource.BLOCKS, 0.4F, 1.0F);
         }
         if (furnace.getItem(0).isEmpty()) {
-            if (count(s -> raw.contains(s.getItem())) == 0) {
+            if (count(s -> raw.contains(s.getItem())) == 0 && !leaveRawInChests(level)) {
                 fetchFromChests(level, raw);
             }
             ItemStack rawStack = CompanionCrafting.findStack(companion.getBag(), s -> raw.contains(s.getItem()));
@@ -392,6 +439,11 @@ public class CompanionJobGoal extends Goal {
         if (food) {
             storeExtraFood(level);
         }
+    }
+
+    // Đồ tể chỉ hun thịt mình mổ, để thịt trong rương cho gian bếp nếu nhà có Đầu bếp ở Bếp.
+    private boolean leaveRawInChests(ServerLevel level) {
+        return companion.getProfession() == CompanionProfession.BUTCHER && hasKitchenCook(companion, level);
     }
 
     private boolean chestHas(ServerLevel level, List<Item> raw) {

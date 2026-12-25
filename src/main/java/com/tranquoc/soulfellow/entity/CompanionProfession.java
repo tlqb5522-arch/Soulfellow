@@ -13,7 +13,9 @@ public enum CompanionProfession {
     FARMER(Blocks.COMPOSTER),     // Nông dân: Thùng ủ phân
     ARMORER(Blocks.BLAST_FURNACE),// Thợ rèn giáp: Lò luyện kim
     FLETCHER(Blocks.FLETCHING_TABLE), // Thợ làm tên: Bàn làm tên
-    BEEKEEPER(Blocks.BEEHIVE);    // Thợ nuôi ong: Tổ ong nhân tạo (hoặc Tổ ong)
+    BEEKEEPER(Blocks.BEEHIVE),    // Thợ nuôi ong: Tổ ong nhân tạo (hoặc Tổ ong)
+    BUTCHER(Blocks.SMOKER),       // Đồ tể: Lò xông khói (khi nhà đã có Đầu bếp, hoặc chủ giao)
+    TANNER(Blocks.CAULDRON);      // Thợ thuộc da: Vạc (rỗng hoặc đang có nước, có thuốc)
 
     private final Block jobBlock;
 
@@ -39,7 +41,8 @@ public enum CompanionProfession {
         if (jobBlock == null) {
             return false;
         }
-        return state.is(jobBlock) || this == COOK && isKitchenStove(state) || this == BEEKEEPER && state.is(Blocks.BEE_NEST);
+        return state.is(jobBlock) || this == COOK && isKitchenStove(state) || this == BEEKEEPER && state.is(Blocks.BEE_NEST)
+                || this == TANNER && (state.is(Blocks.WATER_CAULDRON) || state.is(com.tranquoc.soulfellow.registry.ModBlocks.POTION_CAULDRON));
     }
 
     // Bếp của Farmer's Delight (farmersdelight:stove) và các bếp của bản Delight khác (tên kết thúc bằng "stove").

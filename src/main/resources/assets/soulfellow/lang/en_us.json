@@ -1171,5 +1171,17 @@
   "soulfellow.almanac.gardendelight.epiphyllum.source": "End stone on outer End islands.",
   "soulfellow.almanac.gardendelight.epiphyllum.plant": "End stone, sand, dirt; blooms in the dark.",
   "soulfellow.almanac.gardendelight.tremella.source": "Chorus plants, End Cities.",
-  "soulfellow.almanac.gardendelight.tremella.plant": "On chorus plants or purpur; pick by hand."
+  "soulfellow.almanac.gardendelight.tremella.plant": "On chorus plants or purpur; pick by hand.",
+  "block.soulfellow.potion_cauldron": "Potion Cauldron",
+  "soulfellow.potion_cauldron.full": "The cauldron is full",
+  "soulfellow.potion_cauldron.other": "A different potion is in the cauldron",
+  "soulfellow.profession.butcher": "Butcher",
+  "soulfellow.profession.tanner": "Tanner",
+  "soulfellow.job.claim.butcher": "I'll be the Butcher at this Smoker: raising animals and smoking the meat.",
+  "soulfellow.job.claim.tanner": "I'll be the Tanner at this Cauldron: leather armor and tipped arrows.",
+  "soulfellow.job.assign.butcher": "Sure, I'll be the Butcher. I'll take a free Smoker.",
+  "soulfellow.job.assign.tanner": "Sure, I'll be the Tanner. I'll take a Cauldron.",
+  "soulfellow.job.tanner.dipped": "I made %s %s and put them in the chest.",
+  "soulfellow.job.tanner.armor_given": "I made leather armor for %s.",
+  "soulfellow.handbook.work.jobs.3": "Butcher: a second Smoker (or say: <name> butcher). Keeps 6 adults of each kind. Never touches named animals.\n\nTanner: a Cauldron (<name> tanner). Pour potions in a Cauldron, then dip arrows: 1 bottle 16, 2 bottles 32, 3 bottles 64."
 }
