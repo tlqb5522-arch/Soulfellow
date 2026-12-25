@@ -82,7 +82,11 @@ public final class CropAlmanac {
             "fruitsdelight:bayberry_sapling", "fruitsdelight:hawberry_sapling", "fruitsdelight:persimmon_sapling",
             "muffins_thaidelight:mango_sapling", "muffins_thaidelight:durian_sapling", "gardendelight:jackfruit_sapling",
             "gardendelight:longan_sapling", "gardendelight:pomelo_sapling", "gardendelight:tangerine_sapling",
-            "culturaldelights:agave", "culturaldelights:mint");
+            "culturaldelights:agave", "culturaldelights:mint",
+            "gardendelight:turmeric_crop", "gardendelight:lolot_crop", "gardendelight:pepper_vine",
+            "gardendelight:guava_sapling", "gardendelight:pomegranate_sapling", "gardendelight:lingzhi",
+            "gardendelight:sichuan_pepper_bush", "gardendelight:starfruit_sapling", "gardendelight:epiphyllum",
+            "gardendelight:tremella");
 
     private CropAlmanac() {
     }

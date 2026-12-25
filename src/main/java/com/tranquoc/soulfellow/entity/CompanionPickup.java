@@ -71,6 +71,9 @@ public final class CompanionPickup {
         return com.tranquoc.soulfellow.ai.CompanionBuildGoal.wantsForBuild(companion, stack);
     }
 
+    private static final net.minecraft.tags.TagKey<net.minecraft.world.item.Item> C_CROPS = net.minecraft.tags.TagKey.create(
+            net.minecraft.core.registries.Registries.ITEM, net.minecraft.resources.Identifier.fromNamespaceAndPath("c", "crops"));
+
     // Hạt giống và nông sản thu hoạch (kể cả hạt cây của mod khác: khối cây / thân / "budding_").
     // Nông dân, hoặc com đang làm ruộng, nhặt những thứ này.
     public static boolean isFarmItem(ItemStack stack) {
@@ -82,11 +85,13 @@ public final class CompanionPickup {
         }
         if (stack.getItem() instanceof net.minecraft.world.item.BlockItem item) {
             net.minecraft.world.level.block.Block block = item.getBlock();
-            return block instanceof net.minecraft.world.level.block.CropBlock
+            return com.tranquoc.soulfellow.ai.SpecialCrops.isSpecial(block)
+                    || block instanceof net.minecraft.world.level.block.CropBlock
                     || block instanceof net.minecraft.world.level.block.StemBlock
                     || net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(block).getPath().startsWith("budding_");
         }
-        return false;
+        // Nông sản không ăn sống được của mod khác (Hoa quỳnh, Lựu...).
+        return stack.is(C_CROPS) && !stack.has(net.minecraft.core.component.DataComponents.FOOD);
     }
 
     public static boolean isWeapon(ItemStack stack) {

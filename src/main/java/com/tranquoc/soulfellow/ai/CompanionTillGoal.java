@@ -791,6 +791,9 @@ public class CompanionTillGoal extends Goal {
     }
 
     static boolean isSeedBlock(Block block) {
+        if (SpecialCrops.isSpecial(block)) {
+            return false; // Lá lốt gieo ngoài nắng không lớn; cây bám có chỗ trồng riêng (SpecialCrops)
+        }
         return block instanceof CropBlock || block instanceof StemBlock
                 || BuiltInRegistries.BLOCK.getKey(block).getPath().startsWith("budding_");
     }
