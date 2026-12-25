@@ -960,13 +960,15 @@ public class SoulfellowEntity extends McPathfinderMob implements TraitView {
     // Đang thật sự chạy nhanh trên đất (nhanh hơn người chơi đi bộ 0,216 khối/tick); chậm lại vài tick vì rẽ, bước bậc vẫn tính.
     private static final double RUN_SPEED = 0.24;
     private static final int RUN_GRACE = 8;
+    private static final float RUN_HUNGER = 0.25F;
     private int runningUntil = -1;
 
     public boolean isRunningOnFoot() {
         return this.tickCount <= runningUntil;
     }
 
-    // Như ServerPlayer.checkMovementStatistics: bơi/lội 0.01 mỗi block, chạy nhanh trên đất 0.1 mỗi block, đi thường 0.
+    // Như ServerPlayer.checkMovementStatistics: bơi/lội 0.01 mỗi block, đi thường 0;
+    // chạy nhanh trên đất chỉ tốn 25% người chơi (0.1 mỗi block) vì com chạy theo chủ gần như cả ngày.
     private void addMovementExhaustion(double dx, double dy, double dz) {
         if (this.isPassenger() || (dx == 0.0 && dy == 0.0 && dz == 0.0)) {
             return;
@@ -984,8 +986,8 @@ public class SoulfellowEntity extends McPathfinderMob implements TraitView {
             }
         } else if (this.onGround() && !this.onClimbable()) {
             int horizontal = Math.round((float) Math.sqrt(dx * dx + dz * dz) * 100.0F);
-            if (horizontal > 0 && companionMoveControl.isRunningFast()) {
-                hunger.addExhaustion(FoodConstants.EXHAUSTION_SPRINT * horizontal * 0.01F * trim);
+            if (horizontal > 0 && isRunningOnFoot()) {
+                hunger.addExhaustion(FoodConstants.EXHAUSTION_SPRINT * RUN_HUNGER * horizontal * 0.01F * trim);
             }
         }
     }
@@ -1059,8 +1061,7 @@ public class SoulfellowEntity extends McPathfinderMob implements TraitView {
         }
         super.jumpFromGround();
         if (!this.level().isClientSide()) {
-            hunger.addExhaustion(companionMoveControl.isRunningFast()
-                    ? FoodConstants.EXHAUSTION_SPRINT_JUMP : FoodConstants.EXHAUSTION_JUMP);
+            hunger.addExhaustion(FoodConstants.EXHAUSTION_JUMP); // 25% của nhảy lúc chạy nhanh cũng đúng bằng nhảy thường
         }
     }
 
