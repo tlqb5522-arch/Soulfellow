@@ -733,6 +733,11 @@ public class SoulfellowEntity extends McPathfinderMob implements TraitView {
         double lastZ = this.getZ();
 
         super.tick();
+        double runX = this.getX() - lastX;
+        double runZ = this.getZ() - lastZ;
+        if (runX * runX + runZ * runZ > RUN_SPEED * RUN_SPEED && this.onGround() && !this.isPassenger()) {
+            runningUntil = this.tickCount + RUN_GRACE;
+        }
 
         if (!this.level().isClientSide() && riseTicks > 0) {
             tickRise();
@@ -952,25 +957,35 @@ public class SoulfellowEntity extends McPathfinderMob implements TraitView {
         return (T) addonData.computeIfAbsent(key, k -> create.get());
     }
 
+    // Đang thật sự chạy nhanh trên đất (nhanh hơn người chơi đi bộ 0,216 khối/tick); chậm lại vài tick vì rẽ, bước bậc vẫn tính.
+    private static final double RUN_SPEED = 0.24;
+    private static final int RUN_GRACE = 8;
+    private int runningUntil = -1;
+
+    public boolean isRunningOnFoot() {
+        return this.tickCount <= runningUntil;
+    }
+
     // Như ServerPlayer.checkMovementStatistics: bơi/lội 0.01 mỗi block, chạy nhanh trên đất 0.1 mỗi block, đi thường 0.
     private void addMovementExhaustion(double dx, double dy, double dz) {
         if (this.isPassenger() || (dx == 0.0 && dy == 0.0 && dz == 0.0)) {
             return;
         }
+        float trim = com.tranquoc.soulfellow.compat.TrimlightCompat.hungerFactor(this); // trang trí giáp Người dò đường
         if (this.isSwimming() || this.isEyeInFluid(FluidTags.WATER)) {
             int distance = Math.round((float) Math.sqrt(dx * dx + dy * dy + dz * dz) * 100.0F);
             if (distance > 0) {
-                hunger.addExhaustion(FoodConstants.EXHAUSTION_SWIM * distance * 0.01F);
+                hunger.addExhaustion(FoodConstants.EXHAUSTION_SWIM * distance * 0.01F * trim);
             }
         } else if (this.isInWater()) {
             int horizontal = Math.round((float) Math.sqrt(dx * dx + dz * dz) * 100.0F);
             if (horizontal > 0) {
-                hunger.addExhaustion(FoodConstants.EXHAUSTION_SWIM * horizontal * 0.01F);
+                hunger.addExhaustion(FoodConstants.EXHAUSTION_SWIM * horizontal * 0.01F * trim);
             }
         } else if (this.onGround() && !this.onClimbable()) {
             int horizontal = Math.round((float) Math.sqrt(dx * dx + dz * dz) * 100.0F);
             if (horizontal > 0 && companionMoveControl.isRunningFast()) {
-                hunger.addExhaustion(FoodConstants.EXHAUSTION_SPRINT * horizontal * 0.01F);
+                hunger.addExhaustion(FoodConstants.EXHAUSTION_SPRINT * horizontal * 0.01F * trim);
             }
         }
     }
@@ -2411,6 +2426,16 @@ public class SoulfellowEntity extends McPathfinderMob implements TraitView {
                 return c > b;
             }
         }
+        // Trimlight: giáp ngang nhau, phù phép ngang nhau thì chọn món có trang trí, nhất là món hợp bộ đang mặc.
+        double ct = com.tranquoc.soulfellow.compat.TrimlightCompat.setBonus(this, candidate, slot);
+        double bt = com.tranquoc.soulfellow.compat.TrimlightCompat.setBonus(this, current, slot);
+        if (ct != bt && enchantLevels(candidate) == enchantLevels(current)) {
+            double c = armorValue(candidate, slot) + gearBonus(candidate, slot) + ct;
+            double b = current.isEmpty() ? -1.0 : armorValue(current, slot) + gearBonus(current, slot) + bt;
+            if (Math.abs(c - b) > 1.0E-3) {
+                return c > b;
+            }
+        }
         if (slot == EquipmentSlot.FEET || slot == EquipmentSlot.HEAD) {
             double c = armorValue(candidate, slot) + gearBonus(candidate, slot);
             double b = current.isEmpty() ? -1.0 : armorValue(current, slot) + gearBonus(current, slot);
@@ -2419,6 +2444,14 @@ public class SoulfellowEntity extends McPathfinderMob implements TraitView {
             }
         }
         return this.canReplaceCurrentItem(candidate, current, slot);
+    }
+
+    private static int enchantLevels(ItemStack stack) {
+        int total = 0;
+        for (var entry : stack.getEnchantments().entrySet()) {
+            total += entry.getIntValue();
+        }
+        return total;
     }
 
     private double classBonus(ItemStack stack) {
