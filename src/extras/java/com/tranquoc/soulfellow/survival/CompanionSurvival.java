@@ -70,8 +70,8 @@ public final class CompanionSurvival {
         State state = state(companion);
         float activity = companion.getHunger().takeThirstExhaustion();
         if (Thirst.enabled()) {
-            thirst.addExhaustion(cfg().thirstPerTick * Thirst.weatherFactor(level, companion.blockPosition()) + activity * cfg().thirstFromActivity
-                    + com.tranquoc.soulfellow.weather.ExtremeWeather.extraThirst(level, companion.blockPosition()));
+            thirst.addExhaustion(Thirst.calm(level) * (cfg().thirstPerTick * Thirst.weatherFactor(level, companion.blockPosition()) + activity * cfg().thirstFromActivity
+                    + com.tranquoc.soulfellow.weather.ExtremeWeather.extraThirst(level, companion.blockPosition())));
             thirst.consumeExhaustion();
             if (thirst.level() <= 0 && level.getDifficulty() != Difficulty.PEACEFUL) {
                 if (++state.thirstTimer >= 80) {
@@ -100,7 +100,7 @@ public final class CompanionSurvival {
                     companion.hurtServer(level, companion.damageSources().freeze(), 1.0F);
                 }
             } else if (body >= TemperatureData.HOT) {
-                thirst.addExhaustion(cfg().hotThirstPerTick * (body >= 70 ? 2 : 1));
+                thirst.addExhaustion(Thirst.calm(level) * cfg().hotThirstPerTick * (body >= 70 ? 2 : 1));
                 if (body >= TemperatureData.BURNING && companion.tickCount % 40 == 0
                         && level.getDifficulty() != Difficulty.PEACEFUL && companion.getHealth() > 1.0F) {
                     companion.hurtServer(level, companion.damageSources().dryOut(), 1.0F);

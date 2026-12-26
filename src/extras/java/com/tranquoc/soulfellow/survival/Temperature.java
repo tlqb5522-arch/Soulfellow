@@ -232,7 +232,7 @@ public final class Temperature {
                 player.hurtServer(level, player.damageSources().freeze(), 1.0F);
             }
         } else if (body >= TemperatureData.HOT) {
-            Thirst.of(player).addExhaustion(cfg().hotThirstPerTick * (body >= 70 ? 2 : 1));
+            Thirst.of(player).addExhaustion(Thirst.calm(player.level()) * cfg().hotThirstPerTick * (body >= 70 ? 2 : 1));
             if (body >= TemperatureData.BURNING && player.tickCount % 40 == 0) {
                 Difficulty difficulty = level.getDifficulty();
                 if (difficulty != Difficulty.PEACEFUL && (player.getHealth() > 10.0F || difficulty == Difficulty.HARD

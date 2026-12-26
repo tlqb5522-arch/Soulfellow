@@ -3384,6 +3384,23 @@ public class SoulfellowGameTest {
         helper.succeed();
     }
 
+    // Yên bình: khát chậm hẳn (như đói không tụt); độ khó khác giữ nguyên.
+    @GameTest
+    public void thirstIsSlowOnPeaceful(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var before = level.getDifficulty();
+        try {
+            level.getServer().setDifficulty(net.minecraft.world.Difficulty.PEACEFUL, true);
+            float calm = com.tranquoc.soulfellow.survival.Thirst.calm(level);
+            helper.assertTrue(calm > 0 && calm <= 0.2F, "Peaceful: thirst is slow, got " + calm);
+            level.getServer().setDifficulty(net.minecraft.world.Difficulty.NORMAL, true);
+            helper.assertTrue(com.tranquoc.soulfellow.survival.Thirst.calm(level) == 1.0F, "Normal: unchanged");
+        } finally {
+            level.getServer().setDifficulty(before, true);
+        }
+        helper.succeed();
+    }
+
     // Thời tiết cực đoan: nắng nóng làm nóng và khát thêm, bão tuyết làm lạnh ngoài trời; gió lốc xoáy, hút vào và nhấc
     // lên trong cột gió, ngoài cột gió không có lực; mưa đá có kiểu sát thương riêng.
     @GameTest
