@@ -3568,6 +3568,13 @@ public class SoulfellowGameTest {
         helper.assertTrue(com.tranquoc.soulfellow.survival.Thirst.hydration(new ItemStack(Items.MUSHROOM_STEW)) == 4
                 && com.tranquoc.soulfellow.survival.Thirst.hydration(new ItemStack(Items.MELON_SLICE)) == 2
                 && com.tranquoc.soulfellow.survival.Thirst.hydration(new ItemStack(Items.BREAD)) == 0, "Food hydration from tags");
+        helper.assertTrue(com.tranquoc.soulfellow.survival.Thirst.hydration(new ItemStack(Items.APPLE)) == 2
+                && com.tranquoc.soulfellow.survival.Thirst.hydration(new ItemStack(Items.GLOW_BERRIES)) == 1, "Fruits refill thirst");
+        // Nhãn chung c:foods/fruit phải nằm trong nhãn hồi khát, để quả của mod khác cũng được tính.
+        for (var fruit : net.minecraft.core.registries.BuiltInRegistries.ITEM.getTagOrEmpty(net.minecraft.tags.TagKey.create(
+                net.minecraft.core.registries.Registries.ITEM, net.minecraft.resources.Identifier.fromNamespaceAndPath("c", "foods/fruit")))) {
+            helper.assertTrue(fruit.is(com.tranquoc.soulfellow.survival.Thirst.HYDRATION_LOW), "Fruit counts: " + fruit);
+        }
         thirst.setLevel(10);
         player.getFoodData().setFoodLevel(20);
         helper.assertTrue(new ItemStack(Items.MELON_SLICE).get(net.minecraft.core.component.DataComponents.CONSUMABLE)
