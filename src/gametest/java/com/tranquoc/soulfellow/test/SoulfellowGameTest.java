@@ -3384,6 +3384,27 @@ public class SoulfellowGameTest {
         helper.succeed();
     }
 
+    // Mọi loại Ván của game đều có kiểu vòng riêng, đủ hình; thêm gỗ mới mà quên thì lỗi ở đây (gỗ Dương từng thành gỗ Sồi).
+    @GameTest
+    public void everyPlankHasBraceletStyle(GameTestHelper helper) {
+        for (var item : net.minecraft.core.registries.BuiltInRegistries.ITEM) {
+            var id = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(item);
+            if (!id.getNamespace().equals("minecraft") || !id.getPath().endsWith("_planks")) {
+                continue;
+            }
+            String wood = id.getPath().substring(0, id.getPath().length() - "_planks".length());
+            helper.assertTrue(com.tranquoc.soulfellow.item.BraceletStyle.WOODS.contains(wood), "No bracelet for " + wood);
+            for (String stone : com.tranquoc.soulfellow.item.BraceletStyle.STONES) {
+                for (String file : new String[]{"models/item/bracelet/ring/%s.json", "models/item/bracelet/ring_3d/%s.json",
+                        "textures/item/bracelet/ring/%s.png", "textures/block/bracelet_ring/%s.png", "textures/entity/bracelet/band/%s.png"}) {
+                    String path = "/assets/soulfellow/" + file.formatted(wood + "_" + stone);
+                    helper.assertTrue(com.tranquoc.soulfellow.item.BraceletStyle.class.getResource(path) != null, "Missing " + path);
+                }
+            }
+        }
+        helper.succeed();
+    }
+
     // Yên bình: khát chậm hẳn (như đói không tụt); độ khó khác giữ nguyên.
     @GameTest
     public void thirstIsSlowOnPeaceful(GameTestHelper helper) {
