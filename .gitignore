@@ -39,3 +39,8 @@ replay_*.log
 *.hprof
 *.jfr
 src/main/resources/assets/soulfellow/textures/entity/cape/cape.png
+
+# tệp tạm khi build, soạn message commit
+
+javac.*.args
+commit.txt
