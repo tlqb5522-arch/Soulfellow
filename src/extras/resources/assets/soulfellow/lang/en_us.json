@@ -147,8 +147,9 @@
   "soulfellow.canteen.clean": "Clean water: %s/%s sips",
   "soulfellow.canteen.dirty": "Dirty water: %s/%s sips",
   "soulfellow.canteen.empty": "Empty",
+  "soulfellow.canteen.boil_hint": "Boil it on a Campfire, Stove or in a Furnace for clean water",
   "soulfellow.canteen.hint": "Fill at a river (dirty) or a boiling water cauldron (clean)",
   "soulfellow.canteen.filled_clean": "Canteen filled with clean water",
-  "soulfellow.canteen.filled_dirty": "Canteen filled with dirty water — fill at a boiling cauldron for clean water",
+  "soulfellow.canteen.filled_dirty": "Canteen filled with dirty water — boil it on a Campfire, Stove or in a Furnace",
   "soulfellow.canteen.crafted": "I made a canteen, no need to carry a stack of bottles now."
 }
