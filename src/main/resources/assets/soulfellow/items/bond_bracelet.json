@@ -1108,6 +1108,97 @@
           "type": "minecraft:model",
           "model": "soulfellow:item/bracelet/ring/warped_smooth_basalt"
          }
+        },
+        {
+         "when": "poplar/cobblestone",
+         "model": {
+          "type": "minecraft:model",
+          "model": "soulfellow:item/bracelet/ring/poplar_cobblestone"
+         }
+        },
+        {
+         "when": "poplar/mossy_cobblestone",
+         "model": {
+          "type": "minecraft:model",
+          "model": "soulfellow:item/bracelet/ring/poplar_mossy_cobblestone"
+         }
+        },
+        {
+         "when": "poplar/stone",
+         "model": {
+          "type": "minecraft:model",
+          "model": "soulfellow:item/bracelet/ring/poplar_stone"
+         }
+        },
+        {
+         "when": "poplar/cobbled_deepslate",
+         "model": {
+          "type": "minecraft:model",
+          "model": "soulfellow:item/bracelet/ring/poplar_cobbled_deepslate"
+         }
+        },
+        {
+         "when": "poplar/andesite",
+         "model": {
+          "type": "minecraft:model",
+          "model": "soulfellow:item/bracelet/ring/poplar_andesite"
+         }
+        },
+        {
+         "when": "poplar/diorite",
+         "model": {
+          "type": "minecraft:model",
+          "model": "soulfellow:item/bracelet/ring/poplar_diorite"
+         }
+        },
+        {
+         "when": "poplar/granite",
+         "model": {
+          "type": "minecraft:model",
+          "model": "soulfellow:item/bracelet/ring/poplar_granite"
+         }
+        },
+        {
+         "when": "poplar/tuff",
+         "model": {
+          "type": "minecraft:model",
+          "model": "soulfellow:item/bracelet/ring/poplar_tuff"
+         }
+        },
+        {
+         "when": "poplar/calcite",
+         "model": {
+          "type": "minecraft:model",
+          "model": "soulfellow:item/bracelet/ring/poplar_calcite"
+         }
+        },
+        {
+         "when": "poplar/dripstone_block",
+         "model": {
+          "type": "minecraft:model",
+          "model": "soulfellow:item/bracelet/ring/poplar_dripstone_block"
+         }
+        },
+        {
+         "when": "poplar/sandstone",
+         "model": {
+          "type": "minecraft:model",
+          "model": "soulfellow:item/bracelet/ring/poplar_sandstone"
+         }
+        },
+        {
+         "when": "poplar/red_sandstone",
+         "model": {
+          "type": "minecraft:model",
+          "model": "soulfellow:item/bracelet/ring/poplar_red_sandstone"
+         }
+        },
+        {
+         "when": "poplar/smooth_basalt",
+         "model": {
+          "type": "minecraft:model",
+          "model": "soulfellow:item/bracelet/ring/poplar_smooth_basalt"
+         }
         }
        ],
        "fallback": {
@@ -2259,6 +2350,97 @@
            "type": "minecraft:model",
            "model": "soulfellow:item/bracelet/beads/smooth_basalt"
           }
+         },
+         {
+          "when": "poplar/cobblestone",
+          "model": {
+           "type": "minecraft:model",
+           "model": "soulfellow:item/bracelet/beads/cobblestone"
+          }
+         },
+         {
+          "when": "poplar/mossy_cobblestone",
+          "model": {
+           "type": "minecraft:model",
+           "model": "soulfellow:item/bracelet/beads/mossy_cobblestone"
+          }
+         },
+         {
+          "when": "poplar/stone",
+          "model": {
+           "type": "minecraft:model",
+           "model": "soulfellow:item/bracelet/beads/stone"
+          }
+         },
+         {
+          "when": "poplar/cobbled_deepslate",
+          "model": {
+           "type": "minecraft:model",
+           "model": "soulfellow:item/bracelet/beads/cobbled_deepslate"
+          }
+         },
+         {
+          "when": "poplar/andesite",
+          "model": {
+           "type": "minecraft:model",
+           "model": "soulfellow:item/bracelet/beads/andesite"
+          }
+         },
+         {
+          "when": "poplar/diorite",
+          "model": {
+           "type": "minecraft:model",
+           "model": "soulfellow:item/bracelet/beads/diorite"
+          }
+         },
+         {
+          "when": "poplar/granite",
+          "model": {
+           "type": "minecraft:model",
+           "model": "soulfellow:item/bracelet/beads/granite"
+          }
+         },
+         {
+          "when": "poplar/tuff",
+          "model": {
+           "type": "minecraft:model",
+           "model": "soulfellow:item/bracelet/beads/tuff"
+          }
+         },
+         {
+          "when": "poplar/calcite",
+          "model": {
+           "type": "minecraft:model",
+           "model": "soulfellow:item/bracelet/beads/calcite"
+          }
+         },
+         {
+          "when": "poplar/dripstone_block",
+          "model": {
+           "type": "minecraft:model",
+           "model": "soulfellow:item/bracelet/beads/dripstone_block"
+          }
+         },
+         {
+          "when": "poplar/sandstone",
+          "model": {
+           "type": "minecraft:model",
+           "model": "soulfellow:item/bracelet/beads/sandstone"
+          }
+         },
+         {
+          "when": "poplar/red_sandstone",
+          "model": {
+           "type": "minecraft:model",
+           "model": "soulfellow:item/bracelet/beads/red_sandstone"
+          }
+         },
+         {
+          "when": "poplar/smooth_basalt",
+          "model": {
+           "type": "minecraft:model",
+           "model": "soulfellow:item/bracelet/beads/smooth_basalt"
+          }
          }
         ],
         "fallback": {
@@ -3373,6 +3555,97 @@
        "model": {
         "type": "minecraft:model",
         "model": "soulfellow:item/bracelet/ring_3d/warped_smooth_basalt"
+       }
+      },
+      {
+       "when": "poplar/cobblestone",
+       "model": {
+        "type": "minecraft:model",
+        "model": "soulfellow:item/bracelet/ring_3d/poplar_cobblestone"
+       }
+      },
+      {
+       "when": "poplar/mossy_cobblestone",
+       "model": {
+        "type": "minecraft:model",
+        "model": "soulfellow:item/bracelet/ring_3d/poplar_mossy_cobblestone"
+       }
+      },
+      {
+       "when": "poplar/stone",
+       "model": {
+        "type": "minecraft:model",
+        "model": "soulfellow:item/bracelet/ring_3d/poplar_stone"
+       }
+      },
+      {
+       "when": "poplar/cobbled_deepslate",
+       "model": {
+        "type": "minecraft:model",
+        "model": "soulfellow:item/bracelet/ring_3d/poplar_cobbled_deepslate"
+       }
+      },
+      {
+       "when": "poplar/andesite",
+       "model": {
+        "type": "minecraft:model",
+        "model": "soulfellow:item/bracelet/ring_3d/poplar_andesite"
+       }
+      },
+      {
+       "when": "poplar/diorite",
+       "model": {
+        "type": "minecraft:model",
+        "model": "soulfellow:item/bracelet/ring_3d/poplar_diorite"
+       }
+      },
+      {
+       "when": "poplar/granite",
+       "model": {
+        "type": "minecraft:model",
+        "model": "soulfellow:item/bracelet/ring_3d/poplar_granite"
+       }
+      },
+      {
+       "when": "poplar/tuff",
+       "model": {
+        "type": "minecraft:model",
+        "model": "soulfellow:item/bracelet/ring_3d/poplar_tuff"
+       }
+      },
+      {
+       "when": "poplar/calcite",
+       "model": {
+        "type": "minecraft:model",
+        "model": "soulfellow:item/bracelet/ring_3d/poplar_calcite"
+       }
+      },
+      {
+       "when": "poplar/dripstone_block",
+       "model": {
+        "type": "minecraft:model",
+        "model": "soulfellow:item/bracelet/ring_3d/poplar_dripstone_block"
+       }
+      },
+      {
+       "when": "poplar/sandstone",
+       "model": {
+        "type": "minecraft:model",
+        "model": "soulfellow:item/bracelet/ring_3d/poplar_sandstone"
+       }
+      },
+      {
+       "when": "poplar/red_sandstone",
+       "model": {
+        "type": "minecraft:model",
+        "model": "soulfellow:item/bracelet/ring_3d/poplar_red_sandstone"
+       }
+      },
+      {
+       "when": "poplar/smooth_basalt",
+       "model": {
+        "type": "minecraft:model",
+        "model": "soulfellow:item/bracelet/ring_3d/poplar_smooth_basalt"
        }
       }
      ],
@@ -4521,6 +4794,97 @@
        },
        {
         "when": "warped/smooth_basalt",
+        "model": {
+         "type": "minecraft:model",
+         "model": "soulfellow:item/bracelet/beads_3d/smooth_basalt"
+        }
+       },
+       {
+        "when": "poplar/cobblestone",
+        "model": {
+         "type": "minecraft:model",
+         "model": "soulfellow:item/bracelet/beads_3d/cobblestone"
+        }
+       },
+       {
+        "when": "poplar/mossy_cobblestone",
+        "model": {
+         "type": "minecraft:model",
+         "model": "soulfellow:item/bracelet/beads_3d/mossy_cobblestone"
+        }
+       },
+       {
+        "when": "poplar/stone",
+        "model": {
+         "type": "minecraft:model",
+         "model": "soulfellow:item/bracelet/beads_3d/stone"
+        }
+       },
+       {
+        "when": "poplar/cobbled_deepslate",
+        "model": {
+         "type": "minecraft:model",
+         "model": "soulfellow:item/bracelet/beads_3d/cobbled_deepslate"
+        }
+       },
+       {
+        "when": "poplar/andesite",
+        "model": {
+         "type": "minecraft:model",
+         "model": "soulfellow:item/bracelet/beads_3d/andesite"
+        }
+       },
+       {
+        "when": "poplar/diorite",
+        "model": {
+         "type": "minecraft:model",
+         "model": "soulfellow:item/bracelet/beads_3d/diorite"
+        }
+       },
+       {
+        "when": "poplar/granite",
+        "model": {
+         "type": "minecraft:model",
+         "model": "soulfellow:item/bracelet/beads_3d/granite"
+        }
+       },
+       {
+        "when": "poplar/tuff",
+        "model": {
+         "type": "minecraft:model",
+         "model": "soulfellow:item/bracelet/beads_3d/tuff"
+        }
+       },
+       {
+        "when": "poplar/calcite",
+        "model": {
+         "type": "minecraft:model",
+         "model": "soulfellow:item/bracelet/beads_3d/calcite"
+        }
+       },
+       {
+        "when": "poplar/dripstone_block",
+        "model": {
+         "type": "minecraft:model",
+         "model": "soulfellow:item/bracelet/beads_3d/dripstone_block"
+        }
+       },
+       {
+        "when": "poplar/sandstone",
+        "model": {
+         "type": "minecraft:model",
+         "model": "soulfellow:item/bracelet/beads_3d/sandstone"
+        }
+       },
+       {
+        "when": "poplar/red_sandstone",
+        "model": {
+         "type": "minecraft:model",
+         "model": "soulfellow:item/bracelet/beads_3d/red_sandstone"
+        }
+       },
+       {
+        "when": "poplar/smooth_basalt",
         "model": {
          "type": "minecraft:model",
          "model": "soulfellow:item/bracelet/beads_3d/smooth_basalt"

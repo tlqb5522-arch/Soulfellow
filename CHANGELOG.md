@@ -1,5 +1,9 @@
 # Thay đổi
 
+## 0.7.2-beta (26/12/2026)
+
+- Vòng liên kết làm từ Ván Dương có vân gỗ riêng, không còn thành gỗ Sồi.
+
 ## 0.7.1-beta (26/12/2026)
 
 - Độ khó Yên bình: khát chậm còn một phần mười, cho cả người chơi lẫn bạn đồng hành (`peacefulThirstFactor`).

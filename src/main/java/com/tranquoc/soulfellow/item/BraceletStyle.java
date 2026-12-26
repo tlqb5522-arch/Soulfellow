@@ -8,12 +8,12 @@ import net.minecraft.world.item.ItemStack;
 
 // Kiểu Vòng liên kết theo Ván và đá dùng khi chế tạo: "<gỗ>/<đá>", ví dụ "spruce/andesite".
 // Thân vòng là vân gỗ hoà vân đá; hạt vòng bậc Gỗ là đá đó, lên bậc thì hạt thành Đồng, Sắt... (gỗ và đá giữ nguyên).
-// Công thức: data/soulfellow/recipe/bond_bracelet*.json (156 công thức chung một nhóm trong sách công thức).
+// Công thức: data/soulfellow/recipe/bond_bracelet*.json (mọi loại Ván × đá chung một nhóm trong sách công thức).
 // Ảnh và mô hình: assets/soulfellow/textures/{item/bracelet, block/bracelet_ring, entity/bracelet/band, entity/bracelet/beads}.
 public final class BraceletStyle {
     public static final List<String> WOODS = List.of(
             "oak", "spruce", "birch", "jungle", "acacia", "dark_oak", "mangrove", "cherry", "pale_oak", "bamboo",
-            "crimson", "warped");
+            "crimson", "warped", "poplar");
     public static final List<String> STONES = List.of(
             "cobblestone", "mossy_cobblestone", "stone", "cobbled_deepslate", "andesite", "diorite", "granite", "tuff",
             "calcite", "dripstone_block", "sandstone", "red_sandstone", "smooth_basalt");
