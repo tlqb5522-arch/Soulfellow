@@ -48,6 +48,8 @@ public final class ExtrasConfig {
         public float thirstFromActivity = 0.6F;
         // Trời mưa, mưa phùn hay nồm ẩm thì khát chậm lại (nhân với mức khát theo thời gian).
         public float humidThirstFactor = 0.5F;
+        // Độ khó Yên bình: đói không tụt, nên mọi kiểu khát cũng chỉ còn chừng này (0 = không khát, 1 = như độ khó khác).
+        public float peacefulThirstFactor = 0.1F;
         // Chai thủy tinh múc ở sông hồ ra Chai nước bẩn (tắt: ra Chai nước như vanilla).
         public boolean dirtyWater = true;
         // Tay không bấm chuột phải vào mặt nước để uống ngụm nước bẩn.

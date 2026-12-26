@@ -17,6 +17,8 @@ Có cho Minecraft 26.3 (nhánh `master`) và 26.4 (nhánh `port-26.4`).
 
 ### Sinh tồn (Soulfellow Extras)
 - Quả mọng nước, nước ép, trà và sinh tố của các mod Delight đều hồi khát.
+- Độ khó Yên bình: khát chậm còn một phần mười, cho cả người chơi lẫn bạn đồng hành (`peacefulThirstFactor`).
+- Nhiệt kế dời lên trên số cấp kinh nghiệm, không che nữa.
 - Đun Bi đông nước bẩn thành nước sạch ở Lửa trại, Bếp hoặc Lò nung.
 - Bạn đồng hành chạy nhanh cũng tốn đói, bằng 25% người chơi.
 - Sổ Ký Ức Nhà Nông thêm cây mới của Garden Delight và Cultural Delights.

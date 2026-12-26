@@ -89,11 +89,16 @@ public final class Thirst {
         return wet ? cfg().humidThirstFactor : 1.0F;
     }
 
+    // Yên bình: đói không tụt nên khát cũng rất chậm. Dùng cho cả người chơi lẫn bạn đồng hành.
+    public static float calm(net.minecraft.world.level.Level level) {
+        return level.getDifficulty() == Difficulty.PEACEFUL ? cfg().peacefulThirstFactor : 1.0F;
+    }
+
     public static void tick(ServerPlayer player) {
         ThirstData data = of(player);
         if (applies(player) && player.isAlive()) {
-            data.addExhaustion(cfg().thirstPerTick * weatherFactor(player.level(), player.blockPosition()) // mưa, nồm: khát chậm; nắng nóng, bão cát: khát thêm
-                    + com.tranquoc.soulfellow.weather.ExtremeWeather.extraThirst(player.level(), player.blockPosition()));
+            data.addExhaustion(calm(player.level()) * (cfg().thirstPerTick * weatherFactor(player.level(), player.blockPosition()) // mưa, nồm: khát chậm; nắng nóng, bão cát: khát thêm
+                    + com.tranquoc.soulfellow.weather.ExtremeWeather.extraThirst(player.level(), player.blockPosition())));
             data.consumeExhaustion();
             ServerLevel level = player.level();
             Difficulty difficulty = level.getDifficulty();
@@ -118,7 +123,7 @@ public final class Thirst {
     // Từ Player.causeFoodExhaustion: việc nào làm đói thì cũng làm khát.
     public static void onExhaustion(Player player, float amount) {
         if (!player.level().isClientSide() && applies(player)) {
-            of(player).addExhaustion(amount * cfg().thirstFromActivity);
+            of(player).addExhaustion(amount * cfg().thirstFromActivity * calm(player.level()));
         }
     }
 

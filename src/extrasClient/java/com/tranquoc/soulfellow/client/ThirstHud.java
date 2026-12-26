@@ -16,7 +16,7 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 
-// Nhiệt kế thân nhiệt ở khe giữa hàng tim và hàng đói. Thanh nước (giọt nước) ngay trên thanh đói, bên phải thanh công cụ. Đang hiện bong bóng hơi (dưới nước) thì đẩy lên
+// Nhiệt kế thân nhiệt ngay trên số cấp kinh nghiệm, giữa hàng tim và hàng đói. Thanh nước (giọt nước) ngay trên thanh đói, bên phải thanh công cụ. Đang hiện bong bóng hơi (dưới nước) thì đẩy lên
 // thêm một hàng. Cưỡi thú có thanh máu (thanh đói bị ẩn) hoặc Sáng tạo / Khán giả thì không vẽ.
 // Kèm uống tay không: hai tay trống, nhìn vào mặt nước, giữ chuột phải thì uống từng ngụm (server kiểm tra lại).
 public final class ThirstHud {
@@ -78,10 +78,10 @@ public final class ThirstHud {
             return;
         }
         if (body != Integer.MIN_VALUE) {
-            // Nhiệt kế ở khe giữa hàng tim và hàng đói; rung khi quá lạnh / quá nóng.
+            // Nhiệt kế ngay trên số cấp kinh nghiệm (số nằm từ -36 tới -27), dưới tên món đang cầm (-59 tới -50); rung khi quá lạnh / quá nóng.
             int index = body <= -90 ? 0 : body <= -50 ? 1 : body < 50 ? 2 : body < 90 ? 3 : 4;
             int tx = graphics.guiWidth() / 2 - 4;
-            int ty = graphics.guiHeight() - 39;
+            int ty = graphics.guiHeight() - 47;
             if ((index == 0 || index == 4) && ticks % 4 < 2) {
                 tx += ticks % 8 < 4 ? 1 : -1;
             }
