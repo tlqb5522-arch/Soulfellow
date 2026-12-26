@@ -1,0 +1,35 @@
+# Thay đổi
+
+## 0.7.0-beta (26/12/2026)
+
+Có cho Minecraft 26.3 (nhánh `master`) và 26.4 (nhánh `port-26.4`).
+
+### Nghề mới
+- **Đồ tể**: nuôi thú quanh lò, cho sinh sản khi đàn còn ít, mổ bớt con dư rồi hun thịt. Không đụng thú có tên hay đang buộc dây.
+- **Thợ thuộc da**: pha Thuốc vào Vạc để tẩm Mũi tên, may giáp da cho bạn đồng hành còn thiếu giáp.
+- **Vạc thuốc**: đổ Thuốc vào Vạc rồi nhúng Mũi tên, như bản Bedrock.
+- Nông dân trồng được các cây có cách mọc riêng của Garden Delight (Lá lốt, Hồ tiêu, Linh chi, Nấm tuyết, Hoa tiêu, Hoa quỳnh).
+
+### Xây dựng
+- **Hoàn tác** công trình vừa xây: nói "hoàn tác", "dỡ nhà vừa xây".
+- Không phá, không xây trong đất người khác khoanh.
+- Sửa lỗi mất Cửa, Giường khi xây.
+
+### Sinh tồn (Soulfellow Extras)
+- Quả mọng nước, nước ép, trà và sinh tố của các mod Delight đều hồi khát.
+- Đun Bi đông nước bẩn thành nước sạch ở Lửa trại, Bếp hoặc Lò nung.
+- Bạn đồng hành chạy nhanh cũng tốn đói, bằng 25% người chơi.
+- Sổ Ký Ức Nhà Nông thêm cây mới của Garden Delight và Cultural Delights.
+
+### Chơi cùng mod khác (không bắt buộc)
+- **Trimlight**: bạn đồng hành mặc giáp có trang trí cũng được hưởng khả năng, và tự chọn giáp cho đủ bộ.
+- **Swift Reel**: câu cá theo bảng cá của game, chờ cá cắn ngắn.
+- **Swift Vein**: đào mạch quặng to không giật.
+- **Waystones**: chủ dịch chuyển thì bạn đồng hành đi theo.
+
+### Khác
+- Mọi công thức đều tự mở trong sổ công thức khi có nguyên liệu.
+- Sửa Bi đông cạn làm hỏng công thức và lưu thế giới ở 26.4.
+
+## 0.6.0-beta (23/12/2026)
+- Xây theo bản vẽ, nhạc redstone, RPG Series, sổ Ký Ức Nhà Nông, Bi đông, về nhà theo vết chân, hái quả, nấu mứt ở vạc.
