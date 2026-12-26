@@ -5,77 +5,68 @@
     "minecraft:golden_apple",
     "minecraft:enchanted_golden_apple",
     "minecraft:honey_bottle",
-    {
-      "id": "farmersdelight:melon_juice",
-      "required": false
-    },
-    {
-      "id": "farmersdelight:apple_cider",
-      "required": false
-    },
-    {
-      "id": "brewinandchewin:beer",
-      "required": false
-    },
-    {
-      "id": "brewinandchewin:kombucha",
-      "required": false
-    },
-    {
-      "id": "brewinandchewin:mead",
-      "required": false
-    },
-    {
-      "id": "brewinandchewin:rice_wine",
-      "required": false
-    },
-    {
-      "id": "brewinandchewin:egg_grog",
-      "required": false
-    },
-    {
-      "id": "brewinandchewin:strongroot_ale",
-      "required": false
-    },
-    {
-      "id": "brewinandchewin:saccharine_rum",
-      "required": false
-    },
-    {
-      "id": "brewinandchewin:pale_jane",
-      "required": false
-    },
-    {
-      "id": "brewinandchewin:dread_nog",
-      "required": false
-    },
-    {
-      "id": "brewinandchewin:salty_folly",
-      "required": false
-    },
-    {
-      "id": "brewinandchewin:steel_toe_stout",
-      "required": false
-    },
-    {
-      "id": "brewinandchewin:glittering_grenadine",
-      "required": false
-    },
-    {
-      "id": "brewinandchewin:bloody_mary",
-      "required": false
-    },
-    {
-      "id": "brewinandchewin:red_rum",
-      "required": false
-    },
-    {
-      "id": "brewinandchewin:withering_dross",
-      "required": false
-    },
-    {
-      "id": "brewinandchewin:vodka",
-      "required": false
-    }
+    {"id": "farmersdelight:apple_cider", "required": false},
+    {"id": "brewinandchewin:beer", "required": false},
+    {"id": "brewinandchewin:kombucha", "required": false},
+    {"id": "brewinandchewin:mead", "required": false},
+    {"id": "brewinandchewin:rice_wine", "required": false},
+    {"id": "brewinandchewin:egg_grog", "required": false},
+    {"id": "brewinandchewin:strongroot_ale", "required": false},
+    {"id": "brewinandchewin:saccharine_rum", "required": false},
+    {"id": "brewinandchewin:pale_jane", "required": false},
+    {"id": "brewinandchewin:dread_nog", "required": false},
+    {"id": "brewinandchewin:salty_folly", "required": false},
+    {"id": "brewinandchewin:steel_toe_stout", "required": false},
+    {"id": "brewinandchewin:glittering_grenadine", "required": false},
+    {"id": "brewinandchewin:bloody_mary", "required": false},
+    {"id": "brewinandchewin:red_rum", "required": false},
+    {"id": "brewinandchewin:withering_dross", "required": false},
+    {"id": "brewinandchewin:vodka", "required": false},
+    {"id": "fruitsdelight:pear", "required": false},
+    {"id": "fruitsdelight:lychee", "required": false},
+    {"id": "fruitsdelight:mango", "required": false},
+    {"id": "fruitsdelight:peach", "required": false},
+    {"id": "fruitsdelight:orange", "required": false},
+    {"id": "fruitsdelight:orange_slice", "required": false},
+    {"id": "fruitsdelight:mangosteen", "required": false},
+    {"id": "fruitsdelight:bayberry", "required": false},
+    {"id": "fruitsdelight:kiwi", "required": false},
+    {"id": "fruitsdelight:pineapple", "required": false},
+    {"id": "fruitsdelight:pineapple_slice", "required": false},
+    {"id": "fruitsdelight:hamimelon_slice", "required": false},
+    {"id": "fruitsdelight:persimmon", "required": false},
+    {"id": "fruitsdelight:hamimelon_popsicle", "required": false},
+    {"id": "fruitsdelight:kiwi_popsicle", "required": false},
+    {"id": "fruitsdelight:hamimelon_shaved_ice", "required": false},
+    {"id": "fruitsdelight:bellini_cocktail", "required": false},
+    {"id": "gardendelight:strawberry", "required": false},
+    {"id": "gardendelight:pineapple_slice", "required": false},
+    {"id": "gardendelight:lychee", "required": false},
+    {"id": "gardendelight:longan", "required": false},
+    {"id": "gardendelight:orange", "required": false},
+    {"id": "gardendelight:tangerine", "required": false},
+    {"id": "gardendelight:pomelo_segment", "required": false},
+    {"id": "gardendelight:dragon_fruit", "required": false},
+    {"id": "gardendelight:guava", "required": false},
+    {"id": "gardendelight:guava_slices", "required": false},
+    {"id": "gardendelight:pomegranate_seeds", "required": false},
+    {"id": "gardendelight:starfruit", "required": false},
+    {"id": "gardendelight:starfruit_slices", "required": false},
+    {"id": "gardendelight:green_starfruit", "required": false},
+    {"id": "gardendelight:guava_popsicle", "required": false},
+    {"id": "gardendelight:guava_with_pepper_salt", "required": false},
+    {"id": "gardendelight:pepper_shaken_fruit", "required": false},
+    {"id": "gardendelight:chili_shaken_fruit", "required": false},
+    {"id": "gardendelight:green_fruit_salad", "required": false},
+    {"id": "muffins_thaidelight:mango", "required": false},
+    {"id": "muffins_thaidelight:mango_slice", "required": false},
+    {"id": "muffins_thaidelight:papaya", "required": false},
+    {"id": "muffins_thaidelight:papaya_slice", "required": false},
+    {"id": "muffins_thaidelight:coconut_jelly", "required": false},
+    {"id": "culturaldelights:cucumber", "required": false},
+    {"id": "culturaldelights:lemon", "required": false},
+    {"id": "culturaldelights:lemon_liqueur", "required": false},
+    {"id": "farmersdelight:fruit_salad", "required": false},
+    {"id": "farmersdelight:melon_popsicle", "required": false}
   ]
 }
