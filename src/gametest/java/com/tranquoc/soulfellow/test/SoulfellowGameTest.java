@@ -66,6 +66,29 @@ import net.minecraft.world.phys.Vec3;
 // Các bài test cổng Prototype: lưu dữ liệu, chống nhân bản, người lạ không điều khiển được.
 public class SoulfellowGameTest {
 
+    // Các bài thử chạy chung một thế giới. Trời tối (đêm, giông) thì bạn đồng hành nghỉ làm, bài về nghề trượt oan:
+    // giữ thế giới thử luôn ban ngày, quang đãng.
+    static {
+        net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents.END_SERVER_TICK.register(server -> {
+            var level = server.overworld();
+            if (!level.isDarkOutside()) {
+                return;
+            }
+            System.out.println("[Soulfellow test] Dark: " + sky(level));
+            server.setWeatherParameters(12000, 0, false, false);
+            level.setRainLevel(0.0F);
+            level.setThunderLevel(0.0F);
+            long clock = level.getOverworldClockTime();
+            server.clockManager().setTotalTicks(level.registryAccess().lookupOrThrow(net.minecraft.core.registries.Registries.WORLD_CLOCK)
+                    .getOrThrow(net.minecraft.world.clock.WorldClocks.OVERWORLD), clock - Math.floorMod(clock, 24000L) + 3000L);
+        });
+    }
+
+    private static String sky(net.minecraft.server.level.ServerLevel level) {
+        return "clock=" + level.getOverworldClockTime() + " darken=" + level.getSkyDarken() + " rain=" + level.getRainLevel(1.0F)
+                + " thunder=" + level.getThunderLevel(1.0F);
+    }
+
     // ---------- Tiện ích ----------
 
     private static CompanionRegistry registry(GameTestHelper helper) {
@@ -4521,7 +4544,7 @@ public class SoulfellowGameTest {
         });
         helper.succeedWhen(() -> {
             long alive = rabbits.stream().filter(net.minecraft.world.entity.Entity::isAlive).count();
-            helper.assertTrue(alive == 6 && pet.isAlive(), "Six left, the named one too: " + alive + " " + c.isNightTime() + " " + c.isAtHome());
+            helper.assertTrue(alive == 6 && pet.isAlive(), "Six left, the named one too: " + alive + " home=" + c.isAtHome() + " " + sky(level));
             helper.assertTrue(rabbits.stream().filter(r -> r.isAlive() && r.isInLove()).count() >= 2, "Then feeds two of them");
         });
     }
