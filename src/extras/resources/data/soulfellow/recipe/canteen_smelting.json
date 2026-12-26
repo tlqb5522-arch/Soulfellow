@@ -1,0 +1,15 @@
+{
+  "type": "soulfellow:canteen_smelting",
+  "category": "misc",
+  "ingredient": "soulfellow:canteen",
+  "result": {
+    "id": "soulfellow:canteen",
+    "components": {
+      "minecraft:custom_data": {
+        "dirty": false
+      }
+    }
+  },
+  "experience": 0.1,
+  "cookingtime": 200
+}

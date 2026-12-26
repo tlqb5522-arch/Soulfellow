@@ -4566,4 +4566,36 @@ public class SoulfellowGameTest {
         }
         return merged;
     }
+
+    // Bi đông nước bẩn đặt lên Lửa trại: chín thì rơi ra Bi đông nước sạch, giữ số ngụm. Bi đông sạch hoặc cạn thì không đun.
+    @GameTest(maxTicks = 500)
+    public void dirtyCanteenBoilsClean(GameTestHelper helper) {
+        var level = helper.getLevel();
+        ItemStack canteen = new ItemStack(com.tranquoc.soulfellow.registry.ExtrasItems.CANTEEN);
+        com.tranquoc.soulfellow.survival.CanteenItem.fill(canteen, true);
+        canteen.setDamageValue(3);
+        var recipes = level.getServer().getRecipeManager();
+        var furnace = net.minecraft.world.item.crafting.RecipeType.SMELTING;
+        var input = new net.minecraft.world.item.crafting.SingleRecipeInput(canteen);
+        ItemStack smelted = recipes.getRecipeFor(furnace, input, level).orElseThrow().value().assemble(input);
+        helper.assertTrue(!com.tranquoc.soulfellow.survival.CanteenItem.dirty(smelted)
+                && com.tranquoc.soulfellow.survival.CanteenItem.sips(smelted) == 5, "Furnace: clean, sips kept");
+        helper.assertTrue(recipes.getRecipeFor(furnace, new net.minecraft.world.item.crafting.SingleRecipeInput(smelted), level).isEmpty(), "Clean water is not boiled again");
+        ItemStack empty = canteen.copy();
+        empty.setDamageValue(com.tranquoc.soulfellow.survival.CanteenItem.SIPS);
+        helper.assertTrue(recipes.getRecipeFor(furnace, new net.minecraft.world.item.crafting.SingleRecipeInput(empty), level).isEmpty(), "Nothing to boil");
+        BlockPos pos = new BlockPos(1, 2, 1);
+        helper.setBlock(pos.below(), Blocks.STONE);
+        helper.setBlock(pos, Blocks.CAMPFIRE.defaultBlockState());
+        var player = helper.makeMockPlayer(GameType.SURVIVAL);
+        player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, canteen);
+        helper.useBlock(pos, player);
+        helper.assertTrue(player.getMainHandItem().isEmpty(), "Canteen placed on the campfire");
+        helper.succeedWhen(() -> {
+            var items = level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(helper.absolutePos(pos)).inflate(3.0));
+            helper.assertTrue(items.stream().map(net.minecraft.world.entity.item.ItemEntity::getItem).anyMatch(s ->
+                    s.is(com.tranquoc.soulfellow.registry.ExtrasItems.CANTEEN) && !com.tranquoc.soulfellow.survival.CanteenItem.dirty(s)
+                    && com.tranquoc.soulfellow.survival.CanteenItem.sips(s) == 5), "Clean canteen pops out");
+        });
+    }
 }

@@ -40,6 +40,7 @@ import net.minecraft.world.phys.HitResult;
  * Bi đông: đựng 8 ngụm nước trong một ô túi (thay cho cả chồng chai).
  * - Múc ở sông hồ: đầy Nước bẩn (dễ Buồn nôn như Chai nước bẩn).
  * - Múc ở Vạc nước đang đun (lửa / bếp bên dưới): đầy Nước sạch, vạc mất một nấc.
+ * - Đun Bi đông nước bẩn ở Lò nung, Lửa trại, Bếp: thành nước sạch, giữ số ngụm ({@link CanteenBoiling}).
  * - Mỗi ngụm +3 nước. Thanh độ bền là lượng nước còn lại (xanh: sạch, nâu: bẩn).
  * Số ngụm còn lại lưu bằng độ hỏng (DAMAGE), nước bẩn đánh dấu trong CUSTOM_DATA; bi đông không bao giờ vỡ.
  */
@@ -175,6 +176,9 @@ public class CanteenItem extends Item {
         } else {
             lines.accept(Component.translatable(dirty(stack) ? "soulfellow.canteen.dirty" : "soulfellow.canteen.clean", sips, SIPS)
                     .withStyle(dirty(stack) ? ChatFormatting.GOLD : ChatFormatting.AQUA));
+        }
+        if (sips > 0 && dirty(stack)) {
+            lines.accept(Component.translatable("soulfellow.canteen.boil_hint").withStyle(ChatFormatting.DARK_GRAY));
         }
         lines.accept(Component.translatable("soulfellow.canteen.hint").withStyle(ChatFormatting.DARK_GRAY));
     }
