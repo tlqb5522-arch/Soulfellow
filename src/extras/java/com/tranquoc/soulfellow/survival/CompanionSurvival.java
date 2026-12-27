@@ -89,7 +89,8 @@ public final class CompanionSurvival {
         }
         if (Temperature.on()) {
             if (companion.tickCount % 20 == 0) {
-                temp.stepToward(Temperature.bodyTarget(Temperature.environment(companion, temp)));
+                Player owner = companion.getOwnerPlayer();
+                Temperature.step(companion, temp, owner == null ? temp : Temperature.of(owner));
             }
             int body = temp.body();
             if (body <= TemperatureData.COLD) {

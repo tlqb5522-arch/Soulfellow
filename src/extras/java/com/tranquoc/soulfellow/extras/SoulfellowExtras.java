@@ -52,6 +52,7 @@ public class SoulfellowExtras implements ModInitializer {
         ExtrasRules.register(); // luật trò chơi bật/tắt từng thế giới
         Thirst.register(); // khát nước
         com.tranquoc.soulfellow.survival.WildCrops.register(); // cây dại chỉ rơi đồ để trồng
+        com.tranquoc.soulfellow.survival.Newcomer.init(); // hiệu ứng Bảo hộ người mới
         Temperature.register(); // thân nhiệt
         ExtremeWeather.register(); // thời tiết cực đoan
         AmbientWeather.register(); // thời tiết thường

@@ -16,6 +16,9 @@ public abstract class ServerPlayerThirstMixin {
             Thirst.of((ServerPlayer) (Object) this).copyFrom(Thirst.of(oldPlayer));
             com.tranquoc.soulfellow.survival.Temperature.of((ServerPlayer) (Object) this)
                     .copyFrom(com.tranquoc.soulfellow.survival.Temperature.of(oldPlayer));
+        } else { // chết: thân nhiệt về bình thường, thời gian bảo hộ người mới vẫn giữ
+            com.tranquoc.soulfellow.survival.Temperature.of((ServerPlayer) (Object) this)
+                    .setNewcomerLeft(com.tranquoc.soulfellow.survival.Temperature.of(oldPlayer).newcomerLeft());
         }
     }
 }

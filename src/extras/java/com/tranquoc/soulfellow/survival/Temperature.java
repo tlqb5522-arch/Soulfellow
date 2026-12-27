@@ -5,14 +5,17 @@ import com.tranquoc.soulfellow.season.SeasonClimate;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.tags.TagKey;
 import net.minecraft.world.Difficulty;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
@@ -26,11 +29,16 @@ import net.minecraft.world.level.block.state.BlockState;
 // Môi trường: nhiệt độ quần xã + mùa, lên cao lạnh đi, đêm lạnh hơn, nắng trưa vùng nóng nóng hơn, mưa / tuyết / ngâm nước
 // làm lạnh, trong hang sâu dịu đi; Địa Ngục rất nóng, The End lạnh. Gần Lửa trại, lửa, dung nham, Lò đang cháy, đuốc thì
 // ấm; gần băng, tuyết thì lạnh. Giáp da giữ ấm (mỗi món), nhưng trời nóng thì mặc da lại nóng thêm chút.
+// Cầm đuốc, đèn lồng (thẻ soulfellow:held_warmth) đỡ lạnh và lạnh đi chậm hơn. Mấy ngày đầu có bảo hộ (Newcomer).
 // Thân nhiệt đi dần về mức môi trường. Lạnh: sương giá phủ màn hình, từ -70 chậm đi, -90 trở xuống mất máu (đóng băng).
 // Nóng: khát nhanh hơn, 90 trở lên mất máu (say nắng, như chết khát). Thuốc Kháng lửa chặn cái nóng.
 public final class Temperature {
     private static final int SOURCE_RADIUS = 5;
     private static final int TICKS_FROZEN_MAX = 140;
+    private static final int TORCH_SLOWS = 3;
+    private static final int NEWCOMER_SLOWS = 2;
+
+    public static final TagKey<Item> HELD_WARMTH = TagKey.create(Registries.ITEM, com.tranquoc.soulfellow.Soulfellow.id("held_warmth"));
 
     private Temperature() {}
 
@@ -66,10 +74,12 @@ public final class Temperature {
         if (!applies(player) || !player.isAlive()) {
             if (player.tickCount % 20 == 0) {
                 data.stepToward(0);
+                Newcomer.hide(player);
             }
         } else {
+            Newcomer.tick(player, data);
             if (player.tickCount % 20 == 0) {
-                data.stepToward(bodyTarget(environment(player)));
+                step(player, data, data);
             }
             effects(player, data);
         }
@@ -77,6 +87,18 @@ public final class Temperature {
             data.markSent();
             ServerPlayNetworking.send(player, new TemperatureSyncPayload(on() ? data.body() : Integer.MIN_VALUE));
         }
+    }
+
+    // Một nhịp (mỗi giây) đi về mức môi trường. `guard`: dữ liệu của người được bảo hộ (bạn đồng hành thì theo chủ).
+    public static void step(net.minecraft.world.entity.LivingEntity entity, TemperatureData data, TemperatureData guard) {
+        int slow = (holdsWarmth(entity) ? TORCH_SLOWS : 1) * (Newcomer.covers(guard) ? NEWCOMER_SLOWS : 1);
+        data.stepToward(bodyTarget(environment(entity, data)), slow);
+        data.limit(Newcomer.limit(guard));
+    }
+
+    // Cầm lửa trên tay (tay nào cũng được, hai tay không cộng dồn). Lặn dưới nước thì không ấm.
+    public static boolean holdsWarmth(net.minecraft.world.entity.LivingEntity entity) {
+        return !entity.isUnderWater() && (entity.getMainHandItem().is(HELD_WARMTH) || entity.getOffhandItem().is(HELD_WARMTH));
     }
 
     // Thân nhiệt hướng tới, theo nhiệt độ môi trường (khoảng -60..60).
@@ -130,7 +152,7 @@ public final class Temperature {
         env += sources(data, level, pos);
         int leather = leatherPieces(player);
         if (env < 0) {
-            env = Math.min(0.0, env + leather * cfg().leatherWarmthPerPiece);
+            env = Math.min(0.0, env + leather * cfg().leatherWarmthPerPiece + (holdsWarmth(player) ? cfg().heldTorchWarmth : 0.0F));
         } else {
             env += leather * 1.5;
         }
@@ -146,9 +168,9 @@ public final class Temperature {
         BlockPos pos = player.blockPosition();
         double env = environment(player, data);
         return String.format(java.util.Locale.ROOT,
-                "env=%.1f (target body %d, body now %d) | sources=%.1f | sky=%s night=%s weather=%s | leather=%d | storm=%.1f ambient=%.1f",
+                "env=%.1f (target body %d, body now %d) | sources=%.1f | sky=%s night=%s weather=%s | leather=%d torch=%s newcomer=%d | storm=%.1f ambient=%.1f",
                 env, bodyTarget(env), data.body(), sourcesAround(level, pos), level.canSeeSky(pos.above()), level.isDarkOutside(),
-                level.precipitationAt(pos.above()), leatherPieces(player),
+                level.precipitationAt(pos.above()), leatherPieces(player), holdsWarmth(player), data.newcomerLeft(),
                 com.tranquoc.soulfellow.weather.ExtremeWeather.temperatureShift(level, pos),
                 com.tranquoc.soulfellow.weather.AmbientWeather.temperatureShift(level, pos));
     }
@@ -202,8 +224,9 @@ public final class Temperature {
         if (state.getBlock() instanceof AbstractFurnaceBlock && state.getValue(AbstractFurnaceBlock.LIT)) {
             return 12.0;
         }
-        if (state.is(Blocks.TORCH) || state.is(Blocks.WALL_TORCH) || state.is(Blocks.LANTERN) || state.is(Blocks.SOUL_TORCH)
-                || state.is(Blocks.SOUL_WALL_TORCH) || state.is(Blocks.SOUL_LANTERN) || state.is(Blocks.JACK_O_LANTERN)) {
+        if (state.is(Blocks.TORCH) || state.is(Blocks.WALL_TORCH) || state.is(Blocks.COPPER_TORCH) || state.is(Blocks.COPPER_WALL_TORCH)
+                || state.getBlock() instanceof net.minecraft.world.level.block.LanternBlock || state.is(Blocks.SOUL_TORCH)
+                || state.is(Blocks.SOUL_WALL_TORCH) || state.is(Blocks.JACK_O_LANTERN)) {
             return 3.0;
         }
         if (state.is(Blocks.BLUE_ICE)) {
