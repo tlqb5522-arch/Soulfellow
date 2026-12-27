@@ -16,6 +16,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.BlockItemTags;
+import net.minecraft.world.Difficulty;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
@@ -113,7 +114,8 @@ public final class CompanionTalk {
     private void say(SoulfellowEntity companion, Topic topic, Object... args) {
         Voice voice = Voice.of(companion);
         int variant = pickVariant(companion, topic);
-        companion.tellOwner(Component.translatable(topic.langKey(voice, variant), args));
+        companion.tellOwner(Component.translatable(
+                topic.langKey(voice, variant, companion.level().getDifficulty() == Difficulty.PEACEFUL), args));
         long now = companion.level().getGameTime();
         lastSaid.put(topic, now);
         lastAnyLine = now;

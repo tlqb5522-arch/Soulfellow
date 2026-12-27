@@ -55,4 +55,19 @@ public enum Topic {
     public String langKey(Voice voice, int variant) {
         return "soulfellow.talk." + key() + "." + voice.key() + "." + variant;
     }
+
+    // Các câu nhắc quái vật, canh gác: ở độ khó Yên bình thì nói câu khác (khóa thêm đuôi ".peaceful").
+    public static final java.util.Set<String> ABOUT_MONSTERS = java.util.Set.of(
+            "rain.serious.2", "thunder.serious.1", "thunder.talkative.1", "thunder.default.1",
+            "night.grumpy.1", "night.grumpy.2", "night.playful.1", "night.playful.2",
+            "night.serious.1", "night.serious.2", "night.talkative.1", "night.talkative.2",
+            "night.default.1", "night.default.2", "morning.playful.1", "idle_night.grumpy.1",
+            "idle_night.playful.2", "idle_night.serious.1", "idle_night.serious.2", "idle_night.quiet.2",
+            "idle_night.default.2", "goodnight.grumpy.1", "goodnight.playful.2", "goodnight.serious.1",
+            "goodnight.talkative.1", "comfort.playful.2", "owner_hurt.talkative.2");
+
+    public String langKey(Voice voice, int variant, boolean peaceful) {
+        String key = langKey(voice, variant);
+        return peaceful && ABOUT_MONSTERS.contains(key() + "." + voice.key() + "." + variant) ? key + ".peaceful" : key;
+    }
 }

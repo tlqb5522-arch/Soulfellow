@@ -3258,6 +3258,13 @@ public class SoulfellowGameTest {
                     for (int v = 1; v <= topic.variants(); v++) {
                         String key = topic.langKey(voice, v);
                         helper.assertTrue(json.has(key), lang + " missing " + key);
+                        String calm = topic.langKey(voice, v, true); // Yên bình: không nhắc quái (chuyện cười thì được)
+                        helper.assertTrue(json.has(calm), lang + " missing " + calm);
+                        if (topic != com.tranquoc.soulfellow.talk.Topic.JOKE && topic != com.tranquoc.soulfellow.talk.Topic.IDLE) {
+                            helper.assertFalse(json.get(calm).getAsString().toLowerCase(java.util.Locale.ROOT)
+                                    .matches(".*(quái|zombie|creeper|phantom|monster|canh chừng|canh gác| canh|keep watch|on watch|guard).*"),
+                                    lang + " mentions monsters in Peaceful: " + calm);
+                        }
                     }
                 }
             }
