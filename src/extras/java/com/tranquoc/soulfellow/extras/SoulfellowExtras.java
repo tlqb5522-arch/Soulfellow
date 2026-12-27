@@ -7,6 +7,7 @@ import com.tranquoc.soulfellow.item.Handbook;
 import com.tranquoc.soulfellow.network.AmbientWeatherPayload;
 import com.tranquoc.soulfellow.network.DrinkWaterPayload;
 import com.tranquoc.soulfellow.network.ExtremeWeatherPayload;
+import com.tranquoc.soulfellow.network.MeteorLandedPayload;
 import com.tranquoc.soulfellow.network.MeteorPayload;
 import com.tranquoc.soulfellow.network.OpenAlmanacScreenPayload;
 import com.tranquoc.soulfellow.network.TemperatureSyncPayload;
@@ -78,6 +79,7 @@ public class SoulfellowExtras implements ModInitializer {
         PayloadTypeRegistry.clientboundPlay().register(ExtremeWeatherPayload.TYPE, ExtremeWeatherPayload.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(AmbientWeatherPayload.TYPE, AmbientWeatherPayload.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(MeteorPayload.TYPE, MeteorPayload.CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(MeteorLandedPayload.TYPE, MeteorLandedPayload.CODEC);
         ServerPlayNetworking.registerGlobalReceiver(DrinkWaterPayload.TYPE,
                 (payload, context) -> Thirst.drinkByHand(context.player()));
     }

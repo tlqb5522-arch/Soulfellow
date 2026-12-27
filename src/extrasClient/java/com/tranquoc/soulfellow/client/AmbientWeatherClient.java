@@ -1,6 +1,7 @@
 package com.tranquoc.soulfellow.client;
 
 import com.tranquoc.soulfellow.network.AmbientWeatherPayload;
+import com.tranquoc.soulfellow.network.MeteorLandedPayload;
 import com.tranquoc.soulfellow.network.MeteorPayload;
 import com.tranquoc.soulfellow.registry.ModSounds;
 import com.tranquoc.soulfellow.season.Season;
@@ -96,8 +97,18 @@ public final class AmbientWeatherClient {
     public static void register() {
         ClientPlayNetworking.registerGlobalReceiver(AmbientWeatherPayload.TYPE, (payload, context) -> flags = payload.flags());
         ClientPlayNetworking.registerGlobalReceiver(MeteorPayload.TYPE, (payload, context) -> METEORS.add(new Meteor(payload)));
+        ClientPlayNetworking.registerGlobalReceiver(MeteorLandedPayload.TYPE, (payload, context) -> tellMap(payload.pos()));
         ClientTickEvents.END_CLIENT_TICK.register(AmbientWeatherClient::tick);
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> reset());
+    }
+
+    // Swift Map để sẵn một chỗ nhận trong ObjectShare; không có mod đó thì thôi.
+    @SuppressWarnings("unchecked")
+    private static void tellMap(BlockPos crater) {
+        if (net.fabricmc.loader.api.FabricLoader.getInstance().getObjectShare().get("swiftmap:meteor")
+                instanceof java.util.function.Consumer<?> map) {
+            ((java.util.function.Consumer<BlockPos>) map).accept(crater);
+        }
     }
 
     private static void reset() {
@@ -355,13 +366,20 @@ public final class AmbientWeatherClient {
             }
             double t = (double) m.age / m.ticks;
             Vec3 pos = m.start.lerp(m.end, t);
+            if (m.age == 0) {
+                MeteorParticle.head(level, m.start, m.end, m.ticks);
+            } else {
+                MeteorParticle.trail(level, m.start.lerp(m.end, (double) (m.age - 1) / m.ticks), pos, random);
+            }
             Vec3 back = m.start.subtract(m.end).normalize();
-            for (int i = 0; i < 6; i++) {
+            // Hạt chỉ thêm khi ở gần; ở xa thì li ti, khói thành chấm đen trên nền trời.
+            boolean near = player.getEyePosition().distanceToSqr(pos) < 72 * 72;
+            for (int i = 0; near && i < 6; i++) {
                 double s = random.nextDouble() * 2.0;
                 level.addAlwaysVisibleParticle(ParticleTypes.FLAME, true, pos.x + back.x * s + random.nextGaussian() * 0.3,
                         pos.y + back.y * s + random.nextGaussian() * 0.3, pos.z + back.z * s + random.nextGaussian() * 0.3, 0, 0, 0);
             }
-            for (int i = 0; i < 4; i++) {
+            for (int i = 0; near && i < 4; i++) {
                 double s = 1.0 + random.nextDouble() * 4.0;
                 level.addAlwaysVisibleParticle(ParticleTypes.LARGE_SMOKE, true, pos.x + back.x * s, pos.y + back.y * s,
                         pos.z + back.z * s, 0, 0.02, 0);

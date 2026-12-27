@@ -13,7 +13,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 // Bầu trời mới (DramaticSky): các lớp trời trước mặt trời / mặt trăng / sao, quầng mặt trời, thay mặt trăng.
-// Cầu vồng, cực quang, sao băng: dựng hình trước lượt vẽ trời, vẽ ngay sau mặt trời / mặt trăng / sao.
+// Cầu vồng, cực quang, sao băng: dựng hình trước lượt vẽ trời, vẽ ngay sau các lớp trời.
 @Mixin(SkyRenderer.class)
 public abstract class SkyRendererMixin {
     // 26.4: render(state, renderPass, fogColor) chạy khi lượt vẽ đã mở -> dựng bộ đệm, nạp ảnh ở prepare (trước lượt vẽ).
@@ -27,6 +27,7 @@ public abstract class SkyRendererMixin {
     private void soulfellow$drawSkyLayers(RenderPass renderPass, PoseStack poseStack, float sunAngle, float moonAngle,
             float starAngle, MoonPhase moonPhase, float rainBrightness, float starBrightness, CallbackInfo ci) {
         DramaticSky.renderLayers(renderPass, sunAngle, starAngle, rainBrightness, starBrightness);
+        SkyExtras.render(renderPass);
     }
 
     @Inject(method = "renderSun", at = @At("HEAD"), cancellable = true)
@@ -49,11 +50,5 @@ public abstract class SkyRendererMixin {
         if (DramaticSky.renderMoon(renderPass, moonPhase, rainBrightness, poseStack)) {
             ci.cancel(); // mặt trăng của mod thay mặt trăng vanilla
         }
-    }
-
-    @Inject(method = "renderSunMoonAndStars", at = @At("TAIL"))
-    private void soulfellow$drawExtras(RenderPass renderPass, PoseStack poseStack, float sunAngle, float moonAngle,
-            float starAngle, MoonPhase moonPhase, float rainBrightness, float starBrightness, CallbackInfo ci) {
-        SkyExtras.render(renderPass);
     }
 }
