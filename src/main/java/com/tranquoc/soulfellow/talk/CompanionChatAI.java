@@ -218,6 +218,8 @@ public final class CompanionChatAI {
             s.append("Place: dimension ").append(level.dimension().identifier().getPath()).append(", biome ").append(biome)
                     .append(", y=").append(pos.getY()).append(", ").append(level.isDarkOutside() ? "night" : "day")
                     .append(level.isThundering() ? ", thunderstorm" : level.isRaining() ? ", raining" : "")
+                    .append(level.getDifficulty() == net.minecraft.world.Difficulty.PEACEFUL
+                            ? ", Peaceful difficulty (no hostile monsters spawn, so never warn about them)" : "")
                     .append(addonPlace(companion, level))
                     .append(", days together ").append(daysTogether(companion)).append(".\n");
         }
