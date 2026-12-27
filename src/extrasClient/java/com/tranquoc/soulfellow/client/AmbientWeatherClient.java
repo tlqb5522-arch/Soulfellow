@@ -368,12 +368,13 @@ public final class AmbientWeatherClient {
             Vec3 pos = m.start.lerp(m.end, t);
             if (m.age == 0) {
                 MeteorParticle.head(level, m.start, m.end, m.ticks);
-            } else {
-                MeteorParticle.trail(level, m.start.lerp(m.end, (double) (m.age - 1) / m.ticks), pos, random);
+            } else if (m.age > 1) { // chậm một nhịp: đầu lửa đang được vẽ trên đường từ nhịp trước tới nhịp này
+                MeteorParticle.trail(level, m.start.lerp(m.end, (double) (m.age - 2) / m.ticks),
+                        m.start.lerp(m.end, (double) (m.age - 1) / m.ticks), random);
             }
             Vec3 back = m.start.subtract(m.end).normalize();
             // Hạt chỉ thêm khi ở gần; ở xa thì li ti, khói thành chấm đen trên nền trời.
-            boolean near = player.getEyePosition().distanceToSqr(pos) < 72 * 72;
+            boolean near = player.getEyePosition().distanceToSqr(pos) < 48 * 48;
             for (int i = 0; near && i < 6; i++) {
                 double s = random.nextDouble() * 2.0;
                 level.addAlwaysVisibleParticle(ParticleTypes.FLAME, true, pos.x + back.x * s + random.nextGaussian() * 0.3,
@@ -384,7 +385,9 @@ public final class AmbientWeatherClient {
                 level.addAlwaysVisibleParticle(ParticleTypes.LARGE_SMOKE, true, pos.x + back.x * s, pos.y + back.y * s,
                         pos.z + back.z * s, 0, 0.02, 0);
             }
-            level.addAlwaysVisibleParticle(ParticleTypes.LAVA, true, pos.x, pos.y, pos.z, 0, 0, 0);
+            if (near) {
+                level.addAlwaysVisibleParticle(ParticleTypes.LAVA, true, pos.x, pos.y, pos.z, 0, 0, 0);
+            }
             if (++m.age > m.ticks) {
                 it.remove();
                 // Tiếng nổ tới chậm theo khoảng cách (âm thanh đi chừng 17 khối mỗi tick), kèm rung màn hình.

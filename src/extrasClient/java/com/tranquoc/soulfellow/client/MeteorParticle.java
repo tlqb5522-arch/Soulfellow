@@ -14,13 +14,18 @@ import net.minecraft.world.phys.Vec3;
 // không che mất. Ảnh ở textures/particle, game tự gom vào bộ ảnh hạt nên không phải đăng ký loại hạt mới.
 final class MeteorParticle extends SingleQuadParticle {
     private static final float HEAD_SIZE = 4.0F; // khối, nửa cạnh (lõi sáng chừng 1/3)
-    private static final int TRAIL_LIFE = 26;
-    private static final int PER_TICK = 5;
+    private static final int TRAIL_LIFE = 24;
+    private static final int PER_TICK = 8;
 
     private final boolean trail;
     private final float size;
+    private final Vec3 step;
+    // Chỗ thật trong thế giới. Ở xa thì vẽ gần lại, nhỏ theo đúng tỉ lệ (nhìn y hệt), kẻo sương xa của game và gói shader nuốt mất.
+    private Vec3 real;
+    private float shrink = 1.0F;
+    private float oldShrink = 1.0F;
 
-    private MeteorParticle(ClientLevel level, Vec3 at, boolean trail, float size, int life) {
+    private MeteorParticle(ClientLevel level, Vec3 at, Vec3 step, boolean trail, float size, int life) {
         super(level, at.x, at.y, at.z, sprite(trail ? "meteor_glow" : "meteor"));
         this.trail = trail;
         this.size = size;
@@ -28,9 +33,13 @@ final class MeteorParticle extends SingleQuadParticle {
         this.hasPhysics = false;
         this.gravity = 0.0F;
         this.quadSize = size;
-        this.xd = 0;
-        this.yd = 0;
-        this.zd = 0;
+        this.step = step;
+        this.real = at;
+        approach();
+        xo = x;
+        yo = y;
+        zo = z;
+        oldShrink = shrink;
         if (trail) {
             cool(0.0F);
         }
@@ -41,21 +50,27 @@ final class MeteorParticle extends SingleQuadParticle {
     }
 
     static void head(ClientLevel level, Vec3 start, Vec3 end, int ticks) {
-        MeteorParticle head = new MeteorParticle(level, start, false, HEAD_SIZE, ticks);
-        Vec3 step = end.subtract(start).scale(1.0 / ticks);
-        head.xd = step.x;
-        head.yd = step.y;
-        head.zd = step.z;
-        Minecraft.getInstance().particleEngine.add(head);
+        Minecraft.getInstance().particleEngine.add(
+                new MeteorParticle(level, start, end.subtract(start).scale(1.0 / ticks), false, HEAD_SIZE, ticks));
+    }
+
+    private void approach() {
+        Minecraft mc = Minecraft.getInstance();
+        Vec3 eye = mc.gameRenderer.mainCamera().position();
+        double far = Math.max(48.0, mc.options.getEffectiveRenderDistance() * 16 * 0.55);
+        double distance = real.distanceTo(eye);
+        shrink = distance <= far ? 1.0F : (float) (far / distance);
+        Vec3 shown = eye.lerp(real, shrink);
+        setPos(shown.x, shown.y, shown.z);
     }
 
     // Rải đuôi trên đoạn vừa bay qua.
     static void trail(ClientLevel level, Vec3 from, Vec3 to, RandomSource random) {
         for (int i = 0; i < PER_TICK; i++) {
-            Vec3 at = from.lerp(to, (i + random.nextDouble()) / PER_TICK).add(random.nextGaussian() * 0.18, random.nextGaussian() * 0.18,
-                    random.nextGaussian() * 0.18);
-            Minecraft.getInstance().particleEngine.add(new MeteorParticle(level, at, true, 1.7F + random.nextFloat() * 0.8F,
-                    TRAIL_LIFE - random.nextInt(8)));
+            Vec3 at = from.lerp(to, (i + 0.5) / PER_TICK).add(random.nextGaussian() * 0.15, random.nextGaussian() * 0.15,
+                    random.nextGaussian() * 0.15);
+            Minecraft.getInstance().particleEngine.add(new MeteorParticle(level, at, Vec3.ZERO, true, 2.2F + random.nextFloat() * 0.5F,
+                    TRAIL_LIFE - random.nextInt(4)));
         }
     }
 
@@ -64,14 +79,15 @@ final class MeteorParticle extends SingleQuadParticle {
         xo = x;
         yo = y;
         zo = z;
+        oldShrink = shrink;
         if (age++ >= lifetime) {
             remove();
             return;
         }
+        real = real.add(step);
+        approach();
         if (trail) {
             cool((float) age / lifetime);
-        } else {
-            setPos(x + xd, y + yd, z + zd);
         }
     }
 
@@ -83,6 +99,7 @@ final class MeteorParticle extends SingleQuadParticle {
 
     @Override
     public float getQuadSize(float partial) {
+        float size = this.size * Mth.lerp(partial, oldShrink, shrink);
         if (!trail) {
             return size * (0.94F + 0.06F * Mth.sin((age + partial) * 2.3F)); // lửa phập phồng
         }
