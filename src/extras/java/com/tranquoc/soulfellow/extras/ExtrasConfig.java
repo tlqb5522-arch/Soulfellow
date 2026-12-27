@@ -62,6 +62,10 @@ public final class ExtrasConfig {
         // Mỗi món giáp da giữ ấm chừng này (nhiệt độ môi trường; đủ 4 món = 32: đêm Đông vùng tuyết chỉ còn lạnh, không cóng;
         // đứng gần Lửa trại thì ấm).
         public float leatherWarmthPerPiece = 8.0F;
+        // Cầm đuốc, đèn lồng trên tay: ấm thêm chừng này khi trời lạnh (hơn một món giáp da), và lạnh đi chậm hơn 3 lần.
+        public float heldTorchWarmth = 10.0F;
+        // Bảo hộ người mới: chừng này ngày game đầu nóng lạnh chưa làm hại (ngày cuối thấm dần). 0 = tắt.
+        public float newcomerDays = 3.0F;
         // Nóng (thân nhiệt từ 50) thì khát thêm mỗi tick (từ 70 gấp đôi).
         public float hotThirstPerTick = 0.01F;
         // Đập cây dại chỉ rơi thứ để trồng (hạt giống; củ ăn được chỉ 1), không rơi rau quả: phải trồng mới có ăn.

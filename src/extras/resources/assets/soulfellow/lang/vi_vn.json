@@ -58,7 +58,7 @@
   "soulfellow.survival.cold": "Brr, lạnh quá! Cho %11$s đứng cạnh Lửa trại một chút, hoặc có Giáp da thì cho %11$s mặc với.",
   "soulfellow.survival.hot": "Nóng quá, %11$s chịu hết nổi rồi. Tìm chỗ mát hay xuống nước một lát đi!",
   "soulfellow.survival.owner_thirsty": "%14$s khát rồi đấy, uống chút nước đi!",
-  "soulfellow.survival.owner_cold": "%14$s run cầm cập rồi kìa. Sưởi Lửa trại hoặc mặc Giáp da vào đi!",
+  "soulfellow.survival.owner_cold": "%14$s run cầm cập rồi kìa. Cầm Đuốc, sưởi Lửa trại hoặc mặc Giáp da vào đi!",
   "soulfellow.survival.owner_hot": "%14$s nóng quá rồi đấy. Vào chỗ mát hoặc uống thuốc Kháng lửa đi!",
   "death.attack.soulfellow.hail": "%1$s bị mưa đá ném chết",
   "death.attack.soulfellow.hail.player": "%1$s bị mưa đá ném chết khi đang chạy trốn %2$s",
@@ -132,7 +132,7 @@
   "gamerule.soulfellow_extras.thirst": "Khát nước",
   "gamerule.soulfellow_extras.thirst.description": "Người chơi và bạn đồng hành có thanh nước, phải uống nước (nước sông hồ là nước bẩn).",
   "gamerule.soulfellow_extras.body_temperature": "Thân nhiệt",
-  "gamerule.soulfellow_extras.body_temperature.description": "Lạnh, nóng theo mùa, quần xã, thời tiết; sưởi ấm bằng lửa, giáp da.",
+  "gamerule.soulfellow_extras.body_temperature.description": "Lạnh, nóng theo mùa, quần xã, thời tiết; sưởi ấm bằng lửa, đuốc cầm tay, giáp da.",
   "gamerule.soulfellow_extras.seasons": "Mùa màng mùa vụ",
   "gamerule.soulfellow_extras.seasons.description": "Bốn mùa: cây trái mùa lớn chậm, mùa Đông có tuyết và băng, mưa nắng và màu cỏ lá đổi theo mùa.",
   "gamerule.soulfellow_extras.extreme_weather": "Thời tiết cực đoan",
@@ -151,5 +151,10 @@
   "soulfellow.canteen.hint": "Múc ở sông hồ (nước bẩn) hoặc ở Vạc nước đang đun (nước sạch)",
   "soulfellow.canteen.filled_clean": "Bi đông đầy nước sạch",
   "soulfellow.canteen.filled_dirty": "Bi đông đầy nước bẩn — đun ở Lửa trại, Bếp hoặc Lò nung để được nước sạch",
-  "soulfellow.canteen.crafted": "%12$s làm Bi đông rồi, khỏi cần mang cả chồng chai nữa."
+  "soulfellow.canteen.crafted": "%12$s làm Bi đông rồi, khỏi cần mang cả chồng chai nữa.",
+  "effect.soulfellow.newcomer": "Bảo hộ người mới",
+  "effect.soulfellow.newcomer.description": "Nóng lạnh thấm chậm và chưa làm hại bạn.",
+  "soulfellow.newcomer.start": "Bảo hộ người mới: trong %s phút chơi tới, nóng lạnh chưa làm hại bạn. Chuẩn bị Giáp da và Lửa trại dần nhé, cầm Đuốc cũng đỡ lạnh.",
+  "soulfellow.newcomer.last_day": "Bảo hộ người mới sắp hết: từ giờ sẽ thấy lạnh, nóng dần lên.",
+  "soulfellow.newcomer.end": "Bảo hộ người mới đã hết. Trời lạnh nhớ mặc Giáp da, cầm Đuốc, sưởi Lửa trại."
 }

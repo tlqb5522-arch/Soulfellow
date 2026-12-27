@@ -41,6 +41,8 @@ public final class ExtrasCommands {
                                     ctx.getSource().sendSuccess(() -> Component.literal(line), false);
                                     return 1;
                                 }))
+                        .then(Commands.literal("newcomer") // cấp lại Bảo hộ người mới cho mình
+                                .executes(ctx -> com.tranquoc.soulfellow.survival.Newcomer.grant(ctx.getSource().getPlayerOrException()) ? 1 : 0))
                         .then(Commands.literal("crops")
                                 .executes(ctx -> listCrops(ctx.getSource())))
                         .then(Commands.literal("weather")

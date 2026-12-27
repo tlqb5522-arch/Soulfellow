@@ -58,7 +58,7 @@
   "soulfellow.survival.cold": "Brr, it's freezing! Let me warm up by a campfire, or lend me some leather armor.",
   "soulfellow.survival.hot": "It's way too hot for me. Let's find some shade or hop in the water for a bit!",
   "soulfellow.survival.owner_thirsty": "You look thirsty. Drink some water!",
-  "soulfellow.survival.owner_cold": "You're shivering! Warm up by a campfire or put on some leather armor.",
+  "soulfellow.survival.owner_cold": "You're shivering! Hold a torch, warm up by a campfire or put on some leather armor.",
   "soulfellow.survival.owner_hot": "You're overheating. Find some shade or drink a Fire Resistance potion!",
   "death.attack.soulfellow.hail": "%1$s was pelted to death by hail",
   "death.attack.soulfellow.hail.player": "%1$s was pelted to death by hail while fleeing %2$s",
@@ -151,5 +151,10 @@
   "soulfellow.canteen.hint": "Fill at a river (dirty) or a boiling water cauldron (clean)",
   "soulfellow.canteen.filled_clean": "Canteen filled with clean water",
   "soulfellow.canteen.filled_dirty": "Canteen filled with dirty water — boil it on a Campfire, Stove or in a Furnace",
-  "soulfellow.canteen.crafted": "I made a canteen, no need to carry a stack of bottles now."
+  "soulfellow.canteen.crafted": "I made a canteen, no need to carry a stack of bottles now.",
+  "effect.soulfellow.newcomer": "Newcomer's Protection",
+  "effect.soulfellow.newcomer.description": "Heat and cold creep in slowly and cannot hurt you yet.",
+  "soulfellow.newcomer.start": "Newcomer's Protection: for the next %s minutes of play, heat and cold cannot hurt you. Get leather armor and a campfire ready; holding a torch helps too.",
+  "soulfellow.newcomer.last_day": "Newcomer's Protection is wearing off: you will start to feel the cold and heat.",
+  "soulfellow.newcomer.end": "Newcomer's Protection is over. When it is cold, wear leather armor, hold a torch or sit by a campfire."
 }

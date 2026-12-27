@@ -3605,6 +3605,61 @@ public class SoulfellowGameTest {
         helper.succeed();
     }
 
+    // Bảo hộ người mới: người chơi chưa có dữ liệu (thế giới cũ, mới) đều được cấp, không cóng, chết không mất; ngày cuối nới dần.
+    @GameTest
+    public void newcomerIsShieldedFromCold(GameTestHelper helper) {
+        var player = helper.makeMockServerPlayerInLevel();
+        player.setGameMode(GameType.SURVIVAL);
+        player.getAbilities().invulnerable = false;
+        var data = com.tranquoc.soulfellow.survival.Temperature.of(player);
+        data.setNewcomerLeft(-1); // như dữ liệu người chơi lưu từ bản cũ
+        data.setBody(-100);
+        for (int i = 0; i < 40; i++) {
+            player.tickCount++;
+            com.tranquoc.soulfellow.survival.Temperature.tick(player);
+        }
+        helper.assertTrue(data.newcomerLeft() > 71000, "Granted on first tick, got " + data.newcomerLeft());
+        helper.assertTrue(player.hasEffect(com.tranquoc.soulfellow.survival.Newcomer.EFFECT), "Shows the effect");
+        helper.assertTrue(data.body() >= -45, "Never cold enough to hurt, got " + data.body());
+        int left = data.newcomerLeft();
+        player.removeAllEffects(); // uống sữa
+        for (int i = 0; i < 20; i++) {
+            com.tranquoc.soulfellow.survival.Temperature.tick(player);
+        }
+        helper.assertTrue(player.hasEffect(com.tranquoc.soulfellow.survival.Newcomer.EFFECT) && data.newcomerLeft() == left - 20,
+                "Milk does not end it");
+        data.setNewcomerLeft(1200);
+        int late = com.tranquoc.soulfellow.survival.Newcomer.limit(data);
+        helper.assertTrue(late > 50 && late < 90, "Last day lets the cold in but does not hurt, got " + late);
+        data.setNewcomerLeft(1);
+        com.tranquoc.soulfellow.survival.Temperature.tick(player);
+        com.tranquoc.soulfellow.survival.Temperature.tick(player);
+        helper.assertTrue(data.newcomerLeft() == 0 && !player.hasEffect(com.tranquoc.soulfellow.survival.Newcomer.EFFECT)
+                && com.tranquoc.soulfellow.survival.Newcomer.limit(data) == 100, "Ends for good");
+        helper.getLevel().getServer().getPlayerList().remove(player);
+        helper.succeed();
+    }
+
+    // Cầm đuốc: đỡ lạnh, và lạnh đi chậm hơn.
+    @GameTest
+    public void heldTorchKeepsWarm(GameTestHelper helper) {
+        Player player = helper.makeMockPlayer(GameType.SURVIVAL);
+        helper.assertFalse(com.tranquoc.soulfellow.survival.Temperature.holdsWarmth(player), "Empty hands");
+        player.setItemSlot(EquipmentSlot.OFFHAND, new ItemStack(Items.TORCH));
+        helper.assertTrue(com.tranquoc.soulfellow.survival.Temperature.holdsWarmth(player), "Torch in the off hand");
+        player.setItemSlot(EquipmentSlot.OFFHAND, new ItemStack(Items.STICK));
+        player.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.LANTERN));
+        helper.assertTrue(com.tranquoc.soulfellow.survival.Temperature.holdsWarmth(player), "Lantern in the main hand");
+        var bare = new com.tranquoc.soulfellow.survival.TemperatureData();
+        var torch = new com.tranquoc.soulfellow.survival.TemperatureData();
+        for (int i = 0; i < 12; i++) {
+            bare.stepToward(-100, 1);
+            torch.stepToward(-100, 3);
+        }
+        helper.assertTrue(torch.body() < 0 && torch.body() > bare.body() / 2, "Cools slower, got " + torch.body() + " vs " + bare.body());
+        helper.succeed();
+    }
+
     // Khát nước: việc làm đói cũng làm khát; khát thì không chạy nhanh; uống Chai nước / Chai nước bẩn / đồ ăn có nước
     // hồi nước; múc ở sông hồ ra Chai nước bẩn.
     @GameTest

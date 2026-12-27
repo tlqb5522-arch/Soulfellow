@@ -12,6 +12,9 @@ public final class TemperatureData {
 
     private int body;
     private int lastSent = Integer.MIN_VALUE;
+    // Bảo hộ người mới còn bao nhiêu tick (-1 = chưa cấp lần nào, 0 = đã hết).
+    private int newcomerLeft = -1;
+    private int coolingWait;
     double cachedSources;
     int sourcesAge = 1000;
 
@@ -33,6 +36,27 @@ public final class TemperatureData {
         setBody(body + Integer.signum(diff) * Math.min(step, Math.abs(diff)));
     }
 
+    // Như trên, nhưng khi đang lạnh đi thì chậm lại `slow` lần (cầm đuốc, bảo hộ người mới). Ấm lên thì vẫn như thường.
+    public void stepToward(int target, int slow) {
+        if (target < body && body <= 0 && ++coolingWait % slow != 0) {
+            return;
+        }
+        stepToward(target);
+    }
+
+    // Giữ thân nhiệt trong khoảng -limit..limit.
+    public void limit(int limit) {
+        setBody(Math.max(-limit, Math.min(limit, body)));
+    }
+
+    public int newcomerLeft() {
+        return newcomerLeft;
+    }
+
+    public void setNewcomerLeft(int ticks) {
+        newcomerLeft = ticks;
+    }
+
     boolean needsSync() {
         return lastSent != body;
     }
@@ -43,15 +67,18 @@ public final class TemperatureData {
 
     public void copyFrom(TemperatureData other) {
         body = other.body;
+        newcomerLeft = other.newcomerLeft;
         lastSent = Integer.MIN_VALUE;
     }
 
     public void load(ValueInput input) {
         body = input.getIntOr("soulfellowBodyTemp", 0);
+        newcomerLeft = input.getIntOr("soulfellowNewcomer", -1);
         lastSent = Integer.MIN_VALUE;
     }
 
     public void save(ValueOutput output) {
         output.putInt("soulfellowBodyTemp", body);
+        output.putInt("soulfellowNewcomer", newcomerLeft);
     }
 }
