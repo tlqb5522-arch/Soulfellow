@@ -160,7 +160,7 @@ public final class SkyExtras {
         float back = Math.max(0.0F, age - STAR_TAIL_TICKS);
         // Bừng sáng nhanh, tắt dần về cuối.
         streak(STAR, dir(s.az + s.dAz * back, s.el + s.dEl * back), dir(s.az + s.dAz * age, s.el + s.dEl * age),
-                0.9F, Math.min(1.0F, age / 2.0F) * Mth.sqrt(fade));
+                1.0F, Math.min(1.0F, age / 2.0F) * Mth.sqrt(fade));
     }
 
     // Vệt từ đuôi tới đầu, rộng `half` mỗi bên.
@@ -170,7 +170,9 @@ public final class SkyExtras {
         if (alpha < 0.01F || side.lengthSquared() < 1.0E-4F) {
             return; // bay thẳng vào mắt: không có vệt
         }
-        SPRITES.add(new Sprite(texture, place(side.normalize(half), along, new Vector3f(head).add(tail).mul(0.5F)), alpha));
+        Sprite sprite = new Sprite(texture, place(side.normalize(half), along, new Vector3f(head).add(tail).mul(0.5F)), alpha);
+        SPRITES.add(sprite);
+        SPRITES.add(sprite); // chồng hai lớp: gói shader làm tối ảnh trời ban đêm
     }
 
     // Đặt hình vuông (x: ngang ảnh, z: dọc ảnh, đều từ -1 tới 1) vào mặt phẳng side-along quanh center.
