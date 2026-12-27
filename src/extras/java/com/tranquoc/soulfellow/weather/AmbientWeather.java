@@ -2,6 +2,7 @@ package com.tranquoc.soulfellow.weather;
 
 import com.tranquoc.soulfellow.Soulfellow;
 import com.tranquoc.soulfellow.network.AmbientWeatherPayload;
+import com.tranquoc.soulfellow.network.MeteorLandedPayload;
 import com.tranquoc.soulfellow.network.MeteorPayload;
 import com.tranquoc.soulfellow.season.Season;
 import com.tranquoc.soulfellow.season.SeasonManager;
@@ -418,6 +419,9 @@ public final class AmbientWeather {
             if (dist < 200) {
                 player.sendSystemMessage(Component.translatable(crater ? "soulfellow.ambient.meteor_landed" : "soulfellow.ambient.meteor_burned",
                         (int) dist).withStyle(ChatFormatting.GOLD));
+            }
+            if (crater && dist < 320 && ServerPlayNetworking.canSend(player, MeteorLandedPayload.TYPE)) {
+                ServerPlayNetworking.send(player, new MeteorLandedPayload(landing));
             }
         }
         Soulfellow.LOGGER.info("[Weather] Meteorite {} at {}", crater ? "landed" : "burned up", landing);
