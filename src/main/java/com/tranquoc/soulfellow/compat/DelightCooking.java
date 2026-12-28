@@ -84,7 +84,8 @@ public final class DelightCooking {
     public static boolean isKitchen(ServerLevel level, BlockPos pos) {
         BlockState state = level.getBlockState(pos);
         return isPot(state) || board(level, pos) != null || isFeast(state) || stove(level, pos) != null || skillet(level, pos) != null
-                || KegBrewing.isKeg(state) || FruitCauldrons.isCauldron(state) || EmberKitchens.isStation(level, pos);
+                || KegBrewing.isKeg(state) || FruitCauldrons.isCauldron(state) || EmberKitchens.isStation(level, pos)
+                || SkewerGrill.isGrill(state);
     }
 
     // Đồ bếp gần chỗ làm của Đầu bếp đang có việc. Thứ tự: Nồi (lấy món, nấu mới), món đặt thành khối (múc ra Bát),
@@ -95,14 +96,22 @@ public final class DelightCooking {
         BlockPos griddle = null;
         BlockPos keg = null;
         BlockPos cauldron = null;
+        BlockPos pot = null;
         List<BlockPos> ember = new ArrayList<>();
         boolean cutChecked = false;
         boolean canCut = false;
         for (BlockPos pos : BlockPos.betweenClosed(site.offset(-SEARCH, -3, -SEARCH), site.offset(SEARCH, 3, SEARCH))) {
             BlockState state = level.getBlockState(pos);
             if (isPot(state)) {
-                if (heated(level, pos) && (hasMeal(level, pos) || !busy(level, pos) && pickRecipe(cook, level) != null)) {
-                    return pos.immutable();
+                if (pot == null && heated(level, pos) && (hasMeal(level, pos) || !busy(level, pos) && pickRecipe(cook, level) != null)) {
+                    pot = pos.immutable();
+                }
+            } else if (SkewerGrill.isGrill(state)) {
+                if (SkewerGrill.urgent(level, pos)) {
+                    return pos.immutable(); // xiên chờ lật hoặc đã chín: ra ngay kẻo cháy
+                }
+                if (pot == null && SkewerGrill.hasWork(cook, level, pos)) {
+                    ember.add(pos.immutable());
                 }
             } else if (isFeast(state)) {
                 if (feast == null && !com.tranquoc.soulfellow.ai.CompanionParty.isPartyFeast(level, pos) && feastWork(cook, state)) {
@@ -116,7 +125,7 @@ public final class DelightCooking {
                 if (cauldron == null && FruitCauldrons.hasWork(cook, level, pos)) {
                     cauldron = pos.immutable();
                 }
-            } else if (EmberKitchens.isStation(level, pos) && EmberKitchens.hasWork(cook, level, pos)) {
+            } else if (pot == null && EmberKitchens.isStation(level, pos) && EmberKitchens.hasWork(cook, level, pos)) {
                 ember.add(pos.immutable()); // Bếp Lửa: xào trên Chảo, xửng, nồi chiên, lò đá, giá hun khói, trục quay
             } else if (stove(level, pos) != null || skillet(level, pos) != null) {
                 if (griddle == null && griddleWork(cook, level, pos)) {
@@ -135,6 +144,9 @@ public final class DelightCooking {
                 }
             }
         }
+        if (pot != null) {
+            return pot;
+        }
         if (!ember.isEmpty() && (board == null || cook.getRandom().nextInt(3) > 0)) { // thỉnh thoảng thái đồ, có đồ thái mới xào được
             return ember.get(cook.getRandom().nextInt(ember.size())); // chọn ngẫu nhiên để dụng cụ nào cũng tới lượt
         }
@@ -148,6 +160,9 @@ public final class DelightCooking {
     public static boolean service(SoulfellowEntity cook, ServerLevel level, BlockPos pos) {
         if (EmberKitchens.isStation(level, pos) && EmberKitchens.hasWork(cook, level, pos)) {
             return EmberKitchens.work(cook, level, pos);
+        }
+        if (SkewerGrill.isGrill(level.getBlockState(pos))) {
+            return SkewerGrill.work(cook, level, pos);
         }
         serviceOthers(cook, level, pos);
         return false;
@@ -532,7 +547,7 @@ public final class DelightCooking {
         return null;
     }
 
-    private static List<Recipe<?>> recipes(ServerLevel level, Identifier type) {
+    static List<Recipe<?>> recipes(ServerLevel level, Identifier type) {
         List<Recipe<?>> list = new ArrayList<>();
         for (RecipeHolder<?> holder : level.getServer().getRecipeManager().getRecipes()) {
             if (type.equals(BuiltInRegistries.RECIPE_TYPE.getKey(holder.value().getType()))) {
@@ -681,7 +696,7 @@ public final class DelightCooking {
         }).orElse(null);
     }
 
-    private static @Nullable Object call(Object target, String name, Class<?>[] types, Object... args) {
+    static @Nullable Object call(Object target, String name, Class<?>[] types, Object... args) {
         Method m = method(target, name, types);
         if (m == null) {
             return null;
@@ -847,7 +862,7 @@ public final class DelightCooking {
     }
 
     // CookingPotRecipe.result() / container() trả ItemStackTemplate; đọc qua reflection để không phụ thuộc FD lúc build.
-    private static ItemStack template(Recipe<?> recipe, String method) {
+    static ItemStack template(Recipe<?> recipe, String method) {
         try {
             Object template = recipe.getClass().getMethod(method).invoke(recipe);
             if (template == null) {
