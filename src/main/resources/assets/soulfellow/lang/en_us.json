@@ -1212,6 +1212,8 @@
   "soulfellow.almanac.gardendelight.epiphyllum.plant": "End stone, sand, dirt; blooms in the dark.",
   "soulfellow.almanac.gardendelight.tremella.source": "Chorus plants, End Cities.",
   "soulfellow.almanac.gardendelight.tremella.plant": "On chorus plants or purpur; pick by hand.",
+  "soulfellow.almanac.gardendelight.white_radish_crop.source": "Wild in plains.",
+  "soulfellow.almanac.gardendelight.white_radish_crop.plant": "",
   "block.soulfellow.potion_cauldron": "Potion Cauldron",
   "soulfellow.potion_cauldron.full": "The cauldron is full",
   "soulfellow.potion_cauldron.other": "A different potion is in the cauldron",
