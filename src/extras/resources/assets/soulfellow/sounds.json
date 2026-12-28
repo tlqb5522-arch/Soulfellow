@@ -46,5 +46,49 @@
         "attenuation_distance": 64
       }
     ]
+  },
+  "item.canteen.open": {
+    "subtitle": "subtitles.soulfellow.item.canteen.open",
+    "sounds": [
+      {
+        "type": "event",
+        "name": "minecraft:block.lantern.place",
+        "volume": 0.6,
+        "pitch": 1.5
+      }
+    ]
+  },
+  "item.canteen.slosh": {
+    "subtitle": "subtitles.soulfellow.item.canteen.drink",
+    "sounds": [
+      {
+        "type": "event",
+        "name": "minecraft:item.bottle.empty",
+        "volume": 0.6,
+        "pitch": 0.7
+      }
+    ]
+  },
+  "item.canteen.drink": {
+    "subtitle": "subtitles.soulfellow.item.canteen.drink",
+    "sounds": [
+      {
+        "type": "event",
+        "name": "minecraft:entity.generic.drink",
+        "volume": 1.0,
+        "pitch": 0.72
+      }
+    ]
+  },
+  "item.canteen.fill": {
+    "subtitle": "subtitles.soulfellow.item.canteen.fill",
+    "sounds": [
+      {
+        "type": "event",
+        "name": "minecraft:item.bucket.fill",
+        "volume": 0.8,
+        "pitch": 1.3
+      }
+    ]
   }
 }
