@@ -149,6 +149,7 @@
   "soulfellow.canteen.empty": "Rỗng",
   "soulfellow.canteen.boil_hint": "Đun ở Lửa trại, Bếp hoặc Lò nung để được nước sạch",
   "soulfellow.canteen.hint": "Múc ở sông hồ (nước bẩn) hoặc ở Vạc nước đang đun (nước sạch)",
+  "soulfellow.canteen.keeps_clean": "Còn nước sạch: ngồi xổm rồi bấm vào nước mới đổ đi múc lại",
   "soulfellow.canteen.filled_clean": "Bi đông đầy nước sạch",
   "soulfellow.canteen.filled_dirty": "Bi đông đầy nước bẩn — đun ở Lửa trại, Bếp hoặc Lò nung để được nước sạch",
   "soulfellow.canteen.crafted": "%12$s làm Bi đông rồi, khỏi cần mang cả chồng chai nữa.",
