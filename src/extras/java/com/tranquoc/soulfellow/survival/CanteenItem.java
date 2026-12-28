@@ -145,6 +145,15 @@ public class CanteenItem extends Item {
         return 24;
     }
 
+    // Tiếng ừng ực trong lúc uống, cùng nhịp với uống thuốc hay sữa của game. Chạy ở cả hai phía: người uống nghe từ máy mình,
+    // người đứng gần nghe từ máy chủ.
+    @Override
+    public void onUseTick(Level level, LivingEntity entity, ItemStack stack, int ticksRemaining) {
+        if (getUseDuration(stack, entity) - ticksRemaining > 5 && ticksRemaining > 0 && ticksRemaining % 4 == 0) {
+            entity.playSound(SoundEvents.GENERIC_DRINK.value(), 0.5F, 0.9F + entity.getRandom().nextFloat() * 0.1F);
+        }
+    }
+
     @Override
     public ItemStack finishUsingItem(ItemStack stack, Level level, LivingEntity entity) {
         if (level.isClientSide() || sips(stack) <= 0) {

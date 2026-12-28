@@ -4732,4 +4732,24 @@ public class SoulfellowGameTest {
         helper.assertTrue(com.tranquoc.soulfellow.survival.CanteenItem.dirty(player.getMainHandItem()), "An empty canteen refills");
         helper.succeed();
     }
+
+    // Uống Bi đông có tiếng ừng ực trong lúc uống (4 lần), chứ không chỉ một tiếng lúc xong.
+    @GameTest
+    public void canteenGulps(GameTestHelper helper) {
+        int[] gulps = {0};
+        var drinker = new net.minecraft.world.entity.animal.pig.Pig(net.minecraft.world.entity.EntityTypes.PIG, helper.getLevel()) {
+            @Override
+            public void playSound(net.minecraft.sounds.SoundEvent sound, float volume, float pitch) {
+                if (sound == net.minecraft.sounds.SoundEvents.GENERIC_DRINK.value()) {
+                    gulps[0]++;
+                }
+            }
+        };
+        ItemStack canteen = new ItemStack(com.tranquoc.soulfellow.registry.ExtrasItems.CANTEEN);
+        for (int left = canteen.getUseDuration(drinker); left >= 0; left--) {
+            canteen.onUseTick(helper.getLevel(), drinker, left);
+        }
+        helper.assertTrue(gulps[0] == 4, "Gulps: " + gulps[0]);
+        helper.succeed();
+    }
 }
