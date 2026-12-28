@@ -43,6 +43,7 @@ import net.minecraft.world.phys.HitResult;
  * - Múc ở Vạc nước đang đun (lửa / bếp bên dưới): đầy Nước sạch, vạc mất một nấc.
  * - Đun Bi đông nước bẩn ở Lò nung, Lửa trại, Bếp: thành nước sạch, giữ số ngụm ({@link CanteenBoiling}).
  * - Mỗi ngụm +3 nước. Thanh độ bền là lượng nước còn lại (xanh: sạch, nâu: bẩn).
+ * - Khiên ở tay phụ: đang khát thì uống, đủ nước hoặc cạn thì giơ khiên. Khiên ở tay chính: ngồi xổm mà bấm để uống.
  * Số ngụm còn lại lưu bằng độ hỏng (DAMAGE), nước bẩn đánh dấu trong CUSTOM_DATA; bi đông không bao giờ vỡ.
  */
 public class CanteenItem extends Item {
@@ -128,11 +129,24 @@ public class CanteenItem extends Item {
         if (sips(stack) <= 0 || Thirst.applies(player) && Thirst.of(player).level() >= ThirstData.MAX) {
             if (atWater && keep && sips(stack) < SIPS && !level.isClientSide()) {
                 player.sendOverlayMessage(Component.translatable("soulfellow.canteen.keeps_clean"));
+            } else if (sips(stack) <= 0 && hand == InteractionHand.MAIN_HAND && !level.isClientSide()) {
+                player.sendOverlayMessage(Component.translatable("soulfellow.canteen.is_empty"));
             }
             return InteractionResult.FAIL;
         }
         player.startUsingItem(hand);
         return InteractionResult.CONSUME;
+    }
+
+    // Khiên ở tay chính thì luôn giành cú bấm, Bi đông ở tay phụ không bao giờ tới lượt: ngồi xổm mà bấm thì nhường cho Bi đông
+    // (chỉ khi đang khát và còn nước; không thì vẫn giơ khiên).
+    public static InteractionResult shieldYields(Player player, Level level, InteractionHand hand) {
+        ItemStack canteen = player.getOffhandItem();
+        return hand == InteractionHand.MAIN_HAND && player.isSecondaryUseActive()
+                && player.getMainHandItem().has(DataComponents.BLOCKS_ATTACKS)
+                && canteen.getItem() instanceof CanteenItem && sips(canteen) > 0
+                && Thirst.applies(player) && Thirst.of(player).level() < ThirstData.MAX
+                ? InteractionResult.FAIL : InteractionResult.PASS;
     }
 
     @Override
@@ -162,7 +176,18 @@ public class CanteenItem extends Item {
 
     @Override
     public ItemStack finishUsingItem(ItemStack stack, Level level, LivingEntity entity) {
-        if (level.isClientSide() || sips(stack) <= 0) {
+        if (sips(stack) <= 0) {
+            return stack;
+        }
+        if (level.isClientSide()) {
+            // Tính trước ở máy chơi, như ăn uống của game: đợi máy chủ báo thì đang giữ chuột, máy chơi kịp bắt đầu một ngụm nữa
+            // mà máy chủ không nhận, kẹt ở động tác uống tới lúc thả chuột.
+            if (entity instanceof Player player) {
+                if (Thirst.applies(player)) {
+                    Thirst.of(player).drink(SIP_WATER);
+                }
+                stack.setDamageValue(stack.getDamageValue() + 1);
+            }
             return stack;
         }
         boolean dirty = dirty(stack);

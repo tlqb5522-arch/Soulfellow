@@ -4768,4 +4768,31 @@ public class SoulfellowGameTest {
         }
         helper.succeed();
     }
+
+    // Khiên ở tay chính, Bi đông ở tay phụ: ngồi xổm mà bấm lúc khát thì khiên nhường; đủ nước, cạn nước hay đứng thẳng thì không.
+    @GameTest
+    public void shieldYieldsToCanteen(GameTestHelper helper) {
+        Player player = helper.makeMockPlayer(GameType.SURVIVAL);
+        ItemStack canteen = new ItemStack(com.tranquoc.soulfellow.registry.ExtrasItems.CANTEEN);
+        com.tranquoc.soulfellow.survival.CanteenItem.fill(canteen, false);
+        player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.SHIELD));
+        player.setItemInHand(InteractionHand.OFF_HAND, canteen);
+        var thirst = com.tranquoc.soulfellow.survival.Thirst.of(player);
+        thirst.setLevel(8);
+        helper.assertTrue(!yields(player), "Standing: the shield blocks");
+        player.setShiftKeyDown(true);
+        helper.assertTrue(yields(player), "Sneaking and thirsty: drink");
+        thirst.setLevel(20);
+        helper.assertTrue(!yields(player), "Not thirsty: the shield blocks");
+        thirst.setLevel(8);
+        canteen.setDamageValue(com.tranquoc.soulfellow.survival.CanteenItem.SIPS);
+        helper.assertTrue(!yields(player), "Empty canteen: the shield blocks");
+        player.discard();
+        helper.succeed();
+    }
+
+    private static boolean yields(Player player) {
+        return com.tranquoc.soulfellow.survival.CanteenItem.shieldYields(player, player.level(), InteractionHand.MAIN_HAND)
+                == net.minecraft.world.InteractionResult.FAIL;
+    }
 }

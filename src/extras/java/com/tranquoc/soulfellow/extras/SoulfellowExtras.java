@@ -51,6 +51,7 @@ public class SoulfellowExtras implements ModInitializer {
         registerNetworking();
         ExtrasRules.register(); // luật trò chơi bật/tắt từng thế giới
         Thirst.register(); // khát nước
+        net.fabricmc.fabric.api.event.player.UseItemCallback.EVENT.register(com.tranquoc.soulfellow.survival.CanteenItem::shieldYields);
         com.tranquoc.soulfellow.survival.WildCrops.register(); // cây dại chỉ rơi đồ để trồng
         com.tranquoc.soulfellow.survival.Newcomer.init(); // hiệu ứng Bảo hộ người mới
         Temperature.register(); // thân nhiệt
