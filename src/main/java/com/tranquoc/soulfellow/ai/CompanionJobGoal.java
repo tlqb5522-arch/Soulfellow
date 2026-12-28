@@ -55,6 +55,8 @@ public class CompanionJobGoal extends Goal {
     private static final int CLAIM_RADIUS = 12;
     private static final int FARM_RADIUS = 12;
     private static final int GIVE_UP_TICKS = 400;
+    private static final int KITCHEN_INTERVAL = 30;
+    private static final int WATCH_TICKS = 800; // trông một mẻ xào / chiên lâu nhất chừng này
     private static final int COOKED_KEEP = 16;
     private static final int FETCH = 16;
     private static final List<Item> RAW_FOOD = List.of(Items.BEEF, Items.PORKCHOP, Items.CHICKEN, Items.MUTTON,
@@ -67,6 +69,8 @@ public class CompanionJobGoal extends Goal {
     private final FruitPicking fruits = new FruitPicking();
     private SpecialCrops.Spot special; // chỗ sắp trồng cây có cách mọc riêng (null: việc ruộng thường)
     private int ticks;
+    private int watched;
+    private boolean watching;
     private boolean finished;
 
     public CompanionJobGoal(SoulfellowEntity companion) {
@@ -276,6 +280,8 @@ public class CompanionJobGoal extends Goal {
     @Override
     public void start() {
         ticks = 0;
+        watched = 0;
+        watching = false;
         finished = false;
         // Nông dân thu hoạch / gieo như lúc làm ruộng: đi lối trống, không giẫm lên đất, cây, quả.
         if (companion.getProfession() == CompanionProfession.FARMER) {
@@ -337,11 +343,19 @@ public class CompanionJobGoal extends Goal {
         }
         companion.getNavigation().stop();
         companion.getLookControl().setLookAt(Vec3.atCenterOf(target));
-        companion.swing(InteractionHand.MAIN_HAND, SwingAnimation.DEFAULT, false);
+        if (!watching) {
+            companion.swing(InteractionHand.MAIN_HAND, SwingAnimation.DEFAULT, false);
+        }
         switch (companion.getProfession()) {
             case COOK -> {
                 if (com.tranquoc.soulfellow.compat.DelightCooking.isKitchen(level, target)) {
-                    com.tranquoc.soulfellow.compat.DelightCooking.service(companion, level, target);
+                    watching = com.tranquoc.soulfellow.compat.DelightCooking.service(companion, level, target);
+                    if (watching && ++watched < WATCH_TICKS) {
+                        ticks = 0;
+                        return; // đang xào, đang chiên: đứng lại trông
+                    }
+                    BlockBreaking.equipBestWeapon(companion); // cất xẻng, dao
+                    checkTimer = KITCHEN_INTERVAL; // bếp nhiều dụng cụ: xong việc này xem ngay việc khác
                     storeExtraFood(level);
                 } else {
                     serviceFurnace(level, target, RAW_FOOD, true);

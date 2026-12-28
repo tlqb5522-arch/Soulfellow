@@ -84,7 +84,7 @@ public final class DelightCooking {
     public static boolean isKitchen(ServerLevel level, BlockPos pos) {
         BlockState state = level.getBlockState(pos);
         return isPot(state) || board(level, pos) != null || isFeast(state) || stove(level, pos) != null || skillet(level, pos) != null
-                || KegBrewing.isKeg(state) || FruitCauldrons.isCauldron(state);
+                || KegBrewing.isKeg(state) || FruitCauldrons.isCauldron(state) || EmberKitchens.isStation(level, pos);
     }
 
     // Đồ bếp gần chỗ làm của Đầu bếp đang có việc. Thứ tự: Nồi (lấy món, nấu mới), món đặt thành khối (múc ra Bát),
@@ -95,6 +95,7 @@ public final class DelightCooking {
         BlockPos griddle = null;
         BlockPos keg = null;
         BlockPos cauldron = null;
+        List<BlockPos> ember = new ArrayList<>();
         boolean cutChecked = false;
         boolean canCut = false;
         for (BlockPos pos : BlockPos.betweenClosed(site.offset(-SEARCH, -3, -SEARCH), site.offset(SEARCH, 3, SEARCH))) {
@@ -115,6 +116,8 @@ public final class DelightCooking {
                 if (cauldron == null && FruitCauldrons.hasWork(cook, level, pos)) {
                     cauldron = pos.immutable();
                 }
+            } else if (EmberKitchens.isStation(level, pos) && EmberKitchens.hasWork(cook, level, pos)) {
+                ember.add(pos.immutable()); // Bếp Lửa: xào trên Chảo, xửng, nồi chiên, lò đá, giá hun khói, trục quay
             } else if (stove(level, pos) != null || skillet(level, pos) != null) {
                 if (griddle == null && griddleWork(cook, level, pos)) {
                     griddle = pos.immutable();
@@ -132,10 +135,22 @@ public final class DelightCooking {
                 }
             }
         }
+        if (!ember.isEmpty()) {
+            return ember.get(cook.getRandom().nextInt(ember.size())); // chọn ngẫu nhiên để dụng cụ nào cũng tới lượt
+        }
         return feast != null ? feast : griddle != null ? griddle : keg != null ? keg : cauldron != null ? cauldron : board;
     }
 
-    public static void service(SoulfellowEntity cook, ServerLevel level, BlockPos pos) {
+    // Trả về true nếu phải đứng lại trông (đang xào, đang chiên của Bếp Lửa): tick sau gọi lại.
+    public static boolean service(SoulfellowEntity cook, ServerLevel level, BlockPos pos) {
+        if (EmberKitchens.isStation(level, pos) && EmberKitchens.hasWork(cook, level, pos)) {
+            return EmberKitchens.work(cook, level, pos);
+        }
+        serviceOthers(cook, level, pos);
+        return false;
+    }
+
+    private static void serviceOthers(SoulfellowEntity cook, ServerLevel level, BlockPos pos) {
         BlockState state = level.getBlockState(pos);
         if (isPot(state)) {
             servicePot(cook, level, pos);
@@ -698,7 +713,7 @@ public final class DelightCooking {
             }
             boolean useful = false;
             for (ItemStack result : templates(recipe, "getResults")) {
-                if (!input.test(result) && wanted.stream().anyMatch(w -> w.test(result))
+                if (!input.test(result) && (wanted.stream().anyMatch(w -> w.test(result)) || EmberKitchens.isIngredient(level, result))
                         && CompanionCrafting.count(cook.getBag(), s -> ItemStack.isSameItem(s, result)) < KEEP_CUT) {
                     useful = true;
                     break;
