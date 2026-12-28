@@ -624,6 +624,7 @@ public class SoulfellowEntity extends McPathfinderMob implements TraitView {
         // (goal đi theo chạy mãi khi có chủ, cùng mức thì không chen được).
         // Tiệc của bạn đồng hành (có Đầu bếp, từ 3 bạn đồng hành): mức 1 để chen được việc nhà, nghề, cắm trại.
         this.goalSelector.addGoal(1, new com.tranquoc.soulfellow.ai.CompanionPartyGoal(this));
+        this.goalSelector.addGoal(1, new com.tranquoc.soulfellow.ai.CompanionHotPotGoal(this)); // Bếp Lửa: ngồi ăn lẩu cùng chủ
         // Chòi trú đêm (chưa có giường): xét trước cắm trại và làm việc.
         shelterGoal = new CompanionShelterGoal(this);
         this.goalSelector.addGoal(2, shelterGoal);

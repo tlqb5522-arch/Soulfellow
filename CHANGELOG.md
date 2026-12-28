@@ -1,5 +1,12 @@
 # Thay đổi
 
+## 0.7.6-beta (28/12/2026)
+
+Phần mới chỉ chạy khi có cài Ember Delight (Bếp Lửa) 0.4.0 trở lên, bản Minecraft 26.4.
+
+- Đầu bếp dùng được bộ bếp của Bếp Lửa: xào trên Chảo, hấp, chiên, nướng lò đá, hun khói, phơi khô, quay thịt. Đồ của người chơi đang nấu dở thì không đụng.
+- Người chơi ăn lẩu thì bạn đồng hành tới ngồi cùng, tự nhúng đồ của mình và gắp giúp miếng để lâu.
+
 ## 0.7.2-beta (26/12/2026)
 
 - Vòng liên kết làm từ Ván Dương có vân gỗ riêng, không còn thành gỗ Sồi.
