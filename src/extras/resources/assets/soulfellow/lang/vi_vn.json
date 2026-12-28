@@ -150,6 +150,7 @@
   "soulfellow.canteen.clean": "Nước sạch: %s/%s ngụm",
   "soulfellow.canteen.dirty": "Nước bẩn: %s/%s ngụm",
   "soulfellow.canteen.empty": "Rỗng",
+  "soulfellow.canteen.is_empty": "Bi đông cạn rồi, múc thêm nước đã",
   "soulfellow.canteen.boil_hint": "Đun ở Lửa trại, Bếp hoặc Lò nung để được nước sạch",
   "soulfellow.canteen.hint": "Múc ở sông hồ (nước bẩn) hoặc ở Vạc nước đang đun (nước sạch)",
   "soulfellow.canteen.keeps_clean": "Còn nước sạch: ngồi xổm rồi bấm vào nước mới đổ đi múc lại",

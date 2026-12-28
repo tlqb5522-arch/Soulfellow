@@ -4,6 +4,7 @@ import com.tranquoc.soulfellow.client.mc.McGui;
 import com.tranquoc.soulfellow.Soulfellow;
 import com.tranquoc.soulfellow.network.DrinkWaterPayload;
 import com.tranquoc.soulfellow.network.ThirstSyncPayload;
+import com.tranquoc.soulfellow.survival.Thirst;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.Minecraft;
@@ -34,17 +35,29 @@ public final class ThirstHud {
     private static int level = -1; // -1: server chưa gửi / tắt khát nước
     private static int body = Integer.MIN_VALUE; // thân nhiệt; MIN_VALUE: tắt / chưa gửi
     private static int sipCooldown;
+    private static LocalPlayer known;
     private static int ticks;
     private static final RandomSource RANDOM = RandomSource.create();
 
     private ThirstHud() {}
 
     public static void register() {
-        ClientPlayNetworking.registerGlobalReceiver(ThirstSyncPayload.TYPE, (payload, context) -> level = payload.level());
+        ClientPlayNetworking.registerGlobalReceiver(ThirstSyncPayload.TYPE, (payload, context) -> {
+            level = payload.level();
+            tell(context.player());
+        });
         ClientPlayNetworking.registerGlobalReceiver(com.tranquoc.soulfellow.network.TemperatureSyncPayload.TYPE,
                 (payload, context) -> body = payload.body());
         McGui.addHud(ID, ThirstHud::extract);
         ClientTickEvents.END_CLIENT_TICK.register(ThirstHud::tick);
+    }
+
+    // Máy chơi cũng phải biết mức nước thật: không thì nó tưởng đang đầy nước, bỏ qua Bi đông mà giơ khiên ở tay kia lên,
+    // và người đang khát vẫn chạy nhanh được (việc chạy nhanh do máy chơi quyết định).
+    private static void tell(LocalPlayer player) {
+        if (level >= 0 && player != null) {
+            Thirst.of(player).setLevel(level);
+        }
     }
 
     private static void tick(Minecraft client) {
@@ -55,8 +68,13 @@ public final class ThirstHud {
         LocalPlayer player = client.player;
         if (player == null) {
             level = -1;
+            known = null;
             body = Integer.MIN_VALUE;
             return;
+        }
+        if (player != known) { // vào game, hồi sinh, đổi chiều: người chơi mới tinh, chưa biết mức nước
+            known = player;
+            tell(player);
         }
         // Mở màn hình nào thì game nhả hết phím, nên keyUse không còn giữ: không cần xét màn hình.
         if (level < 0 || level >= 20 || sipCooldown > 0 || !client.options.keyUse.isDown()

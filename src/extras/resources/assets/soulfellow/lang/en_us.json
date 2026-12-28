@@ -150,6 +150,7 @@
   "soulfellow.canteen.clean": "Clean water: %s/%s sips",
   "soulfellow.canteen.dirty": "Dirty water: %s/%s sips",
   "soulfellow.canteen.empty": "Empty",
+  "soulfellow.canteen.is_empty": "The canteen is empty",
   "soulfellow.canteen.boil_hint": "Boil it on a Campfire, Stove or in a Furnace for clean water",
   "soulfellow.canteen.hint": "Fill at a river (dirty) or a boiling water cauldron (clean)",
   "soulfellow.canteen.keeps_clean": "Still holds clean water: sneak and click water to replace it",
