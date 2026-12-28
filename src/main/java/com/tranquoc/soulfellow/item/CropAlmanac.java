@@ -86,7 +86,7 @@ public final class CropAlmanac {
             "gardendelight:turmeric_crop", "gardendelight:lolot_crop", "gardendelight:pepper_vine",
             "gardendelight:guava_sapling", "gardendelight:pomegranate_sapling", "gardendelight:lingzhi",
             "gardendelight:sichuan_pepper_bush", "gardendelight:starfruit_sapling", "gardendelight:epiphyllum",
-            "gardendelight:tremella");
+            "gardendelight:tremella", "gardendelight:white_radish_crop");
 
     private CropAlmanac() {
     }
