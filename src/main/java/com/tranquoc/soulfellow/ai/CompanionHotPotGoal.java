@@ -3,10 +3,14 @@ package com.tranquoc.soulfellow.ai;
 import com.tranquoc.soulfellow.compat.EmberKitchens;
 import com.tranquoc.soulfellow.control.Command;
 import com.tranquoc.soulfellow.entity.SoulfellowEntity;
+import com.tranquoc.soulfellow.entity.CompanionCrafting;
 import java.util.EnumSet;
+import java.util.List;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.InteractionHand;
@@ -15,6 +19,8 @@ import net.minecraft.world.entity.ai.goal.Goal;
 import net.minecraft.world.entity.decoration.Cushion;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.food.FoodProperties;
+import net.minecraft.tags.TagKey;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.SwingAnimation;
@@ -38,6 +44,8 @@ public class CompanionHotPotGoal extends Goal {
     private static final int OWN_PIECES = 2;
     private static final int TALK_EVERY = 6000;
     private static final int LINES = 4;
+
+    private static final TagKey<Item> KNIVES = TagKey.create(Registries.ITEM, Identifier.fromNamespaceAndPath("c", "tools/knife"));
 
     private final SoulfellowEntity companion;
     private @Nullable BlockPos pot;
@@ -209,6 +217,30 @@ public class CompanionHotPotGoal extends Goal {
             ItemStack stack = bag.getItem(i);
             if (dippable(stack) && EmberKitchens.dipInHotPot(level, pot, companion, stack)) {
                 bag.setChanged();
+                companion.swing(InteractionHand.MAIN_HAND, SwingAnimation.DEFAULT, false);
+                return;
+            }
+        }
+        sliceSomething(level, bag);
+    }
+
+    // Đồ còn nguyên phải thái mới nhúng được: com có dao trong túi thì tự thái một món.
+    private void sliceSomething(ServerLevel level, SimpleContainer bag) {
+        ItemStack knife = CompanionCrafting.findStack(bag, s -> s.is(KNIVES));
+        if (knife == null) {
+            return;
+        }
+        for (int i = 0; i < bag.getContainerSize(); i++) {
+            ItemStack stack = bag.getItem(i);
+            if (stack.isEmpty() || !dippable(stack)) {
+                continue;
+            }
+            List<ItemStack> pieces = EmberKitchens.slice(level, stack);
+            if (!pieces.isEmpty()) {
+                pieces.forEach(piece -> CompanionCrafting.give(companion, piece));
+                knife.hurtAndBreak(1, level, null, item -> { });
+                bag.setChanged();
+                companion.playSound(SoundEvents.PUMPKIN_CARVE, 0.5F, 1.4F);
                 companion.swing(InteractionHand.MAIN_HAND, SwingAnimation.DEFAULT, false);
                 return;
             }
