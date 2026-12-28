@@ -23,11 +23,12 @@ import net.minecraft.world.item.ItemStack;
 import org.jspecify.annotations.Nullable;
 
 // Ember Delight / Bếp Lửa (mod nấu ăn của cùng tác giả, không bắt buộc, từ bản 0.5.0): Đầu bếp xào trên Chảo, hấp, chiên,
-// nướng lò đá, hun khói, quay thịt; com ngồi ăn lẩu cùng chủ. Cách nấu từng dụng cụ nằm ở lớp EmberKitchen của mod đó,
+// nướng lò đá, hun khói, quay thịt, tự gói bánh và nặn bột trước khi nấu (RawDishes); com ngồi ăn lẩu cùng chủ. Cách nấu từng dụng cụ nằm ở lớp EmberKitchen của mod đó,
 // ở đây chỉ gọi qua reflection và cho biết đồ lấy ở đâu (túi, rương nhà), món nào đã đủ.
 public final class EmberKitchens {
     private static final String API = "com.tranquoc.emberdelight.api.EmberKitchen";
     private static final int KEEP = 8;        // túi + rương nhà có từng này phần thì thôi nấu món đó
+    private static final int RAW_BATCH = 4;   // chế chừng này món sống cho một lần nấu
     private static final int STAY = 2;        // EmberKitchen.STAY
     private static boolean checked;
     private static boolean broken;
@@ -82,10 +83,10 @@ public final class EmberKitchens {
     }
 
     public static boolean isIngredient(ServerLevel level, ItemStack stack) {
-        return yes("isIngredient", level, stack);
+        return yes("isIngredient", level, stack) || available() && RawDishes.uses(level, stack);
     }
 
-    private static List<Container> pantry(SoulfellowEntity cook, ServerLevel level) {
+    static List<Container> pantry(SoulfellowEntity cook, ServerLevel level) {
         List<Container> out = new ArrayList<>();
         out.add(cook.getBag());
         for (BlockPos pos : CompanionStoreGoal.homeContainers(cook, level)) {
@@ -96,7 +97,7 @@ public final class EmberKitchens {
         return out;
     }
 
-    private static Predicate<ItemStack> enough(List<Container> pantry) {
+    static Predicate<ItemStack> enough(List<Container> pantry) {
         return meal -> {
             int n = 0;
             for (Container container : pantry) {
@@ -108,7 +109,25 @@ public final class EmberKitchens {
 
     public static boolean hasWork(SoulfellowEntity cook, ServerLevel level, BlockPos pos) {
         List<Container> pantry = pantry(cook, level);
-        return yes("hasWork", level, pos, cook, pantry, enough(pantry));
+        return yes("hasWork", level, pos, cook, pantry, enough(pantry)) || rawFor(cook, level, pos, pantry) != null;
+    }
+
+    // Dụng cụ đang rảnh mà trong bếp chưa có gì nấu được: tìm món sống chế ra được để nấu ở đây. Hỏi thẳng dụng cụ xem
+    // nếu có món đó thì có nhận không (đủ lửa, đủ xẻng, món chín chưa đủ phần...), nên không cần biết món nào nấu ở đâu.
+    private static RawDishes.@Nullable Make rawFor(SoulfellowEntity cook, ServerLevel level, BlockPos pos, List<Container> pantry) {
+        if (!available()) {
+            return null;
+        }
+        List<RawDishes.Make> makes = RawDishes.craftable(cook, level, pantry);
+        java.util.Collections.shuffle(makes, new java.util.Random(cook.getRandom().nextLong()));
+        for (RawDishes.Make make : makes) {
+            List<Container> with = new ArrayList<>(pantry);
+            with.add(new SimpleContainer(make.result().copy()));
+            if (yes("hasWork", level, pos, cook, with, enough(pantry))) {
+                return make;
+            }
+        }
+        return null;
     }
 
     // Làm một việc ở dụng cụ. Trả về true nếu phải đứng lại trông (đang xào, đang chiên): tick sau gọi lại.
@@ -120,6 +139,14 @@ public final class EmberKitchens {
             hold(cook, tag);
         }
         List<Container> pantry = pantry(cook, level);
+        if (!yes("hasWork", level, pos, cook, pantry, enough(pantry))) {
+            RawDishes.Make make = rawFor(cook, level, pos, pantry);
+            for (int made = 0; make != null && made < RAW_BATCH; made += make.result().getCount()) {
+                if (!RawDishes.craft(cook, level, make, pantry)) {
+                    break;
+                }
+            }
+        }
         Consumer<ItemStack> give = stack -> CompanionCrafting.give(cook, stack);
         return available() && call("work", level, pos, cook, pantry, give, enough(pantry)) instanceof Integer done && done == STAY;
     }
