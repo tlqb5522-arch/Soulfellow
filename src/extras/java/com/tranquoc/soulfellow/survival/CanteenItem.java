@@ -39,6 +39,7 @@ import net.minecraft.world.phys.HitResult;
 /**
  * Bi đông: đựng 8 ngụm nước trong một ô túi (thay cho cả chồng chai).
  * - Múc ở sông hồ: đầy Nước bẩn (dễ Buồn nôn như Chai nước bẩn).
+ * - Còn nước sạch thì bấm vào nước bẩn vẫn là uống; muốn đổ đi múc lại thì ngồi xổm mà bấm.
  * - Múc ở Vạc nước đang đun (lửa / bếp bên dưới): đầy Nước sạch, vạc mất một nấc.
  * - Đun Bi đông nước bẩn ở Lò nung, Lửa trại, Bếp: thành nước sạch, giữ số ngụm ({@link CanteenBoiling}).
  * - Mỗi ngụm +3 nước. Thanh độ bền là lượng nước còn lại (xanh: sạch, nâu: bẩn).
@@ -72,6 +73,11 @@ public class CanteenItem extends Item {
         stack.set(DataComponents.CUSTOM_DATA, CustomData.of(tag));
     }
 
+    // Còn nước sạch thì không để nước bẩn đổ đè lên (uống dở mà lỡ bấm vào sông hồ là mất cả bi đông nước sạch).
+    public static boolean keepsClean(ItemStack stack) {
+        return Thirst.dirtyWaterEnabled() && sips(stack) > 0 && !dirty(stack);
+    }
+
     private static boolean heated(Level level, BlockPos pos) {
         BlockState below = level.getBlockState(pos.below());
         return below.is(FD_HEAT) || below.is(BlockTags.CAMPFIRES) || below.is(BlockTags.FIRE)
@@ -87,6 +93,9 @@ public class CanteenItem extends Item {
         ItemStack stack = context.getItemInHand();
         if (!state.is(Blocks.WATER_CAULDRON) || sips(stack) >= SIPS && !dirty(stack)) {
             return InteractionResult.PASS;
+        }
+        if (!heated(level, pos) && keepsClean(stack) && (context.getPlayer() == null || !context.getPlayer().isSecondaryUseActive())) {
+            return InteractionResult.PASS; // vạc nước nguội là nước bẩn: để use() lo, tức là uống
         }
         if (!level.isClientSide()) {
             boolean clean = heated(level, pos) || !Thirst.dirtyWaterEnabled();
@@ -105,8 +114,9 @@ public class CanteenItem extends Item {
         ItemStack stack = player.getItemInHand(hand);
         // Nhìn vào mặt nước sông hồ: múc đầy (nước bẩn).
         BlockHitResult hit = getPlayerPOVHitResult(level, player, ClipContext.Fluid.SOURCE_ONLY);
-        if (hit.getType() == HitResult.Type.BLOCK && level.getFluidState(hit.getBlockPos()).is(FluidTags.WATER)
-                && (sips(stack) < SIPS || dirty(stack) && !Thirst.dirtyWaterEnabled())) {
+        boolean atWater = hit.getType() == HitResult.Type.BLOCK && level.getFluidState(hit.getBlockPos()).is(FluidTags.WATER);
+        boolean keep = keepsClean(stack) && !player.isSecondaryUseActive();
+        if (atWater && !keep && (sips(stack) < SIPS || dirty(stack) && !Thirst.dirtyWaterEnabled())) {
             if (!level.isClientSide()) {
                 fill(stack, Thirst.dirtyWaterEnabled());
                 level.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.BOTTLE_FILL, SoundSource.PLAYERS, 1.0F, 1.0F);
@@ -116,6 +126,9 @@ public class CanteenItem extends Item {
             return InteractionResult.SUCCESS;
         }
         if (sips(stack) <= 0 || Thirst.applies(player) && Thirst.of(player).level() >= ThirstData.MAX) {
+            if (atWater && keep && sips(stack) < SIPS && !level.isClientSide()) {
+                player.sendOverlayMessage(Component.translatable("soulfellow.canteen.keeps_clean"));
+            }
             return InteractionResult.FAIL;
         }
         player.startUsingItem(hand);
@@ -179,6 +192,9 @@ public class CanteenItem extends Item {
         }
         if (sips > 0 && dirty(stack)) {
             lines.accept(Component.translatable("soulfellow.canteen.boil_hint").withStyle(ChatFormatting.DARK_GRAY));
+        }
+        if (keepsClean(stack)) {
+            lines.accept(Component.translatable("soulfellow.canteen.keeps_clean").withStyle(ChatFormatting.DARK_GRAY));
         }
         lines.accept(Component.translatable("soulfellow.canteen.hint").withStyle(ChatFormatting.DARK_GRAY));
     }

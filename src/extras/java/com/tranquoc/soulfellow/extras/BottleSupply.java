@@ -86,6 +86,7 @@ public final class BottleSupply {
             canteen = canteen(companion);
         }
         if (canteen != null && com.tranquoc.soulfellow.survival.CanteenItem.sips(canteen) < com.tranquoc.soulfellow.survival.CanteenItem.SIPS
+                && !com.tranquoc.soulfellow.survival.CanteenItem.keepsClean(canteen) // còn nước sạch thì uống hết đã
                 && (companion.getTarget() == null || !companion.getTarget().isAlive())) {
             BlockPos water = CompanionSurvival.findWater(level, companion.blockPosition(), 2);
             if (water != null) {

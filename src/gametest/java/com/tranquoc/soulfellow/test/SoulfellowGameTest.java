@@ -4698,4 +4698,38 @@ public class SoulfellowGameTest {
                     && com.tranquoc.soulfellow.survival.CanteenItem.sips(s) == 5), "Clean canteen pops out");
         });
     }
+
+    // Còn nước sạch mà bấm vào sông hồ thì uống tiếp, không bị nước bẩn đè lên; ngồi xổm hoặc cạn rồi mới múc.
+    @GameTest
+    public void canteenKeepsCleanWater(GameTestHelper helper) {
+        var level = helper.getLevel();
+        BlockPos water = new BlockPos(1, 1, 1);
+        for (BlockPos p : BlockPos.betweenClosed(0, 1, 0, 2, 1, 2)) {
+            helper.setBlock(p, Blocks.STONE);
+        }
+        helper.setBlock(water, Blocks.WATER);
+        var player = helper.makeMockPlayer(GameType.SURVIVAL);
+        var at = helper.absolutePos(water);
+        player.setPos(at.getX() + 0.5, at.getY() + 1.0, at.getZ() + 0.5);
+        player.setXRot(90.0F);
+        var hand = net.minecraft.world.InteractionHand.MAIN_HAND;
+        ItemStack canteen = new ItemStack(com.tranquoc.soulfellow.registry.ExtrasItems.CANTEEN);
+        com.tranquoc.soulfellow.survival.CanteenItem.fill(canteen, false);
+        canteen.setDamageValue(1);
+        player.setItemInHand(hand, canteen);
+        canteen.use(level, player, hand);
+        helper.assertTrue(!com.tranquoc.soulfellow.survival.CanteenItem.dirty(player.getMainHandItem())
+                && com.tranquoc.soulfellow.survival.CanteenItem.sips(player.getMainHandItem()) == 7, "Clean water kept");
+        player.stopUsingItem();
+        player.setShiftKeyDown(true);
+        canteen.use(level, player, hand);
+        helper.assertTrue(com.tranquoc.soulfellow.survival.CanteenItem.dirty(player.getMainHandItem())
+                && com.tranquoc.soulfellow.survival.CanteenItem.sips(player.getMainHandItem()) == 8, "Sneaking refills");
+        player.setShiftKeyDown(false);
+        com.tranquoc.soulfellow.survival.CanteenItem.fill(canteen, false);
+        canteen.setDamageValue(com.tranquoc.soulfellow.survival.CanteenItem.SIPS);
+        canteen.use(level, player, hand);
+        helper.assertTrue(com.tranquoc.soulfellow.survival.CanteenItem.dirty(player.getMainHandItem()), "An empty canteen refills");
+        helper.succeed();
+    }
 }
