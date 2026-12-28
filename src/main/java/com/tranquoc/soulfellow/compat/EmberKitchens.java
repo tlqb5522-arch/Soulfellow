@@ -22,7 +22,7 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import org.jspecify.annotations.Nullable;
 
-// Ember Delight / Bếp Lửa (mod nấu ăn của cùng tác giả, không bắt buộc, từ bản 0.4.0): Đầu bếp xào trên Chảo, hấp, chiên,
+// Ember Delight / Bếp Lửa (mod nấu ăn của cùng tác giả, không bắt buộc, từ bản 0.5.0): Đầu bếp xào trên Chảo, hấp, chiên,
 // nướng lò đá, hun khói, quay thịt; com ngồi ăn lẩu cùng chủ. Cách nấu từng dụng cụ nằm ở lớp EmberKitchen của mod đó,
 // ở đây chỉ gọi qua reflection và cho biết đồ lấy ở đâu (túi, rương nhà), món nào đã đủ.
 public final class EmberKitchens {
@@ -43,7 +43,7 @@ public final class EmberKitchens {
                     api = Class.forName(API);
                     Soulfellow.LOGGER.info("Ember Delight found: cooks use its kitchen, companions share the hot pot");
                 } catch (ReflectiveOperationException | LinkageError e) {
-                    Soulfellow.LOGGER.warn("Ember Delight is too old for companions (needs 0.4.0)");
+                    Soulfellow.LOGGER.warn("Ember Delight is too old for companions (needs 0.5.0)");
                 }
             }
         }
@@ -152,6 +152,19 @@ public final class EmberKitchens {
 
     public static boolean dipInHotPot(ServerLevel level, BlockPos pos, LivingEntity eater, ItemStack stack) {
         return yes("dipInHotPot", level, pos, eater, stack);
+    }
+
+    // Đồ còn nguyên (Thịt bò, Cà rốt...) thì thái ngay trên tay bằng dao: trả về các miếng, rỗng nếu không cần thái.
+    public static List<ItemStack> slice(ServerLevel level, ItemStack stack) {
+        List<ItemStack> out = new ArrayList<>();
+        if (available() && call("slice", level, stack) instanceof List<?> pieces) {
+            for (Object piece : pieces) {
+                if (piece instanceof ItemStack one) {
+                    out.add(one);
+                }
+            }
+        }
+        return out;
     }
 
     public static @Nullable FoodProperties eatFromHotPot(ServerLevel level, BlockPos pos, LivingEntity eater) {

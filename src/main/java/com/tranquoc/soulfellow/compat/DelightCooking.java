@@ -135,8 +135,11 @@ public final class DelightCooking {
                 }
             }
         }
-        if (!ember.isEmpty()) {
+        if (!ember.isEmpty() && (board == null || cook.getRandom().nextInt(3) > 0)) { // thỉnh thoảng thái đồ, có đồ thái mới xào được
             return ember.get(cook.getRandom().nextInt(ember.size())); // chọn ngẫu nhiên để dụng cụ nào cũng tới lượt
+        }
+        if (!ember.isEmpty()) {
+            return board;
         }
         return feast != null ? feast : griddle != null ? griddle : keg != null ? keg : cauldron != null ? cauldron : board;
     }
@@ -706,24 +709,51 @@ public final class DelightCooking {
         if (wanted.isEmpty()) {
             return null;
         }
-        for (Recipe<?> recipe : recipes(level, CUTTING)) {
+        Cut best = null;
+        int fewest = Integer.MAX_VALUE; // thái thứ đang có ít nhất trước, để đủ loại chứ không chỉ một món
+        List<Recipe<?>> cuts = recipes(level, CUTTING);
+        Collections.shuffle(cuts, new java.util.Random(cook.getRandom().nextLong()));
+        for (Recipe<?> recipe : cuts) {
             if (!(call(recipe, "getInput", new Class<?>[0]) instanceof Ingredient input)
                     || !(call(recipe, "getTool", new Class<?>[0]) instanceof Ingredient tool)) {
                 continue;
             }
-            boolean useful = false;
+            if (cutEnough(cook, level, input)) {
+                continue;
+            }
+            int have = Integer.MAX_VALUE;
             for (ItemStack result : templates(recipe, "getResults")) {
                 if (!input.test(result) && (wanted.stream().anyMatch(w -> w.test(result)) || EmberKitchens.isIngredient(level, result))
                         && CompanionCrafting.count(cook.getBag(), s -> ItemStack.isSameItem(s, result)) < KEEP_CUT) {
-                    useful = true;
-                    break;
+                    have = Math.min(have, CompanionCrafting.count(cook.getBag(), s -> ItemStack.isSameItem(s, result)));
                 }
             }
-            if (useful && hasTool(cook, tool) && hasInput(cook, level, input)) {
-                return new Cut(input, tool);
+            if (have < fewest && hasTool(cook, tool) && hasInput(cook, level, input)) {
+                best = new Cut(input, tool);
+                fewest = have;
             }
         }
-        return null;
+        return best;
+    }
+
+    // Một món có thể có nhiều cách thái (Thịt bò: băm, thái lát...) mà Thớt chỉ ra một: có kiểu thái nào đủ rồi thì thôi,
+    // không thì com cứ thái mãi để chờ kiểu kia.
+    private static boolean cutEnough(SoulfellowEntity cook, ServerLevel level, Ingredient input) {
+        ItemStack sample = findInput(cook, level, input);
+        if (sample == null) {
+            return false;
+        }
+        for (Recipe<?> other : recipes(level, CUTTING)) {
+            if (call(other, "getInput", new Class<?>[0]) instanceof Ingredient same && same.test(sample)) {
+                for (ItemStack result : templates(other, "getResults")) {
+                    if (result.has(net.minecraft.core.component.DataComponents.FOOD)
+                            && CompanionCrafting.count(cook.getBag(), s -> ItemStack.isSameItem(s, result)) >= KEEP_CUT) {
+                        return true;
+                    }
+                }
+            }
+        }
+        return false;
     }
 
     private static boolean hasTool(SoulfellowEntity cook, Ingredient tool) {
@@ -745,20 +775,26 @@ public final class DelightCooking {
     }
 
     private static boolean hasInput(SoulfellowEntity cook, ServerLevel level, Ingredient input) {
-        if (CompanionCrafting.findStack(cook.getBag(), input::test) != null) {
-            return true;
+        return findInput(cook, level, input) != null;
+    }
+
+    // Món để thái trong túi, rồi trong rương nhà (chỉ xem, không lấy).
+    private static @Nullable ItemStack findInput(SoulfellowEntity cook, ServerLevel level, Ingredient input) {
+        ItemStack inBag = CompanionCrafting.findStack(cook.getBag(), input::test);
+        if (inBag != null) {
+            return inBag;
         }
         for (BlockPos pos : CompanionStoreGoal.homeContainers(cook, level)) {
             if (level.getBlockEntity(pos) instanceof Container container) {
                 for (int i = 0; i < container.getContainerSize(); i++) {
                     ItemStack stack = container.getItem(i);
                     if (!stack.isEmpty() && input.test(stack)) {
-                        return true;
+                        return stack;
                     }
                 }
             }
         }
-        return false;
+        return null;
     }
 
     private static void cut(SoulfellowEntity cook, ServerLevel level, BlockPos pos) {

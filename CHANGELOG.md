@@ -1,5 +1,11 @@
 # Thay đổi
 
+## 0.7.7-beta (28/12/2026)
+
+Cần Ember Delight (Bếp Lửa) 0.5.0 trở lên.
+
+- Bếp Lửa bắt thái đồ trước khi nấu: Đầu bếp tự thái trên Thớt, bạn đồng hành ngồi ăn lẩu mà có dao trong túi thì tự thái đồ của mình.
+
 ## 0.7.6-beta (28/12/2026)
 
 Phần mới chỉ chạy khi có cài Ember Delight (Bếp Lửa) 0.4.0 trở lên, bản Minecraft 26.4.
