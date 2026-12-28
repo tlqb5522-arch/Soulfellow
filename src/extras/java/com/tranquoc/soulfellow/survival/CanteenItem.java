@@ -1,6 +1,7 @@
 package com.tranquoc.soulfellow.survival;
 
 import com.tranquoc.soulfellow.entity.SoulfellowEntity;
+import com.tranquoc.soulfellow.registry.ModSounds;
 import java.util.function.Consumer;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
@@ -8,7 +9,6 @@ import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.FluidTags;
@@ -101,7 +101,7 @@ public class CanteenItem extends Item {
             boolean clean = heated(level, pos) || !Thirst.dirtyWaterEnabled();
             fill(stack, !clean);
             LayeredCauldronBlock.lowerFillLevel(state, level, pos);
-            level.playSound(null, pos, SoundEvents.BOTTLE_FILL, SoundSource.PLAYERS, 1.0F, 1.0F);
+            level.playSound(null, pos, ModSounds.CANTEEN_FILL, SoundSource.PLAYERS, 1.0F, 1.0F);
             if (context.getPlayer() != null) {
                 context.getPlayer().sendOverlayMessage(Component.translatable(clean ? "soulfellow.canteen.filled_clean" : "soulfellow.canteen.filled_dirty"));
             }
@@ -119,7 +119,7 @@ public class CanteenItem extends Item {
         if (atWater && !keep && (sips(stack) < SIPS || dirty(stack) && !Thirst.dirtyWaterEnabled())) {
             if (!level.isClientSide()) {
                 fill(stack, Thirst.dirtyWaterEnabled());
-                level.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.BOTTLE_FILL, SoundSource.PLAYERS, 1.0F, 1.0F);
+                level.playSound(null, player.getX(), player.getY(), player.getZ(), ModSounds.CANTEEN_FILL, SoundSource.PLAYERS, 1.0F, 1.0F);
                 player.sendOverlayMessage(Component.translatable(Thirst.dirtyWaterEnabled()
                         ? "soulfellow.canteen.filled_dirty" : "soulfellow.canteen.filled_clean"));
             }
@@ -145,12 +145,18 @@ public class CanteenItem extends Item {
         return 24;
     }
 
-    // Tiếng ừng ực trong lúc uống, cùng nhịp với uống thuốc hay sữa của game. Chạy ở cả hai phía: người uống nghe từ máy mình,
-    // người đứng gần nghe từ máy chủ.
+    // Tiếng uống bằng bình kim loại: mở nắp, nước óc ách trong bình, rồi từng hớp trầm và rỗng hơn uống chai. Nhịp hớp như uống
+    // thuốc hay sữa của game. Chạy ở cả hai phía: người uống nghe từ máy mình, người đứng gần nghe từ máy chủ.
     @Override
     public void onUseTick(Level level, LivingEntity entity, ItemStack stack, int ticksRemaining) {
-        if (getUseDuration(stack, entity) - ticksRemaining > 5 && ticksRemaining > 0 && ticksRemaining % 4 == 0) {
-            entity.playSound(SoundEvents.GENERIC_DRINK.value(), 0.5F, 0.9F + entity.getRandom().nextFloat() * 0.1F);
+        int used = getUseDuration(stack, entity) - ticksRemaining;
+        float pitch = 0.95F + entity.getRandom().nextFloat() * 0.1F;
+        if (used == 0) {
+            entity.playSound(ModSounds.CANTEEN_OPEN, 0.5F, pitch);
+        } else if (used == 4) {
+            entity.playSound(ModSounds.CANTEEN_SLOSH, 0.5F, pitch);
+        } else if (used > 5 && ticksRemaining > 0 && ticksRemaining % 4 == 0) {
+            entity.playSound(ModSounds.CANTEEN_DRINK, 0.5F, pitch);
         }
     }
 
@@ -171,7 +177,7 @@ public class CanteenItem extends Item {
             entity.addEffect(new MobEffectInstance(MobEffects.NAUSEA, 300));
         }
         stack.setDamageValue(stack.getDamageValue() + 1);
-        level.playSound(null, entity.getX(), entity.getY(), entity.getZ(), SoundEvents.GENERIC_DRINK.value(), entity.getSoundSource(), 0.6F, 1.0F);
+        level.playSound(null, entity.getX(), entity.getY(), entity.getZ(), ModSounds.CANTEEN_DRINK, entity.getSoundSource(), 0.6F, 1.0F);
         return stack;
     }
 

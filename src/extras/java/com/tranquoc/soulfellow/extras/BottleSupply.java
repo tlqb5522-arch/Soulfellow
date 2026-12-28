@@ -92,7 +92,7 @@ public final class BottleSupply {
             if (water != null) {
                 com.tranquoc.soulfellow.survival.CanteenItem.fill(canteen, com.tranquoc.soulfellow.survival.Thirst.dirtyWaterEnabled());
                 companion.getLookControl().setLookAt(water.getX() + 0.5, water.getY() + 0.5, water.getZ() + 0.5);
-                level.playSound(null, companion.getX(), companion.getY(), companion.getZ(), SoundEvents.BOTTLE_FILL,
+                level.playSound(null, companion.getX(), companion.getY(), companion.getZ(), com.tranquoc.soulfellow.registry.ModSounds.CANTEEN_FILL,
                         SoundSource.NEUTRAL, 1.0F, 1.0F);
             }
             return;

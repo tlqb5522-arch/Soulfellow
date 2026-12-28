@@ -4733,14 +4733,14 @@ public class SoulfellowGameTest {
         helper.succeed();
     }
 
-    // Uống Bi đông có tiếng ừng ực trong lúc uống (4 lần), chứ không chỉ một tiếng lúc xong.
+    // Uống Bi đông có tiếng ừng ực trong lúc uống (4 lần), chứ không chỉ một tiếng lúc xong; tiếng riêng của bình kim loại.
     @GameTest
     public void canteenGulps(GameTestHelper helper) {
         int[] gulps = {0};
         var drinker = new net.minecraft.world.entity.animal.pig.Pig(net.minecraft.world.entity.EntityTypes.PIG, helper.getLevel()) {
             @Override
             public void playSound(net.minecraft.sounds.SoundEvent sound, float volume, float pitch) {
-                if (sound == net.minecraft.sounds.SoundEvents.GENERIC_DRINK.value()) {
+                if (sound == com.tranquoc.soulfellow.registry.ModSounds.CANTEEN_DRINK) {
                     gulps[0]++;
                 }
             }
@@ -4750,6 +4750,22 @@ public class SoulfellowGameTest {
             canteen.onUseTick(helper.getLevel(), drinker, left);
         }
         helper.assertTrue(gulps[0] == 4, "Gulps: " + gulps[0]);
+        // Tiếng Bi đông mượn tiếng của game: đổi bản Minecraft mà game đổi tên tiếng thì bài này bắt được.
+        try (var reader = new java.io.InputStreamReader(SoulfellowGameTest.class.getResourceAsStream("/assets/soulfellow/sounds.json"))) {
+            int borrowed = 0;
+            for (var entry : com.google.gson.JsonParser.parseReader(reader).getAsJsonObject().entrySet()) {
+                for (var sound : entry.getValue().getAsJsonObject().getAsJsonArray("sounds")) {
+                    if (sound.isJsonObject() && sound.getAsJsonObject().has("type")) {
+                        String name = sound.getAsJsonObject().get("name").getAsString();
+                        helper.assertTrue(BuiltInRegistries.SOUND_EVENT.containsKey(net.minecraft.resources.Identifier.parse(name)), "Missing sound " + name);
+                        borrowed++;
+                    }
+                }
+            }
+            helper.assertTrue(borrowed == 4, "Borrowed sounds: " + borrowed);
+        } catch (java.io.IOException e) {
+            throw new java.io.UncheckedIOException(e);
+        }
         helper.succeed();
     }
 }
