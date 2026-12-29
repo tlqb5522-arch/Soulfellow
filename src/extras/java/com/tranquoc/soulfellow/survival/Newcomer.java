@@ -13,7 +13,7 @@ import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectCategory;
 import net.minecraft.world.effect.MobEffectInstance;
 
-// Bảo hộ người mới: mấy ngày đầu, nóng lạnh thấm chậm và thân nhiệt không tới mức làm hại người.
+// Bảo hộ người mới: mấy ngày đầu, nóng lạnh thấm chậm và thân nhiệt không tới mức làm hại người, cũng không thấy khát.
 // Mỗi người chơi một lần mỗi thế giới. Thời gian còn lại nằm trong TemperatureData (chết, uống sữa không mất); hiệu ứng chỉ
 // để thấy còn bao lâu. Người chơi của thế giới có từ trước bản này chưa có dữ liệu nên cũng được cấp, tính từ lần vào đầu.
 public final class Newcomer {
@@ -41,6 +41,11 @@ public final class Newcomer {
 
     public static boolean covers(TemperatureData data) {
         return data.newcomerLeft() > 0 && ExtrasConfig.get().survival.newcomerDays > 0;
+    }
+
+    // Trong thời gian bảo hộ thì không khát chút nào. Thân nhiệt tắt thì đồng hồ bảo hộ đứng im, nên cũng thôi che.
+    public static boolean quenches(net.minecraft.world.entity.player.Player player) {
+        return player != null && Temperature.applies(player) && covers(Temperature.of(player));
     }
 
     // Cấp lại từ đầu (lệnh admin, lần đầu vào thế giới).

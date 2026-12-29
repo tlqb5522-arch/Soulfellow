@@ -4808,4 +4808,28 @@ public class SoulfellowGameTest {
         helper.assertTrue(!com.tranquoc.soulfellow.extras.ExtrasRules.gentle(), "Not a hardcore world: no effect");
         helper.succeed();
     }
+
+    // Đang được bảo hộ người mới: thanh nước luôn đầy, chạy nhảy cũng không khát; hết bảo hộ thì khát lại như thường.
+    @GameTest
+    public void newcomerNeverThirsts(GameTestHelper helper) {
+        var player = helper.makeMockServerPlayerInLevel();
+        player.setGameMode(GameType.SURVIVAL);
+        player.getAbilities().invulnerable = false;
+        var thirst = com.tranquoc.soulfellow.survival.Thirst.of(player);
+        com.tranquoc.soulfellow.survival.Temperature.of(player).setNewcomerLeft(1200);
+        thirst.setLevel(3);
+        for (int i = 0; i < 40; i++) {
+            player.causeFoodExhaustion(20.0F);
+            com.tranquoc.soulfellow.survival.Thirst.tick(player);
+        }
+        helper.assertTrue(thirst.level() == 20, "Protected: always full, got " + thirst.level());
+        com.tranquoc.soulfellow.survival.Temperature.of(player).setNewcomerLeft(0);
+        for (int i = 0; i < 5; i++) {
+            player.causeFoodExhaustion(20.0F);
+            com.tranquoc.soulfellow.survival.Thirst.tick(player);
+        }
+        helper.assertTrue(thirst.level() < 20, "Protection over: thirst drains again");
+        helper.getLevel().getServer().getPlayerList().remove(player);
+        helper.succeed();
+    }
 }

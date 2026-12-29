@@ -109,7 +109,9 @@ public final class Thirst {
 
     public static void tick(ServerPlayer player) {
         ThirstData data = of(player);
-        if (applies(player) && player.isAlive()) {
+        if (applies(player) && player.isAlive() && Newcomer.quenches(player)) {
+            data.refresh();
+        } else if (applies(player) && player.isAlive()) {
             data.addExhaustion(calm(player.level()) * (cfg().thirstPerTick * weatherFactor(player.level(), player.blockPosition()) // mưa, nồm: khát chậm; nắng nóng, bão cát: khát thêm
                     + com.tranquoc.soulfellow.weather.ExtremeWeather.extraThirst(player.level(), player.blockPosition())));
             data.consumeExhaustion();
