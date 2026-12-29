@@ -4250,8 +4250,22 @@ public class SoulfellowGameTest {
         });
     }
 
+    // Nhà rộng 32 khối nên chạm tới rương của bài thử bên cạnh (thứ tự các bài mỗi máy một khác): thu nhỏ nhà trong lúc thử.
+    // Cả bài chạy gọn trong một tick nên không ảnh hưởng bài khác.
     @GameTest
     public void tannerTipsArrowsAndSewsLeather(GameTestHelper helper) {
+        var base = com.tranquoc.soulfellow.config.SoulfellowConfig.get().base;
+        int radius = base.radius;
+        base.radius = 6;
+        try {
+            tannerAtWork(helper);
+        } finally {
+            base.radius = radius;
+        }
+        helper.succeed();
+    }
+
+    private static void tannerAtWork(GameTestHelper helper) {
         var level = helper.getLevel();
         Player owner = helper.makeMockPlayer(GameType.SURVIVAL);
         SoulfellowEntity c = ownedCompanion(helper, owner);
@@ -4285,7 +4299,6 @@ public class SoulfellowGameTest {
         c.getBag().addItem(new ItemStack(Items.CRAFTING_TABLE));
         com.tranquoc.soulfellow.ai.TannerWork.service(c, level, site);
         helper.assertTrue(c.getItemBySlot(EquipmentSlot.FEET).is(Items.LEATHER_BOOTS), "Boots from 3 Leather and 4 Rabbit Hide");
-        helper.succeed();
     }
 
     // ---------- Hoàn tác công trình, đất người khác khoanh ----------
