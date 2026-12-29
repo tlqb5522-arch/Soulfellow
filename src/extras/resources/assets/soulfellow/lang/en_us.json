@@ -164,8 +164,8 @@
   "soulfellow.canteen.filled_dirty": "Canteen filled with dirty water — boil it on a Campfire, Stove or in a Furnace",
   "soulfellow.canteen.crafted": "I made a canteen, no need to carry a stack of bottles now.",
   "effect.soulfellow.newcomer": "Newcomer's Protection",
-  "effect.soulfellow.newcomer.description": "Heat and cold creep in slowly and cannot hurt you yet.",
-  "soulfellow.newcomer.start": "Newcomer's Protection: for the next %s minutes of play, heat and cold cannot hurt you. Get leather armor and a campfire ready; holding a torch helps too.",
-  "soulfellow.newcomer.last_day": "Newcomer's Protection is wearing off: you will start to feel the cold and heat.",
-  "soulfellow.newcomer.end": "Newcomer's Protection is over. When it is cold, wear leather armor, hold a torch or sit by a campfire."
+  "effect.soulfellow.newcomer.description": "Heat and cold creep in slowly and cannot hurt you yet, and you do not get thirsty.",
+  "soulfellow.newcomer.start": "Newcomer's Protection: for the next %s minutes of play, you do not get thirsty and heat and cold cannot hurt you. Get water, leather armor and a campfire ready; holding a torch helps too.",
+  "soulfellow.newcomer.last_day": "Newcomer's Protection is wearing off: you will start to feel the cold and heat. Get some drinking water ready.",
+  "soulfellow.newcomer.end": "Newcomer's Protection is over: you will get thirsty from now on, so carry water. When it is cold, wear leather armor, hold a torch or sit by a campfire."
 }

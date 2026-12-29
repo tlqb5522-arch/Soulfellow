@@ -164,8 +164,8 @@
   "soulfellow.canteen.filled_dirty": "Bi đông đầy nước bẩn — đun ở Lửa trại, Bếp hoặc Lò nung để được nước sạch",
   "soulfellow.canteen.crafted": "%12$s làm Bi đông rồi, khỏi cần mang cả chồng chai nữa.",
   "effect.soulfellow.newcomer": "Bảo hộ người mới",
-  "effect.soulfellow.newcomer.description": "Nóng lạnh thấm chậm và chưa làm hại bạn.",
-  "soulfellow.newcomer.start": "Bảo hộ người mới: trong %s phút chơi tới, nóng lạnh chưa làm hại bạn. Chuẩn bị Giáp da và Lửa trại dần nhé, cầm Đuốc cũng đỡ lạnh.",
-  "soulfellow.newcomer.last_day": "Bảo hộ người mới sắp hết: từ giờ sẽ thấy lạnh, nóng dần lên.",
-  "soulfellow.newcomer.end": "Bảo hộ người mới đã hết. Trời lạnh nhớ mặc Giáp da, cầm Đuốc, sưởi Lửa trại."
+  "effect.soulfellow.newcomer.description": "Nóng lạnh thấm chậm và chưa làm hại bạn, cũng chưa thấy khát.",
+  "soulfellow.newcomer.start": "Bảo hộ người mới: trong %s phút chơi tới, bạn không thấy khát và nóng lạnh chưa làm hại bạn. Chuẩn bị nước, Giáp da và Lửa trại dần nhé, cầm Đuốc cũng đỡ lạnh.",
+  "soulfellow.newcomer.last_day": "Bảo hộ người mới sắp hết: từ giờ sẽ thấy lạnh, nóng dần lên. Nhớ chuẩn bị nước uống.",
+  "soulfellow.newcomer.end": "Bảo hộ người mới đã hết: từ giờ sẽ thấy khát, nhớ mang nước theo. Trời lạnh thì mặc Giáp da, cầm Đuốc, sưởi Lửa trại."
 }

@@ -69,7 +69,9 @@ public final class CompanionSurvival {
         TemperatureData temp = temperature(companion);
         State state = state(companion);
         float activity = companion.getHunger().takeThirstExhaustion();
-        if (Thirst.enabled()) {
+        if (Newcomer.quenches(companion.getOwnerPlayer())) { // chủ đang được bảo hộ thì bạn đồng hành cũng vậy
+            thirst.refresh();
+        } else if (Thirst.enabled()) {
             thirst.addExhaustion(Thirst.calm(level) * (cfg().thirstPerTick * Thirst.weatherFactor(level, companion.blockPosition()) + activity * cfg().thirstFromActivity
                     + com.tranquoc.soulfellow.weather.ExtremeWeather.extraThirst(level, companion.blockPosition())));
             thirst.consumeExhaustion();

@@ -34,6 +34,13 @@ public final class ThirstData {
         exhaustion = Math.min(exhaustion + amount, 40.0F);
     }
 
+    // Đầy nước, không còn mệt dồn lại.
+    public void refresh() {
+        level = MAX;
+        exhaustion = 0.0F;
+        tickTimer = 0;
+    }
+
     // Trả về true nếu vừa mất 1 nấc.
     public boolean consumeExhaustion() {
         if (exhaustion < EXHAUSTION_DROP) {
