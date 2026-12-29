@@ -4795,4 +4795,17 @@ public class SoulfellowGameTest {
         return com.tranquoc.soulfellow.survival.CanteenItem.shieldYields(player, player.level(), InteractionHand.MAIN_HAND)
                 == net.minecraft.world.InteractionResult.FAIL;
     }
+
+    // Siêu khó bật luật nhẹ tay: khát, say nắng dừng ở 5 tim; tắt thì giết được như độ khó Khó. Thế giới thường không đổi gì.
+    @GameTest
+    public void gentleHardcoreStopsAtHalf(GameTestHelper helper) {
+        var hard = net.minecraft.world.Difficulty.HARD;
+        helper.assertTrue(com.tranquoc.soulfellow.survival.Thirst.hurts(11.0F, hard, true), "Gentle: still hurts above half");
+        helper.assertTrue(!com.tranquoc.soulfellow.survival.Thirst.hurts(10.0F, hard, true), "Gentle: stops at half");
+        helper.assertTrue(com.tranquoc.soulfellow.survival.Thirst.hurts(1.0F, hard, false), "Hard: can kill");
+        helper.assertTrue(!com.tranquoc.soulfellow.survival.Thirst.hurts(1.0F, net.minecraft.world.Difficulty.NORMAL, false), "Normal: stops at 1");
+        helper.assertTrue(!com.tranquoc.soulfellow.survival.Thirst.hurts(10.0F, net.minecraft.world.Difficulty.EASY, false), "Easy: stops at 10");
+        helper.assertTrue(!com.tranquoc.soulfellow.extras.ExtrasRules.gentle(), "Not a hardcore world: no effect");
+        helper.succeed();
+    }
 }

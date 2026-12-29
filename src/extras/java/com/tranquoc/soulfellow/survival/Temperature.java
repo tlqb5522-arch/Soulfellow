@@ -10,7 +10,6 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.TagKey;
-import net.minecraft.world.Difficulty;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.EquipmentSlot;
@@ -92,8 +91,18 @@ public final class Temperature {
     // Một nhịp (mỗi giây) đi về mức môi trường. `guard`: dữ liệu của người được bảo hộ (bạn đồng hành thì theo chủ).
     public static void step(net.minecraft.world.entity.LivingEntity entity, TemperatureData data, TemperatureData guard) {
         int slow = (holdsWarmth(entity) ? TORCH_SLOWS : 1) * (Newcomer.covers(guard) ? NEWCOMER_SLOWS : 1);
-        data.stepToward(bodyTarget(environment(entity, data)), slow);
+        data.stepToward(bodyTarget(environment(entity, data) * strength()), slow);
         data.limit(Newcomer.limit(guard));
+    }
+
+    // Siêu khó bật luật nhẹ tay: nóng lạnh dịu bớt, chỉ chỗ khắc nghiệt nhất (sát dung nham, bão tuyết đêm Đông) mới tới mức mất máu.
+    static float strength() {
+        return com.tranquoc.soulfellow.extras.ExtrasRules.gentle() ? cfg().hardcoreTemperatureFactor : 1.0F;
+    }
+
+    // Cóng có rút thêm máu không: luật nhẹ tay thì dừng ở hardcoreSafeHealth.
+    static boolean freezes(net.minecraft.world.entity.LivingEntity entity) {
+        return !com.tranquoc.soulfellow.extras.ExtrasRules.gentle() || entity.getHealth() > cfg().hardcoreSafeHealth;
     }
 
     // Cầm lửa trên tay (tay nào cũng được, hai tay không cộng dồn). Lặn dưới nước thì không ấm.
@@ -169,7 +178,7 @@ public final class Temperature {
         double env = environment(player, data);
         return String.format(java.util.Locale.ROOT,
                 "env=%.1f (target body %d, body now %d) | sources=%.1f | sky=%s night=%s weather=%s | leather=%d torch=%s newcomer=%d | storm=%.1f ambient=%.1f",
-                env, bodyTarget(env), data.body(), sourcesAround(level, pos), level.canSeeSky(pos.above()), level.isDarkOutside(),
+                env, bodyTarget(env * strength()), data.body(), sourcesAround(level, pos), level.canSeeSky(pos.above()), level.isDarkOutside(),
                 level.precipitationAt(pos.above()), leatherPieces(player), holdsWarmth(player), data.newcomerLeft(),
                 com.tranquoc.soulfellow.weather.ExtremeWeather.temperatureShift(level, pos),
                 com.tranquoc.soulfellow.weather.AmbientWeather.temperatureShift(level, pos));
@@ -251,15 +260,13 @@ public final class Temperature {
             if (body <= -70 && player.tickCount % 20 == 0) {
                 player.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, 40, 0, true, false));
             }
-            if (body <= TemperatureData.FREEZING && player.tickCount % 40 == 0) {
+            if (body <= TemperatureData.FREEZING && player.tickCount % 40 == 0 && freezes(player)) {
                 player.hurtServer(level, player.damageSources().freeze(), 1.0F);
             }
         } else if (body >= TemperatureData.HOT) {
             Thirst.of(player).addExhaustion(Thirst.calm(player.level()) * cfg().hotThirstPerTick * (body >= 70 ? 2 : 1));
             if (body >= TemperatureData.BURNING && player.tickCount % 40 == 0) {
-                Difficulty difficulty = level.getDifficulty();
-                if (difficulty != Difficulty.PEACEFUL && (player.getHealth() > 10.0F || difficulty == Difficulty.HARD
-                        || player.getHealth() > 1.0F && difficulty == Difficulty.NORMAL)) {
+                if (Thirst.hurts(player.getHealth(), level.getDifficulty(), com.tranquoc.soulfellow.extras.ExtrasRules.gentle())) {
                     player.hurtServer(level, player.damageSources().dryOut(), 1.0F);
                 }
             }

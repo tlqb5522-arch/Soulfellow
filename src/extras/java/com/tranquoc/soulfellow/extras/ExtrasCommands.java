@@ -31,6 +31,12 @@ public final class ExtrasCommands {
     });
 
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
+        // Siêu khó khóa nút Luật trò chơi và lệnh gian lận, nên chủ thế giới có lệnh riêng để bật tắt luật nhẹ tay lúc đang chơi.
+        dispatcher.register(Commands.literal("companion")
+                .then(Commands.literal("gentle") // quyền xét lúc chạy: 26.4 không nhận điều kiện tự viết ở requires
+                        .executes(ctx -> gentle(ctx.getSource(), null))
+                        .then(Commands.literal("on").executes(ctx -> gentle(ctx.getSource(), true)))
+                        .then(Commands.literal("off").executes(ctx -> gentle(ctx.getSource(), false)))));
         dispatcher.register(Commands.literal("companion")
                 .then(Commands.literal("admin").requires(McCommands.gamemaster())
                         .then(Commands.literal("temp")
@@ -48,6 +54,29 @@ public final class ExtrasCommands {
                         .then(Commands.literal("weather")
                                 .then(Commands.argument("kind", McCommands.word()).suggests(WEATHER_KINDS)
                                         .executes(ctx -> extremeWeather(ctx.getSource(), StringArgumentType.getString(ctx, "kind")))))));
+    }
+
+    private static boolean ownsWorld(CommandSourceStack source) {
+        return McCommands.gamemaster().test(source) || source.getPlayer() != null
+                && source.getServer().isSingleplayerOwner(source.getPlayer().nameAndId());
+    }
+
+    // /companion gentle [on|off]: xem hoặc đổi luật gentle_hardcore của thế giới này.
+    private static int gentle(CommandSourceStack source, Boolean wanted) {
+        var server = source.getServer();
+        if (wanted != null) {
+            if (!ownsWorld(source)) {
+                source.sendFailure(Component.translatable("soulfellow.gentle.not_owner"));
+                return 0;
+            }
+            server.getGameRules().set(ExtrasRules.GENTLE_HARDCORE, wanted, server);
+        }
+        boolean on = server.getGameRules().get(ExtrasRules.GENTLE_HARDCORE);
+        source.sendSuccess(() -> Component.translatable(on ? "soulfellow.gentle.on" : "soulfellow.gentle.off"), false);
+        if (!server.isHardcore()) {
+            source.sendSuccess(() -> Component.translatable("soulfellow.gentle.not_hardcore"), false);
+        }
+        return on ? 1 : 0;
     }
 
     // /companion admin crops: liệt kê mọi cây của mod và mùa (theo tag / đoán theo tên / chưa có),

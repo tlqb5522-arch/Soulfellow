@@ -76,8 +76,7 @@ public final class CompanionSurvival {
             if (thirst.level() <= 0 && level.getDifficulty() != Difficulty.PEACEFUL) {
                 if (++state.thirstTimer >= 80) {
                     state.thirstTimer = 0;
-                    if (companion.getHealth() > 10.0F || level.getDifficulty() == Difficulty.HARD
-                            || companion.getHealth() > 1.0F && level.getDifficulty() == Difficulty.NORMAL) {
+                    if (Thirst.hurts(companion.getHealth(), level.getDifficulty(), com.tranquoc.soulfellow.extras.ExtrasRules.gentle())) {
                         companion.hurtServer(level, companion.damageSources().dryOut(), 1.0F);
                     }
                 }
@@ -97,13 +96,13 @@ public final class CompanionSurvival {
                 if (body <= -70 && companion.tickCount % 20 == 0) {
                     companion.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, 40, 0, true, false));
                 }
-                if (body <= TemperatureData.FREEZING && companion.tickCount % 40 == 0) {
+                if (body <= TemperatureData.FREEZING && companion.tickCount % 40 == 0 && Temperature.freezes(companion)) {
                     companion.hurtServer(level, companion.damageSources().freeze(), 1.0F);
                 }
             } else if (body >= TemperatureData.HOT) {
                 thirst.addExhaustion(Thirst.calm(level) * cfg().hotThirstPerTick * (body >= 70 ? 2 : 1));
                 if (body >= TemperatureData.BURNING && companion.tickCount % 40 == 0
-                        && level.getDifficulty() != Difficulty.PEACEFUL && companion.getHealth() > 1.0F) {
+                        && level.getDifficulty() != Difficulty.PEACEFUL && companion.getHealth() > 1.0F && Temperature.freezes(companion)) {
                     companion.hurtServer(level, companion.damageSources().dryOut(), 1.0F);
                 }
             }
