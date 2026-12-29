@@ -50,6 +50,11 @@ public final class ExtrasConfig {
         public float humidThirstFactor = 0.5F;
         // Độ khó Yên bình: đói không tụt, nên mọi kiểu khát cũng chỉ còn chừng này (0 = không khát, 1 = như độ khó khác).
         public float peacefulThirstFactor = 0.1F;
+        // Thế giới Siêu khó khi luật gentle_hardcore bật: khát còn chừng này lần, nóng lạnh còn chừng này lần, và khát,
+        // cóng, say nắng chỉ rút máu xuống tới mức này (10 = 5 tim) chứ không giết.
+        public float hardcoreThirstFactor = 0.5F;
+        public float hardcoreTemperatureFactor = 0.75F;
+        public float hardcoreSafeHealth = 10.0F;
         // Chai thủy tinh múc ở sông hồ ra Chai nước bẩn (tắt: ra Chai nước như vanilla).
         public boolean dirtyWater = true;
         // Tay không bấm chuột phải vào mặt nước để uống ngụm nước bẩn.

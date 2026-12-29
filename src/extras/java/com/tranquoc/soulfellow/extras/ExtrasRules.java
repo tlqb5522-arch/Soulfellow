@@ -25,7 +25,10 @@ public final class ExtrasRules {
     public static final GameRule<Boolean> EXTREME_WEATHER = rule("extreme_weather");
     public static final GameRule<Boolean> AMBIENT_WEATHER = rule("ambient_weather");
 
-    public static final int F_THIRST = 1, F_TEMPERATURE = 2, F_SEASONS = 4, F_EXTREME = 8, F_AMBIENT = 16;
+    // Thế giới Siêu khó: khát, nóng lạnh nhẹ tay hơn (thế giới khác không ảnh hưởng). Đang chơi thì đổi bằng /companion gentle.
+    public static final GameRule<Boolean> GENTLE_HARDCORE = rule("gentle_hardcore");
+
+    public static final int F_THIRST = 1, F_TEMPERATURE = 2, F_SEASONS = 4, F_EXTREME = 8, F_AMBIENT = 16, F_GENTLE = 32;
     private static final int ALL = 31;
 
     // Ảnh chụp luật của Thế giới chính: phía máy chủ (cập nhật mỗi tick) và phía người chơi (máy chủ gửi xuống).
@@ -61,6 +64,7 @@ public final class ExtrasRules {
         if (rules.get(SEASONS)) flags |= F_SEASONS;
         if (rules.get(EXTREME_WEATHER)) flags |= F_EXTREME;
         if (rules.get(AMBIENT_WEATHER)) flags |= F_AMBIENT;
+        if (server.isHardcore() && rules.get(GENTLE_HARDCORE)) flags |= F_GENTLE;
         return flags;
     }
 
@@ -93,4 +97,6 @@ public final class ExtrasRules {
     public static boolean seasons() { return on(F_SEASONS); }
     public static boolean extremeWeather() { return on(F_EXTREME); }
     public static boolean ambientWeather() { return on(F_AMBIENT); }
+    // Đang ở thế giới Siêu khó và luật nhẹ tay đang bật.
+    public static boolean gentle() { return on(F_GENTLE); }
 }

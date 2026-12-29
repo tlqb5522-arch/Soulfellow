@@ -89,9 +89,22 @@ public final class Thirst {
         return wet ? cfg().humidThirstFactor : 1.0F;
     }
 
-    // Yên bình: đói không tụt nên khát cũng rất chậm. Dùng cho cả người chơi lẫn bạn đồng hành.
+    // Yên bình: đói không tụt nên khát cũng rất chậm; Siêu khó bật luật nhẹ tay cũng chậm lại. Dùng cho cả người chơi lẫn bạn đồng hành.
     public static float calm(net.minecraft.world.level.Level level) {
-        return level.getDifficulty() == Difficulty.PEACEFUL ? cfg().peacefulThirstFactor : 1.0F;
+        return level.getDifficulty() == Difficulty.PEACEFUL ? cfg().peacefulThirstFactor
+                : com.tranquoc.soulfellow.extras.ExtrasRules.gentle() ? cfg().hardcoreThirstFactor : 1.0F;
+    }
+
+    // Khát, say nắng có rút thêm máu không: như đói của game (Dễ dừng ở 5 tim, Thường dừng ở nửa tim, Khó thì chết).
+    // Siêu khó bật luật nhẹ tay: dừng ở hardcoreSafeHealth.
+    public static boolean hurts(float health, Difficulty difficulty, boolean gentle) {
+        if (difficulty == Difficulty.PEACEFUL) {
+            return false;
+        }
+        if (gentle) {
+            return health > cfg().hardcoreSafeHealth;
+        }
+        return health > 10.0F || difficulty == Difficulty.HARD || health > 1.0F && difficulty == Difficulty.NORMAL;
     }
 
     public static void tick(ServerPlayer player) {
@@ -104,8 +117,7 @@ public final class Thirst {
             Difficulty difficulty = level.getDifficulty();
             if (data.level() <= 0 && difficulty != Difficulty.PEACEFUL) { // Yên bình: không chết khát, như không chết đói
                 if (data.nextTimer() >= 80) {
-                    if (player.getHealth() > 10.0F || difficulty == Difficulty.HARD
-                            || player.getHealth() > 1.0F && difficulty == Difficulty.NORMAL) {
+                    if (hurts(player.getHealth(), difficulty, com.tranquoc.soulfellow.extras.ExtrasRules.gentle())) {
                         player.hurtServer(level, player.damageSources().dryOut(), 1.0F); // "chết vì mất nước"
                     }
                     data.resetTimer();
