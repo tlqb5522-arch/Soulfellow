@@ -4853,11 +4853,11 @@ public class SoulfellowGameTest {
         com.tranquoc.soulfellow.survival.CanteenItem.fill(canteen, true);
         com.tranquoc.soulfellow.survival.CanteenItem.setSips(canteen, 5);
         canteen.set(net.minecraft.core.component.DataComponents.CUSTOM_NAME, net.minecraft.network.chat.Component.literal("Water"));
-        int[] sizes = {16, 24, 32};
-        net.minecraft.world.item.Item[] materials = {Items.IRON_INGOT, Items.DIAMOND, Items.NETHERITE_INGOT};
-        for (int tier = 0; tier < 3; tier++) {
-            canteen = upgraded(helper, canteen, materials[tier], tier == 2);
-            helper.assertValueEqual(com.tranquoc.soulfellow.survival.CanteenItem.capacity(canteen), sizes[tier], "capacity of tier " + tier);
+        net.minecraft.world.item.Item[] materials = {Items.IRON_INGOT, Items.GOLD_INGOT, Items.AMETHYST_SHARD, Items.EMERALD, Items.LAPIS_BLOCK,
+                Items.REDSTONE_BLOCK, Items.DIAMOND, Items.NETHERITE_INGOT};
+        for (int tier = 0; tier < materials.length; tier++) {
+            canteen = upgraded(helper, canteen, materials[tier], tier == materials.length - 1);
+            helper.assertValueEqual(com.tranquoc.soulfellow.survival.CanteenItem.capacity(canteen), 8 * (tier + 2), "capacity of tier " + tier);
             helper.assertValueEqual(com.tranquoc.soulfellow.survival.CanteenItem.sips(canteen), 5, "sips kept at tier " + tier);
             helper.assertTrue(com.tranquoc.soulfellow.survival.CanteenItem.dirty(canteen)
                     && canteen.has(net.minecraft.core.component.DataComponents.CUSTOM_NAME), "Dirty water and name are kept");
@@ -4871,7 +4871,7 @@ public class SoulfellowGameTest {
         com.tranquoc.soulfellow.survival.CanteenItem.setSips(empty, 0);
         helper.assertValueEqual(com.tranquoc.soulfellow.survival.CanteenItem.sips(upgraded(helper, empty, Items.IRON_INGOT, false)), 0, "an empty one stays empty");
         com.tranquoc.soulfellow.survival.CanteenItem.fill(canteen, false);
-        helper.assertValueEqual(com.tranquoc.soulfellow.survival.CanteenItem.sips(canteen), 32, "filled to the brim");
+        helper.assertValueEqual(com.tranquoc.soulfellow.survival.CanteenItem.sips(canteen), 72, "filled to the brim");
         helper.succeed();
     }
 

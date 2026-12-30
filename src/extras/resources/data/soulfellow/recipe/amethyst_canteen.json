@@ -1,0 +1,16 @@
+{
+  "type": "soulfellow:canteen_upgrade",
+  "category": "equipment",
+  "pattern": [
+    " M ",
+    "MCM",
+    " M "
+  ],
+  "key": {
+    "C": "soulfellow:golden_canteen",
+    "M": "minecraft:amethyst_shard"
+  },
+  "result": {
+    "id": "soulfellow:amethyst_canteen"
+  }
+}

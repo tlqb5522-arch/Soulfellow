@@ -1,0 +1,32 @@
+{
+  "parent": "minecraft:recipes/root",
+  "criteria": {
+    "has_canteen": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "soulfellow:amethyst_canteen"
+          }
+        ]
+      }
+    },
+    "has_the_recipe": {
+      "trigger": "minecraft:recipe_unlocked",
+      "conditions": {
+        "recipes": "soulfellow:emerald_canteen"
+      }
+    }
+  },
+  "requirements": [
+    [
+      "has_the_recipe",
+      "has_canteen"
+    ]
+  ],
+  "rewards": {
+    "recipes": [
+      "soulfellow:emerald_canteen"
+    ]
+  }
+}

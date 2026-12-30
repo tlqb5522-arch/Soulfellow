@@ -2,6 +2,11 @@
   "values": [
     "soulfellow:canteen",
     "soulfellow:iron_canteen",
+    "soulfellow:golden_canteen",
+    "soulfellow:amethyst_canteen",
+    "soulfellow:emerald_canteen",
+    "soulfellow:lapis_canteen",
+    "soulfellow:redstone_canteen",
     "soulfellow:diamond_canteen",
     "soulfellow:netherite_canteen"
   ]
