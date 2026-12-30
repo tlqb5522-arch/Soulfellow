@@ -1,5 +1,9 @@
 # Thay đổi
 
+## 0.7.17-beta (30/12/2026)
+
+- Bi đông có 9 bậc, mỗi bậc thêm 8 ngụm: đồng 8, sắt 16, vàng 24, thạch anh tím 32, ngọc lục bảo 40, đá lưu ly 48, đá đỏ 56, kim cương 64, netherite 72. Mỗi bậc chế từ bậc ngay trước.
+
 ## 0.7.16-beta (30/12/2026)
 
 - Nâng cấp Bi đông ở Bàn chế tạo: Sắt 16 ngụm, Kim cương 24, Netherite 32 (không cháy trong dung nham). Nước đang có, tên và phù phép giữ nguyên.

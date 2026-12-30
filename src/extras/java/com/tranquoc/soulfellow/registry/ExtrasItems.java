@@ -40,11 +40,16 @@ public final class ExtrasItems {
                     .usingConvertsTo(Items.GLASS_BOTTLE))
     );
 
-    // Bi đông: cả chồng chai trong một ô túi (múc ở sông hồ / vạc nước đang đun). Bậc cao hơn đựng nhiều ngụm hơn.
+    // Bi đông: cả chồng chai trong một ô túi (múc ở sông hồ / vạc nước đang đun). Bậc này là đồng, mỗi bậc sau thêm 8 ngụm.
     public static final Item CANTEEN = canteen("canteen", com.tranquoc.soulfellow.survival.CanteenItem.SIPS, new Item.Properties());
     public static final Item IRON_CANTEEN = canteen("iron_canteen", 16, new Item.Properties());
-    public static final Item DIAMOND_CANTEEN = canteen("diamond_canteen", 24, new Item.Properties());
-    public static final Item NETHERITE_CANTEEN = canteen("netherite_canteen", 32, new Item.Properties().fireResistant());
+    public static final Item GOLDEN_CANTEEN = canteen("golden_canteen", 24, new Item.Properties());
+    public static final Item AMETHYST_CANTEEN = canteen("amethyst_canteen", 32, new Item.Properties());
+    public static final Item EMERALD_CANTEEN = canteen("emerald_canteen", 40, new Item.Properties());
+    public static final Item LAPIS_CANTEEN = canteen("lapis_canteen", 48, new Item.Properties());
+    public static final Item REDSTONE_CANTEEN = canteen("redstone_canteen", 56, new Item.Properties());
+    public static final Item DIAMOND_CANTEEN = canteen("diamond_canteen", 64, new Item.Properties());
+    public static final Item NETHERITE_CANTEEN = canteen("netherite_canteen", 72, new Item.Properties().fireResistant());
 
     private static Item canteen(String name, int sips, Item.Properties properties) {
         ResourceKey<Item> key = ResourceKey.create(Registries.ITEM, Soulfellow.id(name));
@@ -70,6 +75,11 @@ public final class ExtrasItems {
                     output.accept(DIRTY_WATER);
                     output.accept(CANTEEN);
                     output.accept(IRON_CANTEEN);
+                    output.accept(GOLDEN_CANTEEN);
+                    output.accept(AMETHYST_CANTEEN);
+                    output.accept(EMERALD_CANTEEN);
+                    output.accept(LAPIS_CANTEEN);
+                    output.accept(REDSTONE_CANTEEN);
                     output.accept(DIAMOND_CANTEEN);
                     output.accept(NETHERITE_CANTEEN);
                 });

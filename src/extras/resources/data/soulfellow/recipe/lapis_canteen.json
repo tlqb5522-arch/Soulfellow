@@ -1,0 +1,16 @@
+{
+  "type": "soulfellow:canteen_upgrade",
+  "category": "equipment",
+  "pattern": [
+    " M ",
+    "MCM",
+    " M "
+  ],
+  "key": {
+    "C": "soulfellow:emerald_canteen",
+    "M": "minecraft:lapis_block"
+  },
+  "result": {
+    "id": "soulfellow:lapis_canteen"
+  }
+}

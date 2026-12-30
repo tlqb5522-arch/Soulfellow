@@ -1,0 +1,32 @@
+{
+  "parent": "minecraft:recipes/root",
+  "criteria": {
+    "has_canteen": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "soulfellow:iron_canteen"
+          }
+        ]
+      }
+    },
+    "has_the_recipe": {
+      "trigger": "minecraft:recipe_unlocked",
+      "conditions": {
+        "recipes": "soulfellow:golden_canteen"
+      }
+    }
+  },
+  "requirements": [
+    [
+      "has_the_recipe",
+      "has_canteen"
+    ]
+  ],
+  "rewards": {
+    "recipes": [
+      "soulfellow:golden_canteen"
+    ]
+  }
+}

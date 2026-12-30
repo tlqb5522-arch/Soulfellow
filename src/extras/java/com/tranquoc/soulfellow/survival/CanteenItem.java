@@ -37,8 +37,8 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 
 /**
- * Bi đông: đựng 8 ngụm nước trong một ô túi (thay cho cả chồng chai). Nâng cấp ({@link CanteenUpgrade}) thì đựng nhiều hơn:
- * Sắt 16, Kim cương 24, Netherite 32 ngụm.
+ * Bi đông: đựng 8 ngụm nước trong một ô túi (thay cho cả chồng chai). Nâng cấp ({@link CanteenUpgrade}) thì mỗi bậc thêm 8 ngụm:
+ * đồng 8, sắt, vàng, thạch anh tím, ngọc lục bảo, đá lưu ly, đá đỏ, kim cương, netherite 72.
  * - Múc ở sông hồ: đầy Nước bẩn (dễ Buồn nôn như Chai nước bẩn).
  * - Còn nước sạch thì bấm vào nước bẩn vẫn là uống; muốn đổ đi múc lại thì ngồi xổm mà bấm.
  * - Múc ở Vạc nước đang đun (lửa / bếp bên dưới): đầy Nước sạch, vạc mất một nấc.
@@ -48,7 +48,7 @@ import net.minecraft.world.phys.HitResult;
  * Số ngụm còn lại lưu bằng độ hỏng (DAMAGE), nước bẩn đánh dấu trong CUSTOM_DATA; bi đông không bao giờ vỡ.
  */
 public class CanteenItem extends Item {
-    public static final int SIPS = 8; // Bi đông thường
+    public static final int SIPS = 8; // Bi đông bậc đầu (đồng)
     public static final int SIP_WATER = 3;
     private static final TagKey<net.minecraft.world.level.block.Block> FD_HEAT =
             TagKey.create(Registries.BLOCK, Identifier.fromNamespaceAndPath("farmersdelight", "heat_sources"));
