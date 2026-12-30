@@ -1,7 +1,7 @@
 {
   "type": "soulfellow:canteen_smelting",
   "category": "misc",
-  "ingredient": "soulfellow:canteen",
+  "ingredient": "#soulfellow:canteens",
   "result": {
     "id": "soulfellow:canteen",
     "components": {

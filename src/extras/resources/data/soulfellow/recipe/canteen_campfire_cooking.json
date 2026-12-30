@@ -1,6 +1,6 @@
 {
   "type": "soulfellow:canteen_campfire_cooking",
-  "ingredient": "soulfellow:canteen",
+  "ingredient": "#soulfellow:canteens",
   "result": {
     "id": "soulfellow:canteen",
     "components": {

@@ -40,11 +40,16 @@ public final class ExtrasItems {
                     .usingConvertsTo(Items.GLASS_BOTTLE))
     );
 
-    public static final ResourceKey<Item> CANTEEN_KEY = ResourceKey.create(Registries.ITEM, Soulfellow.id("canteen"));
+    // Bi đông: cả chồng chai trong một ô túi (múc ở sông hồ / vạc nước đang đun). Bậc cao hơn đựng nhiều ngụm hơn.
+    public static final Item CANTEEN = canteen("canteen", com.tranquoc.soulfellow.survival.CanteenItem.SIPS, new Item.Properties());
+    public static final Item IRON_CANTEEN = canteen("iron_canteen", 16, new Item.Properties());
+    public static final Item DIAMOND_CANTEEN = canteen("diamond_canteen", 24, new Item.Properties());
+    public static final Item NETHERITE_CANTEEN = canteen("netherite_canteen", 32, new Item.Properties().fireResistant());
 
-    // Bi đông: 8 ngụm nước trong một ô túi (múc ở sông hồ / vạc nước đang đun).
-    public static final Item CANTEEN = Registry.register(BuiltInRegistries.ITEM, CANTEEN_KEY,
-            new com.tranquoc.soulfellow.survival.CanteenItem(new Item.Properties().setId(CANTEEN_KEY)));
+    private static Item canteen(String name, int sips, Item.Properties properties) {
+        ResourceKey<Item> key = ResourceKey.create(Registries.ITEM, Soulfellow.id(name));
+        return Registry.register(BuiltInRegistries.ITEM, key, new com.tranquoc.soulfellow.survival.CanteenItem(properties.setId(key), sips));
+    }
 
     public static final ResourceKey<Block> SEASONAL_ALMANAC_KEY = ResourceKey.create(Registries.BLOCK, Soulfellow.id("seasonal_almanac"));
 
@@ -64,6 +69,9 @@ public final class ExtrasItems {
                 .register(output -> {
                     output.accept(DIRTY_WATER);
                     output.accept(CANTEEN);
+                    output.accept(IRON_CANTEEN);
+                    output.accept(DIAMOND_CANTEEN);
+                    output.accept(NETHERITE_CANTEEN);
                 });
         CreativeModeTabEvents.modifyOutputEvent(CreativeModeTabs.FUNCTIONAL_BLOCKS)
                 .register(output -> output.accept(SEASONAL_ALMANAC));

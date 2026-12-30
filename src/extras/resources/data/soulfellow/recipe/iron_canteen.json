@@ -1,0 +1,16 @@
+{
+  "type": "soulfellow:canteen_upgrade",
+  "category": "equipment",
+  "pattern": [
+    " M ",
+    "MCM",
+    " M "
+  ],
+  "key": {
+    "C": "soulfellow:canteen",
+    "M": "minecraft:iron_ingot"
+  },
+  "result": {
+    "id": "soulfellow:iron_canteen"
+  }
+}

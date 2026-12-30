@@ -48,6 +48,7 @@ public class SoulfellowExtras implements ModInitializer {
         ExtrasConfig.load(); // config/soulfellow-extras.json
         ExtrasItems.init();
         com.tranquoc.soulfellow.survival.CanteenBoiling.register(); // đun Bi đông nước bẩn
+        com.tranquoc.soulfellow.survival.CanteenUpgrade.register();
         registerNetworking();
         ExtrasRules.register(); // luật trò chơi bật/tắt từng thế giới
         Thirst.register(); // khát nước

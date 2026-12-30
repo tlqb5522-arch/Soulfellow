@@ -4845,4 +4845,42 @@ public class SoulfellowGameTest {
         helper.getLevel().getServer().getPlayerList().remove(player);
         helper.succeed();
     }
+
+    // Nâng cấp Bi đông ở Bàn chế tạo: đựng nhiều hơn, giữ đúng số ngụm, nước bẩn vẫn bẩn, Bi đông cạn vẫn cạn; bậc nào cũng đun được.
+    @GameTest
+    public void canteenUpgradesKeepWater(GameTestHelper helper) {
+        ItemStack canteen = new ItemStack(com.tranquoc.soulfellow.registry.ExtrasItems.CANTEEN);
+        com.tranquoc.soulfellow.survival.CanteenItem.fill(canteen, true);
+        com.tranquoc.soulfellow.survival.CanteenItem.setSips(canteen, 5);
+        canteen.set(net.minecraft.core.component.DataComponents.CUSTOM_NAME, net.minecraft.network.chat.Component.literal("Water"));
+        int[] sizes = {16, 24, 32};
+        net.minecraft.world.item.Item[] materials = {Items.IRON_INGOT, Items.DIAMOND, Items.NETHERITE_INGOT};
+        for (int tier = 0; tier < 3; tier++) {
+            canteen = upgraded(helper, canteen, materials[tier], tier == 2);
+            helper.assertValueEqual(com.tranquoc.soulfellow.survival.CanteenItem.capacity(canteen), sizes[tier], "capacity of tier " + tier);
+            helper.assertValueEqual(com.tranquoc.soulfellow.survival.CanteenItem.sips(canteen), 5, "sips kept at tier " + tier);
+            helper.assertTrue(com.tranquoc.soulfellow.survival.CanteenItem.dirty(canteen)
+                    && canteen.has(net.minecraft.core.component.DataComponents.CUSTOM_NAME), "Dirty water and name are kept");
+            var input = new net.minecraft.world.item.crafting.SingleRecipeInput(canteen);
+            ItemStack boiled = helper.getLevel().getServer().getRecipeManager()
+                    .getRecipeFor(net.minecraft.world.item.crafting.RecipeType.SMELTING, input, helper.getLevel()).orElseThrow().value().assemble(input);
+            helper.assertTrue(boiled.is(canteen.getItem()) && !com.tranquoc.soulfellow.survival.CanteenItem.dirty(boiled)
+                    && com.tranquoc.soulfellow.survival.CanteenItem.sips(boiled) == 5, "Every tier boils, water kept");
+        }
+        ItemStack empty = new ItemStack(com.tranquoc.soulfellow.registry.ExtrasItems.CANTEEN);
+        com.tranquoc.soulfellow.survival.CanteenItem.setSips(empty, 0);
+        helper.assertValueEqual(com.tranquoc.soulfellow.survival.CanteenItem.sips(upgraded(helper, empty, Items.IRON_INGOT, false)), 0, "an empty one stays empty");
+        com.tranquoc.soulfellow.survival.CanteenItem.fill(canteen, false);
+        helper.assertValueEqual(com.tranquoc.soulfellow.survival.CanteenItem.sips(canteen), 32, "filled to the brim");
+        helper.succeed();
+    }
+
+    private static ItemStack upgraded(GameTestHelper helper, ItemStack canteen, net.minecraft.world.item.Item material, boolean tall) {
+        ItemStack none = ItemStack.EMPTY;
+        ItemStack m = new ItemStack(material);
+        var input = tall ? net.minecraft.world.item.crafting.CraftingInput.of(1, 2, List.of(m, canteen))
+                : net.minecraft.world.item.crafting.CraftingInput.of(3, 3, List.of(none, m, none, m, canteen, m, none, m, none));
+        return helper.getLevel().getServer().getRecipeManager()
+                .getRecipeFor(net.minecraft.world.item.crafting.RecipeType.CRAFTING, input, helper.getLevel()).orElseThrow().value().assemble(input);
+    }
 }
