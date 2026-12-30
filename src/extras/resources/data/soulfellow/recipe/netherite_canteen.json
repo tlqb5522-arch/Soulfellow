@@ -1,0 +1,15 @@
+{
+  "type": "soulfellow:canteen_upgrade",
+  "category": "equipment",
+  "pattern": [
+    "M",
+    "C"
+  ],
+  "key": {
+    "C": "soulfellow:diamond_canteen",
+    "M": "minecraft:netherite_ingot"
+  },
+  "result": {
+    "id": "soulfellow:netherite_canteen"
+  }
+}

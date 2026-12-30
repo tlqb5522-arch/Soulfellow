@@ -37,7 +37,8 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 
 /**
- * Bi đông: đựng 8 ngụm nước trong một ô túi (thay cho cả chồng chai).
+ * Bi đông: đựng 8 ngụm nước trong một ô túi (thay cho cả chồng chai). Nâng cấp ({@link CanteenUpgrade}) thì đựng nhiều hơn:
+ * Sắt 16, Kim cương 24, Netherite 32 ngụm.
  * - Múc ở sông hồ: đầy Nước bẩn (dễ Buồn nôn như Chai nước bẩn).
  * - Còn nước sạch thì bấm vào nước bẩn vẫn là uống; muốn đổ đi múc lại thì ngồi xổm mà bấm.
  * - Múc ở Vạc nước đang đun (lửa / bếp bên dưới): đầy Nước sạch, vạc mất một nấc.
@@ -47,19 +48,28 @@ import net.minecraft.world.phys.HitResult;
  * Số ngụm còn lại lưu bằng độ hỏng (DAMAGE), nước bẩn đánh dấu trong CUSTOM_DATA; bi đông không bao giờ vỡ.
  */
 public class CanteenItem extends Item {
-    public static final int SIPS = 8;
+    public static final int SIPS = 8; // Bi đông thường
     public static final int SIP_WATER = 3;
     private static final TagKey<net.minecraft.world.level.block.Block> FD_HEAT =
             TagKey.create(Registries.BLOCK, Identifier.fromNamespaceAndPath("farmersdelight", "heat_sources"));
 
-    public CanteenItem(Properties properties) {
-        // Độ bền tối đa = SIPS + 1: Bi đông cạn có độ hỏng SIPS, phải thấp hơn mức tối đa
+    public CanteenItem(Properties properties, int capacity) {
+        // Độ bền tối đa = sức chứa + 1: Bi đông cạn có độ hỏng bằng sức chứa, phải thấp hơn mức tối đa
         // (26.4 không cho đọc vật phẩm có độ hỏng bằng mức tối đa: công thức, lưu thế giới).
-        super(properties.durability(SIPS + 1));
+        super(properties.durability(capacity + 1));
+    }
+
+    // Bi đông này đựng được bao nhiêu ngụm.
+    public static int capacity(ItemStack stack) {
+        return stack.getMaxDamage() - 1;
     }
 
     public static int sips(ItemStack stack) {
-        return SIPS - stack.getDamageValue();
+        return capacity(stack) - stack.getDamageValue();
+    }
+
+    public static void setSips(ItemStack stack, int sips) {
+        stack.setDamageValue(capacity(stack) - sips);
     }
 
     public static boolean dirty(ItemStack stack) {
@@ -92,7 +102,7 @@ public class CanteenItem extends Item {
         BlockPos pos = context.getClickedPos();
         BlockState state = level.getBlockState(pos);
         ItemStack stack = context.getItemInHand();
-        if (!state.is(Blocks.WATER_CAULDRON) || sips(stack) >= SIPS && !dirty(stack)) {
+        if (!state.is(Blocks.WATER_CAULDRON) || sips(stack) >= capacity(stack) && !dirty(stack)) {
             return InteractionResult.PASS;
         }
         if (!heated(level, pos) && keepsClean(stack) && (context.getPlayer() == null || !context.getPlayer().isSecondaryUseActive())) {
@@ -117,7 +127,7 @@ public class CanteenItem extends Item {
         BlockHitResult hit = getPlayerPOVHitResult(level, player, ClipContext.Fluid.SOURCE_ONLY);
         boolean atWater = hit.getType() == HitResult.Type.BLOCK && level.getFluidState(hit.getBlockPos()).is(FluidTags.WATER);
         boolean keep = keepsClean(stack) && !player.isSecondaryUseActive();
-        if (atWater && !keep && (sips(stack) < SIPS || dirty(stack) && !Thirst.dirtyWaterEnabled())) {
+        if (atWater && !keep && (sips(stack) < capacity(stack) || dirty(stack) && !Thirst.dirtyWaterEnabled())) {
             if (!level.isClientSide()) {
                 fill(stack, Thirst.dirtyWaterEnabled());
                 level.playSound(null, player.getX(), player.getY(), player.getZ(), ModSounds.CANTEEN_FILL, SoundSource.PLAYERS, 1.0F, 1.0F);
@@ -127,7 +137,7 @@ public class CanteenItem extends Item {
             return InteractionResult.SUCCESS;
         }
         if (sips(stack) <= 0 || Thirst.applies(player) && Thirst.of(player).level() >= ThirstData.MAX) {
-            if (atWater && keep && sips(stack) < SIPS && !level.isClientSide()) {
+            if (atWater && keep && sips(stack) < capacity(stack) && !level.isClientSide()) {
                 player.sendOverlayMessage(Component.translatable("soulfellow.canteen.keeps_clean"));
             } else if (sips(stack) <= 0 && hand == InteractionHand.MAIN_HAND && !level.isClientSide()) {
                 player.sendOverlayMessage(Component.translatable("soulfellow.canteen.is_empty"));
@@ -213,7 +223,7 @@ public class CanteenItem extends Item {
 
     @Override
     public int getBarWidth(ItemStack stack) {
-        return Math.round(13.0F * sips(stack) / SIPS);
+        return Math.round(13.0F * sips(stack) / capacity(stack));
     }
 
     @Override
@@ -227,7 +237,7 @@ public class CanteenItem extends Item {
         if (sips <= 0) {
             lines.accept(Component.translatable("soulfellow.canteen.empty").withStyle(ChatFormatting.GRAY));
         } else {
-            lines.accept(Component.translatable(dirty(stack) ? "soulfellow.canteen.dirty" : "soulfellow.canteen.clean", sips, SIPS)
+            lines.accept(Component.translatable(dirty(stack) ? "soulfellow.canteen.dirty" : "soulfellow.canteen.clean", sips, capacity(stack))
                     .withStyle(dirty(stack) ? ChatFormatting.GOLD : ChatFormatting.AQUA));
         }
         if (sips > 0 && dirty(stack)) {

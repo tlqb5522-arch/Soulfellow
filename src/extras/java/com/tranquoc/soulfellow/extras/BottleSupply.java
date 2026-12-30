@@ -48,7 +48,15 @@ public final class BottleSupply {
     }
 
     public static ItemStack canteen(SoulfellowEntity companion) {
-        return CompanionCrafting.findStack(companion.getBag(), s -> s.getItem() instanceof com.tranquoc.soulfellow.survival.CanteenItem);
+        ItemStack best = null; // có mấy cái thì dùng cái đựng được nhiều nhất
+        for (int i = 0; i < companion.getBag().getContainerSize(); i++) {
+            ItemStack stack = companion.getBag().getItem(i);
+            if (stack.getItem() instanceof com.tranquoc.soulfellow.survival.CanteenItem
+                    && (best == null || com.tranquoc.soulfellow.survival.CanteenItem.capacity(stack) > com.tranquoc.soulfellow.survival.CanteenItem.capacity(best))) {
+                best = stack;
+            }
+        }
+        return best;
     }
 
     // Còn thiếu bao nhiêu chai, tính cả Thủy tinh và Cát đã có (mỗi thứ một chai). Có Bi đông thì không cần chai.
@@ -85,7 +93,7 @@ public final class BottleSupply {
             companion.tellOwner(Component.translatable("soulfellow.canteen.crafted"));
             canteen = canteen(companion);
         }
-        if (canteen != null && com.tranquoc.soulfellow.survival.CanteenItem.sips(canteen) < com.tranquoc.soulfellow.survival.CanteenItem.SIPS
+        if (canteen != null && com.tranquoc.soulfellow.survival.CanteenItem.sips(canteen) < com.tranquoc.soulfellow.survival.CanteenItem.capacity(canteen)
                 && !com.tranquoc.soulfellow.survival.CanteenItem.keepsClean(canteen) // còn nước sạch thì uống hết đã
                 && (companion.getTarget() == null || !companion.getTarget().isAlive())) {
             BlockPos water = CompanionSurvival.findWater(level, companion.blockPosition(), 2);

@@ -1,5 +1,9 @@
 # Thay đổi
 
+## 0.7.16-beta (30/12/2026)
+
+- Nâng cấp Bi đông ở Bàn chế tạo: Sắt 16 ngụm, Kim cương 24, Netherite 32 (không cháy trong dung nham). Nước đang có, tên và phù phép giữ nguyên.
+
 ## 0.7.7-beta (28/12/2026)
 
 Cần Ember Delight (Bếp Lửa) 0.5.0 trở lên.
