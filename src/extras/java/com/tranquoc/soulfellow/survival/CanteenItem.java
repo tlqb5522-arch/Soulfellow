@@ -205,8 +205,16 @@ public class CanteenItem extends Item {
             if (Thirst.applies(player)) {
                 Thirst.of(player).drink(SIP_WATER);
             }
-        } else if (entity instanceof SoulfellowEntity companion && Thirst.enabled()) {
-            CompanionSurvival.thirst(companion).drink(SIP_WATER);
+            if (!dirty) {
+                Temperature.onSip(Temperature.of(player));
+            }
+        } else if (entity instanceof SoulfellowEntity companion) {
+            if (Thirst.enabled()) {
+                CompanionSurvival.thirst(companion).drink(SIP_WATER);
+            }
+            if (!dirty) {
+                Temperature.onSip(CompanionSurvival.temperature(companion));
+            }
         }
         if (dirty && entity.getRandom().nextFloat() < com.tranquoc.soulfellow.extras.ExtrasConfig.get().survival.dirtyBottleNauseaChance) {
             entity.addEffect(new MobEffectInstance(MobEffects.NAUSEA, 300));

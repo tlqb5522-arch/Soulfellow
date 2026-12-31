@@ -1,0 +1,64 @@
+{
+  "values": [
+    {
+      "id": "farmersdelight:melon_popsicle",
+      "required": false
+    },
+    {
+      "id": "fruitsdelight:hamimelon_popsicle",
+      "required": false
+    },
+    {
+      "id": "fruitsdelight:kiwi_popsicle",
+      "required": false
+    },
+    {
+      "id": "fruitsdelight:hamimelon_shaved_ice",
+      "required": false
+    },
+    {
+      "id": "gardendelight:guava_popsicle",
+      "required": false
+    },
+    {
+      "id": "gardendelight:iced_tea",
+      "required": false
+    },
+    {
+      "id": "gardendelight:fruit_smoothie",
+      "required": false
+    },
+    {
+      "id": "gardendelight:dragon_fruit_smoothie",
+      "required": false
+    },
+    {
+      "id": "gardendelight:guava_smoothie",
+      "required": false
+    },
+    {
+      "id": "ends_delight:chorus_fruit_popsicle",
+      "required": false
+    },
+    {
+      "id": "moredelight:chocolate_popsicle",
+      "required": false
+    },
+    {
+      "id": "mynethersdelight:tear_popsicle",
+      "required": false
+    },
+    {
+      "id": "culturaldelights:ice_cream",
+      "required": false
+    },
+    {
+      "id": "muffins_thaidelight:coconut_milk_ice_cream",
+      "required": false
+    },
+    {
+      "id": "fruitsdelight:mango_milkshake",
+      "required": false
+    }
+  ]
+}

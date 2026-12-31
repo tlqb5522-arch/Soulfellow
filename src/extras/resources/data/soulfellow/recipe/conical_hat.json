@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "S": "#soulfellow:hat_straw",
+    "B": "minecraft:bamboo"
+  },
+  "pattern": [
+    " S ",
+    "SBS",
+    "B B"
+  ],
+  "result": {
+    "id": "soulfellow:conical_hat"
+  }
+}

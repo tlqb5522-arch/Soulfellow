@@ -3612,6 +3612,103 @@ public class SoulfellowGameTest {
         helper.succeed();
     }
 
+    private static double feels(Player player) {
+        var data = new com.tranquoc.soulfellow.survival.TemperatureData();
+        return com.tranquoc.soulfellow.survival.Temperature.environment(player, data);
+    }
+
+    private static void paintBiome(GameTestHelper helper, String biome) {
+        BlockPos a = helper.absolutePos(new BlockPos(-2, -2, -2));
+        BlockPos b = helper.absolutePos(new BlockPos(9, 9, 9));
+        var server = helper.getLevel().getServer();
+        server.getCommands().performPrefixedCommand(server.createCommandSourceStack().withSuppressedOutput(),
+                "fillbiome " + a.getX() + " " + a.getY() + " " + a.getZ() + " " + b.getX() + " " + b.getY() + " " + b.getZ() + " " + biome);
+    }
+
+    // Người chơi báo: ở Xavan, trong nhà, có Lửa trại và đuốc thì quá nhiệt mất máu. Lửa sưởi chỉ được làm ấm, không làm nóng thêm.
+    @GameTest
+    public void hearthsDoNotOverheatWarmHomes(GameTestHelper helper) {
+        var T = com.tranquoc.soulfellow.survival.TemperatureData.HOT;
+        for (BlockPos pos : BlockPos.betweenClosed(new BlockPos(0, 5, 0), new BlockPos(6, 5, 6))) {
+            helper.setBlock(pos, Blocks.OAK_PLANKS);
+        }
+        helper.setBlock(new BlockPos(4, 1, 3), Blocks.CAMPFIRE);
+        helper.setBlock(new BlockPos(2, 1, 2), Blocks.TORCH);
+        helper.setBlock(new BlockPos(5, 1, 2), Blocks.LANTERN);
+        Player player = helper.makeMockPlayer(GameType.SURVIVAL);
+        player.setPos(helper.absoluteVec(new Vec3(3.5, 1, 3.5)));
+        player.setItemSlot(EquipmentSlot.OFFHAND, new ItemStack(Items.TORCH));
+        paintBiome(helper, "minecraft:savanna");
+        double savanna = feels(player);
+        paintBiome(helper, "minecraft:desert");
+        double desert = feels(player);
+        paintBiome(helper, "minecraft:snowy_plains");
+        double snowy = feels(player);
+        helper.setBlock(new BlockPos(4, 1, 3), Blocks.LAVA_CAULDRON);
+        paintBiome(helper, "minecraft:desert");
+        double lava = feels(player);
+        helper.setBlock(new BlockPos(4, 1, 3), Blocks.AIR);
+        paintBiome(helper, "minecraft:plains");
+        helper.assertTrue(com.tranquoc.soulfellow.survival.Temperature.bodyTarget(savanna) < T, "Savanna home with a fire is fine, got " + savanna);
+        helper.assertTrue(com.tranquoc.soulfellow.survival.Temperature.bodyTarget(desert) < 80 && desert > savanna, "Desert is hotter but harmless indoors, got " + desert);
+        helper.assertTrue(snowy > -20, "The fire still warms a cold home, got " + snowy);
+        helper.assertTrue(lava > desert + 5, "Lava is another matter, got " + lava);
+        helper.succeed();
+    }
+
+    // Chống nóng: Nón lá, đồ vải, món lạnh.
+    @GameTest
+    public void hatClothAndIceKeepCool(GameTestHelper helper) {
+        Player player = helper.makeMockPlayer(GameType.SURVIVAL);
+        player.setPos(helper.absoluteVec(new Vec3(3.5, 1, 3.5)));
+        paintBiome(helper, "minecraft:desert");
+        double bare = feels(player);
+        player.setItemSlot(EquipmentSlot.CHEST, new ItemStack(com.tranquoc.soulfellow.registry.ExtrasItems.CLOTH_SHIRT));
+        player.setItemSlot(EquipmentSlot.LEGS, new ItemStack(com.tranquoc.soulfellow.registry.ExtrasItems.CLOTH_TROUSERS));
+        player.setItemSlot(EquipmentSlot.FEET, new ItemStack(com.tranquoc.soulfellow.registry.ExtrasItems.CLOTH_SHOES));
+        double cloth = feels(player);
+        player.setItemSlot(EquipmentSlot.HEAD, new ItemStack(com.tranquoc.soulfellow.registry.ExtrasItems.CONICAL_HAT));
+        double hat = feels(player);
+        player.setItemSlot(EquipmentSlot.CHEST, new ItemStack(Items.LEATHER_CHESTPLATE));
+        double leather = feels(player);
+        paintBiome(helper, "minecraft:plains");
+        helper.assertTrue(Math.abs(bare - cloth - 9) < 0.01, "Three cloth pieces, got " + bare + " -> " + cloth);
+        helper.assertTrue(hat < cloth, "The hat helps too, got " + hat);
+        helper.assertTrue(leather > hat + 4, "Leather is worse than cloth in the heat, got " + leather);
+        helper.assertTrue(com.tranquoc.soulfellow.survival.Temperature.felt(-30, 0, 0, 0, 20) == -30, "None of it chills you in the cold");
+        helper.assertTrue(com.tranquoc.soulfellow.survival.Temperature.felt(30, 0, 0, 0, 50) == 0, "Never cooler than comfortable");
+
+        var data = new com.tranquoc.soulfellow.survival.TemperatureData();
+        data.setBody(60);
+        com.tranquoc.soulfellow.survival.Temperature.onConsumed(data, new ItemStack(Items.BREAD));
+        helper.assertTrue(data.body() == 60, "Bread does nothing");
+        com.tranquoc.soulfellow.survival.Temperature.onConsumed(data, new ItemStack(Items.MELON_SLICE));
+        helper.assertTrue(data.body() == 48 && !data.cooled(), "Melon cools a little, got " + data.body());
+        com.tranquoc.soulfellow.survival.Temperature.onConsumed(data, net.minecraft.world.item.alchemy.PotionContents.createItemStack(Items.POTION, net.minecraft.world.item.alchemy.Potions.WATER));
+        helper.assertTrue(data.body() == 36, "So does clean water, got " + data.body());
+        data.cool(50, 60);
+        helper.assertTrue(data.body() == 0 && data.cooled(), "Stops at comfortable, got " + data.body());
+        helper.succeed();
+    }
+
+    // Bạn đồng hành nóng thì tự mặc đồ mát vào ô còn trống, có giáp thì giữ giáp.
+    @GameTest
+    public void companionDressesForHeat(GameTestHelper helper) {
+        SoulfellowEntity companion = helper.spawnWithNoFreeWill(ModEntities.SOULFELLOW, new BlockPos(3, 1, 3));
+        companion.setItemSlot(EquipmentSlot.CHEST, new ItemStack(Items.IRON_CHESTPLATE));
+        companion.setItemSlot(EquipmentSlot.HEAD, ItemStack.EMPTY);
+        companion.getBag().addItem(new ItemStack(com.tranquoc.soulfellow.registry.ExtrasItems.CONICAL_HAT));
+        companion.getBag().addItem(new ItemStack(com.tranquoc.soulfellow.registry.ExtrasItems.CLOTH_SHIRT));
+        for (int i = 0; i < 90; i++) {
+            com.tranquoc.soulfellow.survival.CompanionSurvival.temperature(companion).setBody(70);
+            companion.tickCount++;
+            com.tranquoc.soulfellow.survival.CompanionSurvival.tick(companion, helper.getLevel());
+        }
+        helper.assertTrue(companion.getItemBySlot(EquipmentSlot.HEAD).is(com.tranquoc.soulfellow.registry.ExtrasItems.CONICAL_HAT), "Puts the hat on");
+        helper.assertTrue(companion.getItemBySlot(EquipmentSlot.CHEST).is(Items.IRON_CHESTPLATE), "Keeps the armor");
+        helper.succeed();
+    }
+
     // Bảo hộ người mới: người chơi chưa có dữ liệu (thế giới cũ, mới) đều được cấp, không cóng, chết không mất; ngày cuối nới dần.
     @GameTest
     public void newcomerIsShieldedFromCold(GameTestHelper helper) {

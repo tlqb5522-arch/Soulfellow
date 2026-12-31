@@ -1,0 +1,12 @@
+{
+  "model": {
+    "type": "minecraft:model",
+    "model": "soulfellow:item/cloth_shoes",
+    "tints": [
+      {
+        "type": "minecraft:dye",
+        "default": -1384508
+      }
+    ]
+  }
+}

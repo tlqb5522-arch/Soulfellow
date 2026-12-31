@@ -69,6 +69,11 @@ public final class ExtrasConfig {
         public float leatherWarmthPerPiece = 8.0F;
         // Cầm đuốc, đèn lồng trên tay: ấm thêm chừng này khi trời lạnh (hơn một món giáp da), và lạnh đi chậm hơn 3 lần.
         public float heldTorchWarmth = 10.0F;
+        // Chống nóng (chỉ có tác dụng khi trời nóng): mỗi món đồ vải, Nón lá lúc đứng dưới nắng, ăn món lạnh và mát được mấy giây.
+        public float clothCoolingPerPiece = 3.0F;
+        public float hatShade = 8.0F;
+        public float coldFoodCooling = 12.0F;
+        public int coldFoodSeconds = 60;
         // Bảo hộ người mới: chừng này ngày game đầu nóng lạnh chưa làm hại (ngày cuối thấm dần). 0 = tắt.
         public float newcomerDays = 3.0F;
         // Nóng (thân nhiệt từ 50) thì khát thêm mỗi tick (từ 70 gấp đôi).
