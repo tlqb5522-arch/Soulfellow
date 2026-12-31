@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "soulfellow:item/cloth_shirt",
+    "layer1": "soulfellow:item/cloth_shirt_overlay"
+  }
+}

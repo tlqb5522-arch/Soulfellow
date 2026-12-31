@@ -10,11 +10,15 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.sounds.SoundEvents;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.item.CreativeModeTabs;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemUseAnimation;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.Consumable;
+import net.minecraft.world.item.equipment.ArmorType;
+import net.minecraft.world.item.equipment.EquipmentAssets;
+import net.minecraft.world.item.equipment.Equippable;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.material.MapColor;
@@ -56,6 +60,24 @@ public final class ExtrasItems {
         return Registry.register(BuiltInRegistries.ITEM, key, new com.tranquoc.soulfellow.survival.CanteenItem(properties.setId(key), sips));
     }
 
+    // Đồ chống nóng (Temperature). Đồ vải: mỏng, thoáng, nhuộm màu được, gần như không đỡ đòn.
+    private static final net.minecraft.world.item.equipment.ArmorMaterial CLOTH = new net.minecraft.world.item.equipment.ArmorMaterial(6,
+            java.util.Map.of(ArmorType.BOOTS, 1, ArmorType.LEGGINGS, 1, ArmorType.CHESTPLATE, 1, ArmorType.HELMET, 1, ArmorType.BODY, 1), 15,
+            SoundEvents.ARMOR_EQUIP_LEATHER, 0.0F, 0.0F, net.minecraft.tags.TagKey.create(Registries.ITEM, Soulfellow.id("repairs_cloth")),
+            ResourceKey.create(EquipmentAssets.ROOT_ID, Soulfellow.id("cloth")));
+    public static final Item CLOTH_SHIRT = item("cloth_shirt", new Item.Properties().humanoidArmor(CLOTH, ArmorType.CHESTPLATE));
+    public static final Item CLOTH_TROUSERS = item("cloth_trousers", new Item.Properties().humanoidArmor(CLOTH, ArmorType.LEGGINGS));
+    public static final Item CLOTH_SHOES = item("cloth_shoes", new Item.Properties().humanoidArmor(CLOTH, ArmorType.BOOTS));
+    // Nón lá: không có hình giáp nên game vẽ luôn mô hình vật phẩm trên đầu.
+    public static final Item CONICAL_HAT = item("conical_hat", new Item.Properties().durability(120).enchantable(10)
+            .repairable(net.minecraft.tags.TagKey.create(Registries.ITEM, Soulfellow.id("hat_straw")))
+            .component(DataComponents.EQUIPPABLE, Equippable.builder(EquipmentSlot.HEAD).setEquipSound(SoundEvents.ARMOR_EQUIP_LEATHER).build()));
+
+    private static Item item(String name, Item.Properties properties) {
+        ResourceKey<Item> key = ResourceKey.create(Registries.ITEM, Soulfellow.id(name));
+        return Registry.register(BuiltInRegistries.ITEM, key, new Item(properties.setId(key)));
+    }
+
     public static final ResourceKey<Block> SEASONAL_ALMANAC_KEY = ResourceKey.create(Registries.BLOCK, Soulfellow.id("seasonal_almanac"));
 
     public static final Block SEASONAL_ALMANAC = new SeasonalAlmanacBlock(McSounds.sound(BlockBehaviour.Properties.of()
@@ -82,6 +104,13 @@ public final class ExtrasItems {
                     output.accept(REDSTONE_CANTEEN);
                     output.accept(DIAMOND_CANTEEN);
                     output.accept(NETHERITE_CANTEEN);
+                });
+        CreativeModeTabEvents.modifyOutputEvent(CreativeModeTabs.COMBAT)
+                .register(output -> {
+                    output.accept(CONICAL_HAT);
+                    output.accept(CLOTH_SHIRT);
+                    output.accept(CLOTH_TROUSERS);
+                    output.accept(CLOTH_SHOES);
                 });
         CreativeModeTabEvents.modifyOutputEvent(CreativeModeTabs.FUNCTIONAL_BLOCKS)
                 .register(output -> output.accept(SEASONAL_ALMANAC));

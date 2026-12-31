@@ -26,8 +26,10 @@ import net.minecraft.world.level.block.state.BlockState;
 
 // Thân nhiệt của người chơi.
 // Môi trường: nhiệt độ quần xã + mùa, lên cao lạnh đi, đêm lạnh hơn, nắng trưa vùng nóng nóng hơn, mưa / tuyết / ngâm nước
-// làm lạnh, trong hang sâu dịu đi; Địa Ngục rất nóng, The End lạnh. Gần Lửa trại, lửa, dung nham, Lò đang cháy, đuốc thì
-// ấm; gần băng, tuyết thì lạnh. Giáp da giữ ấm (mỗi món), nhưng trời nóng thì mặc da lại nóng thêm chút.
+// làm lạnh, trong hang sâu dịu đi, dưới mái nhà đỡ nóng; Địa Ngục rất nóng, The End lạnh. Lửa trại, Lò đang cháy, đuốc,
+// đèn chỉ sưởi tới mức ấm dễ chịu, không làm nóng thêm. Dung nham, đám cháy thì nóng thật; gần băng, tuyết thì lạnh.
+// Giáp da giữ ấm (mỗi món), nhưng trời nóng thì mặc da lại nóng thêm chút. Chống nóng: Nón lá che nắng, đồ vải thoáng mát,
+// uống nước sạch và ăn món lạnh (thẻ soulfellow:cooling/light, cooling/strong).
 // Cầm đuốc, đèn lồng (thẻ soulfellow:held_warmth) đỡ lạnh và lạnh đi chậm hơn. Mấy ngày đầu có bảo hộ (Newcomer).
 // Thân nhiệt đi dần về mức môi trường. Lạnh: sương giá phủ màn hình, từ -70 chậm đi, -90 trở xuống mất máu (đóng băng).
 // Nóng: khát nhanh hơn, 90 trở lên mất máu (say nắng, như chết khát). Thuốc Kháng lửa chặn cái nóng.
@@ -38,6 +40,20 @@ public final class Temperature {
     private static final int NEWCOMER_SLOWS = 2;
 
     public static final TagKey<Item> HELD_WARMTH = TagKey.create(Registries.ITEM, com.tranquoc.soulfellow.Soulfellow.id("held_warmth"));
+
+    public static final TagKey<Item> COOLING_LIGHT = TagKey.create(Registries.ITEM, com.tranquoc.soulfellow.Soulfellow.id("cooling/light"));
+    public static final TagKey<Item> COOLING_STRONG = TagKey.create(Registries.ITEM, com.tranquoc.soulfellow.Soulfellow.id("cooling/strong"));
+    public static final TagKey<Item> CLOTH = TagKey.create(Registries.ITEM, com.tranquoc.soulfellow.Soulfellow.id("cloth_clothes"));
+
+    // Lửa trại, lò, đuốc chỉ sưởi được tới mức này (hơi ấm), trời đã ấm hơn thì thôi.
+    private static final double COZY = 8.0;
+    // Dưới mái nhà, trời nóng còn chừng này phần.
+    private static final double INDOORS = 0.7;
+    // Xavan trong game nóng bằng Sa mạc; ở đây có cây cỏ nên dịu hơn.
+    private static final double SAVANNA_RELIEF = 0.5;
+    private static final int SIP_COOLS = 5;
+    private static final int LIGHT_COOLS = 12;
+    private static final int STRONG_COOLS = 35;
 
     private Temperature() {}
 
@@ -90,6 +106,7 @@ public final class Temperature {
 
     // Một nhịp (mỗi giây) đi về mức môi trường. `guard`: dữ liệu của người được bảo hộ (bạn đồng hành thì theo chủ).
     public static void step(net.minecraft.world.entity.LivingEntity entity, TemperatureData data, TemperatureData guard) {
+        data.passSecond();
         int slow = (holdsWarmth(entity) ? TORCH_SLOWS : 1) * (Newcomer.covers(guard) ? NEWCOMER_SLOWS : 1);
         data.stepToward(bodyTarget(environment(entity, data) * strength()), slow);
         data.limit(Newcomer.limit(guard));
@@ -124,22 +141,27 @@ public final class Temperature {
         ServerLevel level = (ServerLevel) player.level();
         BlockPos pos = player.blockPosition();
         double env;
+        boolean sunny = false;
         if (level.dimension() == Level.NETHER) {
             env = 40.0;
         } else if (level.dimension() == Level.END) {
             env = -12.0;
         } else {
-            Biome biome = level.getBiome(pos).value();
+            net.minecraft.core.Holder<Biome> biome = level.getBiome(pos);
             int sea = level.getSeaLevel();
-            double climate = biome.getBaseTemperature() + SeasonClimate.temperatureOffset(SeasonClimate.season());
+            double climate = climate(biome);
             if (pos.getY() > sea + 17) {
                 climate -= (pos.getY() - sea - 17) * 0.004; // núi cao lạnh đi
             }
             env = (climate - 0.8) * 25.0;
             boolean sky = level.canSeeSky(pos.above());
+            sunny = sky && !level.isDarkOutside() && !level.isRaining();
             if (!sky && pos.getY() < sea - 8) {
                 env *= 0.3; // hang sâu: dịu, ít theo mùa
             } else {
+                if (!sky && env > 0) {
+                    env *= INDOORS;
+                }
                 if (level.isDarkOutside()) {
                     env -= sky ? 6.0 : 4.0; // đêm lạnh cả dưới tán cây, mái hiên (chỉ đỡ hơn chút)
                 } else if (sky && climate > 1.0) {
@@ -158,17 +180,63 @@ public final class Temperature {
         if (player.isInWater()) {
             env -= 10.0;
         }
-        env += sources(data, level, pos);
-        int leather = leatherPieces(player);
-        if (env < 0) {
-            env = Math.min(0.0, env + leather * cfg().leatherWarmthPerPiece + (holdsWarmth(player) ? cfg().heldTorchWarmth : 0.0F));
-        } else {
-            env += leather * 1.5;
-        }
+        scan(data, level, pos);
+        double hot = clothPieces(player) * cfg().clothCoolingPerPiece + (hat(player) ? sunny ? cfg().hatShade : 1.5 : 0.0)
+                + (data.cooled() ? cfg().coldFoodCooling : 0.0) - leatherPieces(player) * 1.5;
+        env = felt(env, data.cachedHearth, data.cachedOthers, leatherPieces(player) * cfg().leatherWarmthPerPiece + (holdsWarmth(player) ? cfg().heldTorchWarmth : 0.0F), hot);
         if (env > 10.0 && player.hasEffect(MobEffects.FIRE_RESISTANCE)) {
             env = 10.0;
         }
         return Math.max(-60.0, Math.min(60.0, env));
+    }
+
+    // Nhiệt độ quần xã kể cả mùa.
+    static double climate(net.minecraft.core.Holder<Biome> biome) {
+        double base = biome.value().getBaseTemperature();
+        return (biome.is(net.minecraft.tags.BiomeTags.IS_SAVANNA) ? base - SAVANNA_RELIEF : base) + SeasonClimate.temperatureOffset(SeasonClimate.season());
+    }
+
+    // Người đứng đó cảm thấy bao nhiêu độ. hearth: lửa sưởi (không làm quá ấm); others: dung nham, băng...;
+    // keeps: đồ giữ ấm, chỉ có ích khi lạnh; cools: đồ chống nóng, chỉ có ích khi nóng (âm = mặc đồ da lúc nóng).
+    public static double felt(double env, double hearth, double others, double keeps, double cools) {
+        env += others;
+        if (hearth > 0 && env < COZY) {
+            env = Math.min(COZY, env + hearth);
+        }
+        return env < 0 ? Math.min(0.0, env + keeps) : Math.max(0.0, env - cools);
+    }
+
+    public static boolean hat(net.minecraft.world.entity.LivingEntity entity) {
+        return entity.getItemBySlot(EquipmentSlot.HEAD).is(com.tranquoc.soulfellow.registry.ExtrasItems.CONICAL_HAT);
+    }
+
+    public static int clothPieces(net.minecraft.world.entity.LivingEntity entity) {
+        int count = 0;
+        for (EquipmentSlot slot : new EquipmentSlot[]{EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET}) {
+            count += entity.getItemBySlot(slot).is(CLOTH) ? 1 : 0;
+        }
+        return count;
+    }
+
+    // ---------- Ăn uống giải nhiệt ----------
+
+    // Đang nóng và món này làm mát hẳn: cho ăn dù đang no.
+    public static boolean canCoolWith(Player player, ItemStack stack) {
+        return stack.is(COOLING_STRONG) && applies(player) && of(player).body() >= 25;
+    }
+
+    // Uống nước sạch, ăn uống món mát.
+    public static void onConsumed(TemperatureData data, ItemStack stack) {
+        if (stack.is(COOLING_STRONG)) {
+            data.cool(STRONG_COOLS, cfg().coldFoodSeconds);
+        } else if (stack.is(COOLING_LIGHT) || Thirst.isCleanBottle(stack)) {
+            data.cool(LIGHT_COOLS, 0);
+        }
+    }
+
+    // Một ngụm nước sạch trong Bi đông.
+    public static void onSip(TemperatureData data) {
+        data.cool(SIP_COOLS, 0);
     }
 
     // Lệnh /companion admin temp: chỗ đứng lạnh nóng vì sao (để dò khi thấy lạ).
@@ -177,9 +245,9 @@ public final class Temperature {
         BlockPos pos = player.blockPosition();
         double env = environment(player, data);
         return String.format(java.util.Locale.ROOT,
-                "env=%.1f (target body %d, body now %d) | sources=%.1f | sky=%s night=%s weather=%s | leather=%d torch=%s newcomer=%d | storm=%.1f ambient=%.1f",
-                env, bodyTarget(env * strength()), data.body(), sourcesAround(level, pos), level.canSeeSky(pos.above()), level.isDarkOutside(),
-                level.precipitationAt(pos.above()), leatherPieces(player), holdsWarmth(player), data.newcomerLeft(),
+                "env=%.1f (target body %d, body now %d) | hearth=%.1f others=%.1f | sky=%s night=%s weather=%s | leather=%d torch=%s | hat=%s cloth=%d cooled=%s | newcomer=%d | storm=%.1f ambient=%.1f",
+                env, bodyTarget(env * strength()), data.body(), data.cachedHearth, data.cachedOthers, level.canSeeSky(pos.above()), level.isDarkOutside(),
+                level.precipitationAt(pos.above()), leatherPieces(player), holdsWarmth(player), hat(player), clothPieces(player), data.cooled(), data.newcomerLeft(),
                 com.tranquoc.soulfellow.weather.ExtremeWeather.temperatureShift(level, pos),
                 com.tranquoc.soulfellow.weather.AmbientWeather.temperatureShift(level, pos));
     }
@@ -197,27 +265,38 @@ public final class Temperature {
     }
 
     // Nguồn nóng / lạnh quanh người (bán kính 5, cao thấp 3), quét lại mỗi 2 giây.
-    private static double sources(TemperatureData data, ServerLevel level, BlockPos pos) {
+    private static void scan(TemperatureData data, ServerLevel level, BlockPos pos) {
         if (++data.sourcesAge < 2) {
-            return data.cachedSources;
+            return;
         }
         data.sourcesAge = 0;
-        data.cachedSources = sourcesAround(level, pos);
-        return data.cachedSources;
+        data.cachedHearth = around(level, pos, 1);
+        data.cachedOthers = around(level, pos, -1);
     }
 
     public static double sourcesAround(Level level, BlockPos pos) {
+        return around(level, pos, 0);
+    }
+
+    // only: 1 = chỉ lửa sưởi, -1 = trừ lửa sưởi, 0 = tất cả.
+    public static double around(Level level, BlockPos pos, int only) {
         double total = 0.0;
         // Cao thấp 3 khối: Lửa trại đặt dưới dốc, trên bậc thềm vẫn sưởi được.
         for (BlockPos p : BlockPos.betweenClosed(pos.offset(-SOURCE_RADIUS, -3, -SOURCE_RADIUS),
                 pos.offset(SOURCE_RADIUS, 3, SOURCE_RADIUS))) {
-            double heat = heatOf(level.getBlockState(p));
-            if (heat != 0.0) {
+            BlockState state = level.getBlockState(p);
+            double heat = heatOf(state);
+            if (heat != 0.0 && (only == 0 || isHearth(state) == only > 0)) {
                 double dist = Math.sqrt(p.distSqr(pos));
                 total += heat * Math.max(0.0, 1.0 - dist / 6.5);
             }
         }
         return Math.max(-30.0, Math.min(45.0, total));
+    }
+
+    // Lửa người ta nhóm để sưởi, để sáng; khác với dung nham, đám cháy, Khối magma.
+    private static boolean isHearth(BlockState state) {
+        return heatOf(state) > 0 && !state.is(Blocks.LAVA) && !state.is(Blocks.LAVA_CAULDRON) && !state.is(Blocks.FIRE) && !state.is(Blocks.SOUL_FIRE) && !state.is(Blocks.MAGMA_BLOCK);
     }
 
     static double heatOf(BlockState state) {

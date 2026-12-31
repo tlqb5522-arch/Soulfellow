@@ -94,6 +94,9 @@ public final class CompanionSurvival {
                 Temperature.step(companion, temp, owner == null ? temp : Temperature.of(owner));
             }
             int body = temp.body();
+            if (body >= 35 && companion.tickCount % 40 == 0) {
+                wearLight(companion);
+            }
             if (body <= TemperatureData.COLD) {
                 if (body <= -70 && companion.tickCount % 20 == 0) {
                     companion.addEffect(new MobEffectInstance(MobEffects.SLOWNESS, 40, 0, true, false));
@@ -113,6 +116,20 @@ public final class CompanionSurvival {
         }
         if (companion.tickCount % 20 == 0) {
             talk(companion, level, state);
+        }
+    }
+
+    // Trời nóng: ô giáp nào trống mà trong túi có Nón lá, đồ vải thì mặc vào. Có giáp thì vẫn giữ giáp.
+    static void wearLight(SoulfellowEntity companion) {
+        SimpleContainer bag = companion.getBag();
+        for (int i = 0; i < bag.getContainerSize(); i++) {
+            ItemStack stack = bag.getItem(i);
+            var wearable = stack.is(Temperature.CLOTH) || stack.is(ExtrasItems.CONICAL_HAT) ? stack.get(DataComponents.EQUIPPABLE) : null;
+            if (wearable != null && companion.getItemBySlot(wearable.slot()).isEmpty()) {
+                companion.setItemSlot(wearable.slot(), stack.copyWithCount(1));
+                stack.shrink(1);
+                bag.setChanged();
+            }
         }
     }
 
@@ -174,6 +191,13 @@ public final class CompanionSurvival {
 
     // Ô túi có món nên uống bây giờ (-1: không). `any`: bỏ qua mức khát, chỉ hỏi "có gì uống được không".
     public static int drinkSlot(SoulfellowEntity companion, boolean any) {
+        if (!any && Temperature.on() && temperature(companion).body() >= TemperatureData.HOT && !temperature(companion).cooled()) {
+            for (int i = 0; i < companion.getBag().getContainerSize(); i++) {
+                if (companion.getBag().getItem(i).is(Temperature.COOLING_STRONG)) {
+                    return i; // nóng quá: ăn kem cho mát
+                }
+            }
+        }
         if (!Thirst.enabled()) {
             return -1;
         }
@@ -210,6 +234,7 @@ public final class CompanionSurvival {
 
     // Uống / ăn xong món có nước (SoulfellowEntity.completeUsingItem).
     public static void onConsumed(SoulfellowEntity companion, ItemStack stack) {
+        Temperature.onConsumed(temperature(companion), stack);
         int amount = Thirst.hydration(stack);
         if (amount <= 0 || !Thirst.enabled()) {
             return;

@@ -1,0 +1,26 @@
+{
+  "layers": {
+    "humanoid": [
+      {
+        "dyeable": {
+          "color_when_undyed": -1384508
+        },
+        "texture": "soulfellow:cloth"
+      },
+      {
+        "texture": "soulfellow:cloth_overlay"
+      }
+    ],
+    "humanoid_leggings": [
+      {
+        "dyeable": {
+          "color_when_undyed": -1384508
+        },
+        "texture": "soulfellow:cloth"
+      },
+      {
+        "texture": "soulfellow:cloth_overlay"
+      }
+    ]
+  }
+}

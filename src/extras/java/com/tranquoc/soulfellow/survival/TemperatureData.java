@@ -15,7 +15,10 @@ public final class TemperatureData {
     // Bảo hộ người mới còn bao nhiêu tick (-1 = chưa cấp lần nào, 0 = đã hết).
     private int newcomerLeft = -1;
     private int coolingWait;
-    double cachedSources;
+    // Ăn món lạnh: còn mát chừng này giây.
+    private int cooledSeconds;
+    double cachedHearth;
+    double cachedOthers;
     int sourcesAge = 1000;
 
     public int body() {
@@ -57,6 +60,22 @@ public final class TemperatureData {
         newcomerLeft = ticks;
     }
 
+    // Hạ nhiệt ngay (không bao giờ xuống dưới mức dễ chịu) và mát thêm một lúc.
+    public void cool(int amount, int seconds) {
+        if (body > 0) {
+            body = Math.max(0, body - amount);
+        }
+        cooledSeconds = Math.max(cooledSeconds, seconds);
+    }
+
+    public boolean cooled() {
+        return cooledSeconds > 0;
+    }
+
+    void passSecond() {
+        cooledSeconds = Math.max(0, cooledSeconds - 1);
+    }
+
     boolean needsSync() {
         return lastSent != body;
     }
@@ -74,11 +93,13 @@ public final class TemperatureData {
     public void load(ValueInput input) {
         body = input.getIntOr("soulfellowBodyTemp", 0);
         newcomerLeft = input.getIntOr("soulfellowNewcomer", -1);
+        cooledSeconds = input.getIntOr("soulfellowCooled", 0);
         lastSent = Integer.MIN_VALUE;
     }
 
     public void save(ValueOutput output) {
         output.putInt("soulfellowBodyTemp", body);
         output.putInt("soulfellowNewcomer", newcomerLeft);
+        output.putInt("soulfellowCooled", cooledSeconds);
     }
 }

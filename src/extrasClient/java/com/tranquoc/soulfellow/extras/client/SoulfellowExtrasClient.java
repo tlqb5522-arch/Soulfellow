@@ -58,6 +58,7 @@ public class SoulfellowExtrasClient implements ClientModInitializer {
         ExtremeWeatherClient.register(); // bão cát, bão tuyết, mưa đá, gió lốc
         AmbientWeatherClient.register(); // sương mù, mưa phùn, nồm, gió, sương giá, cầu vồng, sao băng, cực quang
         CropSeasonDisplay.register();
+        com.tranquoc.soulfellow.client.WarmthTooltip.register(); // món nào giữ ấm, chống nóng, giải nhiệt
         // Mùa: màu cỏ / lá theo mùa. Sang mùa mới thì báo vẽ lại (khối đã vẽ đổi màu khi được vẽ lại).
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             if (client.level != seasonLevel) {

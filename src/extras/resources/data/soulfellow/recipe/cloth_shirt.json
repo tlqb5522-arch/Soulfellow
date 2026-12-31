@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "key": {
+    "W": "#minecraft:wool",
+    "S": "minecraft:string"
+  },
+  "pattern": [
+    "W W",
+    "WSW",
+    "WSW"
+  ],
+  "result": {
+    "id": "soulfellow:cloth_shirt"
+  }
+}

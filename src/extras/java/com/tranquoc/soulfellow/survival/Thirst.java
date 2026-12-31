@@ -178,6 +178,11 @@ public final class Thirst {
         return stack.is(HYDRATION_LOW) ? 1 : 0;
     }
 
+    static boolean isCleanBottle(ItemStack stack) {
+        PotionContents potion = stack.get(DataComponents.POTION_CONTENTS);
+        return potion != null && stack.is(Items.POTION) && potion.is(Potions.WATER);
+    }
+
     private static void dirty(Player player, float chance) {
         if (player.getRandom().nextFloat() < chance) {
             player.addEffect(new MobEffectInstance(MobEffects.NAUSEA, 300));

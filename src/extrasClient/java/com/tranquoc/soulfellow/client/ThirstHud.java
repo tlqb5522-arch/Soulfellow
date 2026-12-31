@@ -47,7 +47,10 @@ public final class ThirstHud {
             tell(context.player());
         });
         ClientPlayNetworking.registerGlobalReceiver(com.tranquoc.soulfellow.network.TemperatureSyncPayload.TYPE,
-                (payload, context) -> body = payload.body());
+                (payload, context) -> {
+                    body = payload.body();
+                    tell(context.player());
+                });
         McGui.addHud(ID, ThirstHud::extract);
         ClientTickEvents.END_CLIENT_TICK.register(ThirstHud::tick);
     }
@@ -57,6 +60,9 @@ public final class ThirstHud {
     private static void tell(LocalPlayer player) {
         if (level >= 0 && player != null) {
             Thirst.of(player).setLevel(level);
+        }
+        if (body != Integer.MIN_VALUE && player != null) { // để biết đang nóng thì no vẫn ăn được kem
+            com.tranquoc.soulfellow.survival.Temperature.of(player).setBody(body);
         }
     }
 

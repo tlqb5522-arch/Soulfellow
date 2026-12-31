@@ -1,0 +1,125 @@
+{
+  "values": [
+    "minecraft:melon_slice",
+    {
+      "id": "farmersdelight:melon_juice",
+      "required": false
+    },
+    {
+      "id": "culturaldelights:lemonade",
+      "required": false
+    },
+    {
+      "id": "culturaldelights:mojito",
+      "required": false
+    },
+    {
+      "id": "culturaldelights:cucumber",
+      "required": false
+    },
+    {
+      "id": "culturaldelights:cut_cucumber",
+      "required": false
+    },
+    {
+      "id": "expandeddelight:apple_juice",
+      "required": false
+    },
+    {
+      "id": "expandeddelight:cranberry_juice",
+      "required": false
+    },
+    {
+      "id": "expandeddelight:glow_berry_juice",
+      "required": false
+    },
+    {
+      "id": "expandeddelight:sweet_berry_juice",
+      "required": false
+    },
+    {
+      "id": "fruitsdelight:hamimelon_slice",
+      "required": false
+    },
+    {
+      "id": "fruitsdelight:hamimelon_juice",
+      "required": false
+    },
+    {
+      "id": "fruitsdelight:kiwi_juice",
+      "required": false
+    },
+    {
+      "id": "fruitsdelight:lemon_juice",
+      "required": false
+    },
+    {
+      "id": "fruitsdelight:orange_juice",
+      "required": false
+    },
+    {
+      "id": "fruitsdelight:pear_juice",
+      "required": false
+    },
+    {
+      "id": "fruitsdelight:hamimelon_jello",
+      "required": false
+    },
+    {
+      "id": "fruitsdelight:melon_jello",
+      "required": false
+    },
+    {
+      "id": "gardendelight:guava_juice",
+      "required": false
+    },
+    {
+      "id": "gardendelight:orange_juice",
+      "required": false
+    },
+    {
+      "id": "gardendelight:pineapple_juice",
+      "required": false
+    },
+    {
+      "id": "gardendelight:pomegranate_juice",
+      "required": false
+    },
+    {
+      "id": "gardendelight:starfruit_juice",
+      "required": false
+    },
+    {
+      "id": "gardendelight:sugarcane_juice",
+      "required": false
+    },
+    {
+      "id": "muffins_thaidelight:coconut_water",
+      "required": false
+    },
+    {
+      "id": "muffins_thaidelight:coconut_jelly",
+      "required": false
+    },
+    {
+      "id": "muffins_thaidelight:lime_juice",
+      "required": false
+    },
+    {
+      "id": "muffins_thaidelight:honey_lime_juice",
+      "required": false
+    },
+    {
+      "id": "muffins_thaidelight:papaya_juice",
+      "required": false
+    },
+    {
+      "id": "ends_delight:bubble_tea",
+      "required": false
+    },
+    {
+      "id": "ubesdelight:milk_tea_ube",
+      "required": false
+    }
+  ]
+}
