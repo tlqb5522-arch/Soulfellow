@@ -168,8 +168,24 @@ public final class CropAlmanac {
                 || block.defaultBlockState().is(BlockTags.CROPS);
     }
 
+    private static volatile List<Entry> known;
+
+    // Thẻ vừa nạp lại (vào thế giới, /reload) thì danh sách cây có thể khác.
+    public static void forget() {
+        known = null;
+    }
+
     // Mọi cây trồng trong thế giới, nhóm theo mod (Minecraft trước, rồi Farmer's Delight, rồi theo tên mod).
     public static List<Entry> entries() {
+        List<Entry> list = known;
+        if (list == null) {
+            list = List.copyOf(scan());
+            known = list;
+        }
+        return list;
+    }
+
+    private static List<Entry> scan() {
         Map<Identifier, Entry> byBlock = new LinkedHashMap<>();
         for (Item item : BuiltInRegistries.ITEM) {
             if (!(item instanceof BlockItem blockItem)) {
