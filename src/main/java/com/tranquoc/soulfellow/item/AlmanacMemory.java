@@ -85,14 +85,17 @@ public class AlmanacMemory extends SavedData {
     // ---------- Nhớ ra cây mới ----------
 
     private static Map<Item, List<CropAlmanac.Entry>> bySeed;
+    private static List<CropAlmanac.Entry> bySeedFrom;
 
     private static Map<Item, List<CropAlmanac.Entry>> bySeed() {
-        if (bySeed == null) {
+        List<CropAlmanac.Entry> entries = CropAlmanac.entries();
+        if (bySeed == null || bySeedFrom != entries) {
             Map<Item, List<CropAlmanac.Entry>> map = new HashMap<>();
-            for (CropAlmanac.Entry e : CropAlmanac.entries()) {
+            for (CropAlmanac.Entry e : entries) {
                 map.computeIfAbsent(e.seed(), k -> new ArrayList<>()).add(e);
             }
             bySeed = map;
+            bySeedFrom = entries;
         }
         return bySeed;
     }
